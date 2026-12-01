@@ -134,11 +134,13 @@
   document.addEventListener("auxclick", blockNavigation, true);
 
   let lastSent = 0;
-  let lastMeasured = 0;
+  let baseline = 0;
+  let sentGap = 0;
+  let trackHits = 0;
   let lastHeight = window.innerHeight;
   let lastWidth = window.innerWidth;
-  let tracksViewport = false;
   let raf = 0;
+  let settleTimer = 0;
 
   function measure() {
     const el = document.documentElement;
@@ -149,6 +151,29 @@
     return Math.ceil(Math.max(rectH + sbH, scrollH));
   }
 
+  function postHeight(h, winH) {
+    baseline = h;
+    if (h === lastSent) return;
+    sentGap = Math.max(0, h - winH);
+    lastSent = h;
+    try {
+      window.parent.postMessage({ type: "fabs-visual-height", height: h }, "*");
+    } catch {}
+  }
+
+  function checkSettled() {
+    settleTimer = 0;
+    const winH = window.innerHeight;
+    const winW = window.innerWidth;
+    if (winW !== lastWidth || winH !== lastHeight) {
+      schedule();
+      return;
+    }
+    const h = measure();
+    if (!Number.isFinite(h) || h <= 0 || h === lastSent) return;
+    postHeight(h, winH);
+  }
+
   function sendHeight() {
     raf = 0;
     const winH = window.innerHeight;
@@ -156,24 +181,34 @@
     if (winW !== lastWidth) {
       lastWidth = winW;
       lastHeight = winH;
-      tracksViewport = false;
+      trackHits = 0;
+      sentGap = 0;
+      clearTimeout(settleTimer);
+      settleTimer = 0;
     } else if (winH !== lastHeight) {
       const delta = winH - lastHeight;
       lastHeight = winH;
-      if (delta > 0 && lastMeasured > 0 && measure() >= lastMeasured + delta - 2) {
-        tracksViewport = true;
+      const h = measure();
+      baseline = h;
+      const gap = h - winH;
+      if (delta > 0 && gap > 0 && sentGap > 0 && gap >= sentGap - 2) {
+        trackHits++;
+      } else {
+        trackHits = 0;
+      }
+      clearTimeout(settleTimer);
+      settleTimer = 0;
+      if (h > 0 && h !== lastSent && trackHits < 2) {
+        settleTimer = setTimeout(checkSettled, 80);
       }
       return;
     }
-    if (tracksViewport) return;
     const h = measure();
-    if (!Number.isFinite(h) || h <= 0) return;
-    lastMeasured = h;
-    if (h === lastSent) return;
-    lastSent = h;
-    try {
-      window.parent.postMessage({ type: "fabs-visual-height", height: h }, "*");
-    } catch {}
+    if (!Number.isFinite(h) || h <= 0 || h === baseline) return;
+    trackHits = 0;
+    clearTimeout(settleTimer);
+    settleTimer = 0;
+    postHeight(h, winH);
   }
 
   function schedule() {

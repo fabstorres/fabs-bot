@@ -1,6 +1,5 @@
-import { copyFileSync, existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { createRequire } from "node:module";
-import { basename, dirname, extname, isAbsolute, join, resolve } from "node:path";
+import { copyFileSync, existsSync, readFileSync, statSync } from "node:fs";
+import { basename, extname, isAbsolute, join, resolve } from "node:path";
 import type { MessagePart } from "../shared/types";
 import { FILES_DIR } from "./config";
 import * as db from "./db";
@@ -126,52 +125,21 @@ export function isFullHtmlDocument(html: string): boolean {
 }
 
 type IconNode = [string, Record<string, string | number>];
-
-const req = createRequire(import.meta.url);
-const LUCIDE_DIR = (() => {
-  try {
-    return join(dirname(req.resolve("lucide-react/package.json")), "dist/esm/icons");
-  } catch {
-    return null;
-  }
-})();
-
-const LUCIDE_NAMES: Set<string> = (() => {
-  if (!LUCIDE_DIR) return new Set();
-  try {
-    return new Set(readdirSync(LUCIDE_DIR).filter((f) => f.endsWith(".mjs")).map((f) => f.slice(0, -4)));
-  } catch {
-    return new Set();
-  }
-})();
+type IconModule = { __iconData?: { node?: IconNode[] } };
 
 const iconCache = new Map<string, IconNode[] | null>();
 
-function loadLucideIcon(name: string, depth = 0): IconNode[] | null {
-  if (!LUCIDE_DIR || depth > 2 || !LUCIDE_NAMES.has(name)) return null;
+async function loadLucideIcon(name: string): Promise<IconNode[] | null> {
+  if (!/^[a-z0-9-]+$/.test(name)) return null;
   if (iconCache.has(name)) return iconCache.get(name)!;
-  const file = join(LUCIDE_DIR, `${name}.mjs`);
   try {
-    const src = readFileSync(file, "utf8");
-    const alias = /export\s*\{\s*default\s*\}\s*from\s*'\.\/([a-z0-9-]+)\.mjs'/.exec(src);
-    if (alias) {
-      const resolved = loadLucideIcon(alias[1]!, depth + 1);
-      iconCache.set(name, resolved);
-      return resolved;
-    }
-    const match = /const __iconData = (\{[\s\S]*?\n\});/.exec(src);
-    if (!match) {
-      iconCache.set(name, null);
-      return null;
-    }
-    const parsed = JSON.parse(match[1]!.replace(/([{,]\s*)([a-zA-Z0-9_]+):/g, '$1"$2":')) as { node?: IconNode[] };
-    const nodes = Array.isArray(parsed.node)
-      ? parsed.node.map(([tag, attrs]): IconNode => {
-          const clean: Record<string, string | number> = {};
-          for (const [k, v] of Object.entries(attrs ?? {})) {
-            if (k !== "key") clean[k] = v;
-          }
-          return [tag, clean];
+    const mod = (await import(`lucide-react/dist/esm/icons/${name}.mjs`)) as IconModule;
+    const raw = mod.__iconData?.node;
+    const nodes = Array.isArray(raw)
+      ? raw.map(([tag, attrs]): IconNode => {
+          const rest = { ...attrs };
+          delete rest.key;
+          return [tag, rest];
         })
       : null;
     iconCache.set(name, nodes);
@@ -182,39 +150,25 @@ function loadLucideIcon(name: string, depth = 0): IconNode[] | null {
   }
 }
 
-function collectLucideIcons(html: string): Record<string, IconNode[]> {
-  if (!LUCIDE_NAMES.size || (!html.includes("data-lucide") && !html.includes("lucide"))) return {};
+async function iconsTag(html: string): Promise<string> {
+  if (!html.includes("data-lucide")) return "";
   const names = new Set<string>();
   for (const m of html.matchAll(/data-lucide\s*=\s*["']([a-z0-9-]+)["']/gi)) {
-    const n = m[1]!.toLowerCase();
-    if (LUCIDE_NAMES.has(n)) names.add(n);
-  }
-  if (html.includes("createIcons")) {
-    for (const m of html.matchAll(/["']([a-z][a-z0-9-]*)["']/g)) {
-      if (names.size >= 64) break;
-      const n = m[1]!;
-      if (LUCIDE_NAMES.has(n)) names.add(n);
-    }
+    if (names.size >= 64) break;
+    names.add(m[1]!.toLowerCase());
   }
   const icons: Record<string, IconNode[]> = {};
   for (const name of names) {
-    if (Object.keys(icons).length >= 64) break;
-    const nodes = loadLucideIcon(name);
+    const nodes = await loadLucideIcon(name);
     if (nodes) icons[name] = nodes;
   }
-  return icons;
-}
-
-function iconsTag(html: string): string {
-  const icons = collectLucideIcons(html);
   if (!Object.keys(icons).length) return "";
-  const safeJson = JSON.stringify(icons).replace(/<\//g, "<\\/");
-  return `<script id="__fabs_icons" type="application/json">${safeJson}</script>`;
+  return `<script id="__fabs_icons" type="application/json">${JSON.stringify(icons).replace(/<\//g, "<\\/")}</script>`;
 }
 
-export function wrapVisualHtml(html: string, dark: boolean): string {
+export async function wrapVisualHtml(html: string, dark: boolean): Promise<string> {
   const theme = dark ? "dark" : "light";
-  const icons = iconsTag(html);
+  const icons = await iconsTag(html);
   const scriptTag = `${icons}<script>${visualRuntimeJs}</script>`;
   if (!isFullHtmlDocument(html)) {
     const attrs = dark ? ' class="dark" data-theme="dark" data-fabs-fragment="1"' : ' data-theme="light" data-fabs-fragment="1"';

@@ -94,7 +94,7 @@ async function body<T = any>(req: Request): Promise<T> {
   }
 }
 
-function visualResponse(req: Request, f: db.FileRow, url: URL): Response {
+async function visualResponse(req: Request, f: db.FileRow, url: URL): Promise<Response> {
   if (req.method !== "GET" && req.method !== "HEAD") return new Response("method not allowed", { status: 405 });
   if (!isHtmlFilename(f.name)) return new Response("unsupported file type", { status: 415 });
   let size: number;
@@ -109,7 +109,7 @@ function visualResponse(req: Request, f: db.FileRow, url: URL): Response {
   const headers = visualHeaders();
   if (req.method === "HEAD") return new Response(null, { status: 200, headers });
   const dark = url.searchParams.get("theme") === "dark";
-  return new Response(wrapVisualHtml(readFileSync(f.path, "utf8"), dark), { status: 200, headers });
+  return new Response(await wrapVisualHtml(readFileSync(f.path, "utf8"), dark), { status: 200, headers });
 }
 
 function fileHeaders(name: string, download: boolean): Record<string, string> {
