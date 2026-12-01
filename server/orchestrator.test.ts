@@ -1,8 +1,9 @@
 import { expect, test } from "bun:test";
-import { mkdtempSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { linkHandles, mentionOf } from "../shared/mentions";
+import { MARKER_END, MARKER_SEP, MARKER_START, VISUAL_LOAD_ERROR } from "../shared/visuals";
 import type { Bot, ServerEvent } from "../shared/types";
 
 const scratch = mkdtempSync(join(tmpdir(), "fabs-orchestrator-test-"));
@@ -154,4 +155,61 @@ test("a card reply in a group reaches only the card's bot, even while the team l
   } finally {
     providers.claude.run = run;
   }
+});
+
+test("streamed visualize markers never leak raw characters, handle bad/missing files cleanly, and keep working after original deletion", async () => {
+  const viz = bot("Visualizer");
+  mkdirSync(viz.cwd, { recursive: true });
+  const chartPath = join(viz.cwd, "monthly-spend.html");
+  const txtPath = join(viz.cwd, "notes.txt");
+  writeFileSync(chartPath, "<div>Chart body</div>");
+  writeFileSync(txtPath, "not html");
+  const validMarker = `${MARKER_START}visualize${MARKER_SEP}${JSON.stringify({ path: chartPath, mode: "wide", title: "Spend" })}${MARKER_END}`;
+  const missingMarker = `${MARKER_START}visualize${MARKER_SEP}${JSON.stringify({ path: join(viz.cwd, "missing.html") })}${MARKER_END}`;
+  const badJsonMarker = `${MARKER_START}visualize${MARKER_SEP}{bad${MARKER_END}`;
+  const wrongExtMarker = `${MARKER_START}visualize${MARKER_SEP}${JSON.stringify({ path: txtPath })}${MARKER_END}`;
+  const citeMarker = `${MARKER_START}cite${MARKER_SEP}turn0search1${MARKER_END}`;
+
+  const splitAt = validMarker.indexOf("monthly");
+  replies.set("Visualizer", [
+    `Summary${citeMarker}\n\n${validMarker.slice(0, splitAt)}`,
+    `${validMarker.slice(splitAt)}\n\n${badJsonMarker}\n\n${missingMarker}\n\n${wrongExtMarker}\n\n\`\`\`\n${validMarker}\n\`\`\`\n\nClosing.`,
+  ]);
+
+  const thread = db.createThread("direct", [viz.id], "Visuals");
+  const flushed: string[] = [];
+  const stop = subscribe((e: ServerEvent) => {
+    if (e.type === "message" && e.message.threadId === thread.id && e.message.author === "bot") {
+      flushed.push(JSON.stringify(e.message.parts));
+    }
+  });
+  const userMarkerText = `${MARKER_START}visualize${MARKER_SEP}{"path":"/user.html"}${MARKER_END}`;
+  await postUserMessage(thread.id, [{ type: "text", text: userMarkerText }]);
+  await until(() => db.listMessages(thread.id).some((m) => m.author === "bot" && m.status === "done"));
+  stop();
+
+  for (const snapshot of flushed) {
+    expect(snapshot).not.toContain(MARKER_START);
+    expect(snapshot).not.toContain(MARKER_END);
+    expect(snapshot).not.toContain(MARKER_SEP);
+  }
+
+  const msgs = db.listMessages(thread.id);
+  expect(msgs[0]!.parts).toEqual([{ type: "text", text: userMarkerText }]);
+
+  const reply = msgs[1]!;
+  expect(reply.status).toBe("done");
+  expect(reply.parts[0]).toEqual({ type: "text", text: "Summary" });
+  expect(reply.parts[1]).toMatchObject({ type: "html", title: "Spend", wide: true });
+  const htmlPart = reply.parts[1] as { type: "html"; fileId: string };
+  expect(reply.parts[2]).toEqual({
+    type: "text",
+    text: `${VISUAL_LOAD_ERROR}\n\n${VISUAL_LOAD_ERROR}\n\n${VISUAL_LOAD_ERROR}\n\n\`\`\`\nvisualize${JSON.stringify({ path: chartPath, mode: "wide", title: "Spend" })}\n\`\`\`\n\nClosing.`,
+  });
+  expect(reply.parts.filter((p) => p.type === "html")).toHaveLength(1);
+
+  unlinkSync(chartPath);
+  const stored = db.getFile(htmlPart.fileId);
+  expect(stored && existsSync(stored.path)).toBe(true);
+  expect(db.getThread(thread.id)?.preview).not.toContain(MARKER_START);
 });

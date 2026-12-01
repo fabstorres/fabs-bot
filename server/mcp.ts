@@ -6,6 +6,7 @@ import { copyFileSync, existsSync, statSync } from "node:fs";
 import { basename, isAbsolute, join, resolve } from "node:path";
 import { Cron } from "croner";
 import { botsNamed, handleOf, linkHandles, mentionedBots, readable } from "../shared/mentions";
+import { stripVisualMarkers } from "../shared/visuals";
 import type { Bot, Message, MessagePart, Thread } from "../shared/types";
 import { FILES_DIR, VERSION } from "./config";
 import * as db from "./db";
@@ -15,6 +16,7 @@ import { reschedule } from "./scheduler";
 import { clip } from "./providers/spawn";
 import * as computer from "./computer";
 import * as screen from "./screen";
+import { storeVisualFile, VisualError } from "./visuals";
 import { deliver, WEBHOOK_BODY_MAX } from "./webhook";
 
 type ToolOutput = string | { text: string; image?: Uint8Array; imageType?: "image/png" };
@@ -137,7 +139,15 @@ function describeThread(t: Thread): string {
 function describeMessage(m: Message, bots: Bot[]): string {
   const author = m.author === "user" ? "User" : m.author === "system" ? "System" : botName(m.botId);
   const full = m.parts
-    .map((p) => (p.type === "text" ? readable(p.text, bots) : p.type === "question" ? `[asked: ${p.question}]` : ""))
+    .map((p) => {
+      if (p.type === "text") {
+        const text = m.author === "user" ? p.text : stripVisualMarkers(p.text);
+        return readable(text, bots);
+      }
+      if (p.type === "html") return `[visual: ${p.title}]`;
+      if (p.type === "question") return `[asked: ${p.question}]`;
+      return "";
+    })
     .filter(Boolean)
     .join("\n")
     .trim();
@@ -223,7 +233,7 @@ const tools: ToolDef[] = [
       if (!to) return reject("unknown_bot", `No teammate named "${args.bot}". Call list_bots to see who exists.`);
       if (to.id === from.id) return reject("self", "That's you.");
       setStatus(from.id, { state: "waiting", text: `Waiting on ${to.name}`, threadId: ctx.threadId });
-      const reply = await messageBot(from, to, String(args.message), ctx.depth, ctx.hops);
+      const reply = await messageBot(from, to, stripVisualMarkers(String(args.message)), ctx.depth, ctx.hops);
       setStatus(from.id, { state: "working", text: `Got reply from ${to.name}`, threadId: ctx.threadId });
       return `${to.name} replied:\n\n${reply}`;
     },
@@ -270,6 +280,31 @@ const tools: ToolDef[] = [
     },
   },
   {
+    name: "show_html",
+    description:
+      "Render an HTML file (fragment or full document, up to 1 MB) inline in this chat as a sandboxed visual. Use for charts, diagrams, mockups or small interactive tools.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        path: str("Path to the HTML file, absolute or relative to your workspace"),
+        title: str("Short title for the visual, e.g. 'Monthly budget'"),
+        wide: { type: "boolean", description: "Use the wider layout for multi-panel charts, calendars, waterfalls or wide diagrams" },
+      },
+      required: ["path"],
+    },
+    run(args, ctx) {
+      const part = storeVisualFile(
+        ctx.botId,
+        ctx.threadId,
+        typeof args.path === "string" ? args.path : "",
+        typeof args.title === "string" ? args.title : undefined,
+        args.wide === true,
+      );
+      ctx.addPart(part);
+      return `Shown "${part.title}" inline in chat.`;
+    },
+  },
+  {
     name: "set_status",
     description: "Show a short live status under your avatar, e.g. 'Reading tomorrow's calendar'. Under 8 words.",
     inputSchema: { type: "object", properties: { text: str("Status line") }, required: ["text"] },
@@ -296,9 +331,10 @@ const tools: ToolDef[] = [
     run(args, ctx, callId) {
       const t = directThread(ctx.botId, { actor: "bot", turnId: ctx.turnId, callId });
       if (t.id === ctx.threadId) return reject("already_direct", "You're already talking to the user here; just reply.");
-      const m = db.addMessage({ threadId: t.id, author: "bot", botId: ctx.botId, fromBotId: ctx.botId, parts: [{ type: "text", text: linkHandles(String(args.message), db.listBots()) }] });
+      const cleaned = stripVisualMarkers(String(args.message));
+      const m = db.addMessage({ threadId: t.id, author: "bot", botId: ctx.botId, fromBotId: ctx.botId, parts: [{ type: "text", text: linkHandles(cleaned, db.listBots()) }] });
       publish({ type: "message", message: m });
-      const updated = db.updateThread(t.id, { preview: clip(String(args.message), 140), unread: t.unread + 1 });
+      const updated = db.updateThread(t.id, { preview: clip(cleaned, 140), unread: t.unread + 1 });
       if (updated) publish({ type: "thread", thread: updated });
       return "Sent.";
     },
@@ -440,7 +476,7 @@ const tools: ToolDef[] = [
         const bot = findTeammate(name, ctx);
         if (!picked.some((b) => b.id === bot.id)) picked.push(bot);
       }
-      const brief = String(args.kickoff ?? "").trim();
+      const brief = stripVisualMarkers(String(args.kickoff ?? "").trim());
       if (!brief) return reject("no_kickoff", "Write a kickoff: the context and who owns what, with each teammate's @handle.");
       const linked = linkHandles(brief, db.listBots());
       const named = mentionedBots(linked, picked);
@@ -489,7 +525,7 @@ const tools: ToolDef[] = [
     },
     async run(args, ctx, callId) {
       groupWebhook(ctx);
-      const task = String(args.task ?? "").trim();
+      const task = stripVisualMarkers(String(args.task ?? "").trim());
       if (!task) return reject("no_task", "Pass task: what the receiver should do.");
       const retry = args.request_id ? String(args.request_id) : null;
       if (retry && !db.webhookSent(ctx.threadId, retry)) {
@@ -802,7 +838,7 @@ async function handleRpc(r: RpcRequest, ctx: TurnContext) {
         const picture = image ? [{ type: "image", data: Buffer.from(image).toString("base64"), mimeType: imageType ?? "image/jpeg" }] : [];
         return ok({ content: [{ type: "text", text }, ...picture] });
       } catch (e) {
-        if (e instanceof ToolRejection || e instanceof screen.ScreenError || e instanceof computer.ComputerError) {
+        if (e instanceof ToolRejection || e instanceof VisualError || e instanceof screen.ScreenError || e instanceof computer.ComputerError) {
           console.warn(`mcp ${tool.name} rejected: ${e.code}`);
           logTurnEvent(ctx, callId, { type: "tool.result", toolName: tool.name, outcome: "rejected" });
           return ok({ content: [{ type: "text", text: e.message }], isError: true });

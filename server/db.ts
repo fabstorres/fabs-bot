@@ -1,5 +1,6 @@
 import { Database } from "bun:sqlite";
 import { join } from "node:path";
+import { hasMarkerChars, stripVisualMarkers } from "../shared/visuals";
 import { DATA_DIR } from "./config";
 import { WEBHOOK_STOPPED } from "./webhook";
 import type {
@@ -214,6 +215,13 @@ type ThreadRow = {
   id: string; title: string; topic: string; kind: string; created_at: number; updated_at: number;
   preview: string; unread: number;
 };
+function cleanPreview(threadId: string, preview: string): string {
+  if (!hasMarkerChars(preview)) return preview;
+  const last = db.query("SELECT author FROM messages WHERE thread_id = ? ORDER BY seq DESC LIMIT 1").get(threadId) as { author: string } | null;
+  if (last?.author === "user") return preview;
+  return stripVisualMarkers(preview) || "Visual";
+}
+
 function toThread(r: ThreadRow): Thread {
   const members = db
     .query("SELECT bot_id FROM thread_members WHERE thread_id = ? ORDER BY position")
@@ -226,7 +234,7 @@ function toThread(r: ThreadRow): Thread {
     memberIds: members.map((m) => m.bot_id),
     createdAt: r.created_at,
     updatedAt: r.updated_at,
-    preview: r.preview,
+    preview: cleanPreview(r.id, r.preview),
     unread: r.unread,
     needsYou: !!db
       .query(
@@ -563,7 +571,7 @@ export function getFile(id: string): FileRow | null {
 }
 
 export const TOOL_NAMES = [
-  "list_bots", "message_bot", "ask_user", "share_file", "set_status", "set_topic", "notify_user", "list_threads",
+  "list_bots", "message_bot", "ask_user", "share_file", "show_html", "set_status", "set_topic", "notify_user", "list_threads",
   "read_thread", "schedule_routine", "list_routines", "delete_routine", "start_group", "invite_bot", "approve",
   "screen_open", "screen_read", "screen_click", "screen_type", "screen_press", "screen_scroll", "screen_wait", "screen_close",
   "screen_upload", "screen_hand_over", "send_webhook", "setup_webhook", "computer_open", "computer_screenshot", "computer_click", "computer_type",

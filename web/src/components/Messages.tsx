@@ -4,12 +4,14 @@ import remarkBreaks from "remark-breaks";
 import remarkGfm from "remark-gfm";
 import { Check, ChevronDown, ChevronRight, Computer, Download, Monitor, Zap } from "lucide-react";
 import { hideDeleted, type MdNode, splitMentions, textNodes } from "../../../shared/mentions";
+import { cleanDisplayText } from "../../../shared/visuals";
 import type { Bot, Message, MessagePart } from "../../../shared/types";
 import { api, formatSize, formatTime, isImage } from "../api";
 import { isConnected, openDirect, openModal, openNestedThread, openScreen, useStore } from "../store";
 import { BotAvatar } from "./BotAvatar";
 import { ScreenThumb, settleHandOver } from "./Screen";
 import { MentionChip } from "./MentionChip";
+import { VisualCard } from "./Visual";
 import { WebhookDelivery, WebhookSetupCard } from "./Webhook";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -21,9 +23,9 @@ type FilePart = Extract<MessagePart, { type: "file" }>;
 /** The teammate a message_bot call went to, read from its "<Name>: <message>" summary. */
 const exchangeTarget = (p: ToolPart, bots: Bot[]) => (/message_bot$/.test(p.name) ? bots.find((b) => p.summary.startsWith(`${b.name}: `)) : undefined);
 
-/** Consecutive images form a grid and tool calls a work log; teammate exchanges stand on their own. */
-function groupParts(parts: MessagePart[], bots: Bot[]) {
+function groupParts(parts: MessagePart[], bots: Bot[], cleanMarkers: boolean) {
   const out: ({ kind: "images"; files: FilePart[] } | { kind: "tools"; tools: ToolPart[] } | { kind: "part"; part: MessagePart; index: number })[] = [];
+  let strippedVisual = false;
   parts.forEach((p, index) => {
     if (p.type === "file" && isImage(p.name)) {
       const last = out[out.length - 1];
@@ -33,9 +35,19 @@ function groupParts(parts: MessagePart[], bots: Bot[]) {
       const last = out[out.length - 1];
       if (last?.kind === "tools") last.tools.push(p);
       else out.push({ kind: "tools", tools: [p] });
-    } else if (p.type !== "text" || p.text.trim()) out.push({ kind: "part", part: p, index });
+    } else if (p.type === "text") {
+      if (cleanMarkers) {
+        const cleaned = cleanDisplayText(p.text);
+        if (cleaned.hadVisual) strippedVisual = true;
+        if (cleaned.text.trim()) out.push({ kind: "part", part: { type: "text", text: cleaned.text }, index });
+      } else if (p.text.trim()) {
+        out.push({ kind: "part", part: p, index });
+      }
+    } else {
+      out.push({ kind: "part", part: p, index });
+    }
   });
-  return out;
+  return { groups: out, strippedVisual };
 }
 
 export function MessageList({ messages, bots, multi }: { messages: Message[]; bots: Bot[]; multi: boolean }) {
@@ -54,39 +66,56 @@ export function MessageList({ messages, bots, multi }: { messages: Message[]; bo
 function MessageView({ m, bots, showAuthor, gap }: { m: Message; bots: Bot[]; showAuthor: boolean; gap: boolean }) {
   if (m.author === "system") {
     return (
-      <p className="self-center py-1 text-center text-[13px] text-muted-foreground">
+      <p className="mx-auto w-full max-w-3xl py-1 text-center text-[13px] text-muted-foreground">
         {m.parts.map((p) => (p.type === "text" ? p.text.split("\n")[0] : "")).join(" ")}
       </p>
     );
   }
   const mine = m.author === "user";
   const bot = bots.find((b) => b.id === m.botId);
-  const groups = groupParts(m.parts, bots);
+  const { groups, strippedVisual } = groupParts(m.parts, bots, !mine);
   const empty = groups.length === 0;
+  const hasWide = groups.some((g) => g.kind === "part" && g.part.type === "html" && g.part.wide);
   return (
     <div
-      className={cn("flex flex-col gap-1.5 animate-in fade-in-0 slide-in-from-bottom-1", mine ? "items-end" : "items-start", gap && "mt-3")}
+      className={cn(
+        "flex w-full flex-col gap-1.5 animate-in fade-in-0 slide-in-from-bottom-1",
+        !hasWide && "mx-auto max-w-3xl",
+        !hasWide && (mine ? "items-end" : "items-start"),
+        gap && "mt-3",
+      )}
       data-author={mine ? "user" : (bot?.name ?? "bot")}
       data-status={m.status}
     >
       {showAuthor && bot && (
-        <div className="ml-1 flex items-center gap-1.5 text-[13px] font-semibold">
+        <div className={cn("flex items-center gap-1.5 text-[13px] font-semibold", hasWide ? "mx-auto w-full max-w-3xl pl-1" : "ml-1")}>
           <BotAvatar shape={bot.shape} color={bot.color} size={20} />
           <span>{bot.name}</span>
           <time className="font-normal text-muted-foreground">{formatTime(m.createdAt)}</time>
         </div>
       )}
-      {groups.map((g, i) =>
-        g.kind === "images" ? (
-          <ImageGrid key={i} files={g.files} />
-        ) : g.kind === "tools" ? (
-          <WorkLog key={i} tools={g.tools} live={m.status === "streaming" && i === groups.length - 1} bot={bot} />
-        ) : (
-          <Part key={i} part={g.part} index={g.index} message={m} bot={bot} bots={bots} error={m.status === "error" && i === groups.length - 1} />
-        ),
+      {groups.map((g, i) => {
+        const key = g.kind === "part" && g.part.type === "html" ? `html-${g.part.fileId}` : i;
+        const isWide = g.kind === "part" && g.part.type === "html" && g.part.wide;
+        const node =
+          g.kind === "images" ? (
+            <ImageGrid files={g.files} />
+          ) : g.kind === "tools" ? (
+            <WorkLog tools={g.tools} live={m.status === "streaming" && i === groups.length - 1} bot={bot} />
+          ) : (
+            <Part part={g.part} index={g.index} message={m} bot={bot} bots={bots} error={m.status === "error" && i === groups.length - 1} />
+          );
+        if (!hasWide) return <div key={key} className={cn("flex w-full flex-col", mine ? "items-end" : "items-start")}>{node}</div>;
+        if (isWide) return <div key={key} className="mx-auto w-full max-w-5xl">{node}</div>;
+        return <div key={key} className={cn("mx-auto flex w-full max-w-3xl flex-col", mine ? "items-end" : "items-start")}>{node}</div>;
+      })}
+      {m.status !== "streaming" && empty && strippedVisual && (
+        <div className={cn("rounded-2xl border bg-background px-4 py-3 text-sm text-muted-foreground", hasWide && "mx-auto w-full max-w-3xl")} role="status">
+          This visual isn't available.
+        </div>
       )}
       {m.status === "streaming" && empty && (
-        <div className="rounded-3xl bg-bubble px-[18px] py-4 text-muted-foreground">
+        <div className={cn("rounded-3xl bg-bubble px-[18px] py-4 text-muted-foreground", hasWide && "mx-auto w-full max-w-3xl")}>
           <span className="typing">
             <i />
             <i />
@@ -144,6 +173,8 @@ function Part({ part, index, message, bot, bots, error }: { part: MessagePart; i
       return <Exchange tool={part} from={bot} />;
     case "file":
       return <FileChip fileId={part.fileId} name={part.name} size={part.size} />;
+    case "html":
+      return <VisualCard fileId={part.fileId} title={part.title} wide={part.wide} />;
     case "question":
       return <QuestionCard part={part} index={index} message={message} />;
     case "approval":

@@ -15,12 +15,17 @@ function savedAccent(): Accent {
   return localStorage.getItem("accent") === "bot" ? "bot" : "neutral";
 }
 
-export const useTheme = create(() => ({ theme: savedTheme(), accent: savedAccent() }));
+const isDark = (theme: Theme) => theme === "dark" || (theme === "system" && systemDark.matches);
+
+export const useTheme = create(() => {
+  const theme = savedTheme();
+  return { theme, accent: savedAccent(), dark: isDark(theme) };
+});
 
 function applyTheme() {
-  const { theme } = useTheme.getState();
-  const dark = theme === "dark" || (theme === "system" && systemDark.matches);
+  const dark = isDark(useTheme.getState().theme);
   document.documentElement.classList.toggle("dark", dark);
+  if (useTheme.getState().dark !== dark) useTheme.setState({ dark });
 }
 
 export function setTheme(theme: Theme) {
