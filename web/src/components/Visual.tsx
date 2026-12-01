@@ -1,7 +1,7 @@
 import { memo, useCallback, useState } from "react";
 import { Maximize2, RefreshCw } from "lucide-react";
 import { useLoad } from "../hooks";
-import { isConnected, openModal, reconnect, useStore } from "../store";
+import { closeModal, isConnected, openModal, reconnect, useStore } from "../store";
 import { useTheme } from "../theme";
 import { Modal } from "./Modal";
 import { Button } from "@/components/ui/button";
@@ -51,6 +51,10 @@ function VisualCanvas({ fileId, title, expanded = false, onStatus }: { fileId: s
         const data = e.data as { type?: unknown; height?: unknown };
         if (data.type === "fabs-visual-ready") {
           postTheme(useTheme.getState().dark);
+          return;
+        }
+        if (expanded && data.type === "fabs-visual-escape") {
+          closeModal();
           return;
         }
         if (!expanded && data.type === "fabs-visual-height" && typeof data.height === "number" && Number.isFinite(data.height)) {

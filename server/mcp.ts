@@ -16,7 +16,7 @@ import { reschedule } from "./scheduler";
 import { clip } from "./providers/spawn";
 import * as computer from "./computer";
 import * as screen from "./screen";
-import { storeVisualFile, VisualError } from "./visuals";
+import { formatVisualPart, storeVisualFile, VisualError } from "./visuals";
 import { deliver, WEBHOOK_BODY_MAX } from "./webhook";
 
 type ToolOutput = string | { text: string; image?: Uint8Array; imageType?: "image/png" };
@@ -144,7 +144,7 @@ function describeMessage(m: Message, bots: Bot[]): string {
         const text = m.author === "user" ? p.text : stripVisualMarkers(p.text);
         return readable(text, bots);
       }
-      if (p.type === "html") return `[visual: ${p.title} at ${db.getFile(p.fileId)?.path ?? "(missing)"}]`;
+      if (p.type === "html") return formatVisualPart(p);
       if (p.type === "question") return `[asked: ${p.question}]`;
       return "";
     })

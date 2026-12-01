@@ -128,36 +128,33 @@ export function scanVisualMarkers(text: string, final: boolean): ScanResult {
     }
 
     if (ch === MARKER_START) {
-      const nextStart = text.indexOf(MARKER_START, i + 1);
-      const nextEnd = text.indexOf(MARKER_END, i + 1);
-      if (nextStart >= 0 && (nextEnd < 0 || nextStart < nextEnd)) {
-        appendText(segments, stripMarkerChars(text.slice(i + 1, nextStart)));
-        i = nextStart;
-        continue;
-      }
-      if (nextEnd < 0) {
-        if (!final) {
-          return { segments, pending: text.slice(i), hasRawVisualize };
-        }
-        const rest = text.slice(i + 1);
-        if (rest === "visualize" || rest.startsWith(`visualize${MARKER_SEP}`)) {
+      const eol = lineEnd(text, i + 1);
+      const rawNextStart = text.indexOf(MARKER_START, i + 1);
+      const rawNextEnd = text.indexOf(MARKER_END, i + 1);
+      const nextStart = rawNextStart >= 0 && rawNextStart < eol ? rawNextStart : -1;
+      const nextEnd = rawNextEnd >= 0 && rawNextEnd < eol ? rawNextEnd : -1;
+      if (nextEnd >= 0 && (nextStart < 0 || nextEnd < nextStart)) {
+        const inner = text.slice(i + 1, nextEnd);
+        if (inner === "visualize" || inner.startsWith(`visualize${MARKER_SEP}`)) {
           hasRawVisualize = true;
-          segments.push({ type: "visualize", payload: "", end: text.length });
-          i = text.length;
-          continue;
+          const payload = inner.startsWith(`visualize${MARKER_SEP}`) ? inner.slice(`visualize${MARKER_SEP}`.length) : "";
+          segments.push({ type: "visualize", payload, end: nextEnd + 1 });
+        } else if (!inner.includes(MARKER_SEP)) {
+          appendText(segments, inner);
         }
-        i++;
+        i = nextEnd + 1;
         continue;
       }
-      const inner = text.slice(i + 1, nextEnd);
-      if (inner === "visualize" || inner.startsWith(`visualize${MARKER_SEP}`)) {
-        hasRawVisualize = true;
-        const payload = inner.startsWith(`visualize${MARKER_SEP}`) ? inner.slice(`visualize${MARKER_SEP}`.length) : "";
-        segments.push({ type: "visualize", payload, end: nextEnd + 1 });
-      } else if (!inner.includes(MARKER_SEP)) {
-        appendText(segments, inner);
+      const cut = nextStart >= 0 ? nextStart : eol;
+      if (!final && cut === text.length) {
+        return { segments, pending: text.slice(i), hasRawVisualize };
       }
-      i = nextEnd + 1;
+      const rest = text.slice(i + 1, cut);
+      if (rest.startsWith(`visualize${MARKER_SEP}`)) {
+        hasRawVisualize = true;
+        segments.push({ type: "visualize", payload: "", end: cut });
+      }
+      i = cut;
       continue;
     }
 

@@ -11,7 +11,7 @@ import { connectorsForRun } from "./connectors";
 import { launchFor, providers } from "./providers";
 import type { ProviderEvent } from "./providers/types";
 import { clip } from "./providers/spawn";
-import { resolveVisualizeMarker } from "./visuals";
+import { formatVisualPart, resolveVisualizeMarker } from "./visuals";
 
 /** Everything the MCP endpoint needs to know about the turn that is calling it. */
 export interface TurnContext {
@@ -210,7 +210,7 @@ function describeMessage(m: Message, self: Bot): string {
         case "file":
           return `[file: ${p.name} at ${db.getFile(p.fileId)?.path ?? "(missing)"}]`;
         case "html":
-          return `[visual: ${p.title} at ${db.getFile(p.fileId)?.path ?? "(missing)"}]`;
+          return formatVisualPart(p);
         case "question":
           return `[asked: ${p.question} Options: ${p.options.map((o, i) => `${String.fromCharCode(65 + i)}) ${o}`).join(" ")}]`;
         case "screen":
@@ -631,12 +631,13 @@ export async function messageBot(from: Bot, to: Bot, text: string, depth: number
   try {
     const reply = await runTurn(thread.id, to.id, { depth: depth + 1, hops });
     if (!reply) return "(no reply)";
-    const replyText = readable(textOf(reply), db.listBots());
-    if (replyText) return replyText;
-    const visuals = reply.parts
-      .filter((p): p is Extract<MessagePart, { type: "html" }> => p.type === "html")
-      .map((p) => `[visual: ${p.title} at ${db.getFile(p.fileId)?.path ?? "(missing)"}]`);
-    return visuals.length ? visuals.join("\n") : "(they replied without text)";
+    const bots = db.listBots();
+    const out = reply.parts
+      .map((p) => (p.type === "text" ? readable(p.text, bots) : p.type === "html" ? formatVisualPart(p) : ""))
+      .filter(Boolean)
+      .join("\n\n")
+      .trim();
+    return out || "(they replied without text)";
   } finally {
     endLink(link);
   }

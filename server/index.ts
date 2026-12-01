@@ -1,3 +1,4 @@
+import { isUtf8 } from "node:buffer";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { hostname } from "node:os";
 import { basename, join, relative } from "node:path";
@@ -106,10 +107,13 @@ async function visualResponse(req: Request, f: db.FileRow, url: URL): Promise<Re
     return new Response("not found", { status: 404 });
   }
   if (size > VISUAL_MAX_BYTES) return new Response("visual too large", { status: 413 });
+  const bytes = readFileSync(f.path);
+  if (bytes.byteLength > VISUAL_MAX_BYTES) return new Response("visual too large", { status: 413 });
+  if (!isUtf8(bytes)) return new Response("unsupported encoding", { status: 415 });
   const headers = visualHeaders();
   if (req.method === "HEAD") return new Response(null, { status: 200, headers });
   const dark = url.searchParams.get("theme") === "dark";
-  return new Response(await wrapVisualHtml(readFileSync(f.path, "utf8"), dark), { status: 200, headers });
+  return new Response(await wrapVisualHtml(bytes.toString("utf8"), dark), { status: 200, headers });
 }
 
 function fileHeaders(name: string, download: boolean): Record<string, string> {

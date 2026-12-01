@@ -53,6 +53,37 @@ describe("visual marker scanning", () => {
     expect(partialInline.pending).toBe(`${MARKER_START}vis`);
   });
 
+  test("drops cut-off marker prefixes and unfinished references on finalize, keeps fallback for cut-off visualize, and bounds unfinished markers at newline", () => {
+    const cutPrefix = scanVisualMarkers(`After ${MARKER_START}visua`, true);
+    expect(cutPrefix).toEqual({ segments: [{ type: "text", text: "After " }], pending: "", hasRawVisualize: false });
+
+    const cutCite = scanVisualMarkers(`After ${MARKER_START}cite${MARKER_SEP}turn0search1`, true);
+    expect(cutCite).toEqual({ segments: [{ type: "text", text: "After " }], pending: "", hasRawVisualize: false });
+
+    const cutVisualize = scanVisualMarkers(`After ${MARKER_START}visualize${MARKER_SEP}{"path":"/a`, true);
+    expect(cutVisualize).toEqual({
+      segments: [
+        { type: "text", text: "After " },
+        { type: "visualize", payload: "", end: `After ${MARKER_START}visualize${MARKER_SEP}{"path":"/a`.length },
+      ],
+      pending: "",
+      hasRawVisualize: true,
+    });
+
+    const boundedVisualize = scanVisualMarkers(`Before ${MARKER_START}visualize${MARKER_SEP}{"path":"/a\n\nSecond paragraph.`, true);
+    expect(boundedVisualize.segments).toEqual([
+      { type: "text", text: "Before " },
+      { type: "visualize", payload: "", end: `Before ${MARKER_START}visualize${MARKER_SEP}{"path":"/a`.length },
+      { type: "text", text: "\n\nSecond paragraph." },
+    ]);
+
+    const boundedCite = scanVisualMarkers(`Before ${MARKER_START}cite${MARKER_SEP}turn0\n\nSecond paragraph.`, true);
+    expect(boundedCite.segments).toEqual([{ type: "text", text: "Before \n\nSecond paragraph." }]);
+
+    const boundedPrefix = scanVisualMarkers(`Before ${MARKER_START}visua\nNext line.`, true);
+    expect(boundedPrefix.segments).toEqual([{ type: "text", text: "Before \nNext line." }]);
+  });
+
   test("flags raw visualize markers when cleaning stored display text", () => {
     const onlyVisual = cleanDisplayText(marker("visualize", '{"path":"/old.html"}'));
     expect(onlyVisual).toEqual({ text: "", hadVisual: true });

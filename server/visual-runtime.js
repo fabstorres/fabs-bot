@@ -319,7 +319,10 @@
     });
     document.addEventListener("focusout", hideTip);
     document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") hideTip();
+      if (e.key === "Escape" && tip && tip.dataset.open === "true") {
+        hideTip();
+        e.preventDefault();
+      }
     });
     window.addEventListener("scroll", hideTip, true);
   }
@@ -327,6 +330,15 @@
   function startObserving() {
     initInteractive();
     renderIcons();
+    window.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      setTimeout(() => {
+        if (e.defaultPrevented) return;
+        try {
+          window.parent.postMessage({ type: "fabs-visual-escape" }, "*");
+        } catch {}
+      }, 0);
+    });
     if (typeof ResizeObserver !== "undefined") {
       const ro = new ResizeObserver(schedule);
       if (document.documentElement) ro.observe(document.documentElement);

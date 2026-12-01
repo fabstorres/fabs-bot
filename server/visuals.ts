@@ -1,4 +1,5 @@
-import { copyFileSync, existsSync, readFileSync, statSync } from "node:fs";
+import { isUtf8 } from "node:buffer";
+import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { basename, extname, isAbsolute, join, resolve } from "node:path";
 import type { MessagePart } from "../shared/types";
 import { FILES_DIR } from "./config";
@@ -33,6 +34,10 @@ export function defaultVisualTitle(filename: string): string {
   return clip(stem.replace(/^[a-z]/, (c) => c.toUpperCase()), 120);
 }
 
+export function formatVisualPart(part: HtmlPart): string {
+  return `[visual: ${part.title} at ${db.getFile(part.fileId)?.path ?? "(missing)"}]`;
+}
+
 export function storeVisualFile(botId: string, threadId: string, rawPath: string, title?: string, wide?: boolean): HtmlPart {
   const trimmed = typeof rawPath === "string" ? rawPath.trim() : "";
   if (!trimmed) throw new VisualError("bad_path", "Pass path: the HTML file to show.");
@@ -54,11 +59,18 @@ export function storeVisualFile(botId: string, threadId: string, rawPath: string
   if (stat.size > VISUAL_MAX_BYTES) {
     throw new VisualError("file_too_large", "HTML visual is over 1 MB. Make it smaller, or share it with share_file.");
   }
+  const bytes = readFileSync(full);
+  if (bytes.byteLength > VISUAL_MAX_BYTES) {
+    throw new VisualError("file_too_large", "HTML visual is over 1 MB. Make it smaller, or share it with share_file.");
+  }
+  if (!isUtf8(bytes)) {
+    throw new VisualError("not_utf8", "HTML visual must be saved as UTF-8. Re-save the file as UTF-8 and try again.");
+  }
   const name = basename(full);
-  const f = db.addFile({ thread_id: threadId, bot_id: botId, path: "", name, size: stat.size });
+  const f = db.addFile({ thread_id: threadId, bot_id: botId, path: "", name, size: bytes.byteLength });
   const stored = join(FILES_DIR, f.id);
   try {
-    copyFileSync(full, stored);
+    writeFileSync(stored, bytes);
     db.db.query("UPDATE files SET path = ? WHERE id = ?").run(stored, f.id);
   } catch (e) {
     db.db.query("DELETE FROM files WHERE id = ?").run(f.id);
@@ -166,6 +178,13 @@ async function iconsTag(html: string): Promise<string> {
   return `<script id="__fabs_icons" type="application/json">${JSON.stringify(icons).replace(/<\//g, "<\\/")}</script>`;
 }
 
+const DOC_GAP = String.raw`(?:\s|<!--[\s\S]*?-->)*`;
+const TAG_ATTRS = String.raw`(?:\s(?:[^>"']|"[^"]*"|'[^']*')*)?`;
+const DOC_HEAD_RE = new RegExp(
+  `^\uFEFF?${DOC_GAP}(?:<!doctype\\b(?:[^>"']|"[^"]*"|'[^']*')*>${DOC_GAP})?(?:<html${TAG_ATTRS}>${DOC_GAP})?(?:<head${TAG_ATTRS}>)?`,
+  "i",
+);
+
 export async function wrapVisualHtml(html: string, dark: boolean): Promise<string> {
   const theme = dark ? "dark" : "light";
   const icons = await iconsTag(html);
@@ -176,20 +195,6 @@ export async function wrapVisualHtml(html: string, dark: boolean): Promise<strin
   }
   const initTheme = `<script>document.documentElement.dataset.theme=${JSON.stringify(theme)};</script>`;
   const inject = `<style>${visualTokensCss}</style>${initTheme}${scriptTag}`;
-  const headMatch = /<head(?:\s[^>]*)?>/i.exec(html);
-  if (headMatch) {
-    const at = headMatch.index + headMatch[0].length;
-    return html.slice(0, at) + inject + html.slice(at);
-  }
-  const htmlMatch = /<html(?:\s[^>]*)?>/i.exec(html);
-  if (htmlMatch) {
-    const at = htmlMatch.index + htmlMatch[0].length;
-    return `${html.slice(0, at)}<head>${inject}</head>${html.slice(at)}`;
-  }
-  const doctypeMatch = /<!doctype\s+html[^>]*>/i.exec(html);
-  if (doctypeMatch) {
-    const at = doctypeMatch.index + doctypeMatch[0].length;
-    return `${html.slice(0, at)}${inject}${html.slice(at)}`;
-  }
-  return inject + html;
+  const at = DOC_HEAD_RE.exec(html)?.[0].length ?? 0;
+  return html.slice(0, at) + inject + html.slice(at);
 }
