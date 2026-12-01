@@ -63,7 +63,7 @@ export function Chat({ thread, side = false }: { thread: Thread; side?: boolean 
         <ThreadMenu thread={thread} members={members} />
       </header>
 
-      <div className="flex flex-1 flex-col-reverse overflow-x-hidden overflow-y-auto px-4 pt-4 pb-5" role="log" aria-label="Conversation" onScroll={snapToBottom}>
+      <div className="flex flex-1 flex-col-reverse overflow-y-auto px-4 pt-4 pb-5" role="log" aria-label="Conversation" onScroll={snapToBottom}>
         <div className="mx-auto flex w-full max-w-5xl flex-[1_0_auto] flex-col gap-2">
           {thread.kind === "backchannel" && (
             <p className="mx-auto w-full max-w-3xl py-2 text-center text-[13px] text-muted-foreground">

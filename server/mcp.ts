@@ -144,7 +144,7 @@ function describeMessage(m: Message, bots: Bot[]): string {
         const text = m.author === "user" ? p.text : stripVisualMarkers(p.text);
         return readable(text, bots);
       }
-      if (p.type === "html") return `[visual: ${p.title}]`;
+      if (p.type === "html") return `[visual: ${p.title} at ${db.getFile(p.fileId)?.path ?? "(missing)"}]`;
       if (p.type === "question") return `[asked: ${p.question}]`;
       return "";
     })
@@ -233,7 +233,7 @@ const tools: ToolDef[] = [
       if (!to) return reject("unknown_bot", `No teammate named "${args.bot}". Call list_bots to see who exists.`);
       if (to.id === from.id) return reject("self", "That's you.");
       setStatus(from.id, { state: "waiting", text: `Waiting on ${to.name}`, threadId: ctx.threadId });
-      const reply = await messageBot(from, to, stripVisualMarkers(String(args.message)), ctx.depth, ctx.hops);
+      const reply = await messageBot(from, to, String(args.message), ctx.depth, ctx.hops);
       setStatus(from.id, { state: "working", text: `Got reply from ${to.name}`, threadId: ctx.threadId });
       return `${to.name} replied:\n\n${reply}`;
     },
@@ -282,7 +282,7 @@ const tools: ToolDef[] = [
   {
     name: "show_html",
     description:
-      "Render an HTML file (fragment or full document, up to 1 MB) inline in this chat as a sandboxed visual. Use for charts, diagrams, mockups or small interactive tools.",
+      "Render an HTML file (up to 1 MB) inline in chat as a sandboxed visual for charts, diagrams, mockups or small interactive tools. Prefer an HTML fragment (no doctype, html, head or body) and use the host theme variables (--background, --foreground, --card, --muted for surfaces, --muted-foreground for secondary text, --border, --primary, --viz-series-1..6) and base classes (.card, .viz-grid, .btn, .table) so it matches light and dark themes automatically. Inline all data: network fetches, external links and chat follow-up calls are blocked; static scripts and styles may only load from cdnjs.cloudflare.com, esm.sh, cdn.jsdelivr.net, unpkg.com, fonts.googleapis.com, fonts.gstatic.com and fonts.bunny.net.",
     inputSchema: {
       type: "object",
       properties: {

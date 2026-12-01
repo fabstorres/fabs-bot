@@ -157,7 +157,7 @@ export function systemPrompt(bot: Bot, thread: Thread, unavailable: string[] = [
       `- message_bot: delegate to or consult a teammate, and get their reply back.`,
       `- ask_user: when you need a decision, post a short multiple-choice question, then end your turn and wait.`,
       `- share_file: attach a file you produced so the user can open it from their phone.`,
-      `- show_html: render an HTML file (up to 1 MB) inline in chat for charts, diagrams, mockups or interactive visuals (optional title and wide).`,
+      `- show_html: render an HTML file (up to 1 MB) inline in chat for charts, diagrams, mockups or interactive visuals (optional title and wide). Prefer an HTML fragment (no doctype/html/head/body) using host theme variables (--background, --foreground, --muted-foreground, --border, --viz-series-1..6) and inline data.`,
       `- set_status: one short line (under 8 words) saying what you are doing right now. Update it as you go.`,
       `- set_topic: tag this thread with a 1–3 word topic once its subject is clear.`,
       `- schedule_routine / list_routines / delete_routine: recurring work on a cron schedule.`,
@@ -210,7 +210,7 @@ function describeMessage(m: Message, self: Bot): string {
         case "file":
           return `[file: ${p.name} at ${db.getFile(p.fileId)?.path ?? "(missing)"}]`;
         case "html":
-          return `[visual: ${p.title}]`;
+          return `[visual: ${p.title} at ${db.getFile(p.fileId)?.path ?? "(missing)"}]`;
         case "question":
           return `[asked: ${p.question} Options: ${p.options.map((o, i) => `${String.fromCharCode(65 + i)}) ${o}`).join(" ")}]`;
         case "screen":
@@ -470,6 +470,7 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
   }
 
   closeText();
+  // A turn that never produced a session (e.g. auth failure) shouldn't advance what the bot has "seen".
   if (sessionId || !provider.resumable) db.setMemberSession(threadId, botId, sessionId, snapshotSeq);
   const passed = !!opts.canPass && !error && isPass(parts);
   let replyText = "";
@@ -601,18 +602,18 @@ function nobodyTookIt(threadId: string) {
 
 export function kickoff(threadId: string, botId: string, linked: string, hops: number): string[] {
   const bots = db.listBots();
-  const clean = stripVisualMarkers(linked);
-  const m = db.addMessage({ threadId, author: "bot", botId, fromBotId: botId, parts: [{ type: "text", text: clean }] });
+  const m = db.addMessage({ threadId, author: "bot", botId, fromBotId: botId, parts: [{ type: "text", text: linked }] });
   publish({ type: "message", message: m });
-  const thread = db.updateThread(threadId, { preview: clip(plain(readable(clean, bots)), 140), unread: (db.getThread(threadId)?.unread ?? 0) + 1 });
+  const thread = db.updateThread(threadId, { preview: clip(plain(readable(linked, bots)), 140), unread: (db.getThread(threadId)?.unread ?? 0) + 1 });
   if (!thread) return [];
   publish({ type: "thread", thread });
   if (hops + 1 > MAX_HOPS) return [];
-  const targets = mentioned(clean, thread, botId);
+  const targets = mentioned(linked, thread, botId);
   for (const id of targets) void runTurn(threadId, id, { hops: hops + 1 });
   return targets;
 }
 
+/** One bot messages another through their private backchannel and waits for the reply. */
 export async function messageBot(from: Bot, to: Bot, text: string, depth: number, hops = 0): Promise<string> {
   if (depth >= 3) return "Not sent: too many nested bot-to-bot messages. Finish with what you have.";
   const clean = stripVisualMarkers(text);
@@ -630,9 +631,11 @@ export async function messageBot(from: Bot, to: Bot, text: string, depth: number
   try {
     const reply = await runTurn(thread.id, to.id, { depth: depth + 1, hops });
     if (!reply) return "(no reply)";
-    const replyText = stripVisualMarkers(readable(textOf(reply), db.listBots()));
+    const replyText = readable(textOf(reply), db.listBots());
     if (replyText) return replyText;
-    const visuals = reply.parts.filter((p): p is Extract<MessagePart, { type: "html" }> => p.type === "html").map((p) => `[visual: ${p.title}]`);
+    const visuals = reply.parts
+      .filter((p): p is Extract<MessagePart, { type: "html" }> => p.type === "html")
+      .map((p) => `[visual: ${p.title} at ${db.getFile(p.fileId)?.path ?? "(missing)"}]`);
     return visuals.length ? visuals.join("\n") : "(they replied without text)";
   } finally {
     endLink(link);

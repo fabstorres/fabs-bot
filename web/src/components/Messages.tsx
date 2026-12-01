@@ -23,6 +23,7 @@ type FilePart = Extract<MessagePart, { type: "file" }>;
 /** The teammate a message_bot call went to, read from its "<Name>: <message>" summary. */
 const exchangeTarget = (p: ToolPart, bots: Bot[]) => (/message_bot$/.test(p.name) ? bots.find((b) => p.summary.startsWith(`${b.name}: `)) : undefined);
 
+/** Consecutive images form a grid and tool calls a work log; teammate exchanges stand on their own. */
 function groupParts(parts: MessagePart[], bots: Bot[], cleanMarkers: boolean) {
   const out: ({ kind: "images"; files: FilePart[] } | { kind: "tools"; tools: ToolPart[] } | { kind: "part"; part: MessagePart; index: number })[] = [];
   let strippedVisual = false;

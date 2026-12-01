@@ -67,6 +67,9 @@ function appendText(segments: VisualSegment[], chunk: string) {
 }
 
 export function scanVisualMarkers(text: string, final: boolean): ScanResult {
+  if (!hasMarkerChars(text)) {
+    return { segments: text ? [{ type: "text", text }] : [], pending: "", hasRawVisualize: false };
+  }
   const segments: VisualSegment[] = [];
   let hasRawVisualize = false;
   let i = 0;
