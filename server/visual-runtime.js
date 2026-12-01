@@ -145,10 +145,13 @@
   function measure() {
     const el = document.documentElement;
     if (!el) return 0;
+    el.style.overflowY = "hidden";
     const rectH = el.getBoundingClientRect().height;
     const sbH = Math.max(0, window.innerHeight - el.clientHeight);
-    const scrollH = el.scrollHeight > window.innerHeight ? el.scrollHeight : 0;
-    return Math.ceil(Math.max(rectH + sbH, scrollH));
+    const scrollH = el.scrollHeight > el.clientHeight ? el.scrollHeight + sbH : 0;
+    const h = Math.ceil(Math.max(rectH + sbH, scrollH));
+    el.style.overflowY = h > window.innerHeight ? "" : "hidden";
+    return h;
   }
 
   function postHeight(h, winH) {
