@@ -337,7 +337,9 @@ const commands: Record<string, () => Promise<void>> = {
               ? `[tool ${p.name} ${p.status}${p.status === "error" && p.summary ? ` ${JSON.stringify(p.summary)}` : ""}]`
               : p.type === "file"
                 ? `[file ${p.name} ${p.size}B id=${p.fileId}]`
-                : p.type === "question"
+                : p.type === "html"
+                  ? `[html ${JSON.stringify(p.title)}${p.wide ? " wide" : ""} id=${p.fileId}]`
+                  : p.type === "question"
                   ? `[question ${JSON.stringify(p.question)} options=${p.options.length} answered=${p.answered ?? "-"}]`
                   : p.type === "screen"
                     ? `[screen ${JSON.stringify(p.reason)} ${p.outcome ?? "pending"}]`
@@ -384,6 +386,7 @@ const commands: Record<string, () => Promise<void>> = {
       else if (want === "approval") hit = parts.some((p) => p.type === "approval" && !p.decision);
       else if (want === "screen") hit = parts.some((p) => p.type === "screen" && !p.outcome);
       else if (want === "file") hit = parts.some((p) => p.type === "file");
+      else if (want === "html") hit = parts.some((p) => p.type === "html");
       else if (want.startsWith("text:")) hit = parts.some((p) => p.type === "text" && p.text.toLowerCase().includes(want.slice(5).toLowerCase()));
       else die(`unknown --for ${want}`);
       if (hit) {
