@@ -571,9 +571,13 @@ function serveStatic(url: URL): Response {
   const p = within(WEB_DIST, decodeURIComponent(url.pathname.slice(1)));
   if (p && existsSync(p) && statSync(p).isFile()) {
     const cache = url.pathname.startsWith("/assets/") ? "public, max-age=31536000, immutable" : "no-cache";
-    return new Response(Bun.file(p), { headers: { "Cache-Control": cache } });
+    const headers: Record<string, string> = { "Cache-Control": cache };
+    if (isHtmlFilename(p)) headers["Content-Security-Policy"] = "frame-src 'self'";
+    return new Response(Bun.file(p), { headers });
   }
-  return new Response(Bun.file(join(WEB_DIST, "index.html")), { headers: { "Cache-Control": "no-cache" } });
+  return new Response(Bun.file(join(WEB_DIST, "index.html")), {
+    headers: { "Cache-Control": "no-cache", "Content-Security-Policy": "frame-src 'self'" },
+  });
 }
 
 async function fetchHandler(req: Request, server: Server<WsData>, viaServe = false): Promise<Response | undefined> {
