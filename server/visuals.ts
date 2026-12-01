@@ -130,7 +130,7 @@ export function visualHeaders(): Record<string, string> {
 
 export function isFullHtmlDocument(html: string): boolean {
   const head = html.replace(/^\uFEFF/, "").replace(/^(?:\s|<!--[\s\S]*?-->)*/, "");
-  return /^(?:<!doctype\s+html\b|<html(?:\s|>)|<head(?:\s|>)|<body(?:\s|>))/i.test(head);
+  return /^(?:<!doctype\b|<html(?:\s|>)|<head(?:\s|>)|<body(?:\s|>))/i.test(head);
 }
 
 type IconNode = [string, Record<string, string | number>];
@@ -178,7 +178,7 @@ async function iconsTag(html: string): Promise<string> {
 const DOC_GAP = String.raw`(?:\s|<!--[\s\S]*?-->)*`;
 const TAG_ATTRS = String.raw`(?:\s(?:[^>"']|"[^"]*"|'[^']*')*)?`;
 const DOC_HEAD_RE = new RegExp(
-  `^\uFEFF?${DOC_GAP}(?:<!doctype\\b(?:[^>"']|"[^"]*"|'[^']*')*>${DOC_GAP})?(?:<html${TAG_ATTRS}>${DOC_GAP})?(?:<head${TAG_ATTRS}>)?`,
+  `^${DOC_GAP}(?:(<!doctype\\b(?:[^>"']|"[^"]*"|'[^']*')*>)${DOC_GAP})?(?:<html${TAG_ATTRS}>${DOC_GAP})?(?:<head${TAG_ATTRS}>)?`,
   "i",
 );
 
@@ -192,6 +192,10 @@ export async function wrapVisualHtml(html: string, dark: boolean): Promise<strin
   }
   const initTheme = `<script>document.documentElement.dataset.theme=${JSON.stringify(theme)};</script>`;
   const inject = `<style>${visualTokensCss}</style>${initTheme}${scriptTag}`;
-  const at = DOC_HEAD_RE.exec(html)?.[0].length ?? 0;
-  return html.slice(0, at) + inject + html.slice(at);
+  const bom = html.startsWith("\uFEFF") ? "\uFEFF" : "";
+  const src = bom ? html.slice(1) : html;
+  const match = DOC_HEAD_RE.exec(src);
+  const at = match?.[0].length ?? 0;
+  const doctype = match?.[1] ? "" : "<!doctype html>";
+  return bom + doctype + src.slice(0, at) + inject + src.slice(at);
 }
