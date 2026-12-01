@@ -4,6 +4,7 @@ export const MARKER_SEP = "\uE202";
 
 const HAS_MARKER_RE = /[\uE200-\uE202]/;
 const STRIP_MARKER_RE = /[\uE200-\uE202]/g;
+const UNFINISHED_REF_RE = new RegExp(`^[\\w-]+${MARKER_SEP}`);
 
 export const VISUAL_LOAD_ERROR = "This visual couldn't be loaded.";
 
@@ -128,11 +129,8 @@ export function scanVisualMarkers(text: string, final: boolean): ScanResult {
     }
 
     if (ch === MARKER_START) {
-      const eol = lineEnd(text, i + 1);
-      const rawNextStart = text.indexOf(MARKER_START, i + 1);
-      const rawNextEnd = text.indexOf(MARKER_END, i + 1);
-      const nextStart = rawNextStart >= 0 && rawNextStart < eol ? rawNextStart : -1;
-      const nextEnd = rawNextEnd >= 0 && rawNextEnd < eol ? rawNextEnd : -1;
+      const nextStart = text.indexOf(MARKER_START, i + 1);
+      const nextEnd = text.indexOf(MARKER_END, i + 1);
       if (nextEnd >= 0 && (nextStart < 0 || nextEnd < nextStart)) {
         const inner = text.slice(i + 1, nextEnd);
         if (inner === "visualize" || inner.startsWith(`visualize${MARKER_SEP}`)) {
@@ -145,16 +143,21 @@ export function scanVisualMarkers(text: string, final: boolean): ScanResult {
         i = nextEnd + 1;
         continue;
       }
-      const cut = nextStart >= 0 ? nextStart : eol;
-      if (!final && cut === text.length) {
+      if (!final && nextStart < 0) {
         return { segments, pending: text.slice(i), hasRawVisualize };
       }
+      const eol = lineEnd(text, i + 1);
+      const cut = nextStart >= 0 && nextStart < eol ? nextStart : eol;
       const rest = text.slice(i + 1, cut);
       if (rest.startsWith(`visualize${MARKER_SEP}`)) {
         hasRawVisualize = true;
         segments.push({ type: "visualize", payload: "", end: cut });
+        i = cut;
+      } else if ((rest.length > 0 && "visualize".startsWith(rest)) || UNFINISHED_REF_RE.test(rest)) {
+        i = cut;
+      } else {
+        i++;
       }
-      i = cut;
       continue;
     }
 

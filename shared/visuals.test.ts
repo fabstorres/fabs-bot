@@ -82,6 +82,35 @@ describe("visual marker scanning", () => {
 
     const boundedPrefix = scanVisualMarkers(`Before ${MARKER_START}visua\nNext line.`, true);
     expect(boundedPrefix.segments).toEqual([{ type: "text", text: "Before \nNext line." }]);
+
+    const multilinePayload = '{\n  "path": "/a.html",\n  "mode": "wide"\n}';
+    const multilineFull = `Before ${marker("visualize", multilinePayload)} After`;
+    const multilinePartial = scanVisualMarkers(multilineFull.slice(0, multilineFull.indexOf('"mode"')), false);
+    expect(multilinePartial).toEqual({
+      segments: [{ type: "text", text: "Before " }],
+      pending: multilineFull.slice("Before ".length, multilineFull.indexOf('"mode"')),
+      hasRawVisualize: false,
+    });
+    expect(scanVisualMarkers(multilineFull, true).segments.map((s) => (s.type === "text" ? s.text : s.payload))).toEqual([
+      "Before ",
+      multilinePayload,
+      " After",
+    ]);
+
+    const loneStart = scanVisualMarkers(`Status: ${MARKER_START} build passed, all good.\nNext line.`, true);
+    expect(loneStart).toEqual({ segments: [{ type: "text", text: "Status:  build passed, all good.\nNext line." }], pending: "", hasRawVisualize: false });
+
+    const brokenThenValid = scanVisualMarkers(
+      `Before ${MARKER_START}cite${MARKER_SEP}broken${marker("visualize", '{"path":"/ok.html"}')} After`,
+      true,
+    );
+    expect(brokenThenValid.segments.map((s) => (s.type === "text" ? s.text : s.payload))).toEqual(["Before ", '{"path":"/ok.html"}', " After"]);
+
+    const brokenVizThenValid = scanVisualMarkers(
+      `Before ${MARKER_START}visualize${MARKER_SEP}{"path":"/bad\n${marker("visualize", '{"path":"/ok.html"}')}`,
+      true,
+    );
+    expect(brokenVizThenValid.segments.map((s) => (s.type === "text" ? s.text : s.payload))).toEqual(["Before ", "", "\n", '{"path":"/ok.html"}']);
   });
 
   test("flags raw visualize markers when cleaning stored display text", () => {

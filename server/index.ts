@@ -108,7 +108,6 @@ async function visualResponse(req: Request, f: db.FileRow, url: URL): Promise<Re
   }
   if (size > VISUAL_MAX_BYTES) return new Response("visual too large", { status: 413 });
   const bytes = readFileSync(f.path);
-  if (bytes.byteLength > VISUAL_MAX_BYTES) return new Response("visual too large", { status: 413 });
   if (!isUtf8(bytes)) return new Response("unsupported encoding", { status: 415 });
   const headers = visualHeaders();
   if (req.method === "HEAD") return new Response(null, { status: 200, headers });

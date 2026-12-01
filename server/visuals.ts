@@ -60,9 +60,6 @@ export function storeVisualFile(botId: string, threadId: string, rawPath: string
     throw new VisualError("file_too_large", "HTML visual is over 1 MB. Make it smaller, or share it with share_file.");
   }
   const bytes = readFileSync(full);
-  if (bytes.byteLength > VISUAL_MAX_BYTES) {
-    throw new VisualError("file_too_large", "HTML visual is over 1 MB. Make it smaller, or share it with share_file.");
-  }
   if (!isUtf8(bytes)) {
     throw new VisualError("not_utf8", "HTML visual must be saved as UTF-8. Re-save the file as UTF-8 and try again.");
   }
