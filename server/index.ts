@@ -1,3 +1,4 @@
+import { isUtf8 } from "node:buffer";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { hostname } from "node:os";
 import { basename, join, relative } from "node:path";
@@ -21,6 +22,7 @@ import { isLimitsProviderId, providerLimits } from "./providers/limits";
 import { fireRoutine, reschedule, withNextRun } from "./scheduler";
 import { closeAllScreens, findChromium, forgetScreen, listScreens, releaseScreen, unwatchScreen, viewerMessage, watchScreen, type Viewer } from "./screen";
 import { disableServe, enableServe, killRunningCommands, tailscaleState, type ServeProblem } from "./tailscale";
+import { isHtmlFilename, VISUAL_MAX_BYTES, visualHeaders, wrapVisualHtml } from "./visuals";
 import { isSignatureHeader, isSignaturePrefix, isWebhookUrl } from "./webhook";
 
 db.closeDanglingMessages();
@@ -91,6 +93,26 @@ async function body<T = any>(req: Request): Promise<T> {
   } catch {
     return {} as T;
   }
+}
+
+async function visualResponse(req: Request, f: db.FileRow, url: URL): Promise<Response> {
+  if (req.method !== "GET" && req.method !== "HEAD") return new Response("method not allowed", { status: 405 });
+  if (!isHtmlFilename(f.name)) return new Response("unsupported file type", { status: 415 });
+  let size: number;
+  try {
+    const s = statSync(f.path);
+    if (!s.isFile()) return new Response("not found", { status: 404 });
+    size = s.size;
+  } catch {
+    return new Response("not found", { status: 404 });
+  }
+  if (size > VISUAL_MAX_BYTES) return new Response("visual too large", { status: 413 });
+  const bytes = readFileSync(f.path);
+  if (!isUtf8(bytes)) return new Response("unsupported encoding", { status: 415 });
+  const headers = visualHeaders();
+  if (req.method === "HEAD") return new Response(null, { status: 200, headers });
+  const dark = url.searchParams.get("theme") === "dark";
+  return new Response(await wrapVisualHtml(bytes.toString("utf8"), dark), { status: 200, headers });
 }
 
 function fileHeaders(name: string, download: boolean): Record<string, string> {
@@ -549,9 +571,13 @@ function serveStatic(url: URL): Response {
   const p = within(WEB_DIST, decodeURIComponent(url.pathname.slice(1)));
   if (p && existsSync(p) && statSync(p).isFile()) {
     const cache = url.pathname.startsWith("/assets/") ? "public, max-age=31536000, immutable" : "no-cache";
-    return new Response(Bun.file(p), { headers: { "Cache-Control": cache } });
+    const headers: Record<string, string> = { "Cache-Control": cache };
+    if (isHtmlFilename(p)) headers["Content-Security-Policy"] = "frame-src 'self'";
+    return new Response(Bun.file(p), { headers });
   }
-  return new Response(Bun.file(join(WEB_DIST, "index.html")), { headers: { "Cache-Control": "no-cache" } });
+  return new Response(Bun.file(join(WEB_DIST, "index.html")), {
+    headers: { "Cache-Control": "no-cache", "Content-Security-Policy": "frame-src 'self'" },
+  });
 }
 
 async function fetchHandler(req: Request, server: Server<WsData>, viaServe = false): Promise<Response | undefined> {
@@ -593,6 +619,7 @@ async function fetchHandler(req: Request, server: Server<WsData>, viaServe = fal
   if (url.pathname.startsWith("/files/")) {
     const f = db.getFile(url.pathname.slice(7));
     if (!f || !existsSync(f.path)) return new Response("not found", { status: 404 });
+    if (url.searchParams.has("visual")) return visualResponse(req, f, url);
     return new Response(Bun.file(f.path, { type: Bun.file(f.name.toLowerCase()).type }), {
       headers: fileHeaders(f.name, url.searchParams.has("download")),
     });

@@ -1,8 +1,9 @@
 import { expect, test } from "bun:test";
-import { mkdtempSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { linkHandles, mentionOf } from "../shared/mentions";
+import { MARKER_END, MARKER_SEP, MARKER_START, VISUAL_LOAD_ERROR } from "../shared/visuals";
 import type { Bot, ServerEvent } from "../shared/types";
 
 const scratch = mkdtempSync(join(tmpdir(), "fabs-orchestrator-test-"));
@@ -10,7 +11,7 @@ process.env.FABS_DATA_DIR = join(scratch, "data");
 process.env.FABS_WORK_ROOT = join(scratch, "work");
 const db = await import("./db");
 const { MAX_HOPS } = await import("./config");
-const { isBusy, kickoff, postUserMessage, replyToCard, stopTurns, systemPrompt } = await import("./orchestrator");
+const { isBusy, kickoff, messageBot, postUserMessage, replyToCard, stopTurns, systemPrompt } = await import("./orchestrator");
 const { providers } = await import("./providers");
 const { subscribe } = await import("./bus");
 
@@ -151,6 +152,130 @@ test("a card reply in a group reaches only the card's bot, even while the team l
       { type: "text", text: `${mentionOf(clicker)} I'm done on your screen.` },
     ]);
     expect(db.getMessage(question.id)?.parts[0]).not.toHaveProperty("answered");
+  } finally {
+    providers.claude.run = run;
+  }
+});
+
+test("streamed visualize markers never leak raw characters, handle bad/missing files cleanly, and keep working after original deletion", async () => {
+  const viz = bot("Visualizer");
+  mkdirSync(viz.cwd, { recursive: true });
+  const chartPath = join(viz.cwd, "monthly-spend.html");
+  const txtPath = join(viz.cwd, "notes.txt");
+  writeFileSync(chartPath, "<div>Chart body</div>");
+  writeFileSync(txtPath, "not html");
+  const validMarker = `${MARKER_START}visualize${MARKER_SEP}${JSON.stringify({ path: chartPath, mode: "wide", title: "Spend" })}${MARKER_END}`;
+  const missingMarker = `${MARKER_START}visualize${MARKER_SEP}${JSON.stringify({ path: join(viz.cwd, "missing.html") })}${MARKER_END}`;
+  const badJsonMarker = `${MARKER_START}visualize${MARKER_SEP}{bad${MARKER_END}`;
+  const wrongExtMarker = `${MARKER_START}visualize${MARKER_SEP}${JSON.stringify({ path: txtPath })}${MARKER_END}`;
+  const citeMarker = `${MARKER_START}cite${MARKER_SEP}turn0search1${MARKER_END}`;
+
+  const splitAt = validMarker.indexOf("monthly");
+  replies.set("Visualizer", [
+    `Summary${citeMarker}\n\n${validMarker.slice(0, splitAt)}`,
+    `${validMarker.slice(splitAt)}\n\n${badJsonMarker}\n\n${missingMarker}\n\n${wrongExtMarker}\n\n\`\`\`\n${validMarker}\n\`\`\`\n\nClosing.`,
+  ]);
+
+  const thread = db.createThread("direct", [viz.id], "Visuals");
+  const flushed: string[] = [];
+  const stop = subscribe((e: ServerEvent) => {
+    if (e.type === "message" && e.message.threadId === thread.id && e.message.author === "bot") {
+      flushed.push(JSON.stringify(e.message.parts));
+    }
+  });
+  const userMarkerText = `${MARKER_START}visualize${MARKER_SEP}{"path":"/user.html"}${MARKER_END}`;
+  await postUserMessage(thread.id, [{ type: "text", text: userMarkerText }]);
+  await until(() => db.listMessages(thread.id).some((m) => m.author === "bot" && m.status === "done"));
+  stop();
+
+  for (const snapshot of flushed) {
+    expect(snapshot).not.toContain(MARKER_START);
+    expect(snapshot).not.toContain(MARKER_END);
+    expect(snapshot).not.toContain(MARKER_SEP);
+  }
+
+  const msgs = db.listMessages(thread.id);
+  expect(msgs[0]!.parts).toEqual([{ type: "text", text: userMarkerText }]);
+
+  const reply = msgs[1]!;
+  expect(reply.status).toBe("done");
+  expect(reply.parts[0]).toEqual({ type: "text", text: "Summary" });
+  expect(reply.parts[1]).toMatchObject({ type: "html", title: "Spend", wide: true });
+  const htmlPart = reply.parts[1] as { type: "html"; fileId: string };
+  expect(reply.parts[2]).toEqual({
+    type: "text",
+    text: `${VISUAL_LOAD_ERROR}\n\n${VISUAL_LOAD_ERROR}\n\n${VISUAL_LOAD_ERROR}\n\n\`\`\`\nvisualize${JSON.stringify({ path: chartPath, mode: "wide", title: "Spend" })}\n\`\`\`\n\nClosing.`,
+  });
+  expect(reply.parts.filter((p) => p.type === "html")).toHaveLength(1);
+
+  unlinkSync(chartPath);
+  const stored = db.getFile(htmlPart.fileId);
+  expect(stored && existsSync(stored.path)).toBe(true);
+  expect(db.getThread(thread.id)?.preview).not.toContain(MARKER_START);
+});
+
+test("mixed bot-to-bot replies preserve text and visuals in order, and non-UTF-8 or cut-off markers degrade cleanly", async () => {
+  const caller = bot("Caller");
+  const partner = bot("Partner");
+  mkdirSync(partner.cwd, { recursive: true });
+  const aPath = join(partner.cwd, "a.html");
+  const bPath = join(partner.cwd, "b.html");
+  const latinPath = join(partner.cwd, "latin.html");
+  writeFileSync(aPath, "<div>A</div>");
+  writeFileSync(bPath, "<div>B</div>");
+  writeFileSync(latinPath, Buffer.from([0x3c, 0x70, 0x3e, 0x43, 0x61, 0x66, 0xe9, 0x3c, 0x2f, 0x70, 0x3e]));
+  const mA = `${MARKER_START}visualize${MARKER_SEP}${JSON.stringify({ path: aPath, title: "Chart A" })}${MARKER_END}`;
+  const mB = `${MARKER_START}visualize${MARKER_SEP}${JSON.stringify({ path: bPath, title: "Chart B" })}${MARKER_END}`;
+  const mLatin = `${MARKER_START}visualize${MARKER_SEP}${JSON.stringify({ path: latinPath })}${MARKER_END}`;
+
+  replies.set("Partner", [`Before.\n\n${mA}\n\nAfter.\n\n${mB}`]);
+  const mixed = await messageBot(caller, partner, "send both", 0);
+  const backchannel = db.findBackchannel(caller.id, partner.id)!;
+  const htmlParts = db
+    .listMessages(backchannel.id)
+    .flatMap((m) => m.parts)
+    .filter((p): p is { type: "html"; fileId: string; title: string } => p.type === "html");
+  expect(htmlParts).toHaveLength(2);
+  expect(mixed).toBe(
+    `Before.\n\n[visual: Chart A at ${db.getFile(htmlParts[0]!.fileId)!.path}]\n\nAfter.\n\n[visual: Chart B at ${db.getFile(htmlParts[1]!.fileId)!.path}]`,
+  );
+
+  replies.set("Partner", ["Plain only."]);
+  expect(await messageBot(caller, partner, "plain", 0)).toBe("Plain only.");
+
+  const run = providers.claude.run;
+  providers.claude.run = async (opts, emit) => {
+    emit({ type: "session", id: crypto.randomUUID() });
+    if (opts.bot.name === "Partner") {
+      emit({ type: "tool.start", id: "t1", name: "Bash", summary: "true" });
+      emit({ type: "tool.end", id: "t1" });
+      return;
+    }
+    return run(opts, emit);
+  };
+  try {
+    expect(await messageBot(caller, partner, "tool only", 0)).toBe("(they replied without text)");
+  } finally {
+    providers.claude.run = run;
+  }
+
+  providers.claude.run = async (opts, emit) => {
+    emit({ type: "session", id: crypto.randomUUID() });
+    if (opts.bot.name === "Partner") {
+      emit({ type: "text", text: `${mLatin}\n\nAfter ${MARKER_START}visua` });
+      throw new Error("stream dropped");
+    }
+    return run(opts, emit);
+  };
+  try {
+    const t = db.createThread("direct", [partner.id], "Interrupted");
+    await postUserMessage(t.id, [{ type: "text", text: "go" }]);
+    await until(() => db.listMessages(t.id).some((m) => m.author === "bot" && m.status === "error"));
+    const failed = db.listMessages(t.id).find((m) => m.author === "bot")!;
+    expect(failed.parts).toEqual([
+      { type: "text", text: `${VISUAL_LOAD_ERROR}\n\nAfter` },
+      { type: "text", text: "stream dropped" },
+    ]);
   } finally {
     providers.claude.run = run;
   }

@@ -11,6 +11,7 @@ import { FileViewer } from "./components/Panels";
 import { ScreenView } from "./components/Screen";
 import { SettingsDialog } from "./components/Settings";
 import { Sidebar } from "./components/Sidebar";
+import { VisualModal } from "./components/Visual";
 import { WindowControls } from "./components/WindowControls";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -85,6 +86,7 @@ export function App() {
       {limitsOpen && <LimitsDialog />}
       {modal?.kind === "bot" && <BotEditor botId={modal.botId} />}
       {modal?.kind === "file" && <FileViewer url={modal.url} name={modal.name} />}
+      {modal?.kind === "visual" && <VisualModal fileId={modal.fileId} title={modal.title} />}
     </div>
   );
 }

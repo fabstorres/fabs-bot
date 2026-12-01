@@ -1,6 +1,7 @@
 import { hostname, userInfo } from "node:os";
 import { mkdirSync } from "node:fs";
 import { handleOf, linkHandles, mentionedBots, mentionOf, readable } from "../shared/mentions";
+import { scanVisualMarkers, stripVisualMarkers, VISUAL_LOAD_ERROR, type VisualSegment } from "../shared/visuals";
 import type { Bot, Message, MessagePart, Thread } from "../shared/types";
 import { LOCAL_BASE, MAX_HOPS, SHARED_DIR } from "./config";
 import * as db from "./db";
@@ -10,6 +11,7 @@ import { connectorsForRun } from "./connectors";
 import { launchFor, providers } from "./providers";
 import type { ProviderEvent } from "./providers/types";
 import { clip } from "./providers/spawn";
+import { formatVisualPart, resolveVisualizeMarker } from "./visuals";
 
 /** Everything the MCP endpoint needs to know about the turn that is calling it. */
 export interface TurnContext {
@@ -155,6 +157,7 @@ export function systemPrompt(bot: Bot, thread: Thread, unavailable: string[] = [
       `- message_bot: delegate to or consult a teammate, and get their reply back.`,
       `- ask_user: when you need a decision, post a short multiple-choice question, then end your turn and wait.`,
       `- share_file: attach a file you produced so the user can open it from their phone.`,
+      `- show_html: render an HTML file (up to 1 MB) inline in chat for charts, diagrams, mockups or interactive visuals (optional title and wide). Prefer an HTML fragment (no doctype/html/head/body) using host theme variables (--background, --foreground, --muted-foreground, --border, --viz-series-1..6) and inline data.`,
       `- set_status: one short line (under 8 words) saying what you are doing right now. Update it as you go.`,
       `- set_topic: tag this thread with a 1–3 word topic once its subject is clear.`,
       `- schedule_routine / list_routines / delete_routine: recurring work on a cron schedule.`,
@@ -203,9 +206,11 @@ function describeMessage(m: Message, self: Bot): string {
     .map((p) => {
       switch (p.type) {
         case "text":
-          return readable(p.text, db.listBots());
+          return readable(m.author === "user" ? p.text : stripVisualMarkers(p.text), db.listBots());
         case "file":
           return `[file: ${p.name} at ${db.getFile(p.fileId)?.path ?? "(missing)"}]`;
+        case "html":
+          return formatVisualPart(p);
         case "question":
           return `[asked: ${p.question} Options: ${p.options.map((o, i) => `${String.fromCharCode(65 + i)}) ${o}`).join(" ")}]`;
         case "screen":
@@ -261,14 +266,101 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
   setStatus(botId, { state: "thinking", text: "Thinking…", threadId });
 
   const parts: MessagePart[] = [];
+  let rawText = "";
+  let liveTail = "";
+  let mergeTail = false;
   let msg = db.addMessage({ threadId, author: "bot", botId, parts, status: "streaming" });
   publish({ type: "message", message: msg });
 
+  const joinText = (base: string, addition: string) => {
+    const a = base.replace(/\s+$/, "");
+    const b = addition.replace(/^\s+/, "");
+    if (!a) return b;
+    if (!b) return a;
+    return `${a}\n\n${b}`;
+  };
+
+  const commitText = (text: string) => {
+    const cleaned = text.trim();
+    if (!cleaned) return;
+    const last = parts[parts.length - 1];
+    if (mergeTail && last?.type === "text") last.text = joinText(last.text, cleaned);
+    else parts.push({ type: "text", text: cleaned });
+    mergeTail = true;
+  };
+
+  const commitSegments = (segments: VisualSegment[]) => {
+    for (const seg of segments) {
+      if (seg.type === "text") {
+        commitText(seg.text);
+      } else {
+        const html = resolveVisualizeMarker(seg.payload, botId, threadId);
+        if (html) {
+          parts.push(html);
+          mergeTail = false;
+        } else {
+          commitText(VISUAL_LOAD_ERROR);
+        }
+      }
+    }
+  };
+
+  const syncRaw = (final: boolean) => {
+    if (!rawText) {
+      liveTail = "";
+      return;
+    }
+    if (final) {
+      const { segments } = scanVisualMarkers(rawText, true);
+      commitSegments(segments);
+      rawText = "";
+      liveTail = "";
+      return;
+    }
+    const scan = scanVisualMarkers(rawText, false);
+    let lastVis = -1;
+    for (let i = 0; i < scan.segments.length; i++) {
+      if (scan.segments[i]!.type === "visualize") lastVis = i;
+    }
+    if (lastVis >= 0) {
+      const cut = scan.segments[lastVis] as Extract<VisualSegment, { type: "visualize" }>;
+      commitSegments(scan.segments.slice(0, lastVis + 1));
+      rawText = rawText.slice(cut.end);
+      const rest = scanVisualMarkers(rawText, false);
+      liveTail = rest.segments
+        .filter((s): s is Extract<VisualSegment, { type: "text" }> => s.type === "text")
+        .map((s) => s.text)
+        .join("")
+        .replace(/^\s+/, "");
+    } else {
+      liveTail = scan.segments
+        .filter((s): s is Extract<VisualSegment, { type: "text" }> => s.type === "text")
+        .map((s) => s.text)
+        .join("")
+        .replace(/^\s+/, "");
+    }
+  };
+
+  const closeText = () => {
+    syncRaw(true);
+    mergeTail = false;
+  };
+
+  const snapshotParts = (): MessagePart[] => {
+    if (!liveTail.trim()) return parts;
+    const last = parts[parts.length - 1];
+    if (mergeTail && last?.type === "text") {
+      return [...parts.slice(0, -1), { type: "text", text: joinText(last.text, liveTail) }];
+    }
+    return [...parts, { type: "text", text: liveTail }];
+  };
+
   let dirty = false;
   const flush = () => {
-    if (!dirty || (opts.canPass && mayPass(parts))) return;
+    const snap = snapshotParts();
+    if (!dirty || (opts.canPass && mayPass(snap))) return;
     dirty = false;
-    msg = db.updateMessage(msg.id, parts);
+    msg = db.updateMessage(msg.id, snap);
     publish({ type: "message", message: msg });
   };
   const timer = setInterval(flush, 150);
@@ -289,6 +381,7 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
       flush();
     },
     addPart(part) {
+      closeText();
       parts.push(part);
       touch();
       flush();
@@ -316,15 +409,18 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
         breakNext = true;
         break;
       case "text": {
-        const last = parts[parts.length - 1];
-        if (last?.type === "text" && !(breakNext && last.text.trim())) last.text += e.text;
-        else parts.push({ type: "text", text: e.text.replace(/^\s+/, "") });
+        if (breakNext && (rawText.trim() || (mergeTail && parts[parts.length - 1]?.type === "text"))) {
+          closeText();
+        }
         breakNext = false;
+        rawText += e.text;
+        syncRaw(false);
         touch();
         break;
       }
       case "tool.start": {
         if (toolIndex.has(e.id)) break;
+        closeText();
         toolIndex.set(e.id, parts.length);
         parts.push({ type: "tool", id: e.id, name: e.name, summary: e.summary, status: "running" });
         if (!e.name.startsWith("fabsbot · set_status")) setStatus(botId, { state: "working", text: clip(`${e.name} ${e.summary}`, 60), threadId });
@@ -373,6 +469,7 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
     aborts.delete(key(threadId, botId));
   }
 
+  closeText();
   // A turn that never produced a session (e.g. auth failure) shouldn't advance what the bot has "seen".
   if (sessionId || !provider.resumable) db.setMemberSession(threadId, botId, sessionId, snapshotSeq);
   const passed = !!opts.canPass && !error && isPass(parts);
@@ -442,6 +539,7 @@ function lastPartSummary(parts: MessagePart[]): string {
   const p = parts[parts.length - 1];
   if (!p) return "";
   if (p.type === "file") return `📎 ${p.name}`;
+  if (p.type === "html") return p.title || "Visual";
   if (p.type === "question") return p.question;
   if (p.type === "approval") return `Needs approval: ${p.tool}`;
   if (p.type === "tool") return p.name;
@@ -518,20 +616,28 @@ export function kickoff(threadId: string, botId: string, linked: string, hops: n
 /** One bot messages another through their private backchannel and waits for the reply. */
 export async function messageBot(from: Bot, to: Bot, text: string, depth: number, hops = 0): Promise<string> {
   if (depth >= 3) return "Not sent: too many nested bot-to-bot messages. Finish with what you have.";
+  const clean = stripVisualMarkers(text);
   let thread = db.findBackchannel(from.id, to.id);
   if (!thread) {
     thread = db.createThread("backchannel", [from.id, to.id], `${from.name} ↔ ${to.name}`, { actor: "bot" });
     publish({ type: "thread", thread });
   }
-  const m = db.addMessage({ threadId: thread.id, author: "bot", botId: from.id, fromBotId: from.id, parts: [{ type: "text", text: linkHandles(text, db.listBots()) }] });
+  const m = db.addMessage({ threadId: thread.id, author: "bot", botId: from.id, fromBotId: from.id, parts: [{ type: "text", text: linkHandles(clean, db.listBots()) }] });
   publish({ type: "message", message: m });
-  const t = db.updateThread(thread.id, { preview: clip(`${from.name}: ${text}`, 140) });
+  const t = db.updateThread(thread.id, { preview: clip(`${from.name}: ${clean}`, 140) });
   if (t) publish({ type: "thread", thread: t });
 
   const link = startLink(from.id, to.id, thread.id);
   try {
     const reply = await runTurn(thread.id, to.id, { depth: depth + 1, hops });
-    return reply ? readable(textOf(reply), db.listBots()) || "(they replied without text)" : "(no reply)";
+    if (!reply) return "(no reply)";
+    const bots = db.listBots();
+    const out = reply.parts
+      .map((p) => (p.type === "text" ? readable(p.text, bots) : p.type === "html" ? formatVisualPart(p) : ""))
+      .filter(Boolean)
+      .join("\n\n")
+      .trim();
+    return out || "(they replied without text)";
   } finally {
     endLink(link);
   }
