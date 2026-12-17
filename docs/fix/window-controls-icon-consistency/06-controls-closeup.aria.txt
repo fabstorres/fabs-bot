@@ -1,0 +1,4 @@
+- group "Window controls" (3x nearest-neighbor crop of 01-dark-normal, 02-dark-maximized, 03-light-normal, 04-light-maximized):
+  - button "Minimize"
+  - button "Maximize" / "Restore"
+  - button "Close"

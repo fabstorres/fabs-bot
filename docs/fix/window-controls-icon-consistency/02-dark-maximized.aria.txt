@@ -1,0 +1,25 @@
+# http://127.0.0.1:4871/  viewport=window
+- complementary "Bots":
+  - group "Window controls":
+    - button "Minimize"
+    - button "Restore"
+    - button "Close"
+  - heading "Fabs Bot" [level=1]
+  - button "Limits"
+  - button "New bot"
+  - textbox "Search bots":
+    - /placeholder: Search
+  - navigation "Chats":
+    - button "Bot Engineer": Engineer 7:11 PM Hey, I'm Engineer. What's the main thing you want me on?
+    - button "Bot Careful":
+      - text: Careful 7:11 PM Hey, I'm Careful. What's the main thing you want me on?
+      - img "Unread"
+    - button "Bot Design":
+      - text: Design 7:11 PM Hey, I'm Design. What's the main thing you want me on?
+      - img "Unread"
+    - button "Bot Chief": Chief 7:11 PM Hey, I'm Chief. What's the main thing you want me on?
+    - button "Bot Chief of Staff":
+      - text: Chief of Staff 7:11 PM Hey, I'm Chief of Staff. What's the main thing you want me on?
+      - img "Unread"
+  - button "PC This PC": This PC
+  - button "Settings"
