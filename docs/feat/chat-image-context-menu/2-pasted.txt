@@ -1,0 +1,13 @@
+# clear the clipboard
+cleared
+wl-paste types before:
+Nothing is copied
+# real right-click on the chat image (compositor pointer at 848,180)
+native menu items: Copy image | Save image as…
+# real left-click on Copy image (905,208)
+wl-paste types after (a separate Wayland app):
+text/x-moz-url
+text/html
+image/png
+pasted file: PNG 480x320
+RMSE vs uploaded sunset.png (0..1): 73.9134 (0.00112785)

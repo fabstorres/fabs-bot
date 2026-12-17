@@ -4,7 +4,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { PC_ICONS, type DesktopState, type PcChoice, type PcIcon, type SavedPc } from "../shared/types";
-import { menuTemplate } from "./menu";
+import { imageMenuTemplate, menuTemplate } from "./menu";
 
 const LOCAL_ORIGIN = `http://127.0.0.1:${Number(process.env.FABS_PORT ?? 4800)}`;
 const LAUNCHER_ORIGIN = "fabs-app://launcher";
@@ -132,6 +132,13 @@ async function openPc(id: string, url?: string): Promise<string | null> {
     }
   });
   opened.webContents.on("did-finish-load", () => void session.defaultSession.cookies.flushStore());
+  opened.webContents.on("context-menu", (_e, params) => {
+    if (params.mediaType !== "image" || !params.hasImageContents || !params.srcURL) return;
+    if (!/^(?:https?|data|blob):/i.test(params.srcURL)) return;
+    const copy = () => opened.webContents.copyImageAt(params.x, params.y);
+    const save = () => opened.webContents.downloadURL(params.srcURL);
+    Menu.buildFromTemplate(imageMenuTemplate(copy, save)).popup({ window: opened });
+  });
   opened.webContents.on("did-fail-load", (_e, code, _desc, _url, isMainFrame) => {
     if (isMainFrame && code !== -3 && pcWindow === opened) showLauncher("That PC stopped answering.");
   });

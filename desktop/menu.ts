@@ -53,3 +53,10 @@ export function menuTemplate(platform: NodeJS.Platform, switchPc: () => void): M
     },
   ];
 }
+
+export function imageMenuTemplate(copyImage: () => void, saveImage: () => void): MenuItemConstructorOptions[] {
+  return [
+    { label: "Copy image", click: copyImage },
+    { label: "Save image as…", click: saveImage },
+  ];
+}
