@@ -1,0 +1,18 @@
+# http://127.0.0.1:4872/  viewport=1440x900
+- region "Thread with Chief ↔ Design":
+  - button "Back"
+  - text: Chief ↔ Design Color check
+  - button "More"
+  - log "Conversation":
+    - paragraph: Private channel between Chief and Design. You can read along or step in.
+    - text: Chief
+    - time: 7:14 PM
+    - paragraph: Hi Design, please reply with one favorite color. Just the color name, nothing else.
+    - text: Design
+    - time: 7:14 PM
+    - paragraph: Teal
+  - button "Attach"
+  - textbox "Message":
+    - paragraph
+  - button "Dictate"
+  - button "Send" [disabled]
