@@ -12,6 +12,44 @@ const NO_TOKEN = new Set<ConnectorAccess["auth"]>(["needed", "expired", "failed"
 
 export const findConnector = (id: string) => db.listConnectors().find((c) => c.id === id) ?? null;
 
+const namesOnly = (values: Record<string, string>) =>
+  Object.fromEntries(Object.entries(values).filter(([, v]) => v !== "").map(([k]) => [k, ""]));
+export const withoutValues = (c: Connector): Connector => ({ ...c, env: namesOnly(c.env), headers: namesOnly(c.headers) });
+
+export function keepSaved(next: Record<string, string>, saved: Record<string, string> = {}, caseless = false) {
+  const find = (k: string) => (caseless ? Object.entries(saved).find(([s]) => s.toLowerCase() === k.toLowerCase())?.[1] : saved[k]);
+  return Object.fromEntries(
+    Object.entries(next)
+      .map(([k, v]) => [k, v === "" ? (find(k) ?? "") : String(v)] as const)
+      .filter(([, v]) => v !== ""),
+  );
+}
+
+const MIN_SECRET = 8;
+const AUTH_KEY = /(?:auth|token|secret|key|pass|cookie|credential)/i;
+const AUTH_SCHEME = /^(?:bearer|basic|token|apikey)\s+(.+)$/i;
+
+const secretParts = ([key, raw]: [string, string]) => {
+  const value = raw.trim();
+  if (!value) return [];
+  const out: string[] = [];
+  const scheme = AUTH_SCHEME.exec(value);
+  if (scheme?.[1]) out.push(value, scheme[1].trim());
+  else if (AUTH_KEY.test(key)) out.push(value);
+  for (const part of [value, ...value.split(/\s+/)]) {
+    if (part.length >= MIN_SECRET) out.push(part);
+  }
+  return out;
+};
+
+const savedSecrets = (connectors: Connector[]) =>
+  connectors.flatMap((c) => [...Object.entries(c.headers), ...Object.entries(c.env)]).flatMap(secretParts);
+
+export const scrubSecrets = (text: string, connectors: Connector[], extra: string[] = []) =>
+  [...new Set([...extra.filter(Boolean), ...savedSecrets(connectors)])]
+    .sort((a, b) => b.length - a.length)
+    .reduce((t, s) => t.split(s).join("…"), text);
+
 const detecting = new Set<string>();
 const checking = new Set<string>();
 const pair = (botId: string, connectorId: string) => `${botId}:${connectorId}`;
@@ -83,8 +121,6 @@ export async function connectorsForRun(bot: Bot) {
   return { connectors, env, unavailable };
 }
 
-const scrub = (text: string, secrets: string[]) => secrets.reduce((t, s) => t.split(s).join("…"), text);
-
 async function checkBot(bot: Bot, list: Connector[], retry = true): Promise<void> {
   const refused: Connector[] = [];
   try {
@@ -111,7 +147,7 @@ async function checkBot(bot: Bot, list: Connector[], retry = true): Promise<void
     for (const c of reachable) {
       const r = results[c.id] ?? { state: "failed", tools: [], detail: failure || `${label} didn't report ${c.name} in time.` };
       try {
-        db.saveCheck({ botId: bot.id, connectorId: c.id, state: r.state, tools: r.tools, detail: scrub(r.detail, secrets) });
+        db.saveCheck({ botId: bot.id, connectorId: c.id, state: r.state, tools: r.tools, detail: scrubSecrets(r.detail, list, secrets) });
       } catch {}
       if (retry && c.tokenEnv && r.state === "auth") refused.push(c);
     }

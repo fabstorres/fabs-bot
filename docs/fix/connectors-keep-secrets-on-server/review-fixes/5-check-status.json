@@ -1,0 +1,35 @@
+{
+  "access": [
+    {
+      "connectorId": "93a611bf-aaf6-4114-a766-5d40dc61e342",
+      "auth": "static",
+      "issuer": "",
+      "clientId": "",
+      "hasClientSecret": false,
+      "signedInAt": null,
+      "expiresAt": null,
+      "problem": "Couldn't reach 127.0.0.1:47113. Check the URL and that the server is running."
+    },
+    {
+      "connectorId": "17c2477b-b74e-4fca-8868-cdde2aa4af22",
+      "auth": "none",
+      "issuer": "",
+      "clientId": "",
+      "hasClientSecret": false,
+      "signedInAt": null,
+      "expiresAt": null,
+      "problem": ""
+    }
+  ],
+  "checks": [
+    {
+      "botId": "ea0c28b4-8d20-4066-a195-7c3fb8e5c641",
+      "connectorId": "93a611bf-aaf6-4114-a766-5d40dc61e342",
+      "state": "failed",
+      "tools": [],
+      "detail": "server rejected … | …",
+      "checkedAt": 1797477840276
+    }
+  ],
+  "callbackUrl": "http://127.0.0.1:4870/oauth/callback"
+}

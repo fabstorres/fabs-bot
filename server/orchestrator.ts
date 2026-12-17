@@ -7,7 +7,7 @@ import { LOCAL_BASE, MAX_HOPS, SHARED_DIR } from "./config";
 import * as db from "./db";
 import { endLink, getStatus, publish, setStatus, startLink } from "./bus";
 import { computerSupport } from "./computer";
-import { connectorsForRun } from "./connectors";
+import { connectorsForRun, scrubSecrets } from "./connectors";
 import { launchFor, providers } from "./providers";
 import type { ProviderEvent } from "./providers/types";
 import { clip } from "./providers/spawn";
@@ -443,8 +443,9 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
     }
   };
 
+  let plugins: Awaited<ReturnType<typeof connectorsForRun>> | null = null;
   try {
-    const plugins = await connectorsForRun(bot);
+    plugins = await connectorsForRun(bot);
     const launch = launchFor(bot.provider);
     await provider.run(
       {
@@ -468,6 +469,7 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
     turnsByToken.delete(token);
     aborts.delete(key(threadId, botId));
   }
+  if (error && plugins) error = scrubSecrets(error, plugins.connectors, Object.values(plugins.env));
 
   closeText();
   // A turn that never produced a session (e.g. auth failure) shouldn't advance what the bot has "seen".
