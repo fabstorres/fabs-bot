@@ -1,0 +1,4 @@
+#1 user (done): "Set your status to “Choosing colors” with set_status. Use ask_user to ask which color fits a summer poster, with options Coral and Mint. Wait for my answer."
+#2 Design (done): [tool fabsbot · set_status done] [tool fabsbot · ask_user done] [question "Which color fits the summer poster?" options=2 answered=0] "Asked the question; waiting for your pick between Coral and Mint for the summer poster."
+#3 user (done): "A. Coral"
+#4 Design (done): "Coral it is for the summer poster. What's next: a poster layout, a palette built around Coral, or copy to go with it?"
