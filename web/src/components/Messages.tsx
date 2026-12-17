@@ -1,5 +1,5 @@
 import { useState, type ComponentPropsWithoutRef } from "react";
-import Markdown from "react-markdown";
+import Markdown, { type Components, type ExtraProps } from "react-markdown";
 import rehypeHighlight from "rehype-highlight";
 import remarkBreaks from "remark-breaks";
 import remarkGfm from "remark-gfm";
@@ -156,12 +156,12 @@ function MentionSpan({ id, ...props }: ComponentPropsWithoutRef<"span"> & { id: 
   return mention ? <MentionChip bot={mention} onClick={() => void openDirect(mention.id)} /> : <span {...props} />;
 }
 
-function MarkdownSpan({ node, ...props }: ComponentPropsWithoutRef<"span"> & { node?: { properties?: { dataMention?: unknown } } }) {
+function MarkdownSpan({ node, ...props }: ComponentPropsWithoutRef<"span"> & ExtraProps) {
   const mentionId = node?.properties?.dataMention;
   return typeof mentionId === "string" ? <MentionSpan id={mentionId} {...props} /> : <span {...props} />;
 }
 
-const MARKDOWN_COMPONENTS = {
+const MARKDOWN_COMPONENTS: Components = {
   a: MarkdownLink,
   pre: CodeBlock,
   span: MarkdownSpan,
