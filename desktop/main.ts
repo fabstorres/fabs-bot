@@ -133,7 +133,8 @@ async function openPc(id: string, url?: string): Promise<string | null> {
   });
   opened.webContents.on("did-finish-load", () => void session.defaultSession.cookies.flushStore());
   opened.webContents.on("context-menu", (_e, params) => {
-    if (params.mediaType !== "image" || !params.srcURL) return;
+    if (params.mediaType !== "image" || !params.hasImageContents || !params.srcURL) return;
+    if (!/^(?:https?|data|blob):/i.test(params.srcURL)) return;
     const copy = () => opened.webContents.copyImageAt(params.x, params.y);
     const save = () => opened.webContents.downloadURL(params.srcURL);
     Menu.buildFromTemplate(imageMenuTemplate(copy, save)).popup({ window: opened });
