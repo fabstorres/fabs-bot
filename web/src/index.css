@@ -565,7 +565,7 @@
 @media (prefers-reduced-motion: reduce) {
   .bot-avatar * {
     animation: none !important;
-    transition: none;
+    transition: none !important;
   }
   .state-thinking circle {
     translate: 0;
