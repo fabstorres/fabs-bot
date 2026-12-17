@@ -69,6 +69,12 @@ const reject = (code: string, message: string): never => {
   throw new ToolRejection(code, message);
 };
 
+function requiredText(args: any, key: string): string {
+  const value = args?.[key];
+  if (typeof value !== "string" || !value.trim()) return reject(`no_${key}`, `Pass ${key} as non-empty text.`);
+  return value;
+}
+
 function botFile(botId: string, path: string) {
   const full = isAbsolute(path) ? path : resolve(db.getBot(botId)!.cwd, path);
   if (!existsSync(full) || !statSync(full).isFile()) return reject("no_file", `No file at ${full}`);
@@ -229,11 +235,13 @@ const tools: ToolDef[] = [
     },
     async run(args, ctx) {
       const from = db.getBot(ctx.botId)!;
-      const to = db.findBotByName(String(args.bot));
-      if (!to) return reject("unknown_bot", `No teammate named "${args.bot}". Call list_bots to see who exists.`);
+      const name = requiredText(args, "bot");
+      const message = requiredText(args, "message");
+      const to = db.findBotByName(name);
+      if (!to) return reject("unknown_bot", `No teammate named "${name}". Call list_bots to see who exists.`);
       if (to.id === from.id) return reject("self", "That's you.");
       setStatus(from.id, { state: "waiting", text: `Waiting on ${to.name}`, threadId: ctx.threadId });
-      const reply = await messageBot(from, to, String(args.message), ctx.depth, ctx.hops);
+      const reply = await messageBot(from, to, message, ctx.depth, ctx.hops);
       setStatus(from.id, { state: "working", text: `Got reply from ${to.name}`, threadId: ctx.threadId });
       return `${to.name} replied:\n\n${reply}`;
     },
@@ -251,9 +259,10 @@ const tools: ToolDef[] = [
       required: ["question", "options"],
     },
     run(args, ctx) {
-      const options = (Array.isArray(args.options) ? args.options : []).map(String).slice(0, 6);
+      const question = requiredText(args, "question");
+      const options = (Array.isArray(args.options) ? args.options : []).filter((o: unknown) => typeof o === "string" && o.trim()).slice(0, 6);
       if (options.length < 2) return reject("too_few_options", "Give at least two options.");
-      ctx.addPart({ type: "question", question: String(args.question), options });
+      ctx.addPart({ type: "question", question, options });
       publishThread(ctx.threadId);
       setStatus(ctx.botId, { state: "blocked", text: "Waiting for your answer", threadId: ctx.threadId });
       return "Question posted. End your turn now; the user's choice will arrive as a new message.";
@@ -268,7 +277,7 @@ const tools: ToolDef[] = [
       required: ["path"],
     },
     run(args, ctx) {
-      const full = botFile(ctx.botId, String(args.path));
+      const full = botFile(ctx.botId, requiredText(args, "path"));
       const size = statSync(full).size;
       if (size > 50 * 1024 * 1024) return reject("file_too_large", "File is over 50 MB; share a smaller file or a link.");
       const f = db.addFile({ thread_id: ctx.threadId, bot_id: ctx.botId, path: "", name: basename(full), size });
@@ -309,7 +318,7 @@ const tools: ToolDef[] = [
     description: "Show a short live status under your avatar, e.g. 'Reading tomorrow's calendar'. Under 8 words.",
     inputSchema: { type: "object", properties: { text: str("Status line") }, required: ["text"] },
     run(args, ctx) {
-      setStatus(ctx.botId, { state: "working", text: clip(String(args.text), 60), threadId: ctx.threadId });
+      setStatus(ctx.botId, { state: "working", text: clip(requiredText(args, "text"), 60), threadId: ctx.threadId });
       return "ok";
     },
   },
@@ -318,7 +327,7 @@ const tools: ToolDef[] = [
     description: "Tag the current thread with a 1–3 word topic, e.g. 'Meal prepping'.",
     inputSchema: { type: "object", properties: { topic: str("Topic") }, required: ["topic"] },
     run(args, ctx) {
-      const t = db.updateThread(ctx.threadId, { topic: clip(String(args.topic), 32) });
+      const t = db.updateThread(ctx.threadId, { topic: clip(requiredText(args, "topic"), 32) });
       if (t) publish({ type: "thread", thread: t });
       return "ok";
     },
@@ -329,9 +338,10 @@ const tools: ToolDef[] = [
       "Post a message to the user in your direct thread with them. Use from routines or bot-to-bot channels when something needs their attention.",
     inputSchema: { type: "object", properties: { message: str("Message") }, required: ["message"] },
     run(args, ctx, callId) {
+      const cleaned = stripVisualMarkers(requiredText(args, "message")).trim();
+      if (!cleaned) return reject("no_message", "Pass message as non-empty text.");
       const t = directThread(ctx.botId, { actor: "bot", turnId: ctx.turnId, callId });
       if (t.id === ctx.threadId) return reject("already_direct", "You're already talking to the user here; just reply.");
-      const cleaned = stripVisualMarkers(String(args.message));
       const m = db.addMessage({ threadId: t.id, author: "bot", botId: ctx.botId, fromBotId: ctx.botId, parts: [{ type: "text", text: linkHandles(cleaned, db.listBots()) }] });
       publish({ type: "message", message: m });
       const updated = db.updateThread(t.id, { preview: clip(cleaned, 140), unread: t.unread + 1 });
@@ -413,18 +423,21 @@ const tools: ToolDef[] = [
       required: ["name", "cron", "prompt"],
     },
     run(args, ctx) {
+      const name = requiredText(args, "name");
+      const cron = requiredText(args, "cron");
+      const prompt = requiredText(args, "prompt");
       let next: Date | null;
       try {
-        next = new Cron(String(args.cron), { paused: true }).nextRun();
+        next = new Cron(cron, { paused: true }).nextRun();
       } catch (e) {
         return reject("bad_cron", `Invalid cron: ${(e as Error).message}`);
       }
       const r = db.saveRoutine({
         id: db.newId(),
         botId: ctx.botId,
-        name: String(args.name),
-        cron: String(args.cron),
-        prompt: String(args.prompt),
+        name,
+        cron,
+        prompt,
         threadId: null,
         enabled: true,
       });
@@ -446,7 +459,7 @@ const tools: ToolDef[] = [
     description: "Delete one of your routines by id.",
     inputSchema: { type: "object", properties: { id: str("Routine id") }, required: ["id"] },
     run(args, ctx) {
-      const r = db.getRoutine(String(args.id));
+      const r = db.getRoutine(requiredText(args, "id"));
       if (!r || r.botId !== ctx.botId) return reject("unknown_routine", "No such routine.");
       db.deleteRoutine(r.id);
       reschedule();
@@ -501,7 +514,7 @@ const tools: ToolDef[] = [
     async run(args, ctx, callId) {
       const thread = db.getThread(ctx.threadId);
       if (thread?.kind !== "group") return reject("not_a_group", "This isn't a group chat. Use start_group to open a new group with the user and your teammates.");
-      const bot = findTeammate(String(args.name), ctx);
+      const bot = findTeammate(requiredText(args, "name"), ctx);
       if (thread.memberIds.includes(bot.id)) return reject("already_member", `${bot.name} is already in this chat.`);
       if (!(await leadOrApproved(ctx, callId, "invite_bot", `Add ${bot.name} to this chat`))) {
         return `The user declined adding ${bot.name}. Nothing changed.`;
