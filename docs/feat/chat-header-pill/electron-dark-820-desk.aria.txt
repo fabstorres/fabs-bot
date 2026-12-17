@@ -1,0 +1,11 @@
+# http://127.0.0.1:4870/  viewport=window
+- region "Thread with Quarterly Product Launch Planning and Cross-Team Operations Sync":
+  - button "Open desk" [pressed]
+  - button "More"
+  - log "Conversation":
+    - heading "Quarterly Product Launch Planning and Cross-Team Operations Sync" [level=3]
+  - button "Attach"
+  - textbox "Message":
+    - paragraph
+  - button "Dictate"
+  - button "Send" [disabled]

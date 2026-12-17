@@ -15,6 +15,7 @@ import { OfflineBanner } from "./OfflineBanner";
 import { WebhookDialog } from "./Webhook";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { pcBridge } from "../pcBridge";
 import { WindowControls } from "./WindowControls";
 import {
   DropdownMenu,
@@ -39,28 +40,56 @@ export function Chat({ thread, side = false }: { thread: Thread; side?: boolean 
   const multi = members.length > 1 || thread.kind === "backchannel";
   const title = threadTitle(thread, bots);
   const tint = accent === "bot" && thread.kind === "direct" && members[0] ? accentStyle(members[0].color) : undefined;
+  const hasDesk = members.length > 0 && thread.kind !== "backchannel" && !side;
+  const hasWindowControls = !!pcBridge?.windowControls;
 
   return (
     <section
-      className={cn("flex h-full min-w-0 flex-1 flex-col bg-background", side && "md:w-[360px] md:flex-none md:border-l")}
+      className={cn("@container flex h-full min-w-0 flex-1 flex-col bg-background", side && "md:w-[360px] md:flex-none md:border-l")}
       style={tint}
       role="region"
       aria-label={`Thread with ${title}`}
       data-thread-id={thread.id}
       data-accent={tint ? "bot" : undefined}
     >
-      <header className="window-drag max-md:traffic-lights-space flex h-14 flex-none items-center gap-2 px-3 md:px-5">
-        <WindowControls className="md:hidden" />
-        <Button variant="ghost" size="icon" className={cn("rounded-full", thread.kind !== "backchannel" && "md:hidden")} onClick={goBack} aria-label="Back">
-          <ChevronLeft className="size-5" />
-        </Button>
-        <div className="flex min-w-0 flex-1 items-center gap-2">
-          {members.length === 1 ? <LiveAvatar bot={members[0]!} size={28} /> : <AvatarStack bots={members} size={28} />}
-          <span className="truncate text-[17px] font-semibold">{title}</span>
-          {thread.topic && <Badge variant="secondary">{thread.topic}</Badge>}
+      <header
+        className={cn(
+          "window-drag flex h-14 flex-none items-center justify-end gap-1.5 px-1 grid-cols-[minmax(var(--wing),1fr)_minmax(0,auto)_minmax(var(--wing),1fr)] @[8.5rem]:justify-between @[8.5rem]:px-2 @[18rem]:gap-2 @[18rem]:px-3",
+          hasDesk ? "[--wing:4.75rem]" : "[--wing:2.25rem]",
+          "max-md:[[data-title-bar=darwin]_&]:[--wing:6.5rem]",
+          hasWindowControls && "max-md:[--wing:9rem]",
+          !side && "md:@[24rem]:px-5",
+          hasWindowControls ? "md:@[22rem]:grid @[26rem]:grid" : "@[22rem]:grid",
+        )}
+      >
+        <div className={cn("max-md:traffic-lights-space flex shrink-0 items-center gap-1", thread.kind !== "backchannel" && "md:@max-[22rem]:hidden")}>
+          <WindowControls className="md:hidden" />
+          <Button variant="ghost" size="icon" className={cn("rounded-full", thread.kind !== "backchannel" && "md:hidden")} onClick={goBack} aria-label="Back">
+            <ChevronLeft className="size-5" />
+          </Button>
         </div>
-        {members.length > 0 && thread.kind !== "backchannel" && !side && <DeskButton members={members} />}
-        <ThreadMenu thread={thread} members={members} />
+        <div
+          className={cn(
+            "hidden h-9 max-w-full min-w-0 items-center gap-2 justify-self-center overflow-hidden rounded-full border bg-muted/70 shadow-xs @[8.5rem]:flex",
+            members.length > 0 ? "px-1.5 @[14rem]:pr-3.5" : "px-3.5",
+            thread.topic && "@[18rem]:pr-2",
+          )}
+        >
+          {members.length === 1 ? <LiveAvatar bot={members[0]!} size={24} /> : members.length > 1 ? <AvatarStack bots={members} size={24} /> : null}
+          <span className={cn("min-w-0 truncate text-sm font-semibold", members.length > 0 && "hidden @[14rem]:block")}>{title}</span>
+          {thread.topic && (
+            <Badge
+              variant="outline"
+              className={cn("hidden max-w-28 min-w-0 shrink truncate bg-background/80 text-muted-foreground @[18rem]:block", !side && "md:@[24rem]:max-w-44")}
+            >
+              {thread.topic}
+            </Badge>
+          )}
+        </div>
+        <div className="flex shrink-0 items-center justify-end gap-1">
+          {hasDesk && <DeskButton members={members} />}
+          <ThreadMenu thread={thread} members={members} />
+        </div>
       </header>
 
       <div className="flex flex-1 flex-col-reverse overflow-y-auto px-4 pt-4 pb-5" role="log" aria-label="Conversation" onScroll={snapToBottom}>

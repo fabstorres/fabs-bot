@@ -1,0 +1,13 @@
+# http://127.0.0.1:4870/  viewport=430x932
+- region "Thread with Careful, Design, Chief of Staff":
+  - button "Back"
+  - text: Careful, Design, Chief of Staff Launch plan
+  - button "Open desk"
+  - button "More"
+  - log "Conversation":
+    - heading "Careful, Design, Chief of Staff" [level=3]
+  - button "Attach"
+  - textbox "Message":
+    - paragraph
+  - button "Dictate"
+  - button "Send" [disabled]
