@@ -51,7 +51,11 @@ async function makeRoomForComputer(botId: string) {
   if (screen.screenState(botId).controller === "user") {
     return reject("user_has_control", `${ONE_AT_A_TIME} The user has control of your screen right now, so it stays open. Wait until they hand it back, or ask in chat.`);
   }
-  return screen.closeForBot(botId);
+  const closed = await screen.closeForBot(botId);
+  if (!closed && screen.isOpen(botId)) {
+    return reject("close_failed", `${ONE_AT_A_TIME} Your browser screen didn't close cleanly, so your computer wasn't started.`);
+  }
+  return closed;
 }
 const coordinate = (description: string) => ({ type: "number", description });
 const POINT = { x: coordinate("Pixels from the left edge of the screenshot"), y: coordinate("Pixels from the top edge of the screenshot") };
@@ -662,7 +666,9 @@ const tools: ToolDef[] = [
     description: "Close your screen when you're finished with it. Your logins stay for next time.",
     inputSchema: { type: "object", properties: {} },
     async run(_args, ctx) {
-      return (await screen.closeForBot(ctx.botId)) ? "Closed." : "Your screen was already closed.";
+      if (await screen.closeForBot(ctx.botId)) return "Closed.";
+      if (screen.isOpen(ctx.botId)) return reject("close_failed", "Your screen didn't close cleanly and is still running.");
+      return "Your screen was already closed.";
     },
   },
   {

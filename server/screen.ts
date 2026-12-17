@@ -490,7 +490,7 @@ export async function closeScreen(botId: string) {
   await within(stopCast(s), CLOSE_TIMEOUT_MS, undefined);
   const closing = s.context.close().then(
     () => true,
-    () => !s.pid || !alive(s.pid),
+    () => !!s.pid && !alive(s.pid),
   );
   let closed = await within(closing, CLOSE_TIMEOUT_MS, false);
   if (!closed && s.pid) closed = await forceKill(s.pid, closing);
