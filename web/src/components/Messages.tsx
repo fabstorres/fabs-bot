@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useState, type ComponentPropsWithoutRef } from "react";
 import Markdown from "react-markdown";
+import rehypeHighlight from "rehype-highlight";
 import remarkBreaks from "remark-breaks";
 import remarkGfm from "remark-gfm";
 import { Check, ChevronDown, ChevronRight, Computer, Download, Monitor, Zap } from "lucide-react";
@@ -9,6 +10,7 @@ import type { Bot, Message, MessagePart } from "../../../shared/types";
 import { api, formatSize, formatTime, isImage } from "../api";
 import { isConnected, openDirect, openModal, openNestedThread, openScreen, useStore } from "../store";
 import { BotAvatar } from "./BotAvatar";
+import { CodeBlock } from "./CodeBlock";
 import { ScreenThumb, settleHandOver } from "./Screen";
 import { MentionChip } from "./MentionChip";
 import { VisualCard } from "./Visual";
@@ -143,6 +145,12 @@ function remarkMentions(bots: Bot[]) {
   };
 }
 
+const REHYPE_PLUGINS = [rehypeHighlight];
+
+function MarkdownLink({ node: _node, ...props }: ComponentPropsWithoutRef<"a"> & { node?: unknown }) {
+  return <a {...props} target="_blank" rel="noreferrer" />;
+}
+
 function Part({ part, index, message, bot, bots, error }: { part: MessagePart; index: number; message: Message; bot?: Bot; bots: Bot[]; error: boolean }) {
   switch (part.type) {
     case "text": {
@@ -157,10 +165,13 @@ function Part({ part, index, message, bot, bots, error }: { part: MessagePart; i
         >
           <Markdown
             remarkPlugins={[remarkGfm, remarkBreaks, remarkMentions(bots)]}
+            rehypePlugins={REHYPE_PLUGINS}
             components={{
-              a: (p) => <a {...p} target="_blank" rel="noreferrer" />,
+              a: MarkdownLink,
+              pre: CodeBlock,
               span: ({ node, ...p }) => {
-                const mention = bots.find((b) => b.id === node?.properties.dataMention);
+                const mentionId = node?.properties.dataMention;
+                const mention = typeof mentionId === "string" ? bots.find((b) => b.id === mentionId) : undefined;
                 return mention ? <MentionChip bot={mention} onClick={() => void openDirect(mention.id)} /> : <span {...p} />;
               },
             }}
