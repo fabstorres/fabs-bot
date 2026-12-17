@@ -1,0 +1,36 @@
+# http://127.0.0.1:4870/  viewport=1440x900
+- dialog "Edit Key Local":
+  - heading "Edit Key Local" [level=2]
+  - paragraph: Edit Key Local
+  - text: Name
+  - textbox "Name": Key Local
+  - button "Command"
+  - button "HTTP URL"
+  - text: Command
+  - textbox "Command":
+    - /placeholder: npx
+    - text: bunx
+  - text: Arguments
+  - textbox "Arguments":
+    - /placeholder: "-y @scope/server"
+    - text: key-mcp.ts
+  - group "Environment":
+    - text: Environment · stored on this PC only
+    - button "Add variable"
+    - textbox "Environment 1 name":
+      - /placeholder: Name
+      - text: API_KEY
+    - textbox "Environment 1 value":
+      - /placeholder: value
+    - button "Remove API_KEY"
+    - textbox "Environment 2 name":
+      - /placeholder: Name
+      - text: API_KEY
+    - textbox "Environment 2 value":
+      - /placeholder: value
+    - button "Remove API_KEY"
+  - paragraph: Saved values aren't passed to a new command. Type them again.
+  - alert: API_KEY is listed twice. Remove one before saving.
+  - button "Cancel"
+  - button "Save" [disabled]
+  - button "Close"

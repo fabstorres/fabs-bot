@@ -1,4 +1,4 @@
-# http://127.0.0.1:4872/  viewport=430x932
+# http://127.0.0.1:4870/  viewport=430x932
 - dialog "Edit Key Local":
   - heading "Edit Key Local" [level=2]
   - paragraph: Edit Key Local
@@ -13,7 +13,7 @@
   - text: Arguments
   - textbox "Arguments":
     - /placeholder: "-y @scope/server"
-    - text: <run>/key-mcp.ts
+    - text: key-mcp.ts
   - group "Environment":
     - text: Environment · stored on this PC only
     - button "Add variable"

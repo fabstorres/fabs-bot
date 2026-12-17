@@ -1,0 +1,16 @@
+Saved values in this run were fake-value-one / fake-value-two / fake-value-three, masked as <one>/<two>/<three>.
+
+== seeded
+Key Web http http://127.0.0.1:47113/mcp env={} headers={"Authorization":"Bearer <one>"}
+Key Local stdio bun env={"API_KEY":"<two>"} headers={}
+== 1: Authorization renamed to authorization, value left blank
+Key Web http http://127.0.0.1:47113/mcp env={} headers={"authorization":"Bearer <one>"}
+== POST /api/connectors with Authorization and authorization
+{"error": "authorization is listed twice"}
+== 3: URL moved to a new host, authorization left blank, X-Api-Key typed
+Key Web http http://localhost:47114/mcp env={} headers={"authorization":"","X-Api-Key":"<three>"}
+== 4: command bun -> bunx, API_KEY left blank
+Key Local stdio bunx env={"API_KEY":""} headers={}
+== 5, 6: a stand-in CLI echoed every saved header and env value back in its errors
+GET /api/connectors/status  value matches=0
+thread, messages, threads, connector_checks tables  value matches=0
