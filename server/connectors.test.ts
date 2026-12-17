@@ -20,6 +20,7 @@ const connector = (patch: Partial<Connector>): Connector => ({
   env: {},
   url: "https://mcp.example.com/mcp",
   headers: {},
+  createdAt: 0,
   ...patch,
 });
 
