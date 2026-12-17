@@ -1,4 +1,4 @@
-# http://127.0.0.1:4872/  viewport=1440x900
+# http://127.0.0.1:4870/  viewport=1440x900
 - region "Thread with Quarterly Product Launch Planning and Cross-Team Operations Sync":
   - text: Quarterly Product Launch Planning and Cross-Team Operations Sync Q4 Launch Operations
   - button "Open desk" [pressed]

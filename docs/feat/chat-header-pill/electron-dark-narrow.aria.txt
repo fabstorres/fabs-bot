@@ -1,34 +1,21 @@
-# http://127.0.0.1:4872/  viewport=window
-- region "Thread with Chief":
+# http://127.0.0.1:4870/  viewport=window
+- region "Thread with Chief of Staff":
   - group "Window controls":
     - button "Minimize"
     - button "Maximize"
     - button "Close"
   - button "Back"
-  - text: Chief
+  - text: Chief of Staff
   - button "Open desk"
   - button "More"
   - log "Conversation":
-    - paragraph: Hey, I'm Chief. What's the main thing you want me on?
+    - paragraph: Hey, I'm Chief of Staff. What's the main thing you want me on?
     - 'group "Question: What should I own for you?"':
       - text: What should I own for you?
-      - button "A Day-to-day ops" [disabled]
-      - button "B A specific project" [disabled]
-      - button "C Research and writing" [disabled]
-      - button "D Something else" [disabled]
-    - paragraph:
-      - text: "Please do two quick things: (1) use message_bot to ask Design to reply with one favorite color, and (2) use screen_open to open"
-      - link "https://example.com":
-        - /url: https://example.com
-      - text: and leave it open. Then reply to me in one short sentence.
-    - group "Work log":
-      - button "2 steps · 1 failed"
-    - button "Exchange with Design": Talked with Design Hi Design, please reply with one favorite color. Just the color name, nothing else.
-    - paragraph:
-      - text: Design's favorite color is teal, and I've left
-      - link "https://example.com":
-        - /url: https://example.com
-      - text: open on my screen.
+      - button "A Day-to-day ops"
+      - button "B A specific project"
+      - button "C Research and writing"
+      - button "D Something else"
   - button "Attach"
   - textbox "Message":
     - paragraph

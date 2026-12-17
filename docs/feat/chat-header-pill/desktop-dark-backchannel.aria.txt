@@ -1,4 +1,4 @@
-# http://127.0.0.1:4872/  viewport=1440x900
+# http://127.0.0.1:4870/  viewport=1440x900
 - region "Thread with Chief ↔ Design":
   - button "Back"
   - text: Chief ↔ Design Color check
@@ -6,13 +6,26 @@
   - log "Conversation":
     - paragraph: Private channel between Chief and Design. You can read along or step in.
     - text: Chief
-    - time: 7:14 PM
-    - paragraph: Hi Design, please reply with one favorite color. Just the color name, nothing else.
+    - time: 7:39 PM
+    - paragraph: "Quick question from Chief on behalf of fabs: please reply with one favorite color. Just the color name, nothing else."
     - text: Design
-    - time: 7:14 PM
-    - paragraph: Teal
+    - time: 7:39 PM
+    - group "Work log":
+      - button "1 step · 1 failed"
+    - button "Exchange with Chief" [disabled]: Talking with Chief… Indigo
+    - text: Design
+    - time: 7:39 PM
+    - paragraph: Indigo
+    - text: Chief
+    - time: 7:39 PM
+    - group "Work log":
+      - button "1 step · 1 failed"
+    - button "Exchange with Design" [disabled]: Talking with Design… Indigo. Thanks, Design.
+    - text: Chief
+    - time: 7:39 PM
+    - paragraph: Indigo. Thanks, Design.
   - button "Attach"
   - textbox "Message":
     - paragraph
   - button "Dictate"
-  - button "Send" [disabled]
+  - button "Stop"

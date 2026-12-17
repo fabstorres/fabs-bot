@@ -1,10 +1,10 @@
-# http://127.0.0.1:4872/  viewport=1440x900
-- region "Thread with Chief":
-  - text: Chief
+# http://127.0.0.1:4870/  viewport=1440x900
+- region "Thread with Chief of Staff":
+  - text: Chief of Staff
   - button "Open desk"
   - button "More"
   - log "Conversation":
-    - paragraph: Hey, I'm Chief. What's the main thing you want me on?
+    - paragraph: Hey, I'm Chief of Staff. What's the main thing you want me on?
     - 'group "Question: What should I own for you?"':
       - text: What should I own for you?
       - button "A Day-to-day ops" [disabled]
@@ -12,18 +12,17 @@
       - button "C Research and writing" [disabled]
       - button "D Something else" [disabled]
     - paragraph:
-      - text: "Please do two quick things: (1) use message_bot to ask Design to reply with one favorite color, and (2) use screen_open to open"
-      - link "https://example.com":
-        - /url: https://example.com
-      - text: and leave it open. Then reply to me in one short sentence.
+      - text: Use screen_open to open
+      - link "http://127.0.0.1:34709":
+        - /url: http://127.0.0.1:34709
+      - text: and leave it open, then reply Done.
     - group "Work log":
-      - button "2 steps · 1 failed"
-    - button "Exchange with Design": Talked with Design Hi Design, please reply with one favorite color. Just the color name, nothing else.
+      - button "1 step"
     - paragraph:
-      - text: Design's favorite color is teal, and I've left
-      - link "https://example.com":
-        - /url: https://example.com
-      - text: open on my screen.
+      - text: Done.
+      - link "http://127.0.0.1:34709":
+        - /url: http://127.0.0.1:34709
+      - text: is open on my screen, and I'll leave it there.
   - button "Attach"
   - textbox "Message":
     - paragraph
