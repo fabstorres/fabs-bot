@@ -1,0 +1,55 @@
+# http://127.0.0.1:4938/  viewport=1440x900
+- complementary "Bots":
+  - heading "Fabs Bot" [level=1]
+  - button "Limits"
+  - button "New bot"
+  - textbox "Search bots":
+    - /placeholder: Search
+  - navigation "Chats":
+    - button "Bot Proofreader": Proofreader 7:14 PM There's an issue with the selected model (unavailable-model…
+    - button "Bot Chief": Chief 7:14 PM Mango it is. I'll use mango for the smoothie.
+    - button "Bot Design":
+      - text: Design 7:12 PM Proposes UI and copy
+      - img "Unread"
+    - button "Bot Engineer": Engineer 7:12 PM Hey, I'm Engineer. What's the main thing you want me on?
+    - button "Bot Careful":
+      - text: Careful 7:12 PM Hey, I'm Careful. What's the main thing you want me on?
+      - img "Unread"
+    - button "Bot Chief of Staff":
+      - text: Chief of Staff 7:12 PM Hey, I'm Chief of Staff. What's the main thing you want me on?
+      - img "Unread"
+  - button "PC <pc>": <pc>
+  - button "Settings"
+- main:
+  - region "Thread with Design":
+    - text: Design
+    - button "Open desk" [pressed]
+    - button "More"
+    - log "Conversation":
+      - heading "Design" [level=3]
+      - paragraph: Proposes UI and copy
+    - button "Attach"
+    - textbox "Message":
+      - paragraph: Chief
+    - button "Dictate"
+    - button "Send"
+  - complementary "Design's desk":
+    - button "Show desk" [disabled]
+    - heading "Desk" [level=2]
+    - button "Show settings"
+    - button "Close desk"
+    - region "Design's screen":
+      - button "Open Design's screen" [disabled]: Nothing open
+      - paragraph: Design's screen
+    - button "design"
+    - group "Desk files":
+      - paragraph: Empty desk. Files the bot makes show up here.
+    - paragraph: Design's desk
+    - heading "Routines" [level=3]
+    - paragraph:
+      - text: None yet. Ask Design to do something on a schedule, or add one in
+      - button "settings"
+      - text: .
+    - heading "Chats" [level=3]
+    - button "Design Hey, I'm Design. What's the main thing you want me on? 7:12 PM"
+- region "Notifications alt+T"
