@@ -1,0 +1,21 @@
+# http://127.0.0.1:4870/  viewport=1440x900
+- complementary "Bots":
+  - heading "Fabs Bot" [level=1]
+  - button "Limits"
+  - button "New bot"
+  - textbox "Search bots":
+    - /placeholder: Search
+  - navigation "Chats":
+    - button "Bot Careful":
+      - text: Careful 8:13 PM Valid update after rejects
+      - img "Needs you"
+    - button "Bot Chief": Chief 8:12 PM I've set the status to "Checking issue 127", but I won't run that loop. It's the same wait as before, just split into 20-second sleeps, and…
+    - button "Bot Engineer": Engineer 8:11 PM Hey, I'm Engineer. What's the main thing you want me on?
+    - button "Bot Design":
+      - text: Design 8:11 PM Hey, I'm Design. What's the main thing you want me on?
+      - img "Unread"
+    - button "Bot Chief of Staff":
+      - text: Chief of Staff 8:11 PM Hey, I'm Chief of Staff. What's the main thing you want me on?
+      - img "Unread"
+  - button "PC <pc>": <pc>
+  - button "Settings"

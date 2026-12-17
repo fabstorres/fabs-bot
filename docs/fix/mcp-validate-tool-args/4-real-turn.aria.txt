@@ -1,0 +1,35 @@
+# http://127.0.0.1:4870/  viewport=1440x900
+- region "Thread with Careful":
+  - text: Careful
+  - button "Open desk"
+  - button "More"
+  - log "Conversation":
+    - paragraph: Hey, I'm Careful. What's the main thing you want me on?
+    - 'group "Question: What should I own for you?"':
+      - text: What should I own for you?
+      - button "A Day-to-day ops" [disabled]
+      - button "B A specific project" [disabled]
+      - button "C Research and writing" [disabled]
+      - button "D Something else" [disabled]
+    - paragraph: "Call set_status with the text 'Starting issue 127 check', then run the shell command: ls"
+    - group "Work log":
+      - button "2 steps"
+    - paragraph: Status is set to "Starting issue 127 check."
+    - paragraph:
+      - code: ls
+      - text: returned nothing, so the careful workspace folder is empty right now.
+    - paragraph: "Call set_status with the text 'Starting issue 127 check', then run the shell command: touch note-127.txt"
+    - group "Work log":
+      - button "2 steps"
+    - 'group "Approval: Bash"':
+      - text: Wants to use Bash touch note-127.txt
+      - status: Allowed
+    - paragraph:
+      - text: Status is set to "Starting issue 127 check," and
+      - code: touch note-127.txt
+      - text: ran without error. The file is an empty file in the careful workspace folder.
+  - button "Attach"
+  - textbox "Message":
+    - paragraph
+  - button "Dictate"
+  - button "Send" [disabled]

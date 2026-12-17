@@ -1,0 +1,10 @@
+set_status arguments={}
+{"jsonrpc":"2.0","id":1,"result":{"content":[{"type":"text","text":"Pass text as non-empty text."}],"isError":true}}
+set_status arguments={"text":null}
+{"jsonrpc":"2.0","id":1,"result":{"content":[{"type":"text","text":"Pass text as non-empty text."}],"isError":true}}
+set_status arguments={"text":"   "}
+{"jsonrpc":"2.0","id":1,"result":{"content":[{"type":"text","text":"Pass text as non-empty text."}],"isError":true}}
+set_status arguments={"text":{}}
+{"jsonrpc":"2.0","id":1,"result":{"content":[{"type":"text","text":"Pass text as non-empty text."}],"isError":true}}
+set_status arguments={"text":42}
+{"jsonrpc":"2.0","id":1,"result":{"content":[{"type":"text","text":"Pass text as non-empty text."}],"isError":true}}
