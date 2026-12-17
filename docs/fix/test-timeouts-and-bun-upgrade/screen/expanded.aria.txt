@@ -1,0 +1,9 @@
+# http://127.0.0.1:4870/  viewport=1440x900
+- region "Chief's screen":
+  - button "Back to desk"
+  - heading "Chief's screen" [level=2]
+  - text: localhost:5199
+  - status: Idle
+  - button "Take control"
+  - button "Close screen"
+  - textbox "Type on Chief's screen"

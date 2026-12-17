@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readlinkSync, rmSync } from "node:fs";
 import { homedir, platform } from "node:os";
 import { join } from "node:path";
 import { chromium, type BrowserContext, type CDPSession, type FileChooser, type Locator, type Page } from "playwright-core";
@@ -11,6 +11,7 @@ import { getFile } from "./db";
 export const VIEWPORT = { width: 1280, height: 800 };
 const ACTION_TIMEOUT_MS = 15_000;
 const LOAD_TIMEOUT_MS = 30_000;
+const CLOSE_TIMEOUT_MS = 5_000;
 const IDLE_MS = 30 * 60_000;
 const READ_CAP = 20_000;
 const FRAME_QUALITY = 70;
@@ -102,6 +103,7 @@ type Screen = {
   botId: string;
   context: BrowserContext;
   page: Page;
+  pid: number | null;
   cdp: CDPSession | null;
   queue: Promise<unknown>;
   input: Promise<unknown>;
@@ -176,34 +178,76 @@ async function stopCast(s: Screen) {
   await cdp.detach().catch(() => {});
 }
 
+async function within<T>(work: Promise<T>, ms: number, fallback: T): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      work,
+      new Promise<T>((resolve) => {
+        timer = setTimeout(() => resolve(fallback), ms);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+const stillShowing = (s: Screen, page: Page) => screens.get(s.botId) === s && s.page === page;
+
+async function browserPid(context: BrowserContext, dir: string): Promise<number | null> {
+  const browser = context.browser();
+  if (browser) {
+    const cdp = await within(browser.newBrowserCDPSession().catch(() => null), CLOSE_TIMEOUT_MS, null);
+    if (cdp) {
+      try {
+        const info = await within(cdp.send("SystemInfo.getProcessInfo").catch(() => null), CLOSE_TIMEOUT_MS, null);
+        const main = info?.processInfo?.find((p) => p.type === "browser");
+        if (typeof main?.id === "number" && main.id > 0) return main.id;
+      } finally {
+        await within(cdp.detach().catch(() => {}), CLOSE_TIMEOUT_MS, undefined);
+      }
+    }
+  }
+  try {
+    const match = /-(\d+)$/.exec(readlinkSync(join(dir, "SingletonLock")));
+    return match ? Number(match[1]) : null;
+  } catch {
+    return null;
+  }
+}
+
 async function title(page: Page) {
-  return page.title().catch(() => "");
+  return within(page.title().catch(() => ""), ACTION_TIMEOUT_MS, "");
 }
 
 function follow(s: Screen, page: Page) {
   page.on("framenavigated", (frame) => {
-    if (frame !== page.mainFrame() || s.page !== page) return;
+    if (frame !== page.mainFrame() || !stillShowing(s, page)) return;
     if (s.chooser) void dropIfDetached(s, s.chooser);
     update(s.botId, { url: page.url() });
   });
   page.on("filechooser", (chooser) => {
-    if (s.page === page) setChooser(s, chooser);
+    if (stillShowing(s, page)) setChooser(s, chooser);
   });
   page.on("load", async () => {
-    if (s.page === page) update(s.botId, { status: "live", url: page.url(), title: await title(page) });
+    if (!stillShowing(s, page)) return;
+    const t = await title(page);
+    if (stillShowing(s, page)) update(s.botId, { status: "live", url: page.url(), title: t });
   });
   page.on("close", () => {
     const next = s.context.pages().at(-1);
-    if (s.page === page && next) void show(s, next);
+    if (stillShowing(s, page) && next) void show(s, next);
   });
 }
 
 async function show(s: Screen, page: Page) {
   s.page = page;
   if (s.chooser) setChooser(s, null);
-  await stopCast(s);
+  await within(stopCast(s), CLOSE_TIMEOUT_MS, undefined);
+  if (!stillShowing(s, page)) return;
   void startCast(s);
-  update(s.botId, { url: page.url(), title: await title(page) });
+  const t = await title(page);
+  if (stillShowing(s, page)) update(s.botId, { url: page.url(), title: t });
 }
 
 async function launch(botId: string): Promise<Screen> {
@@ -222,18 +266,15 @@ async function launch(botId: string): Promise<Screen> {
     .catch((e: Error) => fail("launch_failed", `Your screen's browser didn't start: ${firstLine(e)}`));
   context.setDefaultTimeout(ACTION_TIMEOUT_MS);
   const page = context.pages()[0] ?? (await context.newPage());
-  const s: Screen = { botId, context, page, cdp: null, queue: Promise.resolve(), input: Promise.resolve(), controller: null, chooser: null, chooserId: 0, usedAt: Date.now() };
+  const pid = await browserPid(context, dir);
+  const s: Screen = { botId, context, page, pid, cdp: null, queue: Promise.resolve(), input: Promise.resolve(), controller: null, chooser: null, chooserId: 0, usedAt: Date.now() };
   screens.set(botId, s);
   follow(s, page);
   context.on("page", (p) => {
     follow(s, p);
     void show(s, p);
   });
-  context.on("close", () => {
-    if (screens.get(botId) !== s) return;
-    screens.delete(botId);
-    update(botId, { status: "closed", url: "", title: "", controller: "bot" });
-  });
+  context.on("close", () => dropScreen(s));
   void startCast(s);
   return s;
 }
@@ -418,11 +459,43 @@ async function chooseFor(s: Screen, v: Viewer, m: { id: unknown; fileIds: unknow
   await pickFiles(s, chooser, paths).catch((e) => offerChooser(s, v, firstLine(e)));
 }
 
+function dropScreen(s: Screen) {
+  if (screens.get(s.botId) !== s) return;
+  screens.delete(s.botId);
+  update(s.botId, { status: "closed", url: "", title: "", controller: "bot" });
+}
+
+const alive = (pid: number) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+async function forceKill(pid: number, closing: Promise<boolean>): Promise<boolean> {
+  try {
+    process.kill(pid, "SIGKILL");
+  } catch {}
+  await within(closing, CLOSE_TIMEOUT_MS, false);
+  const deadline = Date.now() + CLOSE_TIMEOUT_MS;
+  while (Date.now() < deadline && alive(pid)) await Bun.sleep(50);
+  return !alive(pid);
+}
+
 export async function closeScreen(botId: string) {
   const s = screens.get(botId);
   if (!s) return false;
-  await stopCast(s);
-  await s.context.close().catch(() => {});
+  await within(stopCast(s), CLOSE_TIMEOUT_MS, undefined);
+  const closing = s.context.close().then(
+    () => true,
+    () => !!s.pid && !alive(s.pid),
+  );
+  let closed = await within(closing, CLOSE_TIMEOUT_MS, false);
+  if (!closed && s.pid) closed = await forceKill(s.pid, closing);
+  if (!closed) return false;
+  dropScreen(s);
   return true;
 }
 
@@ -432,7 +505,7 @@ export function closeForBot(botId: string) {
 }
 
 export async function forgetScreen(botId: string) {
-  await closeScreen(botId);
+  if (screens.has(botId) && !(await closeScreen(botId))) return;
   states.delete(botId);
   lastFrames.delete(botId);
   rmSync(profileDir(botId), { recursive: true, force: true });

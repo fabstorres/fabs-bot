@@ -1,0 +1,18 @@
+# http://127.0.0.1:4870/  viewport=1440x900
+- complementary "Chief's desk":
+  - button "Show desk" [disabled]
+  - heading "Desk" [level=2]
+  - button "Show settings"
+  - button "Close desk"
+  - region "Chief's computer":
+    - button "Open Chief's computer": Open
+    - paragraph: Chief's computer
+  - button "chief"
+  - group "Desk files":
+    - paragraph: Empty desk. Files the bot makes show up here.
+  - paragraph: Chief's desk
+  - heading "Routines" [level=3]
+  - paragraph:
+    - text: None yet. Ask Chief to do something on a schedule, or add one in
+    - button "settings"
+    - text: .

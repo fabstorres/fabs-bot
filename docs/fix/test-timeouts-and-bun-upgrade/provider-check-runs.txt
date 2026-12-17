@@ -1,0 +1,19 @@
+Stub CLIs (claude, codex, cursor-agent, opencode, gemini) that sleep 6 s first on the login-shell PATH, Bun 1.4.5
+
+== origin/main test file
+(fail) a save made while a check runs survives that check's older result [5000.43ms]
+ 1 pass
+ 1 fail
+Ran 2 tests across 1 file. [5.33s]
+
+== this branch, 10 runs
+run 1:  2 pass  0 fail Ran 2 tests across 1 file. [5.63s]
+run 2:  2 pass  0 fail Ran 2 tests across 1 file. [5.63s]
+run 3:  2 pass  0 fail Ran 2 tests across 1 file. [5.63s]
+run 4:  2 pass  0 fail Ran 2 tests across 1 file. [5.63s]
+run 5:  2 pass  0 fail Ran 2 tests across 1 file. [5.63s]
+run 6:  2 pass  0 fail Ran 2 tests across 1 file. [5.63s]
+run 7:  2 pass  0 fail Ran 2 tests across 1 file. [5.63s]
+run 8:  2 pass  0 fail Ran 2 tests across 1 file. [5.63s]
+run 9:  2 pass  0 fail Ran 2 tests across 1 file. [5.63s]
+run 10:  2 pass  0 fail Ran 2 tests across 1 file. [5.63s]
