@@ -6,7 +6,17 @@ import { FILES_DIR } from "./config";
 import * as db from "./db";
 import { clip } from "./providers/spawn";
 
-const visualTokensCss = readFileSync(new URL("./visual-tokens.css", import.meta.url), "utf8");
+const FIGTREE_NOTICE = "/* Figtree, Copyright 2022 The Figtree Project Authors, SIL Open Font License 1.1, https://openfontlicense.org */";
+
+function figtreeFontFaces(): string {
+  const css = readFileSync(Bun.resolveSync("@fontsource-variable/figtree/wght.css", import.meta.dir), "utf8");
+  return css.replace(/url\(\.\/files\/([\w-]+\.woff2)\)/g, (_, file: string) => {
+    const font = readFileSync(Bun.resolveSync(`@fontsource-variable/figtree/files/${file}`, import.meta.dir));
+    return `url(data:font/woff2;base64,${font.toString("base64")})`;
+  });
+}
+
+const visualTokensCss = `${FIGTREE_NOTICE}\n${figtreeFontFaces()}\n${readFileSync(new URL("./visual-tokens.css", import.meta.url), "utf8")}`;
 const visualFragmentCss = readFileSync(new URL("./visual-fragment.css", import.meta.url), "utf8");
 const visualRuntimeJs = readFileSync(new URL("./visual-runtime.js", import.meta.url), "utf8");
 

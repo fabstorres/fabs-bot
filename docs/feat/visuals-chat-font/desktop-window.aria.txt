@@ -1,0 +1,52 @@
+# http://127.0.0.1:4871/  viewport=window
+- region "Thread with Chief":
+  - text: Chief
+  - button "Open desk"
+  - button "More"
+  - log "Conversation":
+    - paragraph: Hey, I'm Chief. What's the main thing you want me on?
+    - 'group "Question: What should I own for you?"':
+      - text: What should I own for you?
+      - button "A Day-to-day ops" [disabled]
+      - button "B A specific project" [disabled]
+      - button "C Research and writing" [disabled]
+      - button "D Something else" [disabled]
+    - paragraph: "Your desk already has four HTML files. Call the show_html tool four times, in this order, without editing them: fragment.html titled 'Fragment', theme-page.html titled 'Theme page', own-font.html titled 'Own font page', own-font-fragment.html titled 'Own font fragment'. Reply with one word when done."
+    - group "Work log":
+      - button "2 steps · 1 failed"
+    - paragraph:
+      - text: The parameter is
+      - code: path
+      - text: ", not"
+      - code: file_path
+      - text: . Retrying with the correct schema.
+    - group "Work log":
+      - button "1 step"
+    - 'group "Visual: Fragment"':
+      - text: Fragment
+      - button "Open Fragment": Open
+      - iframe
+    - group "Work log":
+      - button "1 step"
+    - 'group "Visual: Theme page"':
+      - text: Theme page
+      - button "Open Theme page": Open
+      - iframe
+    - group "Work log":
+      - button "1 step"
+    - 'group "Visual: Own font page"':
+      - text: Own font page
+      - button "Open Own font page": Open
+      - iframe
+    - group "Work log":
+      - button "1 step"
+    - 'group "Visual: Own font fragment"':
+      - text: Own font fragment
+      - button "Open Own font fragment": Open
+      - iframe
+    - paragraph: Done.
+  - button "Attach"
+  - textbox "Message":
+    - paragraph
+  - button "Dictate"
+  - button "Send" [disabled]
