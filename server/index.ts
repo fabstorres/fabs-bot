@@ -8,7 +8,7 @@ import { BOT_TEMPLATES, CONNECTOR_PRESETS } from "../shared/templates";
 import { FILES_DIR, LOCAL_BASE, PORT, SERVE_TARGET_PORT, SHARED_DIR, TAILSCALE_SERVE_PORT, VERSION, WEB_DIST, WORK_ROOT } from "./config";
 import * as db from "./db";
 import { authorized, deviceId, isLoopback, listDevices, localOwner, ownerOnly, newPairingCode, pairCookie, pairDevice, redeemPairingCode, removeDevice, sameOrigin } from "./auth";
-import { botSaved, checkConnector, connectorSaved, connectorStatus, findConnector, finishConnectorSignIn } from "./connectors";
+import { botSaved, checkConnector, connectorSaved, connectorStatus, findConnector, finishConnectorSignIn, keepSaved, withoutValues } from "./connectors";
 import { getLinks, getStatuses, publish, subscribe } from "./bus";
 import { closeAllComputers, computerViewerMessage, forgetComputer, listComputers, releaseComputer, unwatchComputer, watchComputer } from "./computer";
 import { handleMcp, decideApproval } from "./mcp";
@@ -455,7 +455,7 @@ route("POST", "/api/routines/:id/run", (_r, p) => {
   return json({ ok: true });
 });
 
-route("GET", "/api/connectors", () => json(db.listConnectors()));
+route("GET", "/api/connectors", () => json(db.listConnectors().map(withoutValues)));
 route("GET", "/api/connectors/presets", () => json(CONNECTOR_PRESETS));
 route("GET", "/api/connectors/status", () => json(connectorStatus()));
 route("POST", "/api/connectors", async (req) => {
@@ -469,13 +469,13 @@ route("POST", "/api/connectors", async (req) => {
     kind: b.kind === "http" ? "http" : "stdio",
     command: String(b.command ?? ""),
     args: Array.isArray(b.args) ? b.args.map(String) : [],
-    env: b.env ?? {},
+    env: keepSaved(b.env ?? {}, before?.env),
     url: String(b.url ?? ""),
-    headers: b.headers ?? {},
+    headers: keepSaved(b.headers ?? {}, before?.headers),
   });
   if (typeof b.oauthClientId === "string") configureClient(c, b.oauthClientId, typeof b.oauthClientSecret === "string" ? b.oauthClientSecret : undefined);
   void connectorSaved(c);
-  return json(c);
+  return json(withoutValues(c));
 });
 route("DELETE", "/api/connectors/:id", async (_r, p) => {
   const c = findConnector(p.id!);

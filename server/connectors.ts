@@ -12,6 +12,12 @@ const NO_TOKEN = new Set<ConnectorAccess["auth"]>(["needed", "expired", "failed"
 
 export const findConnector = (id: string) => db.listConnectors().find((c) => c.id === id) ?? null;
 
+const namesOnly = (values: Record<string, string>) => Object.fromEntries(Object.keys(values).map((k) => [k, ""]));
+export const withoutValues = (c: Connector): Connector => ({ ...c, env: namesOnly(c.env), headers: namesOnly(c.headers) });
+
+export const keepSaved = (next: Record<string, string>, saved: Record<string, string> = {}) =>
+  Object.fromEntries(Object.entries(next).map(([k, v]) => [k, v === "" ? (saved[k] ?? "") : String(v)]));
+
 const detecting = new Set<string>();
 const checking = new Set<string>();
 const pair = (botId: string, connectorId: string) => `${botId}:${connectorId}`;

@@ -31,7 +31,6 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/in
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 
 function Copy({ text, label = "Copy" }: { text: string; label?: string }) {
@@ -712,26 +711,62 @@ function PluginRowMenu({
   );
 }
 
-const kv = (o: Record<string, string>) =>
-  Object.entries(o)
-    .map(([k, v]) => `${k}=${v}`)
-    .join("\n");
-const parseKv = (s: string) =>
-  Object.fromEntries(
-    s
-      .split("\n")
-      .map((l) => l.trim())
-      .filter((l) => l.includes("="))
-      .map((l) => [l.slice(0, l.indexOf("=")).trim(), l.slice(l.indexOf("=") + 1).trim()]),
+type ValueRow = { name: string; value: string };
+const toRows = (values: Record<string, string>): ValueRow[] => Object.entries(values).map(([name, value]) => ({ name, value }));
+const fromRows = (rows: ValueRow[]) => Object.fromEntries(rows.filter((r) => r.name.trim()).map((r) => [r.name.trim(), r.value.trim()]));
+
+function ValueRows({
+  label,
+  noun,
+  hint,
+  rows,
+  saved,
+  onChange,
+}: {
+  label: string;
+  noun: string;
+  hint: string;
+  rows: ValueRow[];
+  saved: Set<string>;
+  onChange(rows: ValueRow[]): void;
+}) {
+  const edit = (i: number, patch: Partial<ValueRow>) => onChange(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  return (
+    <div role="group" aria-label={label} className="flex flex-col gap-1.5 text-sm">
+      <div className="flex items-center justify-between gap-2">
+        <span className="font-medium">
+          {label} <span className="font-normal text-muted-foreground">· {hint}</span>
+        </span>
+        <Button variant="outline" size="sm" className="rounded-full" onClick={() => onChange([...rows, { name: "", value: "" }])}>
+          <Plus /> Add {noun}
+        </Button>
+      </div>
+      {rows.map((r, i) => (
+        <div key={i} className="flex items-center gap-2">
+          <Input
+            aria-label={`${label} ${i + 1} name`}
+            placeholder="Name"
+            className="w-2/5 font-mono"
+            spellCheck={false}
+            value={r.name}
+            onChange={(e) => edit(i, { name: e.target.value })}
+          />
+          <Input
+            aria-label={`${label} ${i + 1} value`}
+            placeholder={saved.has(r.name.trim()) ? "Saved" : "value"}
+            className="flex-1 font-mono"
+            spellCheck={false}
+            value={r.value}
+            onChange={(e) => edit(i, { value: e.target.value })}
+          />
+          <Button variant="ghost" size="icon-sm" aria-label={`Remove ${r.name.trim() || `${noun} ${i + 1}`}`} onClick={() => onChange(rows.filter((_, j) => j !== i))}>
+            <Trash2 />
+          </Button>
+        </div>
+      ))}
+    </div>
   );
-const parseHeaders = (s: string) =>
-  Object.fromEntries(
-    s
-      .split("\n")
-      .map((l) => l.trim())
-      .filter((l) => l.includes(":"))
-      .map((l) => [l.slice(0, l.indexOf(":")).trim(), l.slice(l.indexOf(":") + 1).trim()]),
-  );
+}
 
 function FormField({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
@@ -758,8 +793,10 @@ function ConnectorForm({
   const [c, setC] = useState(initial);
   const [clientId, setClientId] = useState(access?.clientId ?? "");
   const [clientSecret, setClientSecret] = useState("");
-  const [env, setEnv] = useState(kv(initial.env));
-  const [headers, setHeaders] = useState(Object.entries(initial.headers).map(([k, v]) => `${k}: ${v}`).join("\n"));
+  const [env, setEnv] = useState(toRows(initial.env));
+  const [headers, setHeaders] = useState(toRows(initial.headers));
+  const savedEnv = new Set(initial.id ? Object.keys(initial.env) : []);
+  const savedHeaders = new Set(initial.id ? Object.keys(initial.headers) : []);
   const [args, setArgs] = useState(initial.args.join(" "));
   return (
     <Modal title={initial.id ? `Edit ${initial.name}` : `Add ${initial.name}`} onClose={onDone}>
@@ -790,18 +827,14 @@ function ConnectorForm({
                 <Input value={args} onChange={(e) => setArgs(e.target.value)} placeholder="-y @scope/server" />
               </FormField>
             </div>
-            <FormField label="Environment" hint="KEY=value per line; stored on this PC only">
-              <Textarea rows={3} className="font-mono" value={env} onChange={(e) => setEnv(e.target.value)} />
-            </FormField>
+            <ValueRows label="Environment" noun="variable" hint="stored on this PC only" rows={env} saved={savedEnv} onChange={setEnv} />
           </>
         ) : (
           <>
             <FormField label="URL">
               <Input value={c.url} onChange={(e) => setC({ ...c, url: e.target.value })} placeholder="https://…/mcp" />
             </FormField>
-            <FormField label="Headers" hint="Name: value per line. Servers you sign in to need no Authorization header">
-              <Textarea rows={3} className="font-mono" value={headers} onChange={(e) => setHeaders(e.target.value)} />
-            </FormField>
+            <ValueRows label="Headers" noun="header" hint="servers you sign in to need no Authorization header" rows={headers} saved={savedHeaders} onChange={setHeaders} />
             <div className="grid gap-4 sm:grid-cols-2">
               <FormField label="OAuth client ID" hint="optional">
                 <Input value={clientId} onChange={(e) => setClientId(e.target.value)} />
@@ -825,8 +858,8 @@ function ConnectorForm({
               await api.post("/api/connectors", {
                 ...c,
                 args: args.split(/\s+/).filter(Boolean),
-                env: parseKv(env),
-                headers: parseHeaders(headers),
+                env: fromRows(env),
+                headers: fromRows(headers),
                 ...(c.kind === "http" && { oauthClientId: clientId, ...(clientSecret && { oauthClientSecret: clientSecret }) }),
               });
               onDone();
