@@ -11,6 +11,7 @@ import { getFile } from "./db";
 export const VIEWPORT = { width: 1280, height: 800 };
 const ACTION_TIMEOUT_MS = 15_000;
 const LOAD_TIMEOUT_MS = 30_000;
+const CLOSE_TIMEOUT_MS = 5_000;
 const IDLE_MS = 30 * 60_000;
 const READ_CAP = 20_000;
 const FRAME_QUALITY = 70;
@@ -177,7 +178,7 @@ async function stopCast(s: Screen) {
 }
 
 async function title(page: Page) {
-  return page.title().catch(() => "");
+  return Promise.race([page.title().catch(() => ""), Bun.sleep(ACTION_TIMEOUT_MS).then(() => "")]);
 }
 
 function follow(s: Screen, page: Page) {
@@ -229,11 +230,7 @@ async function launch(botId: string): Promise<Screen> {
     follow(s, p);
     void show(s, p);
   });
-  context.on("close", () => {
-    if (screens.get(botId) !== s) return;
-    screens.delete(botId);
-    update(botId, { status: "closed", url: "", title: "", controller: "bot" });
-  });
+  context.on("close", () => dropScreen(s));
   void startCast(s);
   return s;
 }
@@ -418,11 +415,18 @@ async function chooseFor(s: Screen, v: Viewer, m: { id: unknown; fileIds: unknow
   await pickFiles(s, chooser, paths).catch((e) => offerChooser(s, v, firstLine(e)));
 }
 
+function dropScreen(s: Screen) {
+  if (screens.get(s.botId) !== s) return;
+  screens.delete(s.botId);
+  update(s.botId, { status: "closed", url: "", title: "", controller: "bot" });
+}
+
 export async function closeScreen(botId: string) {
   const s = screens.get(botId);
   if (!s) return false;
-  await stopCast(s);
-  await s.context.close().catch(() => {});
+  await Promise.race([stopCast(s), Bun.sleep(CLOSE_TIMEOUT_MS)]);
+  await Promise.race([s.context.close().catch(() => {}), Bun.sleep(CLOSE_TIMEOUT_MS)]);
+  dropScreen(s);
   return true;
 }
 
