@@ -1,0 +1,4 @@
+# KDE save dialog opened by "Save image as…" (file list and places blurred)
+- dialog title: http://127.0.0.1:4870/files/<fileId>
+- textbox "Name": sunset.png
+- button "Save", button "Cancel"

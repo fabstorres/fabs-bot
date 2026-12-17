@@ -1,0 +1,3 @@
+# Pasted from the system clipboard by a separate Wayland client
+- left: the image as uploaded to the chat (sunset.png, 480x320)
+- right: wl-paste --type image/png output after choosing "Copy image" (PNG 480x320, RMSE 0.0011)
