@@ -4,6 +4,7 @@ import { hostname } from "node:os";
 import { basename, join, relative } from "node:path";
 import type { Server, ServerWebSocket } from "bun";
 import { ENV_NAME, type Bot, type HostInfo, type MessagePart, type PairingLink, type ProviderSettings, type ScreenSurface, type ServerEvent, type WebhookSettings } from "../shared/types";
+import { duplicateName, sameDestination } from "../shared/connectors";
 import { BOT_TEMPLATES, CONNECTOR_PRESETS } from "../shared/templates";
 import { FILES_DIR, LOCAL_BASE, PORT, SERVE_TARGET_PORT, SHARED_DIR, TAILSCALE_SERVE_PORT, VERSION, WEB_DIST, WORK_ROOT } from "./config";
 import * as db from "./db";
@@ -461,17 +462,19 @@ route("GET", "/api/connectors/status", () => json(connectorStatus()));
 route("POST", "/api/connectors", async (req) => {
   const b = await body(req);
   const before = typeof b.id === "string" ? findConnector(b.id) : null;
-  if (before && before.url !== String(b.url ?? "")) await forget(before);
+  const destination = { kind: b.kind === "http" ? "http" : "stdio", command: String(b.command ?? ""), url: String(b.url ?? "") } as const;
+  const duplicate = duplicateName(Object.keys(b.headers ?? {}), true) ?? duplicateName(Object.keys(b.env ?? {}));
+  if (duplicate) return bad(`${duplicate} is listed twice`);
+  if (before && before.url !== destination.url) await forget(before);
+  const saved = before && sameDestination(before, destination) ? before : null;
   const c = db.saveConnector({
     id: b.id ?? db.newId(),
     name: String(b.name ?? "Connector"),
     preset: String(b.preset ?? "custom"),
-    kind: b.kind === "http" ? "http" : "stdio",
-    command: String(b.command ?? ""),
+    ...destination,
     args: Array.isArray(b.args) ? b.args.map(String) : [],
-    env: keepSaved(b.env ?? {}, before?.env),
-    url: String(b.url ?? ""),
-    headers: keepSaved(b.headers ?? {}, before?.headers),
+    env: keepSaved(b.env ?? {}, saved?.env),
+    headers: keepSaved(b.headers ?? {}, saved?.headers, true),
   });
   if (typeof b.oauthClientId === "string") configureClient(c, b.oauthClientId, typeof b.oauthClientSecret === "string" ? b.oauthClientSecret : undefined);
   void connectorSaved(c);

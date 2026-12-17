@@ -15,8 +15,20 @@ export const findConnector = (id: string) => db.listConnectors().find((c) => c.i
 const namesOnly = (values: Record<string, string>) => Object.fromEntries(Object.keys(values).map((k) => [k, ""]));
 export const withoutValues = (c: Connector): Connector => ({ ...c, env: namesOnly(c.env), headers: namesOnly(c.headers) });
 
-export const keepSaved = (next: Record<string, string>, saved: Record<string, string> = {}) =>
-  Object.fromEntries(Object.entries(next).map(([k, v]) => [k, v === "" ? (saved[k] ?? "") : String(v)]));
+export function keepSaved(next: Record<string, string>, saved: Record<string, string> = {}, caseless = false) {
+  const find = (k: string) => (caseless ? Object.entries(saved).find(([s]) => s.toLowerCase() === k.toLowerCase())?.[1] : saved[k]);
+  return Object.fromEntries(Object.entries(next).map(([k, v]) => [k, v === "" ? (find(k) ?? "") : String(v)]));
+}
+
+const MIN_SECRET = 8;
+const savedSecrets = (connectors: Connector[]) =>
+  connectors
+    .flatMap((c) => [...Object.values(c.headers), ...Object.values(c.env)])
+    .flatMap((v) => [v, ...v.split(/\s+/)])
+    .filter((v) => v.length >= MIN_SECRET);
+
+export const scrubSecrets = (text: string, connectors: Connector[], extra: string[] = []) =>
+  [...extra.filter(Boolean), ...savedSecrets(connectors)].sort((a, b) => b.length - a.length).reduce((t, s) => t.split(s).join("…"), text);
 
 const detecting = new Set<string>();
 const checking = new Set<string>();
@@ -89,8 +101,6 @@ export async function connectorsForRun(bot: Bot) {
   return { connectors, env, unavailable };
 }
 
-const scrub = (text: string, secrets: string[]) => secrets.reduce((t, s) => t.split(s).join("…"), text);
-
 async function checkBot(bot: Bot, list: Connector[], retry = true): Promise<void> {
   const refused: Connector[] = [];
   try {
@@ -117,7 +127,7 @@ async function checkBot(bot: Bot, list: Connector[], retry = true): Promise<void
     for (const c of reachable) {
       const r = results[c.id] ?? { state: "failed", tools: [], detail: failure || `${label} didn't report ${c.name} in time.` };
       try {
-        db.saveCheck({ botId: bot.id, connectorId: c.id, state: r.state, tools: r.tools, detail: scrub(r.detail, secrets) });
+        db.saveCheck({ botId: bot.id, connectorId: c.id, state: r.state, tools: r.tools, detail: scrubSecrets(r.detail, list, secrets) });
       } catch {}
       if (retry && c.tokenEnv && r.state === "auth") refused.push(c);
     }

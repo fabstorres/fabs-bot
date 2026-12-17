@@ -7,6 +7,7 @@ import { Check, ChevronDown, Copy as CopyIcon, Ellipsis, ExternalLink, ListFilte
 import { toast } from "sonner";
 import type { Connector, ConnectorAccess, ConnectorCheck, ConnectorStatus, Device, HostInfo, PairingLink, ProviderInfo } from "../../../shared/types";
 import type { ConnectorPreset } from "../../../shared/templates";
+import { duplicateName, sameDestination } from "../../../shared/connectors";
 import { api, formatTime } from "../api";
 import { useLoad } from "../hooks";
 import { useStore } from "../store";
@@ -713,6 +714,7 @@ function PluginRowMenu({
 
 type ValueRow = { name: string; value: string };
 const toRows = (values: Record<string, string>): ValueRow[] => Object.entries(values).map(([name, value]) => ({ name, value }));
+const rowNames = (rows: ValueRow[]) => rows.map((r) => r.name.trim()).filter(Boolean);
 const fromRows = (rows: ValueRow[]) => Object.fromEntries(rows.filter((r) => r.name.trim()).map((r) => [r.name.trim(), r.value.trim()]));
 
 function ValueRows({
@@ -721,6 +723,7 @@ function ValueRows({
   hint,
   rows,
   saved,
+  caseless = false,
   onChange,
 }: {
   label: string;
@@ -728,6 +731,7 @@ function ValueRows({
   hint: string;
   rows: ValueRow[];
   saved: Set<string>;
+  caseless?: boolean;
   onChange(rows: ValueRow[]): void;
 }) {
   const edit = (i: number, patch: Partial<ValueRow>) => onChange(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
@@ -746,15 +750,15 @@ function ValueRows({
           <Input
             aria-label={`${label} ${i + 1} name`}
             placeholder="Name"
-            className="w-2/5 font-mono"
+            className="w-1/2 font-mono sm:w-2/5"
             spellCheck={false}
             value={r.name}
             onChange={(e) => edit(i, { name: e.target.value })}
           />
           <Input
             aria-label={`${label} ${i + 1} value`}
-            placeholder={saved.has(r.name.trim()) ? "Saved" : "value"}
-            className="flex-1 font-mono"
+            placeholder={saved.has(caseless ? r.name.trim().toLowerCase() : r.name.trim()) ? "Saved" : "value"}
+            className="min-w-0 flex-1 font-mono"
             spellCheck={false}
             value={r.value}
             onChange={(e) => edit(i, { value: e.target.value })}
@@ -795,9 +799,12 @@ function ConnectorForm({
   const [clientSecret, setClientSecret] = useState("");
   const [env, setEnv] = useState(toRows(initial.env));
   const [headers, setHeaders] = useState(toRows(initial.headers));
-  const savedEnv = new Set(initial.id ? Object.keys(initial.env) : []);
-  const savedHeaders = new Set(initial.id ? Object.keys(initial.headers) : []);
   const [args, setArgs] = useState(initial.args.join(" "));
+  const moved = !!initial.id && !sameDestination(initial, c);
+  const savedEnv = new Set(initial.id && !moved ? Object.keys(initial.env) : []);
+  const savedHeaders = new Set(initial.id && !moved ? Object.keys(initial.headers).map((k) => k.toLowerCase()) : []);
+  const leftBehind = moved && Object.keys(c.kind === "http" ? initial.headers : initial.env).length > 0;
+  const duplicate = c.kind === "http" ? duplicateName(rowNames(headers), true) : duplicateName(rowNames(env));
   return (
     <Modal title={initial.id ? `Edit ${initial.name}` : `Add ${initial.name}`} onClose={onDone}>
       <div className="flex flex-col gap-4">
@@ -828,13 +835,15 @@ function ConnectorForm({
               </FormField>
             </div>
             <ValueRows label="Environment" noun="variable" hint="stored on this PC only" rows={env} saved={savedEnv} onChange={setEnv} />
+            {leftBehind && <p className="text-xs text-muted-foreground">Saved values aren't passed to a new command. Type them again.</p>}
           </>
         ) : (
           <>
             <FormField label="URL">
               <Input value={c.url} onChange={(e) => setC({ ...c, url: e.target.value })} placeholder="https://…/mcp" />
             </FormField>
-            <ValueRows label="Headers" noun="header" hint="servers you sign in to need no Authorization header" rows={headers} saved={savedHeaders} onChange={setHeaders} />
+            <ValueRows label="Headers" noun="header" hint="servers you sign in to need no Authorization header" rows={headers} saved={savedHeaders} caseless onChange={setHeaders} />
+            {leftBehind && <p className="text-xs text-muted-foreground">Saved values aren't sent to a new host. Type them again.</p>}
             <div className="grid gap-4 sm:grid-cols-2">
               <FormField label="OAuth client ID" hint="optional">
                 <Input value={clientId} onChange={(e) => setClientId(e.target.value)} />
@@ -848,12 +857,18 @@ function ConnectorForm({
             </p>
           </>
         )}
+        {duplicate && (
+          <Alert variant="destructive">
+            <AlertDescription>{duplicate} is listed twice. Remove one before saving.</AlertDescription>
+          </Alert>
+        )}
         <div className="flex justify-end gap-2">
           <Button variant="ghost" onClick={onDone}>
             Cancel
           </Button>
           <Button
             className="rounded-full px-6"
+            disabled={!!duplicate}
             onClick={async () => {
               await api.post("/api/connectors", {
                 ...c,
