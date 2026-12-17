@@ -151,6 +151,22 @@ function MarkdownLink({ node: _node, ...props }: ComponentPropsWithoutRef<"a"> &
   return <a {...props} target="_blank" rel="noreferrer" />;
 }
 
+function MentionSpan({ id, ...props }: ComponentPropsWithoutRef<"span"> & { id: string }) {
+  const mention = useStore((s) => s.bots.find((b) => b.id === id));
+  return mention ? <MentionChip bot={mention} onClick={() => void openDirect(mention.id)} /> : <span {...props} />;
+}
+
+function MarkdownSpan({ node, ...props }: ComponentPropsWithoutRef<"span"> & { node?: { properties?: { dataMention?: unknown } } }) {
+  const mentionId = node?.properties?.dataMention;
+  return typeof mentionId === "string" ? <MentionSpan id={mentionId} {...props} /> : <span {...props} />;
+}
+
+const MARKDOWN_COMPONENTS = {
+  a: MarkdownLink,
+  pre: CodeBlock,
+  span: MarkdownSpan,
+};
+
 function Part({ part, index, message, bot, bots, error }: { part: MessagePart; index: number; message: Message; bot?: Bot; bots: Bot[]; error: boolean }) {
   switch (part.type) {
     case "text": {
@@ -166,15 +182,7 @@ function Part({ part, index, message, bot, bots, error }: { part: MessagePart; i
           <Markdown
             remarkPlugins={[remarkGfm, remarkBreaks, remarkMentions(bots)]}
             rehypePlugins={REHYPE_PLUGINS}
-            components={{
-              a: MarkdownLink,
-              pre: CodeBlock,
-              span: ({ node, ...p }) => {
-                const mentionId = node?.properties.dataMention;
-                const mention = typeof mentionId === "string" ? bots.find((b) => b.id === mentionId) : undefined;
-                return mention ? <MentionChip bot={mention} onClick={() => void openDirect(mention.id)} /> : <span {...p} />;
-              },
-            }}
+            components={MARKDOWN_COMPONENTS}
           >
             {part.text}
           </Markdown>

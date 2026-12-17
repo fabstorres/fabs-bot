@@ -1,4 +1,4 @@
-import { isValidElement, useRef, useState, type ComponentPropsWithoutRef, type ReactNode } from "react";
+import { isValidElement, useCallback, useRef, useState, type ComponentPropsWithoutRef, type ReactNode } from "react";
 import { Check, Copy, WrapText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -61,19 +61,27 @@ export function CodeBlock({ children, className, node: _node, ...props }: CodeBl
   const [wrapped, setWrapped] = useState(false);
   const [copied, setCopied] = useState(false);
   const copyTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const mounted = useRef(true);
+  const attachCleanup = useCallback(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      clearTimeout(copyTimer.current);
+    };
+  }, []);
 
   const language = extractCodeLanguage(children);
   const rawCode = extractCodeText(children);
 
   const onCopy = async () => {
-    if (!(await copyToClipboard(rawCode))) return;
+    if (!(await copyToClipboard(rawCode)) || !mounted.current) return;
     setCopied(true);
     clearTimeout(copyTimer.current);
     copyTimer.current = setTimeout(() => setCopied(false), 1600);
   };
 
   return (
-    <div className="code-block" role="group" aria-label={language ? `${language} code` : "Code block"}>
+    <div ref={attachCleanup} className="code-block" role="group" aria-label={language ? `${language} code` : "Code block"}>
       <div className="code-block-header flex items-center justify-between gap-2 px-3 py-1">
         <span className="min-w-0 truncate font-mono text-[11px] font-medium text-muted-foreground select-none">
           {language ?? ""}
