@@ -803,7 +803,7 @@ function ConnectorForm({
   const moved = !!initial.id && !sameDestination(initial, c);
   const savedEnv = new Set(initial.id && !moved ? Object.keys(initial.env) : []);
   const savedHeaders = new Set(initial.id && !moved ? Object.keys(initial.headers).map((k) => k.toLowerCase()) : []);
-  const leftBehind = moved && Object.keys(c.kind === "http" ? initial.headers : initial.env).length > 0;
+  const leftBehind = moved && Object.keys(initial.kind === "http" ? initial.headers : initial.env).length > 0;
   const duplicate = c.kind === "http" ? duplicateName(rowNames(headers), true) : duplicateName(rowNames(env));
   return (
     <Modal title={initial.id ? `Edit ${initial.name}` : `Add ${initial.name}`} onClose={onDone}>
@@ -835,7 +835,7 @@ function ConnectorForm({
               </FormField>
             </div>
             <ValueRows label="Environment" noun="variable" hint="stored on this PC only" rows={env} saved={savedEnv} onChange={setEnv} />
-            {leftBehind && <p className="text-xs text-muted-foreground">Saved values aren't passed to a new command. Type them again.</p>}
+            {leftBehind && <p className="text-xs text-muted-foreground">{c.kind !== initial.kind ? "Saved values aren't carried over when switching plugin type." : "Saved values aren't passed to a new command. Type them again."}</p>}
           </>
         ) : (
           <>
@@ -843,7 +843,7 @@ function ConnectorForm({
               <Input value={c.url} onChange={(e) => setC({ ...c, url: e.target.value })} placeholder="https://…/mcp" />
             </FormField>
             <ValueRows label="Headers" noun="header" hint="servers you sign in to need no Authorization header" rows={headers} saved={savedHeaders} caseless onChange={setHeaders} />
-            {leftBehind && <p className="text-xs text-muted-foreground">Saved values aren't sent to a new host. Type them again.</p>}
+            {leftBehind && <p className="text-xs text-muted-foreground">{c.kind !== initial.kind ? "Saved values aren't carried over when switching plugin type." : "Saved values aren't sent to a new host. Type them again."}</p>}
             <div className="grid gap-4 sm:grid-cols-2">
               <FormField label="OAuth client ID" hint="optional">
                 <Input value={clientId} onChange={(e) => setClientId(e.target.value)} />

@@ -463,7 +463,7 @@ route("POST", "/api/connectors", async (req) => {
   const b = await body(req);
   const before = typeof b.id === "string" ? findConnector(b.id) : null;
   const destination = { kind: b.kind === "http" ? "http" : "stdio", command: String(b.command ?? ""), url: String(b.url ?? "") } as const;
-  const duplicate = duplicateName(Object.keys(b.headers ?? {}), true) ?? duplicateName(Object.keys(b.env ?? {}));
+  const duplicate = duplicateName(Object.keys(b.headers ?? {}), true);
   if (duplicate) return bad(`${duplicate} is listed twice`);
   if (before && before.url !== destination.url) await forget(before);
   const saved = before && sameDestination(before, destination) ? before : null;

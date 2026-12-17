@@ -8,7 +8,7 @@ const scratch = mkdtempSync(join(tmpdir(), "fabs-connectors-test-"));
 process.env.FABS_DATA_DIR = join(scratch, "data");
 process.env.FABS_WORK_ROOT = join(scratch, "work");
 const { duplicateName, sameDestination } = await import("../shared/connectors");
-const { keepSaved, scrubSecrets } = await import("./connectors");
+const { keepSaved, scrubSecrets, withoutValues } = await import("./connectors");
 
 const connector = (patch: Partial<Connector>): Connector => ({
   id: "c1",
@@ -23,10 +23,11 @@ const connector = (patch: Partial<Connector>): Connector => ({
   ...patch,
 });
 
-test("a header renamed only by case keeps its saved value under the new casing", () => {
+test("a header renamed only by case keeps its saved value under the new casing and drops unsaved blanks", () => {
   expect(keepSaved({ authorization: "" }, { Authorization: "Bearer saved-token" }, true)).toEqual({ authorization: "Bearer saved-token" });
-  expect(keepSaved({ "X-Other": "" }, { Authorization: "Bearer saved-token" }, true)).toEqual({ "X-Other": "" });
-  expect(keepSaved({ token: "" }, { TOKEN: "saved" })).toEqual({ token: "" });
+  expect(keepSaved({ "X-Other": "" }, { Authorization: "Bearer saved-token" }, true)).toEqual({});
+  expect(keepSaved({ token: "" }, { TOKEN: "saved" })).toEqual({});
+  expect(withoutValues(connector({ headers: { Authorization: "Bearer x", Empty: "" } })).headers).toEqual({ Authorization: "" });
 });
 
 test("header duplicates differ only by case, env duplicates must match exactly", () => {
@@ -42,8 +43,11 @@ test("a new URL origin or command is a new destination, a new path is not", () =
   expect(sameDestination(stdio, { kind: "stdio", command: "other-binary", url: "" })).toBe(false);
 });
 
-test("diagnostics hide saved header and env values but leave short values alone", () => {
-  const c = connector({ headers: { Authorization: "Bearer header-secret-123" }, env: { API_KEY: "env-secret-456", DEBUG: "true" } });
-  const text = scrubSecrets("sent Bearer header-secret-123, token header-secret-123, key env-secret-456, debug true", [c]);
-  expect(text).toBe("sent …, token …, key …, debug true");
+test("diagnostics hide auth tokens of any length and long saved values while leaving ordinary short values alone", () => {
+  const c = connector({
+    headers: { Authorization: "Bearer abc123", "X-Api-Key": "k123" },
+    env: { API_KEY: "env-secret-456", DEBUG: "true" },
+  });
+  const text = scrubSecrets("sent Bearer abc123, token abc123, hdr k123, key env-secret-456, debug true", [c]);
+  expect(text).toBe("sent …, token …, hdr …, key …, debug true");
 });
