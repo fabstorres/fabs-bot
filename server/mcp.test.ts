@@ -13,6 +13,7 @@ const screen = await import("./screen");
 const computer = await import("./computer");
 const { handleMcp } = await import("./mcp");
 const { turnsByToken } = await import("./orchestrator");
+const { getStatus, setStatus } = await import("./bus");
 
 const bot = (name: string, isTeamLead = false): Bot =>
   db.saveBot({
@@ -57,6 +58,38 @@ async function call(caller: Bot, name: string, args: Record<string, unknown>, th
 }
 
 const mockups = bot("Mockups");
+
+test("set_status without usable text is an error and keeps the previous status", async () => {
+  const caller = bot("Statusy");
+  setStatus(caller.id, { state: "working", text: "Reading the calendar", threadId: null });
+  for (const args of [{}, { text: null }, { text: {} }, { text: 42 }, { text: "   " }]) {
+    const { result } = await call(caller, "set_status", args);
+    expect(result.isError).toBe(true);
+    expect(result.content[0]!.text).toContain("Pass text as non-empty text.");
+    expect(getStatus(caller.id).text).toBe("Reading the calendar");
+  }
+});
+
+test("sibling tools reject missing or non-string required text instead of storing it", async () => {
+  const caller = bot("Sibling");
+  const cases: [string, Record<string, unknown>, string][] = [
+    ["message_bot", { bot: mockups.name }, "message"],
+    ["message_bot", { bot: {}, message: "Hi" }, "bot"],
+    ["ask_user", { options: ["Yes", "No"] }, "question"],
+    ["set_topic", { topic: null }, "topic"],
+    ["notify_user", {}, "message"],
+    ["schedule_routine", { name: "Daily", cron: "0 9 * * *" }, "prompt"],
+    ["delete_routine", {}, "id"],
+    ["share_file", { path: 7 }, "path"],
+  ];
+  for (const [name, args, key] of cases) {
+    const { result, parts } = await call(caller, name, args);
+    expect(result.isError).toBe(true);
+    expect(result.content[0]!.text).toContain(`Pass ${key} as non-empty text.`);
+    expect(parts).toEqual([]);
+  }
+  expect(db.listRoutines(caller.id)).toEqual([]);
+});
 
 test("a start_group without a kickoff is an error with no approval card and no group, even from the lead", async () => {
   for (const caller of [bot("Helper"), bot("Lead", true)]) {
