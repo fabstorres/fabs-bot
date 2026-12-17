@@ -49,18 +49,32 @@ export function Chat({ thread, side = false }: { thread: Thread; side?: boolean 
       data-thread-id={thread.id}
       data-accent={tint ? "bot" : undefined}
     >
-      <header className="window-drag max-md:traffic-lights-space flex h-14 flex-none items-center gap-2 px-3 md:px-5">
-        <WindowControls className="md:hidden" />
-        <Button variant="ghost" size="icon" className={cn("rounded-full", thread.kind !== "backchannel" && "md:hidden")} onClick={goBack} aria-label="Back">
-          <ChevronLeft className="size-5" />
-        </Button>
-        <div className="flex min-w-0 flex-1 items-center gap-2">
-          {members.length === 1 ? <LiveAvatar bot={members[0]!} size={28} /> : <AvatarStack bots={members} size={28} />}
-          <span className="truncate text-[17px] font-semibold">{title}</span>
-          {thread.topic && <Badge variant="secondary">{thread.topic}</Badge>}
+      <header className={cn("window-drag flex h-14 flex-none items-center gap-2 px-3", !side && "md:px-5")}>
+        <div className="max-md:traffic-lights-space flex min-w-max flex-1 items-center gap-1">
+          <WindowControls className="md:hidden" />
+          <Button variant="ghost" size="icon" className={cn("rounded-full", thread.kind !== "backchannel" && "md:hidden")} onClick={goBack} aria-label="Back">
+            <ChevronLeft className="size-5" />
+          </Button>
         </div>
-        {members.length > 0 && thread.kind !== "backchannel" && !side && <DeskButton members={members} />}
-        <ThreadMenu thread={thread} members={members} />
+        <div
+          className={cn(
+            "flex h-9 min-w-0 items-center gap-2 rounded-full border bg-muted/70 shadow-xs",
+            members.length > 0 ? "pl-1.5" : "pl-3.5",
+            thread.topic ? "pr-2" : "pr-3.5",
+          )}
+        >
+          {members.length === 1 ? <LiveAvatar bot={members[0]!} size={24} /> : members.length > 1 ? <AvatarStack bots={members} size={24} /> : null}
+          <span className="min-w-0 truncate text-sm font-semibold">{title}</span>
+          {thread.topic && (
+            <Badge variant="outline" className={cn("block max-w-28 min-w-0 shrink truncate bg-background/80 text-muted-foreground", !side && "md:max-w-44")}>
+              {thread.topic}
+            </Badge>
+          )}
+        </div>
+        <div className="flex min-w-max flex-1 items-center justify-end gap-1">
+          {members.length > 0 && thread.kind !== "backchannel" && !side && <DeskButton members={members} />}
+          <ThreadMenu thread={thread} members={members} />
+        </div>
       </header>
 
       <div className="flex flex-1 flex-col-reverse overflow-y-auto px-4 pt-4 pb-5" role="log" aria-label="Conversation" onScroll={snapToBottom}>
