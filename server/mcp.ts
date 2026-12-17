@@ -338,10 +338,10 @@ const tools: ToolDef[] = [
       "Post a message to the user in your direct thread with them. Use from routines or bot-to-bot channels when something needs their attention.",
     inputSchema: { type: "object", properties: { message: str("Message") }, required: ["message"] },
     run(args, ctx, callId) {
-      const message = requiredText(args, "message");
+      const cleaned = stripVisualMarkers(requiredText(args, "message")).trim();
+      if (!cleaned) return reject("no_message", "Pass message as non-empty text.");
       const t = directThread(ctx.botId, { actor: "bot", turnId: ctx.turnId, callId });
       if (t.id === ctx.threadId) return reject("already_direct", "You're already talking to the user here; just reply.");
-      const cleaned = stripVisualMarkers(message);
       const m = db.addMessage({ threadId: t.id, author: "bot", botId: ctx.botId, fromBotId: ctx.botId, parts: [{ type: "text", text: linkHandles(cleaned, db.listBots()) }] });
       publish({ type: "message", message: m });
       const updated = db.updateThread(t.id, { preview: clip(cleaned, 140), unread: t.unread + 1 });

@@ -78,6 +78,7 @@ test("sibling tools reject missing or non-string required text instead of storin
     ["ask_user", { options: ["Yes", "No"] }, "question"],
     ["set_topic", { topic: null }, "topic"],
     ["notify_user", {}, "message"],
+    ["notify_user", { message: "\uE200\uE201" }, "message"],
     ["schedule_routine", { name: "Daily", cron: "0 9 * * *" }, "prompt"],
     ["delete_routine", {}, "id"],
     ["share_file", { path: 7 }, "path"],
@@ -89,6 +90,9 @@ test("sibling tools reject missing or non-string required text instead of storin
     expect(parts).toEqual([]);
   }
   expect(db.listRoutines(caller.id)).toEqual([]);
+  const mixed = await call(caller, "ask_user", { question: "Pick one", options: ["Yes", null, {}, "  ", "No"] });
+  expect(mixed.result.isError).toBeUndefined();
+  expect(mixed.parts).toEqual([{ type: "question", question: "Pick one", options: ["Yes", "No"] }]);
 });
 
 test("a start_group without a kickoff is an error with no approval card and no group, even from the lead", async () => {
