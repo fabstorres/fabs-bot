@@ -54,7 +54,8 @@ export function Chat({ thread, side = false }: { thread: Thread; side?: boolean 
     >
       <header
         className={cn(
-          "window-drag flex h-14 flex-none items-center justify-end gap-1.5 px-1 grid-cols-[minmax(var(--wing),1fr)_minmax(0,auto)_minmax(var(--wing),1fr)] @[8.5rem]:justify-between @[8.5rem]:px-2 @[18rem]:gap-2 @[18rem]:px-3",
+          "window-drag flex h-14 flex-none items-center gap-1.5 grid-cols-[minmax(var(--wing),1fr)_minmax(0,auto)_minmax(var(--wing),1fr)] @[18rem]:gap-2 @[18rem]:px-3",
+          hasDesk ? "justify-between px-2" : "justify-end px-1 @[8.5rem]:justify-between @[8.5rem]:px-2",
           "[--wing:2.25rem]",
           "max-md:[[data-title-bar=darwin]_&]:[--wing:6.5rem]",
           hasWindowControls && "max-md:[--wing:9rem]",
@@ -107,7 +108,8 @@ function snapToBottom(e: UIEvent<HTMLElement>) {
 
 function ThreadPill({ thread, members, title, side, hasDesk }: { thread: Thread; members: Bot[]; title: string; side: boolean; hasDesk: boolean }) {
   const className = cn(
-    "hidden h-9 max-w-full min-w-0 items-center gap-2 justify-self-center overflow-hidden rounded-full border bg-muted/70 shadow-xs @[8.5rem]:flex",
+    "h-9 max-w-full min-w-0 items-center gap-2 justify-self-center overflow-hidden rounded-full border bg-muted/70 shadow-xs",
+    hasDesk ? "flex" : "hidden @[8.5rem]:flex",
     members.length > 0 ? "px-1.5 @[14rem]:pr-3.5" : "px-3.5",
     thread.topic && "@[18rem]:pr-2",
   );

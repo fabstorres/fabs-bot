@@ -447,7 +447,7 @@ route("POST", "/api/routines", async (req) => {
   return json(withNextRun(r));
 });
 route("PATCH", "/api/routines/:id", async (req, p) => {
-  const { enabled } = await body(req);
+  const enabled = (await body(req))?.enabled;
   if (typeof enabled !== "boolean") return bad("enabled must be true or false");
   const r = db.setRoutineEnabled(p.id!, enabled);
   if (!r) return bad("not found", 404);
