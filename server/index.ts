@@ -15,7 +15,7 @@ import { closeAllComputers, computerViewerMessage, forgetComputer, listComputers
 import { handleMcp, decideApproval } from "./mcp";
 import { SignInError, configureClient, forget, signOut, startSignIn, usesConfiguredClient } from "./oauth";
 import { realPathWithin, within } from "./paths";
-import { bringInBot, directThread, editMessageParts, greet, postUserMessage, replyToCard, stopTurns } from "./orchestrator";
+import { bringInBot, directThread, editMessageParts, greet, noteRename, postUserMessage, replyToCard, stopTurns } from "./orchestrator";
 import { isProviderId, launchFor, providerInfo, providerSettings, updateProvider } from "./providers";
 import { scanClaudeInventory } from "./providers/claude";
 import { scanCodexInventory } from "./providers/codex";
@@ -243,6 +243,7 @@ route("PUT", "/api/bots/:id", async (req, p) => {
   if (next.provider !== existing.provider || next.cwd !== existing.cwd) db.resetSessionsForBot(existing.id);
   const bot = saveAndPublish({ ...next, createdAt: existing.createdAt });
   botSaved(existing, bot);
+  if (bot.name !== existing.name) noteRename(bot);
   return json(bot);
 });
 route("DELETE", "/api/bots/:id", async (_r, p) => {
