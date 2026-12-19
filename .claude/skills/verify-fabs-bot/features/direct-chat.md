@@ -11,7 +11,8 @@ A user hands one bot a piece of work. Clicking a bot in the sidebar opens its ch
 - `chat-attach` shows pasted, dropped or picked images in the composer as uniform square previews that open the preview dialog, and other files as a name badge. Consecutive sent images form a compact grid in the chat; a single image keeps its proportions. Every image opens the preview dialog on click.
 - `chat-attach-draft` keeps each chat's attachments, like its typed draft, across chat switches and reloads until sent or removed. While an upload is pending the composer shows `Uploading…` and Send waits.
 - `chat-desk` lists the same file in the desk panel, and it exists on disk.
-- `chat-routines` lists the bot's routines in the desk panel, with their schedule or `Paused`.
+- `chat-routines` lists the bot's routines in the desk panel, with their schedule or `Paused`, and a switch on each that pauses or resumes it. The change survives a reload.
+- `chat-desk-pill` opens and closes the desk from the centered header pill. The pill stays centered with the desk open or closed.
 - `chat-persist` keeps the thread and its file after a reload.
 - `chat-phone` shows the bot list first on a phone, opens the chat full screen, and Back returns to the list.
 
@@ -20,7 +21,7 @@ A user hands one bot a piece of work. Clicking a bot in the sidebar opens its ch
 - Click the bot's row in the sidebar, then type in the composer.
 - Paste or drop an image into the composer, or pick a file with `Attach` (`+`).
 - On a phone, tap the bot's big face at the top or its row in the list.
-- Open the desk with the monitor button (`Open desk`) in the chat header.
+- Open the desk by clicking the centered pill (avatar and name) in the chat header (`Open desk`). Click it again, or `Close desk`, to close it. Switch between the `Desk` and `Settings` tabs at the top of the desk.
 
 ## Driving it with control-fabs
 
@@ -36,6 +37,8 @@ Preconditions:
 - **Open the file.** Run `$C browser click --role button --name "File haiku.md"` and `$C browser wait --role dialog --name "haiku.md"`. The preview shows the haiku on three lines. Close it with `$C browser press --role dialog --name "haiku.md" --key Escape`.
 - **Desk and disk.** Run `$C browser click --role button --name "Open desk"`, then `$C browser snapshot --role complementary --name "Chief's desk" --path direct-chat/desk.aria.txt`. The snapshot contains `button "File haiku.md"`. Read `$C paths` → `workRoot`, then `cat <workRoot>/chief/haiku.md`; the haiku is on disk.
 - **Routines.** Seed one with `$C api POST /api/routines '{"botId":"<chief id>","name":"Morning briefing","cron":"0 8 * * *","prompt":"Brief me"}'` and a paused one with `"enabled":false`. Reopen the desk; `--role group --name "Routine Morning briefing"` reads `Every day at 8:00 AM` and the paused one reads `Paused`.
+- **Routine switches.** Click `--role switch --name "Enable Morning briefing"`; it unchecks and the row reads `Paused`. `$C api GET /api/routines` shows `"enabled": false` and `"nextRunAt": null`. Click the paused one's switch; it reads its schedule again with a `nextRunAt`. Run `$C browser open /`, reopen the desk, and both switches keep their new state.
+- **Pill and centering.** `Open desk` is the header pill: clicking it opens the desk with `aria-pressed="true"`, clicking it again closes it. Measure `document.getElementById("open-desk")` against its `header`: the centers match (offset 0) at `1440x900` and `1024x768`, with the desk open and closed, and at `430x932`. A chat narrower than 16rem (like `820x900` with the desk open) falls back to the compact row.
 - **Attach images.** The harness has no real clipboard, so paste through `$C browser eval`: draw a PNG on a canvas, add it to a `DataTransfer` as `image.png`, and dispatch `new ClipboardEvent("paste", { clipboardData, bubbles: true })` on `[role=textbox][aria-label=Message]`. `$C browser wait --role img --name "image.png"` passes. A pasted `notes.txt` shows as a `notes.txt` badge instead.
 - **Drafts follow the chat.** Click `Bot Design`, then `Bot Chief`, then run `$C browser open /` and reopen Chief. The same previews, badges and typed text are back each time, and Design's composer never shows Chief's attachments.
 - **Pending upload.** In `$C browser eval`, wrap `window.fetch` so `/api/upload` waits 8 s, then paste. `Uploading…` shows, `Send` is disabled and Enter posts nothing. Switch to another bot and back: the upload still lands in the chat it was pasted into.
@@ -54,4 +57,4 @@ Preconditions:
 - `browser start` restarts Chromium. Switching to the phone viewport drops the open chat; reopen it. It also opens a new tab, and drafts live in the tab's session storage, so every composer starts empty.
 - `document.querySelector("footer")` finds the sidebar's footer first. Scope composer reads to `[role=region][data-thread-id] footer`.
 - Clicking a bot opens its direct thread (the most recent one if a routine made others). Other threads with the bot are listed under `Chats` in its desk panel.
-- Each routine in the desk panel has a `Run <name> now` button that shows on hover or focus. It starts a run at once, even for a paused routine. Add or delete routines in the bot's full editor (`Show settings` → `More settings`).
+- Each routine in the desk panel has a `Run <name> now` button that shows on hover or focus. It starts a run at once, even for a paused routine. Add or delete routines in the bot's full editor (`Settings` tab → `More settings`).
