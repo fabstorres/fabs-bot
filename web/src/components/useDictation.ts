@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
-type Recognition = {
+export type Recognition = {
   continuous: boolean;
   interimResults: boolean;
   onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
@@ -36,51 +36,113 @@ function reportError(error: string) {
   else toast.error("Dictation stopped", { id: "dictation", description: error });
 }
 
-export function useDictation(onText: (text: string) => void) {
-  const active = useRef<Recognition | null>(null);
-  const timer = useRef<ReturnType<typeof setInterval>>(undefined);
-  const [listening, setListening] = useState(false);
-  const [seconds, setSeconds] = useState(0);
+interface ControllerDeps {
+  create: () => Recognition | null;
+  onText: (text: string) => void;
+  onListening: (listening: boolean) => void;
+  onSeconds: (seconds: number) => void;
+  onError: (error: string) => void;
+}
 
-  function finish() {
-    clearInterval(timer.current);
-    setListening(false);
+export function createDictationController(deps: ControllerDeps) {
+  let active: Recognition | null = null;
+  let listening = false;
+  let seconds = 0;
+  let timer: ReturnType<typeof setInterval> | undefined;
+
+  function stopTimer() {
+    clearInterval(timer);
+    timer = undefined;
+    listening = false;
+    deps.onListening(false);
   }
 
-  function start(base: string) {
-    const Api = recognitionApi();
-    if (!Api || active.current) return;
-    const rec = new Api();
-    rec.continuous = true;
-    rec.interimResults = true;
-    rec.onresult = (e) => onText(joinTranscript(base, Array.from(e.results, (r) => r[0]!.transcript)));
-    rec.onerror = (e) => reportError(e.error);
-    rec.onend = () => {
-      active.current = null;
-      finish();
-    };
-    active.current = rec;
-    setSeconds(0);
-    setListening(true);
-    timer.current = setInterval(() => setSeconds((s) => s + 1), 1000);
-    rec.start();
-  }
-
-  function stop() {
-    active.current?.stop();
-    finish();
-  }
-
-  function abort() {
-    const rec = active.current;
+  function retire(callAbort: boolean) {
+    const rec = active;
+    active = null;
+    stopTimer();
     if (!rec) return;
     rec.onresult = rec.onerror = rec.onend = null;
-    rec.abort();
-    active.current = null;
-    finish();
+    if (callAbort) {
+      try {
+        rec.abort();
+      } catch {}
+    }
   }
 
-  useEffect(() => abort, []);
+  return {
+    start(base: string) {
+      if (listening) return;
+      if (active) retire(true);
+      const rec = deps.create();
+      if (!rec) return;
+      rec.continuous = true;
+      rec.interimResults = true;
+      rec.onresult = (e) => deps.onText(joinTranscript(base, Array.from(e.results, (r) => r[0]!.transcript)));
+      rec.onerror = (e) => {
+        retire(true);
+        deps.onError(e.error);
+      };
+      rec.onend = () => {
+        if (active === rec) active = null;
+        stopTimer();
+      };
+      active = rec;
+      listening = true;
+      seconds = 0;
+      deps.onSeconds(0);
+      deps.onListening(true);
+      timer = setInterval(() => {
+        seconds += 1;
+        deps.onSeconds(seconds);
+      }, 1000);
+      try {
+        rec.start();
+      } catch (err) {
+        retire(false);
+        deps.onError(err instanceof Error ? err.message : "Could not start dictation");
+      }
+    },
+    stop() {
+      stopTimer();
+      try {
+        active?.stop();
+      } catch {
+        retire(false);
+      }
+    },
+    abort() {
+      retire(true);
+    },
+  };
+}
 
-  return { listening, elapsed: formatElapsed(seconds), start, stop, abort };
+export function useDictation(onText: (text: string) => void) {
+  const onTextRef = useRef(onText);
+  onTextRef.current = onText;
+  const [listening, setListening] = useState(false);
+  const [seconds, setSeconds] = useState(0);
+  const controller = useRef<ReturnType<typeof createDictationController> | null>(null);
+  if (!controller.current) {
+    controller.current = createDictationController({
+      create: () => {
+        const Api = recognitionApi();
+        return Api ? new Api() : null;
+      },
+      onText: (t) => onTextRef.current(t),
+      onListening: setListening,
+      onSeconds: setSeconds,
+      onError: reportError,
+    });
+  }
+
+  useEffect(() => () => controller.current?.abort(), []);
+
+  return {
+    listening,
+    elapsed: formatElapsed(seconds),
+    start: (base: string) => controller.current!.start(base),
+    stop: () => controller.current!.stop(),
+    abort: () => controller.current!.abort(),
+  };
 }

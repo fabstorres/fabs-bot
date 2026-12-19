@@ -456,7 +456,10 @@ function Composer({ thread, members, working }: { thread: Thread; members: Bot[]
           <MentionInput
             ref={input}
             value={text}
-            onChange={draft}
+            onChange={(next) => {
+              dictation.abort();
+              draft(next);
+            }}
             autoFocus={window.matchMedia("(pointer: fine)").matches}
             onSubmit={send}
             bots={bots}
