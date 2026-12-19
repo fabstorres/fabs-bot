@@ -415,15 +415,19 @@ route("POST", "/api/messages/:id/connector", async (req, p) => {
   const { partIndex, connectorId } = await body<{ partIndex: number; connectorId: string }>(req);
   const m = db.getMessage(p.id!);
   const part = m?.parts[partIndex];
-  if (!m || part?.type !== "connector" || part.connected) return bad("that app is already connected", 409);
+  if (!m || part?.type !== "connector") return bad("not found", 404);
   const c = findConnector(String(connectorId));
   const bot = db.getBot(part.botId);
   if (!c || !bot) return bad("not found", 404);
-  if (["needed", "expired", "failed"].includes(access(c).auth)) return bad(`Sign in to ${c.name} first.`);
+  const current = access(c);
+  if (["needed", "expired", "failed"].includes(current.auth)) return bad(`Sign in to ${c.name} first.`);
+  const alreadyConnected =
+    !!part.connected && part.connectorId === c.id && bot.connectorIds.includes(c.id) && (part.signedInAt ?? null) === (current.signedInAt ?? null);
+  if (alreadyConnected) return bad("that app is already connected", 409);
   if (!bot.connectorIds.includes(c.id)) botSaved(bot, saveAndPublish({ ...bot, connectorIds: [...bot.connectorIds, c.id] }));
   editMessageParts(m.id, (parts) => {
     const live = parts[partIndex];
-    if (live?.type === "connector") Object.assign(live, { connected: true, connectorId: c.id, name: c.name });
+    if (live?.type === "connector") Object.assign(live, { connected: true, connectorId: c.id, name: c.name, signedInAt: current.signedInAt });
   });
   await replyToCard(m, `I connected ${c.name} for you. Its tools are yours now, so carry on.`);
   return json({ ok: true });

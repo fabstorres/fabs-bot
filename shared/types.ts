@@ -92,6 +92,7 @@ export type MessagePart =
       connectorId?: string;
       connected?: boolean;
       closed?: boolean;
+      signedInAt?: number | null;
     };
 
 export type ScreenOutcome = "done" | "skipped" | "closed";

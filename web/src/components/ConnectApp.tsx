@@ -19,12 +19,27 @@ type CardProps = { part: ConnectorPart; index: number; message: Message };
 const NEEDS_SIGN_IN = new Set(["needed", "expired", "failed"]);
 const logoOf = (part: ConnectorPart) => pluginLogo(part.preset) ?? pluginLogo(part.name);
 
+function accessCaption(bot: Bot | undefined, botName: string) {
+  if (!bot) return "Disconnect at any time.";
+  if (bot.autonomy === "ask" && bot.provider === "claude") return `${botName} asks before running risky actions. Disconnect at any time.`;
+  if (bot.autonomy === "ask" && bot.provider === "codex") return `${botName} runs sandboxed, without per-action approval prompts. Disconnect at any time.`;
+  return `${botName} can use connected apps without asking first. Disconnect at any time.`;
+}
+
 export function ConnectorCard({ part, index, message }: CardProps) {
   const bot = useStore((s) => s.bots.find((b) => b.id === part.botId));
   const online = useStore(isConnected);
+  const connectorsVersion = useStore((s) => s.connectorsVersion);
   const [open, setOpen] = useState(false);
+  const checkLive = !!part.connected && !!part.connectorId;
+  const connectors = useLoad<Connector[] | null>(() => (checkLive ? api.get<Connector[]>("/api/connectors") : Promise.resolve(null)), [checkLive, connectorsVersion]);
+  const status = useLoad<ConnectorStatus | null>(() => (checkLive ? api.get<ConnectorStatus>("/api/connectors/status") : Promise.resolve(null)), [checkLive, connectorsVersion]);
   const botName = bot?.name ?? "A former teammate";
-  const connected = !!part.connected && !!part.connectorId && !!bot?.connectorIds.includes(part.connectorId);
+  const liveConnector = part.connectorId ? connectors.data?.find((c) => c.id === part.connectorId) : undefined;
+  const auth = part.connectorId ? status.data?.access.find((a) => a.connectorId === part.connectorId)?.auth : undefined;
+  const removed = !!connectors.data && !liveConnector;
+  const needsAuth = !!auth && (NEEDS_SIGN_IN.has(auth) || auth === "error");
+  const connected = checkLive && !!bot?.connectorIds.includes(part.connectorId!) && !removed && !needsAuth;
   return (
     <div className="flex w-full max-w-md flex-col gap-2">
       <div role="group" aria-label={`App: ${part.name}`} className="flex items-center gap-3 rounded-3xl border bg-background p-4">
@@ -45,9 +60,7 @@ export function ConnectorCard({ part, index, message }: CardProps) {
           </Button>
         )}
       </div>
-      <p className="px-4 text-xs text-muted-foreground">
-        {bot?.autonomy === "full" ? `${botName} can act without asking first.` : `${botName} always asks before making changes.`} Disconnect at any time.
-      </p>
+      <p className="px-4 text-xs text-muted-foreground">{accessCaption(bot, botName)}</p>
       {open && bot && <ConnectFlow part={part} index={index} message={message} bot={bot} onClose={() => setOpen(false)} />}
     </div>
   );
