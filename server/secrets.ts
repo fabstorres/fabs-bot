@@ -6,9 +6,9 @@ import { DATA_DIR } from "./config";
 type Stored = { name: string; value: string; updatedAt: number };
 
 export const secretsFile = join(DATA_DIR, "bot-secrets.json");
+export const SECRET_MIN = 4;
 export const SECRET_MAX = 8_192;
 const KEY_MAX = 64;
-const SCRUB_MIN = 8;
 
 const RESERVED = new Set([
   "PATH",
@@ -109,4 +109,9 @@ export function secretEnv(botId: string): Record<string, string> {
   return Object.fromEntries(Object.entries(secrets[botId] ?? {}).map(([envKey, s]) => [envKey, s.value]));
 }
 
-export const scrubbable = (env: Record<string, string>) => Object.values(env).filter((v) => v.length >= SCRUB_MIN);
+export const scrubbable = (env: Record<string, string>) => Object.values(env).filter(Boolean);
+
+export function scrubBotSecrets(botId: string, text: string): string {
+  const values = [...new Set(scrubbable(secretEnv(botId)))].sort((a, b) => b.length - a.length);
+  return values.reduce((t, s) => t.split(s).join("…"), text);
+}

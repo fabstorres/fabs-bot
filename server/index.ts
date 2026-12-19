@@ -21,7 +21,7 @@ import { scanClaudeInventory } from "./providers/claude";
 import { scanCodexInventory } from "./providers/codex";
 import { isLimitsProviderId, providerLimits } from "./providers/limits";
 import { fireRoutine, reschedule, withNextRun } from "./scheduler";
-import { deleteSecret, forgetSecrets, listSecrets, saveSecret, SECRET_MAX } from "./secrets";
+import { deleteSecret, forgetSecrets, listSecrets, saveSecret, SECRET_MAX, SECRET_MIN } from "./secrets";
 import { closeAllScreens, findChromium, forgetScreen, listScreens, releaseScreen, unwatchScreen, viewerMessage, watchScreen, type Viewer } from "./screen";
 import { disableServe, enableServe, killRunningCommands, tailscaleState, type ServeProblem } from "./tailscale";
 import { isHtmlFilename, VISUAL_MAX_BYTES, visualHeaders, wrapVisualHtml } from "./visuals";
@@ -249,6 +249,15 @@ route("PUT", "/api/bots/:id", async (req, p) => {
 route("DELETE", "/api/bots/:id", async (_r, p) => {
   await forgetScreen(p.id!);
   await forgetComputer(p.id!);
+  for (const thread of db.listThreads()) {
+    for (const msg of db.listMessages(thread.id)) {
+      if (msg.parts.some((part) => part.type === "secret" && part.botId === p.id! && isPendingSecret(part))) {
+        editMessageParts(msg.id, (parts) => {
+          for (const part of parts) if (part.type === "secret" && part.botId === p.id! && isPendingSecret(part)) part.status = "cancelled";
+        });
+      }
+    }
+  }
   forgetSecrets(p.id!);
   db.deleteBot(p.id!);
   publish({ type: "bot.deleted", botId: p.id! });
@@ -427,8 +436,17 @@ route("POST", "/api/messages/:id/secret", async (req, p) => {
   const part = m?.parts[b.partIndex];
   if (!m || part?.type !== "secret" || !isPendingSecret(part)) return bad("that request is already settled", 409);
   const cancel = b.cancel === true;
+  const thread = db.getThread(m.threadId);
+  if (!cancel && (!db.getBot(part.botId) || !thread?.memberIds.includes(part.botId))) {
+    editMessageParts(m.id, (parts) => {
+      const live = parts[b.partIndex];
+      if (live?.type === "secret" && isPendingSecret(live)) live.status = "cancelled";
+    });
+    return bad("that bot is no longer in this chat", 409);
+  }
   const value = typeof b.value === "string" ? b.value.trim() : "";
   if (!cancel && !value) return bad("Paste the value first.");
+  if (!cancel && value.length < SECRET_MIN) return bad(`Use at least ${SECRET_MIN} characters.`);
   if (value.length > SECRET_MAX) return bad("That's too long for a key.");
   if (!cancel) saveSecret(part.botId, part.envKey, part.name, value);
   editMessageParts(m.id, (parts) => {

@@ -11,7 +11,7 @@ import { connectorsForRun, scrubSecrets } from "./connectors";
 import { launchFor, providers } from "./providers";
 import type { ProviderEvent } from "./providers/types";
 import { clip } from "./providers/spawn";
-import { listSecrets, scrubbable, secretEnv } from "./secrets";
+import { listSecrets, scrubBotSecrets, scrubbable, secretEnv } from "./secrets";
 import { formatVisualPart, resolveVisualizeMarker } from "./visuals";
 
 /** Everything the MCP endpoint needs to know about the turn that is calling it. */
@@ -172,7 +172,7 @@ export function systemPrompt(bot: Bot, thread: Thread, unavailable: string[] = [
       `- screen_open / screen_read / screen_click / screen_type / screen_press / screen_scroll / screen_wait / screen_close: your own Chromium browser, which the user watches as "${bot.name}'s screen". Open a page, read it to get element refs, act on a ref, then read again. It keeps your logins between chats, so stay signed in.`,
       `- screen_upload: put files from this PC into a page's file upload, e.g. a resume PDF. Pass the upload button's ref and the paths. File pickers never appear on your screen, so never use keyboard shortcuts for them; screen_read says when one is open. If you don't have the file, ask the user to attach it in chat.`,
       `- screen_hand_over: when a page needs something only the user can do (signing in, a CAPTCHA, a payment), ask them to take over your screen, then end your turn.`,
-      `- request_secret: when you need an API key, token or password, post a secure card the user fills in, then end your turn. Never ask for secrets in chat. You never see the value: it is set in your environment under the env_key you chose from your next turn on, so read it as $ENV_KEY in commands and never print it.`,
+      `- request_secret: when you need an API key, token or password, post a secure card the user fills in, then end your turn. Never ask for secrets in chat. It is stored on this PC (never in chat) and set in your environment under the env_key you chose from your next turn on, so read it as $ENV_KEY in commands and never print it.`,
     );
     const saved = listSecrets(bot.id).map((s) => s.envKey);
     if (saved.length) lines.push(`- Secrets the user saved for you, set in your environment: ${saved.join(", ")}.`);
@@ -276,10 +276,28 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
 
   const secrets = secretEnv(botId);
   const hidden = scrubbable(secrets);
-  const hide = (list: MessagePart[]): MessagePart[] =>
-    hidden.length
-      ? list.map((p) => (p.type === "text" ? { ...p, text: scrubSecrets(p.text, [], hidden) } : p.type === "tool" ? { ...p, summary: scrubSecrets(p.summary, [], hidden) } : p))
-      : list;
+  const scrub = (s: string) => (hidden.length ? scrubSecrets(s, [], hidden) : s);
+  const hidePart = (p: MessagePart): MessagePart => {
+    switch (p.type) {
+      case "text":
+        return { ...p, text: scrub(p.text) };
+      case "tool":
+        return { ...p, summary: scrub(p.summary) };
+      case "question":
+        return { ...p, question: scrub(p.question), options: p.options.map(scrub) };
+      case "approval":
+        return { ...p, summary: scrub(p.summary) };
+      case "screen":
+        return { ...p, reason: scrub(p.reason) };
+      case "secret":
+        return { ...p, name: scrub(p.name), description: scrub(p.description) };
+      case "webhook":
+        return { ...p, detail: scrub(p.detail) };
+      default:
+        return p;
+    }
+  };
+  const hide = (list: MessagePart[]): MessagePart[] => (hidden.length ? list.map(hidePart) : list);
   const parts: MessagePart[] = [];
   let rawText = "";
   let liveTail = "";
@@ -436,9 +454,10 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
       case "tool.start": {
         if (toolIndex.has(e.id)) break;
         closeText();
+        const summary = scrub(e.summary);
         toolIndex.set(e.id, parts.length);
-        parts.push({ type: "tool", id: e.id, name: e.name, summary: e.summary, status: "running" });
-        if (!e.name.startsWith("fabsbot · set_status")) setStatus(botId, { state: "working", text: clip(`${e.name} ${e.summary}`, 60), threadId });
+        parts.push({ type: "tool", id: e.id, name: e.name, summary, status: "running" });
+        if (!e.name.startsWith("fabsbot · set_status")) setStatus(botId, { state: "working", text: clip(`${e.name} ${summary}`, 60), threadId });
         touch();
         break;
       }
@@ -447,7 +466,7 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
         const p = i !== undefined ? parts[i] : undefined;
         if (p?.type === "tool") {
           p.status = e.error ? "error" : "done";
-          if (e.error && e.summary && p.name.startsWith("fabsbot · ")) p.summary = clip(e.summary, 160);
+          if (e.error && e.summary && p.name.startsWith("fabsbot · ")) p.summary = clip(scrub(e.summary), 160);
           touch();
         }
         break;
@@ -501,12 +520,13 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
     if (!hasContent) parts.push({ type: "text", text: "_(no reply)_" });
     const bots = db.listBots();
     for (const p of parts) if (p.type === "text") p.text = linkHandles(p.text, bots);
-    msg = db.updateMessage(msg.id, hide(parts), error ? "error" : "done");
+    const safeParts = hide(parts);
+    msg = db.updateMessage(msg.id, safeParts, error ? "error" : "done");
     publish({ type: "message", message: msg });
 
     replyText = textOf(msg);
     const t = db.updateThread(threadId, {
-      preview: clip(plain(readable(replyText, bots)) || lastPartSummary(parts), 140),
+      preview: clip(plain(readable(replyText, bots)) || lastPartSummary(safeParts), 140),
       unread: (db.getThread(threadId)?.unread ?? 0) + 1,
     });
     if (t) publish({ type: "thread", thread: t });
@@ -622,13 +642,14 @@ function nobodyTookIt(threadId: string) {
 
 export function kickoff(threadId: string, botId: string, linked: string, hops: number): string[] {
   const bots = db.listBots();
-  const m = db.addMessage({ threadId, author: "bot", botId, fromBotId: botId, parts: [{ type: "text", text: linked }] });
+  const safe = scrubBotSecrets(botId, linked);
+  const m = db.addMessage({ threadId, author: "bot", botId, fromBotId: botId, parts: [{ type: "text", text: safe }] });
   publish({ type: "message", message: m });
-  const thread = db.updateThread(threadId, { preview: clip(plain(readable(linked, bots)), 140), unread: (db.getThread(threadId)?.unread ?? 0) + 1 });
+  const thread = db.updateThread(threadId, { preview: clip(plain(readable(safe, bots)), 140), unread: (db.getThread(threadId)?.unread ?? 0) + 1 });
   if (!thread) return [];
   publish({ type: "thread", thread });
   if (hops + 1 > MAX_HOPS) return [];
-  const targets = mentioned(linked, thread, botId);
+  const targets = mentioned(safe, thread, botId);
   for (const id of targets) void runTurn(threadId, id, { hops: hops + 1 });
   return targets;
 }
@@ -636,7 +657,7 @@ export function kickoff(threadId: string, botId: string, linked: string, hops: n
 /** One bot messages another through their private backchannel and waits for the reply. */
 export async function messageBot(from: Bot, to: Bot, text: string, depth: number, hops = 0): Promise<string> {
   if (depth >= 3) return "Not sent: too many nested bot-to-bot messages. Finish with what you have.";
-  const clean = stripVisualMarkers(text);
+  const clean = scrubBotSecrets(from.id, stripVisualMarkers(text));
   let thread = db.findBackchannel(from.id, to.id);
   if (!thread) {
     thread = db.createThread("backchannel", [from.id, to.id], `${from.name} ↔ ${to.name}`, { actor: "bot" });

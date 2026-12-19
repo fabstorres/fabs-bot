@@ -13,7 +13,7 @@ import * as db from "./db";
 import { getStatus, publish, setStatus } from "./bus";
 import { bringInBot, directThread, kickoff, messageBot, needsSecret, turnsByToken, type TurnContext } from "./orchestrator";
 import { reschedule } from "./scheduler";
-import { envKeyProblem } from "./secrets";
+import { envKeyProblem, scrubBotSecrets } from "./secrets";
 import { clip } from "./providers/spawn";
 import * as computer from "./computer";
 import * as screen from "./screen";
@@ -171,7 +171,7 @@ function describeMessage(m: Message, bots: Bot[]): string {
 
 async function askApproval(ctx: TurnContext, callId: string, tool: string, summary: string): Promise<"allow" | "deny"> {
   const requestId = crypto.randomUUID();
-  const part: MessagePart = { type: "approval", requestId, tool, summary };
+  const part: MessagePart = { type: "approval", requestId, tool, summary: scrubBotSecrets(ctx.botId, summary) };
   logTurnEvent(ctx, callId, { type: "approval.request", approvalId: requestId, toolName: tool });
   const index = ctx.addPart(part);
   publishThread(ctx.threadId);
@@ -265,8 +265,11 @@ const tools: ToolDef[] = [
       required: ["question", "options"],
     },
     run(args, ctx) {
-      const question = requiredText(args, "question");
-      const options = (Array.isArray(args.options) ? args.options : []).filter((o: unknown) => typeof o === "string" && o.trim()).slice(0, 6);
+      const question = scrubBotSecrets(ctx.botId, requiredText(args, "question"));
+      const options = (Array.isArray(args.options) ? args.options : [])
+        .filter((o: unknown) => typeof o === "string" && o.trim())
+        .slice(0, 6)
+        .map((o) => scrubBotSecrets(ctx.botId, o));
       if (options.length < 2) return reject("too_few_options", "Give at least two options.");
       ctx.addPart({ type: "question", question, options });
       publishThread(ctx.threadId);
@@ -324,7 +327,7 @@ const tools: ToolDef[] = [
     description: "Show a short live status under your avatar, e.g. 'Reading tomorrow's calendar'. Under 8 words.",
     inputSchema: { type: "object", properties: { text: str("Status line") }, required: ["text"] },
     run(args, ctx) {
-      setStatus(ctx.botId, { state: "working", text: clip(requiredText(args, "text"), 60), threadId: ctx.threadId });
+      setStatus(ctx.botId, { state: "working", text: clip(scrubBotSecrets(ctx.botId, requiredText(args, "text")), 60), threadId: ctx.threadId });
       return "ok";
     },
   },
@@ -333,7 +336,7 @@ const tools: ToolDef[] = [
     description: "Tag the current thread with a 1–3 word topic, e.g. 'Meal prepping'.",
     inputSchema: { type: "object", properties: { topic: str("Topic") }, required: ["topic"] },
     run(args, ctx) {
-      const t = db.updateThread(ctx.threadId, { topic: clip(requiredText(args, "topic"), 32) });
+      const t = db.updateThread(ctx.threadId, { topic: clip(scrubBotSecrets(ctx.botId, requiredText(args, "topic")), 32) });
       if (t) publish({ type: "thread", thread: t });
       return "ok";
     },
@@ -344,7 +347,7 @@ const tools: ToolDef[] = [
       "Post a message to the user in your direct thread with them. Use from routines or bot-to-bot channels when something needs their attention.",
     inputSchema: { type: "object", properties: { message: str("Message") }, required: ["message"] },
     run(args, ctx, callId) {
-      const cleaned = stripVisualMarkers(requiredText(args, "message")).trim();
+      const cleaned = scrubBotSecrets(ctx.botId, stripVisualMarkers(requiredText(args, "message")).trim());
       if (!cleaned) return reject("no_message", "Pass message as non-empty text.");
       const t = directThread(ctx.botId, { actor: "bot", turnId: ctx.turnId, callId });
       if (t.id === ctx.threadId) return reject("already_direct", "You're already talking to the user here; just reply.");
@@ -581,7 +584,7 @@ const tools: ToolDef[] = [
   {
     name: "request_secret",
     description:
-      "Post a secure card asking the user for an API key, token or password. They paste it into the card and it is stored on this PC, never in chat. You never see the value: it is set in your environment as env_key from your next turn on. Never ask for secrets in chat. After posting, end your turn.",
+      "Post a secure card asking the user for an API key, token or password. They paste it into the card and it is stored on this PC (never in chat) and set in your environment as env_key from your next turn on. Never ask for secrets in chat and never print them. After posting, end your turn.",
     inputSchema: {
       type: "object",
       properties: {
@@ -592,11 +595,11 @@ const tools: ToolDef[] = [
       required: ["name", "env_key"],
     },
     run(args, ctx) {
-      const name = clip(stripVisualMarkers(requiredText(args, "name")).trim(), 80);
+      const name = clip(scrubBotSecrets(ctx.botId, stripVisualMarkers(requiredText(args, "name")).trim()), 80);
       const envKey = requiredText(args, "env_key").trim();
       const problem = envKeyProblem(envKey);
       if (problem) return reject("bad_env_key", problem);
-      const description = clip(stripVisualMarkers(String(args.description ?? "")).trim(), 300);
+      const description = clip(scrubBotSecrets(ctx.botId, stripVisualMarkers(String(args.description ?? "")).trim()), 300);
       ctx.addPart({ type: "secret", requestId: crypto.randomUUID(), botId: ctx.botId, name, envKey, description, status: "pending" });
       publishThread(ctx.threadId);
       setStatus(ctx.botId, { state: "blocked", text: needsSecret(name), threadId: ctx.threadId });
@@ -718,7 +721,7 @@ const tools: ToolDef[] = [
     inputSchema: { type: "object", properties: { reason: str("What they should do, e.g. 'Sign in to the dashboard, then hand the screen back.'") }, required: ["reason"] },
     run(args, ctx) {
       if (!screen.isOpen(ctx.botId)) return reject("not_open", "Your screen has nothing open. Open the page first with screen_open.");
-      const reason = clip(String(args.reason ?? "").trim(), 300);
+      const reason = clip(scrubBotSecrets(ctx.botId, String(args.reason ?? "").trim()), 300);
       if (!reason) return reject("no_reason", "Pass reason: what the user should do on your screen, e.g. 'Sign in to the dashboard, then hand the screen back.'");
       ctx.addPart({ type: "screen", botId: ctx.botId, reason });
       publishThread(ctx.threadId);
@@ -808,7 +811,7 @@ const tools: ToolDef[] = [
     inputSchema: { type: "object", properties: { reason: str("What they should do, e.g. 'Unlock the wallet, then hand the computer back.'") }, required: ["reason"] },
     run(args, ctx) {
       if (!computer.isComputerOn(ctx.botId)) return reject("off", "Your computer is off. Start the program first with computer_open.");
-      const reason = clip(String(args.reason ?? "").trim(), 300);
+      const reason = clip(scrubBotSecrets(ctx.botId, String(args.reason ?? "").trim()), 300);
       if (!reason) return reject("no_reason", "Pass reason: what the user should do on your computer, e.g. 'Unlock the wallet, then hand the computer back.'");
       ctx.addPart({ type: "screen", botId: ctx.botId, reason, surface: "computer" });
       publishThread(ctx.threadId);

@@ -9,9 +9,10 @@ const scratch = mkdtempSync(join(tmpdir(), "fabs-secrets-test-"));
 process.env.FABS_DATA_DIR = join(scratch, "data");
 process.env.FABS_WORK_ROOT = join(scratch, "work");
 const db = await import("./db");
-const { envKeyProblem, listSecrets, saveSecret, secretsFile } = await import("./secrets");
+const { envKeyProblem, listSecrets, saveSecret, scrubBotSecrets, secretsFile } = await import("./secrets");
 const { handleMcp } = await import("./mcp");
-const { postUserMessage, turnsByToken } = await import("./orchestrator");
+const { messageBot, postUserMessage, turnsByToken } = await import("./orchestrator");
+const { subscribe } = await import("./bus");
 const { providers } = await import("./providers");
 
 const SECRET = "demo_secret_token_987654";
@@ -107,6 +108,43 @@ test("a bot gets its secret in env only, and an echoed value never reaches store
     expect(stored).toContain("The key is");
     expect(stored).not.toContain(SECRET);
   } finally {
+    providers.claude.run = run;
+  }
+});
+
+test("short secrets are redacted across live status, MCP cards, and backchannel messages", async () => {
+  const short = "pin9";
+  saveSecret(chief.id, "SHORT_PIN", "Short pin", short);
+  expect(scrubBotSecrets(chief.id, `code is ${short}`)).toBe("code is …");
+
+  const seenStatuses: string[] = [];
+  const unsub = subscribe((ev) => {
+    if (ev.type === "status" && ev.status.botId === chief.id) seenStatuses.push(ev.status.text);
+  });
+  const partner: Bot = db.saveBot({ ...chief, id: crypto.randomUUID(), name: "Partner", cwd: join(scratch, "work", "partner") });
+  const run = providers.claude.run;
+  providers.claude.run = async (opts, emit) => {
+    emit({ type: "session", id: crypto.randomUUID() });
+    if (opts.bot.id === chief.id) {
+      emit({ type: "tool.start", id: "t1", name: "Bash", summary: `curl -H ${short}` });
+      emit({ type: "tool.end", id: "t1" });
+      emit({ type: "text", text: "done" });
+      return;
+    }
+    emit({ type: "text", text: "ok" });
+  };
+  try {
+    const thread = db.createThread("direct", [chief.id]);
+    await postUserMessage(thread.id, [{ type: "text", text: "run" }]);
+    for (let i = 0; i < 300 && !db.listMessages(thread.id).some((m) => m.author === "bot" && m.status === "done"); i++) await Bun.sleep(10);
+    expect(seenStatuses.join("\n")).not.toContain(short);
+
+    await messageBot(chief, partner, `share ${short} with partner`, 0);
+    const bc = db.findBackchannel(chief.id, partner.id)!;
+    expect(JSON.stringify(db.listMessages(bc.id))).not.toContain(short);
+    expect(db.getThread(bc.id)?.preview ?? "").not.toContain(short);
+  } finally {
+    unsub();
     providers.claude.run = run;
   }
 });

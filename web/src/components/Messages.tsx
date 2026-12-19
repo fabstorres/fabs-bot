@@ -510,7 +510,7 @@ function SecretCard({ part, index, message }: { part: Extract<MessagePart, { typ
       </div>
       <div className="mt-3 font-semibold">{part.name}</div>
       {part.description && <p className="mt-0.5 text-sm text-muted-foreground">{part.description}</p>}
-      <label htmlFor={inputId} className="mt-4 block font-mono text-xs text-muted-foreground uppercase">
+      <label htmlFor={inputId} className="mt-4 block font-mono text-xs text-muted-foreground">
         {part.envKey}
       </label>
       <InputGroup className="mt-1.5">
@@ -536,7 +536,7 @@ function SecretCard({ part, index, message }: { part: Extract<MessagePart, { typ
       )}
       <div className="mt-4 flex items-center gap-2">
         <ShieldCheck className="size-3.5 flex-none text-muted-foreground" />
-        <span className="flex-1 text-xs text-muted-foreground">Stored securely, never shown to your Bot</span>
+        <span className="flex-1 text-xs text-muted-foreground">Stored on this PC and available to your bot through its environment.</span>
         <Button type="button" variant="ghost" size="sm" className="rounded-full px-2.5 text-muted-foreground" disabled={busy || !online} onClick={() => void send({ cancel: true })}>
           Not now
         </Button>
