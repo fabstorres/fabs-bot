@@ -266,10 +266,11 @@ const tools: ToolDef[] = [
     },
     run(args, ctx) {
       const question = scrubBotSecrets(ctx.botId, requiredText(args, "question"));
-      const options = (Array.isArray(args.options) ? args.options : [])
-        .filter((o: unknown): o is string => typeof o === "string" && !!o.trim())
+      const rawOptions: unknown[] = Array.isArray(args.options) ? args.options : [];
+      const options = rawOptions
+        .filter((o): o is string => typeof o === "string" && !!o.trim())
         .slice(0, 6)
-        .map((o) => scrubBotSecrets(ctx.botId, o));
+        .map((o: string) => scrubBotSecrets(ctx.botId, o));
       if (options.length < 2) return reject("too_few_options", "Give at least two options.");
       ctx.addPart({ type: "question", question, options });
       publishThread(ctx.threadId);
