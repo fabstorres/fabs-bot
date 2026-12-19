@@ -1,5 +1,5 @@
-import { type RefObject, type UIEvent, useId, useRef, useState } from "react";
-import { ArrowUp, ChevronLeft, Ellipsis, LoaderCircle, Mic, Monitor, Paperclip, Pencil, Square, Trash2, UserPlus, Webhook, X } from "lucide-react";
+import { type ReactNode, type RefObject, type UIEvent, useId, useRef, useState } from "react";
+import { ArrowUp, ChevronLeft, Ellipsis, LoaderCircle, Mic, Paperclip, Pencil, Square, Trash2, UserPlus, Webhook, X } from "lucide-react";
 import { mentionedBots } from "../../../shared/mentions";
 import type { Bot, Thread } from "../../../shared/types";
 import { api, isImage } from "../api";
@@ -55,39 +55,22 @@ export function Chat({ thread, side = false }: { thread: Thread; side?: boolean 
       <header
         className={cn(
           "window-drag flex h-14 flex-none items-center justify-end gap-1.5 px-1 grid-cols-[minmax(var(--wing),1fr)_minmax(0,auto)_minmax(var(--wing),1fr)] @[8.5rem]:justify-between @[8.5rem]:px-2 @[18rem]:gap-2 @[18rem]:px-3",
-          hasDesk ? "[--wing:4.75rem]" : "[--wing:2.25rem]",
+          "[--wing:2.25rem]",
           "max-md:[[data-title-bar=darwin]_&]:[--wing:6.5rem]",
           hasWindowControls && "max-md:[--wing:9rem]",
           !side && "md:@[24rem]:px-5",
-          hasWindowControls ? "md:@[22rem]:grid @[26rem]:grid" : "@[22rem]:grid",
+          "md:@[16rem]:grid",
+          hasWindowControls ? "@[26rem]:grid" : "@[22rem]:grid",
         )}
       >
-        <div className={cn("max-md:traffic-lights-space flex shrink-0 items-center gap-1", thread.kind !== "backchannel" && "md:@max-[22rem]:hidden")}>
+        <div className={cn("max-md:traffic-lights-space flex shrink-0 items-center gap-1", thread.kind !== "backchannel" && "md:@max-[16rem]:hidden")}>
           <WindowControls className="md:hidden" />
           <Button variant="ghost" size="icon" className={cn("rounded-full", thread.kind !== "backchannel" && "md:hidden")} onClick={goBack} aria-label="Back">
             <ChevronLeft className="size-5" />
           </Button>
         </div>
-        <div
-          className={cn(
-            "hidden h-9 max-w-full min-w-0 items-center gap-2 justify-self-center overflow-hidden rounded-full border bg-muted/70 shadow-xs @[8.5rem]:flex",
-            members.length > 0 ? "px-1.5 @[14rem]:pr-3.5" : "px-3.5",
-            thread.topic && "@[18rem]:pr-2",
-          )}
-        >
-          {members.length === 1 ? <LiveAvatar bot={members[0]!} size={24} /> : members.length > 1 ? <AvatarStack bots={members} size={24} /> : null}
-          <span className={cn("min-w-0 truncate text-sm font-semibold", members.length > 0 && "hidden @[14rem]:block")}>{title}</span>
-          {thread.topic && (
-            <Badge
-              variant="outline"
-              className={cn("hidden max-w-28 min-w-0 shrink truncate bg-background/80 text-muted-foreground @[18rem]:block", !side && "md:@[24rem]:max-w-44")}
-            >
-              {thread.topic}
-            </Badge>
-          )}
-        </div>
+        <ThreadPill thread={thread} members={members} title={title} side={side} hasDesk={hasDesk} />
         <div className="flex shrink-0 items-center justify-end gap-1">
-          {hasDesk && <DeskButton members={members} />}
           <ThreadMenu thread={thread} members={members} />
         </div>
       </header>
@@ -122,7 +105,35 @@ function snapToBottom(e: UIEvent<HTMLElement>) {
   if (e.currentTarget.scrollTop > 0) e.currentTarget.scrollTop = 0;
 }
 
-function DeskButton({ members }: { members: Bot[] }) {
+function ThreadPill({ thread, members, title, side, hasDesk }: { thread: Thread; members: Bot[]; title: string; side: boolean; hasDesk: boolean }) {
+  const className = cn(
+    "hidden h-9 max-w-full min-w-0 items-center gap-2 justify-self-center overflow-hidden rounded-full border bg-muted/70 shadow-xs @[8.5rem]:flex",
+    members.length > 0 ? "px-1.5 @[14rem]:pr-3.5" : "px-3.5",
+    thread.topic && "@[18rem]:pr-2",
+  );
+  const content = (
+    <>
+      {members.length === 1 ? <LiveAvatar bot={members[0]!} size={24} /> : members.length > 1 ? <AvatarStack bots={members} size={24} /> : null}
+      <span className={cn("min-w-0 truncate text-sm font-semibold", members.length > 0 && "hidden @[14rem]:block")}>{title}</span>
+      {thread.topic && (
+        <Badge
+          variant="outline"
+          className={cn("hidden max-w-28 min-w-0 shrink truncate bg-background/80 text-muted-foreground @[18rem]:block", !side && "md:@[24rem]:max-w-44")}
+        >
+          {thread.topic}
+        </Badge>
+      )}
+    </>
+  );
+  if (!hasDesk) return <div className={className}>{content}</div>;
+  return (
+    <DeskPill members={members} className={className}>
+      {content}
+    </DeskPill>
+  );
+}
+
+function DeskPill({ members, className, children }: { members: Bot[]; className: string; children: ReactNode }) {
   const panelOpen = useStore((s) => s.panelOpen);
   const screens = useStore((s) => s.screens);
   const computers = useStore((s) => s.computers);
@@ -131,21 +142,22 @@ function DeskButton({ members }: { members: Bot[] }) {
   const busy = members.find((m) => usingScreen((shown(m.id) === "computer" ? computers : screens)[m.id], now));
   const busyOn = busy && shown(busy.id) === "computer" ? "computer" : "screen";
   return (
-    <Button
-      variant="ghost"
-      size="icon"
-      className={cn("relative rounded-full", panelOpen && "bg-accent")}
+    <button
+      type="button"
+      className={cn(
+        className,
+        "cursor-pointer transition-colors outline-none hover:bg-accent focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 active:bg-accent/80",
+        panelOpen && "bg-accent",
+      )}
       title={busy ? `${busy.name} is using its ${busyOn}` : "Open the bot's desk and routines"}
       id="open-desk"
       aria-label="Open desk"
       aria-pressed={panelOpen}
       onClick={togglePanel}
     >
-      <Monitor className="size-5" />
-      {busy && (
-        <span className="absolute top-1.5 right-1.5 size-2.5 rounded-full ring-2 ring-background" style={{ background: busy.color }} role="img" aria-label={`${busy.name} is using its ${busyOn}`} />
-      )}
-    </Button>
+      {children}
+      {busy && <span className="size-2 flex-none rounded-full" style={{ background: busy.color }} role="img" aria-label={`${busy.name} is using its ${busyOn}`} />}
+    </button>
   );
 }
 
