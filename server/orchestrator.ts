@@ -24,6 +24,7 @@ export interface TurnContext {
   hops: number;
   signal: AbortSignal;
   messageId: string;
+  statusText?: string;
   editParts(edit: (parts: MessagePart[]) => void): void;
   addPart(part: MessagePart): number;
   updatePart(index: number, part: MessagePart): void;
@@ -399,7 +400,6 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
   let sessionId = resume;
   let error: string | null = null;
   let breakNext = false;
-  let announced = false;
   const toolIndex = new Map<string, number>();
 
   const onEvent = (e: ProviderEvent) => {
@@ -425,8 +425,9 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
         closeText();
         toolIndex.set(e.id, parts.length);
         parts.push({ type: "tool", id: e.id, name: e.name, summary: e.summary, status: "running" });
-        if (e.name.startsWith("fabsbot · set_status")) announced = true;
-        else setStatus(botId, announced ? { state: "working", threadId } : { state: "working", text: workingLabel(e.name), threadId });
+        if (!e.name.startsWith("fabsbot · set_status")) {
+          setStatus(botId, { state: "working", text: ctx.statusText ?? workingLabel(e.name), threadId });
+        }
         touch();
         break;
       }
@@ -540,15 +541,16 @@ export function textOf(m: Message): string {
     .trim();
 }
 
-function lastPartSummary(parts: MessagePart[]): string {
-  const p = parts[parts.length - 1];
-  if (!p) return "";
-  if (p.type === "file") return `📎 ${p.name}`;
-  if (p.type === "html") return p.title || "Visual";
-  if (p.type === "question") return p.question;
-  if (p.type === "approval") return `Needs approval: ${p.tool}`;
-  if (p.type === "tool") return p.name;
-  return "";
+export function lastPartSummary(parts: MessagePart[]): string {
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const p = parts[i]!;
+    if (p.type === "file") return `📎 ${p.name}`;
+    if (p.type === "html") return p.title || "Visual";
+    if (p.type === "question") return p.question;
+    if (p.type === "approval") return "Waiting for your approval";
+    if (p.type === "tool" && /message_bot$/.test(p.name)) return p.summary ? `Talked with ${p.summary.split(": ", 1)[0]}` : "Talked with a teammate";
+  }
+  return parts.some((p) => p.type === "tool") ? "No reply" : "";
 }
 
 /** Thread members whose name is @mentioned in `text` (excluding `selfId`). */
