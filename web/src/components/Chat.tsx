@@ -46,6 +46,15 @@ export function Chat({ thread, side = false }: { thread: Thread; side?: boolean 
   const tint = accent === "bot" && thread.kind === "direct" && members[0] ? accentStyle(members[0].color) : undefined;
   const hasDesk = members.length > 0 && thread.kind !== "backchannel" && !side;
   const hasWindowControls = !!pcBridge?.windowControls;
+  const [selectedCard, setSelectedCard] = useState<{ messageId: string; index: number } | null>(null);
+  const pickedCard: OpenQuestion = selectedCard
+    ? (() => {
+        const m = (messages ?? []).find((x) => x.id === selectedCard.messageId);
+        const p = m?.parts[selectedCard.index];
+        return m && p?.type === "question" && p.answered === undefined ? { message: m, index: selectedCard.index, part: p } : null;
+      })()
+    : null;
+  const activeCard = pickedCard ?? openQuestion(messages ?? []);
 
   return (
     <section
@@ -97,11 +106,11 @@ export function Chat({ thread, side = false }: { thread: Thread; side?: boolean 
             </div>
           )}
           {messages && messages.length === 0 && members[0] && <Hello members={members} title={title} />}
-          {messages && <MessageList messages={messages} bots={bots} multi={multi} />}
+          {messages && <MessageList messages={messages} bots={bots} multi={multi} onSelectOther={(messageId, index) => setSelectedCard({ messageId, index })} />}
         </div>
       </div>
 
-      <Composer thread={thread} members={members} working={working} card={openQuestion(messages ?? [])} />
+      <Composer thread={thread} members={members} working={working} card={activeCard} onClearCard={() => setSelectedCard(null)} />
     </section>
   );
 }
@@ -349,7 +358,7 @@ function RenameThread({ thread, trigger, onClose }: { thread: Thread; trigger: R
   );
 }
 
-function Composer({ thread, members, working, card }: { thread: Thread; members: Bot[]; working: boolean; card: OpenQuestion }) {
+function Composer({ thread, members, working, card, onClearCard }: { thread: Thread; members: Bot[]; working: boolean; card: OpenQuestion; onClearCard(): void }) {
   const bots = useStore((s) => s.bots);
   const online = useStore(isConnected);
   const draftKey = `draft:${thread.id}`;
@@ -401,6 +410,7 @@ function Composer({ thread, members, working, card }: { thread: Thread; members:
       updateAttachments(thread.id, (f) => [...sending, ...f]);
     };
     if (answering) {
+      onClearCard();
       await api.post(`/api/messages/${card.message.id}/answer`, { partIndex: card.index, text: body }).catch(restore);
     } else {
       await api.post(`/api/threads/${thread.id}/messages`, message).catch(restore);

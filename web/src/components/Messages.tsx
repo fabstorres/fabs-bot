@@ -55,7 +55,17 @@ function groupParts(parts: MessagePart[], bots: Bot[], cleanMarkers: boolean) {
   return { groups: out, strippedVisual };
 }
 
-export function MessageList({ messages, bots, multi }: { messages: Message[]; bots: Bot[]; multi: boolean }) {
+export function MessageList({
+  messages,
+  bots,
+  multi,
+  onSelectOther,
+}: {
+  messages: Message[];
+  bots: Bot[];
+  multi: boolean;
+  onSelectOther?: (messageId: string, index: number) => void;
+}) {
   const shown = messages.filter((m) => !isCardAnswer(m));
   return (
     <>
@@ -63,13 +73,25 @@ export function MessageList({ messages, bots, multi }: { messages: Message[]; bo
         const prev = shown[i - 1];
         const showAuthor = m.author === "bot" && (multi || prev?.author !== "bot" || prev.botId !== m.botId);
         const gap = prev && (prev.author !== m.author || prev.botId !== m.botId);
-        return <MessageView key={m.id} m={m} bots={bots} showAuthor={showAuthor && multi} gap={!!gap} />;
+        return <MessageView key={m.id} m={m} bots={bots} showAuthor={showAuthor && multi} gap={!!gap} onSelectOther={onSelectOther} />;
       })}
     </>
   );
 }
 
-function MessageView({ m, bots, showAuthor, gap }: { m: Message; bots: Bot[]; showAuthor: boolean; gap: boolean }) {
+function MessageView({
+  m,
+  bots,
+  showAuthor,
+  gap,
+  onSelectOther,
+}: {
+  m: Message;
+  bots: Bot[];
+  showAuthor: boolean;
+  gap: boolean;
+  onSelectOther?: (messageId: string, index: number) => void;
+}) {
   if (m.author === "system") {
     return (
       <p className="mx-auto w-full max-w-3xl py-1 text-center text-xs text-muted-foreground">
@@ -107,7 +129,7 @@ function MessageView({ m, bots, showAuthor, gap }: { m: Message; bots: Bot[]; sh
           g.kind === "images" ? (
             <ImageGrid files={g.files} />
           ) : (
-            <Part part={g.part} index={g.index} message={m} bot={bot} bots={bots} error={m.status === "error" && i === groups.length - 1} />
+            <Part part={g.part} index={g.index} message={m} bot={bot} bots={bots} error={m.status === "error" && i === groups.length - 1} onSelectOther={onSelectOther} />
           );
         if (!hasWide) return <div key={key} className={cn("flex w-full flex-col", mine ? "items-end" : "items-start")}>{node}</div>;
         if (isWide) return <div key={key} className="mx-auto w-full max-w-5xl">{node}</div>;
@@ -160,7 +182,23 @@ const MARKDOWN_COMPONENTS: Components = {
   span: MarkdownSpan,
 };
 
-function Part({ part, index, message, bot, bots, error }: { part: MessagePart; index: number; message: Message; bot?: Bot; bots: Bot[]; error: boolean }) {
+function Part({
+  part,
+  index,
+  message,
+  bot,
+  bots,
+  error,
+  onSelectOther,
+}: {
+  part: MessagePart;
+  index: number;
+  message: Message;
+  bot?: Bot;
+  bots: Bot[];
+  error: boolean;
+  onSelectOther?: (messageId: string, index: number) => void;
+}) {
   switch (part.type) {
     case "text": {
       const mine = message.author === "user";
@@ -189,7 +227,7 @@ function Part({ part, index, message, bot, bots, error }: { part: MessagePart; i
     case "html":
       return <VisualCard fileId={part.fileId} title={part.title} wide={part.wide} />;
     case "question":
-      return <QuestionCard part={part} index={index} message={message} />;
+      return <QuestionCard part={part} index={index} message={message} bots={bots} onSelectOther={onSelectOther} />;
     case "approval":
       return <ApprovalCard part={part} />;
     case "screen":
@@ -300,7 +338,19 @@ export function FileChip({ fileId, name, size }: { fileId: string; name: string;
   );
 }
 
-function QuestionCard({ part, index, message }: { part: QuestionPart; index: number; message: Message }) {
+function QuestionCard({
+  part,
+  index,
+  message,
+  bots,
+  onSelectOther,
+}: {
+  part: QuestionPart;
+  index: number;
+  message: Message;
+  bots: Bot[];
+  onSelectOther?: (messageId: string, index: number) => void;
+}) {
   const online = useStore(isConnected);
   const [busy, setBusy] = useState(false);
   const [picked, setPicked] = useState<number[]>([]);
@@ -312,13 +362,16 @@ function QuestionCard({ part, index, message }: { part: QuestionPart; index: num
   }
 
   function choose(option: number, button: HTMLElement) {
-    if (isSomethingElse(part.options[option]!)) return focusComposer(button);
+    if (isSomethingElse(part.options[option]!)) {
+      onSelectOther?.(message.id, index);
+      return focusComposer(button);
+    }
     if (!part.multi) return void answer({ option });
     setPicked(picked.includes(option) ? picked.filter((i) => i !== option) : [...picked, option]);
   }
 
-  const chosen = chosenOptions(part).map((i) => ({ index: i, text: part.options[i] }));
-  if (part.customAnswer) chosen.push({ index: customAnswerIndex(part), text: part.customAnswer });
+  const chosen = chosenOptions(part).map((i) => ({ index: i, text: part.options[i] ?? "", custom: false }));
+  if (part.customAnswer) chosen.push({ index: customAnswerIndex(part), text: part.customAnswer, custom: true });
 
   return (
     <div className="w-full max-w-md rounded-3xl border bg-background p-4" role="group" aria-label={`Question: ${part.question}`}>
@@ -330,7 +383,7 @@ function QuestionCard({ part, index, message }: { part: QuestionPart; index: num
             {chosen.map((c) => (
               <li key={c.index} className="flex items-start gap-3">
                 <LetterBadge index={c.index} on />
-                <span className="flex-1 whitespace-pre-wrap">{c.text}</span>
+                <span className="flex-1 whitespace-pre-wrap">{c.custom ? <AnswerText text={c.text} bots={bots} /> : c.text}</span>
               </li>
             ))}
           </ul>
@@ -366,6 +419,20 @@ function QuestionCard({ part, index, message }: { part: QuestionPart; index: num
         </div>
       )}
     </div>
+  );
+}
+
+function AnswerText({ text, bots }: { text: string; bots: Bot[] }) {
+  return (
+    <>
+      {splitMentions(text, bots).map((p, i) =>
+        typeof p === "string" ? (
+          <span key={i}>{hideDeleted(p)}</span>
+        ) : (
+          <MentionChip key={i} bot={p.bot} onClick={() => void openDirect(p.bot.id)} />
+        ),
+      )}
+    </>
   );
 }
 
