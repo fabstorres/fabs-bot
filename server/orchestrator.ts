@@ -493,6 +493,7 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
         connectors: plugins.connectors,
         addDirs: [SHARED_DIR],
         signal: ctrl.signal,
+        scrub,
       },
       onEvent,
     );

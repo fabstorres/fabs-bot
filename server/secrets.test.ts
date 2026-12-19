@@ -14,6 +14,7 @@ const { handleMcp } = await import("./mcp");
 const { messageBot, postUserMessage, turnsByToken } = await import("./orchestrator");
 const { subscribe } = await import("./bus");
 const { providers } = await import("./providers");
+const { summarizeToolInput } = await import("./providers/spawn");
 
 const SECRET = "demo_secret_token_987654";
 
@@ -147,4 +148,11 @@ test("short secrets are redacted across live status, MCP cards, and backchannel 
     unsub();
     providers.claude.run = run;
   }
+});
+
+test("tool summaries redact secrets before clipping across the 120-character boundary", () => {
+  const padded = `${"x".repeat(112)}${SECRET}`;
+  const summary = summarizeToolInput("Bash", { command: padded }, (s) => scrubBotSecrets(chief.id, s));
+  expect(summary).not.toContain(SECRET.slice(0, 6));
+  expect(summary.endsWith("…")).toBe(true);
 });

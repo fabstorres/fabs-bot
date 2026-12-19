@@ -32,6 +32,7 @@ export interface RunOptions {
   connectors: RunConnector[];
   addDirs: string[];
   signal: AbortSignal;
+  scrub?: (text: string) => string;
 }
 
 export interface CheckResult {

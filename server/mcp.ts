@@ -267,7 +267,7 @@ const tools: ToolDef[] = [
     run(args, ctx) {
       const question = scrubBotSecrets(ctx.botId, requiredText(args, "question"));
       const options = (Array.isArray(args.options) ? args.options : [])
-        .filter((o: unknown) => typeof o === "string" && o.trim())
+        .filter((o: unknown): o is string => typeof o === "string" && !!o.trim())
         .slice(0, 6)
         .map((o) => scrubBotSecrets(ctx.botId, o));
       if (options.length < 2) return reject("too_few_options", "Give at least two options.");
