@@ -1,0 +1,26 @@
+# http://127.0.0.1:4880/  viewport=1440x900
+- region "Thread with Chief":
+  - text: Chief
+  - button "Open desk"
+  - button "More"
+  - log "Conversation":
+    - paragraph: Hey, I'm Chief. What's the main thing you want me on?
+    - 'group "Question: What should I own for you?"':
+      - text: What should I own for you?
+      - list "Your answer":
+        - listitem: D Keeping my product launch checklist on track
+    - paragraph: "Got it, I'll own the product launch checklist: keeping items moving, flagging what's stuck, and chasing teammates for updates."
+    - paragraph: "I can't see the checklist yet, so I need two things:"
+    - list:
+      - listitem:
+        - strong: Where is it?
+        - text: A Notion page or database, a Google Doc or Sheet, or a file I can read in the shared folder. If it's a Notion or Google link, send it and I'll read it.
+      - listitem:
+        - strong: How often should I check in?
+        - text: For example, a daily status line or a weekly summary, or only when something slips.
+    - paragraph: Once I have the link, I'll tell you what's done, what's overdue, and who owns each open item.
+  - button "Attach"
+  - textbox "Message":
+    - paragraph
+  - button "Dictate"
+  - button "Send" [disabled]

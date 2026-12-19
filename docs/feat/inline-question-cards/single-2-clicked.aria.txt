@@ -1,0 +1,16 @@
+# http://127.0.0.1:4880/  viewport=1440x900
+- region "Thread with Design":
+  - text: Design
+  - button "Open desk"
+  - button "More"
+  - log "Conversation":
+    - paragraph: Hey, I'm Design. What's the main thing you want me on?
+    - 'group "Question: What should I own for you?"':
+      - text: What should I own for you?
+      - list "Your answer":
+        - listitem: B A specific project
+  - button "Attach"
+  - textbox "Message":
+    - paragraph
+  - button "Dictate"
+  - button "Stop"

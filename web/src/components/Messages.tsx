@@ -3,8 +3,9 @@ import Markdown, { type Components, type ExtraProps } from "react-markdown";
 import rehypeHighlight from "rehype-highlight";
 import remarkBreaks from "remark-breaks";
 import remarkGfm from "remark-gfm";
-import { Check, Clock, Computer, Download, Monitor, Zap } from "lucide-react";
+import { Clock, Computer, Download, Monitor, Zap } from "lucide-react";
 import { hideDeleted, type MdNode, splitMentions, textNodes } from "../../../shared/mentions";
+import { chosenOptions, customAnswerIndex, isCardAnswer, isSomethingElse, letterOf, type QuestionPart } from "../../../shared/questions";
 import { cleanDisplayText } from "../../../shared/visuals";
 import type { Bot, BotState, Message, MessagePart } from "../../../shared/types";
 import { workingLabel } from "../../../shared/working";
@@ -55,10 +56,11 @@ function groupParts(parts: MessagePart[], bots: Bot[], cleanMarkers: boolean) {
 }
 
 export function MessageList({ messages, bots, multi }: { messages: Message[]; bots: Bot[]; multi: boolean }) {
+  const shown = messages.filter((m) => !isCardAnswer(m));
   return (
     <>
-      {messages.map((m, i) => {
-        const prev = messages[i - 1];
+      {shown.map((m, i) => {
+        const prev = shown[i - 1];
         const showAuthor = m.author === "bot" && (multi || prev?.author !== "bot" || prev.botId !== m.botId);
         const gap = prev && (prev.author !== m.author || prev.botId !== m.botId);
         return <MessageView key={m.id} m={m} bots={bots} showAuthor={showAuthor && multi} gap={!!gap} />;
@@ -298,35 +300,85 @@ export function FileChip({ fileId, name, size }: { fileId: string; name: string;
   );
 }
 
-function QuestionCard({ part, index, message }: { part: Extract<MessagePart, { type: "question" }>; index: number; message: Message }) {
+function QuestionCard({ part, index, message }: { part: QuestionPart; index: number; message: Message }) {
   const online = useStore(isConnected);
   const [busy, setBusy] = useState(false);
+  const [picked, setPicked] = useState<number[]>([]);
   const answered = part.answered !== undefined;
+
+  async function answer(input: { option?: number; options?: number[] }) {
+    setBusy(true);
+    await api.post(`/api/messages/${message.id}/answer`, { partIndex: index, ...input }).finally(() => setBusy(false));
+  }
+
+  function choose(option: number, button: HTMLElement) {
+    if (isSomethingElse(part.options[option]!)) return focusComposer(button);
+    if (!part.multi) return void answer({ option });
+    setPicked(picked.includes(option) ? picked.filter((i) => i !== option) : [...picked, option]);
+  }
+
+  const chosen = chosenOptions(part).map((i) => ({ index: i, text: part.options[i] }));
+  if (part.customAnswer) chosen.push({ index: customAnswerIndex(part), text: part.customAnswer });
+
   return (
     <div className="w-full max-w-md rounded-3xl border bg-background p-4" role="group" aria-label={`Question: ${part.question}`}>
-      <div className="mb-3 font-medium">{part.question}</div>
-      <div className="flex flex-col gap-1.5">
-        {part.options.map((o, i) => (
-          <button
-            key={i}
-            disabled={answered || busy || !online}
-            className={cn(
-              "flex items-center gap-3 rounded-2xl bg-muted px-3 py-2.5 text-left transition-colors enabled:hover:bg-accent disabled:pointer-events-none disabled:opacity-50",
-              answered && part.answered === i && "bg-foreground text-background",
-            )}
-            onClick={async () => {
-              setBusy(true);
-              await api.post(`/api/messages/${message.id}/answer`, { partIndex: index, option: i }).finally(() => setBusy(false));
-            }}
-          >
-            <span className="grid size-6 flex-none place-items-center rounded-full bg-black/8 text-xs font-semibold dark:bg-white/10">{String.fromCharCode(65 + i)}</span>
-            <span className="flex-1">{o}</span>
-            {part.answered === i && <Check className="size-4" />}
-          </button>
-        ))}
-      </div>
+      <div className={cn("font-medium", answered && "font-normal text-muted-foreground")}>{part.question}</div>
+      {part.multi && <div className="text-sm text-muted-foreground">Choose all that apply</div>}
+      {answered ? (
+        chosen.length > 0 && (
+          <ul className="mt-3 flex flex-col gap-2" aria-label="Your answer">
+            {chosen.map((c) => (
+              <li key={c.index} className="flex items-start gap-3">
+                <LetterBadge index={c.index} on />
+                <span className="flex-1 whitespace-pre-wrap">{c.text}</span>
+              </li>
+            ))}
+          </ul>
+        )
+      ) : (
+        <div className="mt-3 flex flex-col gap-1.5">
+          {part.options.map((o, i) => {
+            const other = isSomethingElse(o);
+            const on = picked.includes(i);
+            return (
+              <button
+                key={i}
+                disabled={busy || !online}
+                aria-pressed={part.multi && !other ? on : undefined}
+                className={cn(
+                  "flex items-center gap-3 rounded-2xl bg-muted px-3 py-2.5 text-left transition-colors enabled:hover:bg-accent disabled:pointer-events-none disabled:opacity-50",
+                  other && "text-muted-foreground",
+                )}
+                onClick={(e) => choose(i, e.currentTarget)}
+              >
+                <LetterBadge index={i} on={on} />
+                <span className="flex-1">{o}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+      {part.multi && !answered && (
+        <div className="mt-3 flex justify-end">
+          <Button className="rounded-full" disabled={!picked.length || busy || !online} onClick={() => answer({ options: picked })}>
+            Done
+          </Button>
+        </div>
+      )}
     </div>
   );
+}
+
+function LetterBadge({ index, on }: { index: number; on: boolean }) {
+  return (
+    <span className={cn("grid size-6 flex-none place-items-center rounded-md text-xs font-semibold", on ? "bg-blue-600 text-white dark:bg-blue-500" : "bg-black/8 dark:bg-white/10")}>
+      {letterOf(index)}
+    </span>
+  );
+}
+
+function focusComposer(from: HTMLElement) {
+  from.closest("[data-thread-id]")?.querySelector<HTMLElement>('[contenteditable][aria-label="Message"]')?.focus();
 }
 
 function ApprovalCard({ part }: { part: Extract<MessagePart, { type: "approval" }> }) {

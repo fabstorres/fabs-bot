@@ -1,6 +1,7 @@
 import { hostname, userInfo } from "node:os";
 import { mkdirSync } from "node:fs";
 import { handleOf, linkHandles, mentionedBots, mentionOf, readable } from "../shared/mentions";
+import { SOMETHING_ELSE } from "../shared/questions";
 import { scanVisualMarkers, stripVisualMarkers, VISUAL_LOAD_ERROR, type VisualSegment } from "../shared/visuals";
 import type { Bot, Message, MessagePart, Thread } from "../shared/types";
 import { workingLabel } from "../shared/working";
@@ -597,12 +598,12 @@ export async function postUserMessage(threadId: string, parts: MessagePart[], ca
   return m;
 }
 
-export async function replyToCard(card: Message, text: string) {
+export async function replyToCard(card: Message, text: string, extra: MessagePart[] = []) {
   const thread = db.getThread(card.threadId);
   if (!thread) return;
   if (!card.botId || !thread.memberIds.includes(card.botId)) return publish({ type: "thread", thread });
   const to = thread.kind === "direct" ? "" : `${mentionOf({ id: card.botId })} `;
-  await postUserMessage(thread.id, [{ type: "text", text: to + text }], card.botId);
+  await postUserMessage(thread.id, [{ type: "text", text: to + text }, ...extra], card.botId);
 }
 
 function nobodyTookIt(threadId: string) {
@@ -685,7 +686,7 @@ export function bringInBot(threadId: string, botId: string, origin?: db.EventOri
   return t;
 }
 
-const GREETING_OPTIONS = ["Day-to-day ops", "A specific project", "Research and writing", "Something else"];
+const GREETING_OPTIONS = ["Day-to-day ops", "A specific project", "Research and writing", SOMETHING_ELSE];
 
 /** Open a new bot's direct chat with a hello and a first question, so it's ready to go. */
 export function greet(bot: Bot): Thread {

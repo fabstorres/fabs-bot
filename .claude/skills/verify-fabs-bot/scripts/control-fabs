@@ -340,7 +340,9 @@ const commands: Record<string, () => Promise<void>> = {
                 : p.type === "html"
                   ? `[html ${JSON.stringify(p.title)}${p.wide ? " wide" : ""} id=${p.fileId}]`
                   : p.type === "question"
-                  ? `[question ${JSON.stringify(p.question)} options=${p.options.length} answered=${p.answered ?? "-"}]`
+                  ? `[question ${JSON.stringify(p.question)} options=${p.options.length}${p.multi ? " multi" : ""} answered=${p.answered ?? "-"}${p.answeredOptions ? ` picked=${p.answeredOptions.join(",")}` : ""}${p.customAnswer ? ` custom=${JSON.stringify(p.customAnswer.slice(0, 80))}` : ""}]`
+                  : p.type === "answer"
+                  ? `[answer to ${p.messageId}]`
                   : p.type === "screen"
                     ? `[screen ${JSON.stringify(p.reason)} ${p.outcome ?? "pending"}]`
                     : p.type === "webhook"
