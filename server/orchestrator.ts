@@ -3,6 +3,7 @@ import { mkdirSync } from "node:fs";
 import { handleOf, linkHandles, mentionedBots, mentionOf, readable } from "../shared/mentions";
 import { scanVisualMarkers, stripVisualMarkers, VISUAL_LOAD_ERROR, type VisualSegment } from "../shared/visuals";
 import type { Bot, Message, MessagePart, Thread } from "../shared/types";
+import { workingLabel } from "../shared/working";
 import { LOCAL_BASE, MAX_HOPS, SHARED_DIR } from "./config";
 import * as db from "./db";
 import { endLink, getStatus, publish, setStatus, startLink } from "./bus";
@@ -398,6 +399,7 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
   let sessionId = resume;
   let error: string | null = null;
   let breakNext = false;
+  let announced = false;
   const toolIndex = new Map<string, number>();
 
   const onEvent = (e: ProviderEvent) => {
@@ -423,7 +425,8 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
         closeText();
         toolIndex.set(e.id, parts.length);
         parts.push({ type: "tool", id: e.id, name: e.name, summary: e.summary, status: "running" });
-        if (!e.name.startsWith("fabsbot · set_status")) setStatus(botId, { state: "working", text: clip(`${e.name} ${e.summary}`, 60), threadId });
+        if (e.name.startsWith("fabsbot · set_status")) announced = true;
+        else setStatus(botId, announced ? { state: "working", threadId } : { state: "working", text: workingLabel(e.name), threadId });
         touch();
         break;
       }

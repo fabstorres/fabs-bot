@@ -16,7 +16,7 @@ Bots work together. A bot can message a teammate privately and get the reply bac
 - `team-start-group` lets a bot open a new group with the user, itself and named teammates (`start_group`) after the user taps Allow on an approval card. The team lead starts it without a card. The group opens with the bot's kickoff message (context and who owns what), the @mentioned teammates answer in the group, and anyone viewing the chat it was asked in is taken to the group. The chat itself stays as it was.
 - `team-invite` lets a bot in a group add a teammate to that group (`invite_bot`) after the user taps Allow, or right away when it is the team lead. The teammate joins silently and answers once handed the floor. Outside a group the bot is told to use `start_group`.
 - `team-lead` makes one bot the team lead from the `Team lead` switch in its editor. At most one bot leads; switching it on for another bot turns it off for the old lead. The lead skips approval for `start_group` and `invite_bot` only, and its invalid calls still fail.
-- `team-tool-errors` shows a rejected `fabsbot` tool call (bad arguments, wrong chat) as a failed step in the work log (`1 failed`), with the reason as the step's text.
+- `team-tool-errors` records a rejected `fabsbot` tool call (bad arguments, wrong chat) as a failed step in `$C thread <T>`, with the reason as the step's text. The chat shows no steps or failure counts.
 - `team-delete` asks before deleting a thread: the dialog names the thread, lists its bots, and says each bot's 1:1 chat stays.
 
 ## How to get to it (user POV)
@@ -60,13 +60,13 @@ Preconditions:
 
 ## Gotchas
 
-- The card turns into an exchange only when the call names a known teammate. A malformed `message_bot` call (no `bot`) stays in the work log.
+- The card turns into an exchange only when the call names a known teammate. A malformed `message_bot` call (no `bot`) shows nothing in the chat and stays a step in `$C thread`.
 - Inside the backchannel, the teammate's own replies through `message_bot` show as cards too, without a chevron; they would link to the thread you're already in.
 - Claude Code has its own `SendMessage`/`ListAgents` tools. Fabs Bot hides them per run. If a bot replies "Design isn't available", that hiding regressed. That's a product bug, not a flaky run.
 - Bringing the same bot into a 1:1 twice makes two groups with the same title. Address them by thread id.
 - Groups converted in place by older builds stay groups; nothing migrates them.
 - Group chats without an @mention run every member in order, each seeing the earlier replies, and a member may pass. Allow `--timeout 240`.
-- A passing bot shows typing dots and then nothing; its tool steps stay hidden until it writes something that isn't `[pass]`.
+- A passing bot shows its working line and then nothing; its tool steps never show in the chat.
 - `$C wait --for idle` counts the all-pass system line as a new request and never settles after it. Wait for its text instead.
 - A picked chip sends as `<@<botId>>`, so `$C thread` shows ids, not names. Typed `@Name` text, `browser fill` included, stays plain and wakes nobody; in a group that means every member gets a turn and may pass.
 - Bots read mentions as handles (`@ChiefofStaff`) and write handles back. A bot's handle becomes `<@<botId>>` when its turn ends, so its chip appears only after the reply finishes streaming. A handle glued to letters, digits or `-` (`a@Chief`, `@Chief-bot`) is not a mention.

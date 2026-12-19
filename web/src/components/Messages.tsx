@@ -3,10 +3,11 @@ import Markdown, { type Components, type ExtraProps } from "react-markdown";
 import rehypeHighlight from "rehype-highlight";
 import remarkBreaks from "remark-breaks";
 import remarkGfm from "remark-gfm";
-import { Check, ChevronDown, ChevronRight, Computer, Download, Monitor, Zap } from "lucide-react";
+import { Check, ChevronRight, Computer, Download, Monitor, Zap } from "lucide-react";
 import { hideDeleted, type MdNode, splitMentions, textNodes } from "../../../shared/mentions";
 import { cleanDisplayText } from "../../../shared/visuals";
-import type { Bot, Message, MessagePart } from "../../../shared/types";
+import type { Bot, BotState, Message, MessagePart } from "../../../shared/types";
+import { workingLabel } from "../../../shared/working";
 import { api, formatSize, formatTime, isImage } from "../api";
 import { isConnected, openDirect, openModal, openNestedThread, openScreen, useStore } from "../store";
 import { BotAvatar } from "./BotAvatar";
@@ -16,7 +17,6 @@ import { MentionChip } from "./MentionChip";
 import { VisualCard } from "./Visual";
 import { WebhookDelivery, WebhookSetupCard } from "./Webhook";
 import { Button } from "@/components/ui/button";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
 type ToolPart = Extract<MessagePart, { type: "tool" }>;
@@ -25,19 +25,16 @@ type FilePart = Extract<MessagePart, { type: "file" }>;
 /** The teammate a message_bot call went to, read from its "<Name>: <message>" summary. */
 const exchangeTarget = (p: ToolPart, bots: Bot[]) => (/message_bot$/.test(p.name) ? bots.find((b) => p.summary.startsWith(`${b.name}: `)) : undefined);
 
-/** Consecutive images form a grid and tool calls a work log; teammate exchanges stand on their own. */
+/** Consecutive images form a grid; teammate exchanges stand on their own and other tool calls stay out of the chat. */
 function groupParts(parts: MessagePart[], bots: Bot[], cleanMarkers: boolean) {
-  const out: ({ kind: "images"; files: FilePart[] } | { kind: "tools"; tools: ToolPart[] } | { kind: "part"; part: MessagePart; index: number })[] = [];
+  const out: ({ kind: "images"; files: FilePart[] } | { kind: "part"; part: MessagePart; index: number })[] = [];
   let strippedVisual = false;
   parts.forEach((p, index) => {
+    if (p.type === "tool" && !exchangeTarget(p, bots)) return;
     if (p.type === "file" && isImage(p.name)) {
       const last = out[out.length - 1];
       if (last?.kind === "images") last.files.push(p);
       else out.push({ kind: "images", files: [p] });
-    } else if (p.type === "tool" && !exchangeTarget(p, bots)) {
-      const last = out[out.length - 1];
-      if (last?.kind === "tools") last.tools.push(p);
-      else out.push({ kind: "tools", tools: [p] });
     } else if (p.type === "text") {
       if (cleanMarkers) {
         const cleaned = cleanDisplayText(p.text);
@@ -103,8 +100,6 @@ function MessageView({ m, bots, showAuthor, gap }: { m: Message; bots: Bot[]; sh
         const node =
           g.kind === "images" ? (
             <ImageGrid files={g.files} />
-          ) : g.kind === "tools" ? (
-            <WorkLog tools={g.tools} live={m.status === "streaming" && i === groups.length - 1} bot={bot} />
           ) : (
             <Part part={g.part} index={g.index} message={m} bot={bot} bots={bots} error={m.status === "error" && i === groups.length - 1} />
           );
@@ -112,20 +107,12 @@ function MessageView({ m, bots, showAuthor, gap }: { m: Message; bots: Bot[]; sh
         if (isWide) return <div key={key} className="mx-auto w-full max-w-5xl">{node}</div>;
         return <div key={key} className={cn("mx-auto flex w-full max-w-3xl flex-col", mine ? "items-end" : "items-start")}>{node}</div>;
       })}
-      {m.status !== "streaming" && empty && strippedVisual && (
+      {!mine && m.status !== "streaming" && empty && (
         <div className={cn("rounded-2xl border bg-background px-4 py-3 text-sm text-muted-foreground", hasWide && "mx-auto w-full max-w-3xl")} role="status">
-          This visual isn't available.
+          {strippedVisual ? "This visual isn't available." : "No reply"}
         </div>
       )}
-      {m.status === "streaming" && empty && (
-        <div className={cn("rounded-3xl bg-bubble px-[18px] py-4 text-muted-foreground", hasWide && "mx-auto w-full max-w-3xl")}>
-          <span className="typing">
-            <i />
-            <i />
-            <i />
-          </span>
-        </div>
-      )}
+      {m.status === "streaming" && <WorkingStatus message={m} bot={bot} className={cn(hasWide && "mx-auto w-full max-w-3xl")} />}
     </div>
   );
 }
@@ -241,48 +228,18 @@ function Exchange({ tool, from }: { tool: ToolPart; from?: Bot }) {
   );
 }
 
-function WorkLog({ tools, live, bot }: { tools: ToolPart[]; live: boolean; bot?: Bot }) {
-  const [open, setOpen] = useState(false);
-  const [peek, setPeek] = useState(false);
-  const current = tools.find((t) => t.status === "running") ?? tools[tools.length - 1];
-  const errors = tools.filter((t) => t.status === "error").length;
+const ACTIVE: BotState[] = ["thinking", "working", "waiting", "blocked"];
+
+/** What a bot is up to while it replies, in plain words: its own status line, else the tool it's running. */
+function WorkingStatus({ message, bot, className }: { message: Message; bot?: Bot; className?: string }) {
+  const status = useStore((s) => (bot ? s.statuses[bot.id] : undefined));
+  const ownStatus = status && status.threadId === message.threadId && ACTIVE.includes(status.state) ? status.text : "";
+  const tool = message.parts.findLast((p) => p.type === "tool");
+  const text = ownStatus || (tool ? workingLabel(tool.name) : "Thinking…");
   return (
-    <div className="max-w-[88%] text-[13px] text-muted-foreground" role="group" aria-label="Work log">
-      <TooltipProvider>
-        <Tooltip open={live && peek} onOpenChange={setPeek}>
-          <TooltipTrigger asChild>
-            <button className="flex max-w-full items-center gap-2 rounded-full py-1 pr-2 pl-1 hover:bg-muted" aria-expanded={open} onClick={() => setOpen(!open)}>
-              {bot && <BotAvatar shape={bot.shape} color={bot.color} size={20} state={live ? "working" : "idle"} />}
-              <span className="truncate">
-                {tools.length} step{tools.length > 1 ? "s" : ""}
-                {errors > 0 && (
-                  <>
-                    {" · "}
-                    <span className="text-failing">{errors} failed</span>
-                  </>
-                )}
-              </span>
-              <ChevronDown className={cn("size-3.5 flex-none transition-transform", !open && "-rotate-90")} />
-            </button>
-          </TooltipTrigger>
-          <TooltipContent side="top" align="start" className="max-w-80">
-            {current?.name} <span className="opacity-60">{current?.summary}</span>
-          </TooltipContent>
-        </Tooltip>
-      </TooltipProvider>
-      {open && (
-        <ol className="mt-1 flex flex-col gap-1 pl-8">
-          {tools.map((t) => {
-            const shimmer = live && t.status === "running";
-            return (
-              <li key={t.id} className={cn("flex min-w-0 gap-1.5 leading-5", shimmer && "shimmer", t.status === "error" && "text-failing")}>
-                <span className={cn("flex-none", !shimmer && t.status !== "error" && "text-foreground")}>{t.name}</span>
-                <span className="truncate">{t.summary}</span>
-              </li>
-            );
-          })}
-        </ol>
-      )}
+    <div className={cn("flex items-center gap-2 py-1 pl-1 text-sm", className)} role="status">
+      {bot && <BotAvatar shape={bot.shape} color={bot.color} size={22} state="working" />}
+      <span className="shimmer truncate">{text}</span>
     </div>
   );
 }
