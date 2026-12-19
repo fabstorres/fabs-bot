@@ -11,6 +11,7 @@ import { connectorsForRun, scrubSecrets } from "./connectors";
 import { launchFor, providers } from "./providers";
 import type { ProviderEvent } from "./providers/types";
 import { clip } from "./providers/spawn";
+import { listSecrets, scrubbable, secretEnv } from "./secrets";
 import { formatVisualPart, resolveVisualizeMarker } from "./visuals";
 
 /** Everything the MCP endpoint needs to know about the turn that is calling it. */
@@ -115,6 +116,9 @@ const closeQuestions = (parts: MessagePart[]) => {
   }
 };
 
+export const isPendingSecret = (p: Extract<MessagePart, { type: "secret" }>) => (p.status ?? "pending") === "pending";
+export const needsSecret = (name: string) => clip(`Needs a secret: ${name}`, 60);
+
 const isOpenCard = (p: MessagePart) => (p.type === "question" && p.answered === undefined) || (p.type === "screen" && !p.outcome);
 
 export function isBusy(threadId: string, botId: string) {
@@ -168,7 +172,10 @@ export function systemPrompt(bot: Bot, thread: Thread, unavailable: string[] = [
       `- screen_open / screen_read / screen_click / screen_type / screen_press / screen_scroll / screen_wait / screen_close: your own Chromium browser, which the user watches as "${bot.name}'s screen". Open a page, read it to get element refs, act on a ref, then read again. It keeps your logins between chats, so stay signed in.`,
       `- screen_upload: put files from this PC into a page's file upload, e.g. a resume PDF. Pass the upload button's ref and the paths. File pickers never appear on your screen, so never use keyboard shortcuts for them; screen_read says when one is open. If you don't have the file, ask the user to attach it in chat.`,
       `- screen_hand_over: when a page needs something only the user can do (signing in, a CAPTCHA, a payment), ask them to take over your screen, then end your turn.`,
+      `- request_secret: when you need an API key, token or password, post a secure card the user fills in, then end your turn. Never ask for secrets in chat. You never see the value: it is set in your environment under the env_key you chose from your next turn on, so read it as $ENV_KEY in commands and never print it.`,
     );
+    const saved = listSecrets(bot.id).map((s) => s.envKey);
+    if (saved.length) lines.push(`- Secrets the user saved for you, set in your environment: ${saved.join(", ")}.`);
     if (computerSupport() === "ready") {
       lines.push(
         `- computer_open / computer_screenshot / computer_click / computer_type / computer_key / computer_scroll / computer_close: your own Linux desktop, which the user watches as "${bot.name}'s computer". Use it for desktop apps and native dialogs (like a file picker) outside a web page; most work belongs in your screen, and the computer is for when a task needs more. Start a program with computer_open, then act by pixel position on the 1280x800 screenshot each action returns. There's no taskbar: use alt+tab to switch windows. It shuts down after 30 minutes unused and closes its programs, so save your work.`,
@@ -219,6 +226,8 @@ function describeMessage(m: Message, self: Bot): string {
           return `[sent to this group's webhook, request ${p.requestId}: ${p.state === "received" ? "received only, nothing known about the work" : p.state === "failed" ? "not delivered" : "sending"}${p.detail ? `, ${p.detail}` : ""}]`;
         case "webhook-setup":
           return "[posted a card to set up this group's webhook]";
+        case "secret":
+          return `[asked the user for ${p.name} as $${p.envKey}: ${p.status === "saved" ? "saved" : p.status === "cancelled" ? "declined" : "waiting"}]`;
         default:
           return "";
       }
@@ -265,6 +274,12 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
   activeTurns.set(botId, (activeTurns.get(botId) ?? 0) + 1);
   setStatus(botId, { state: "thinking", text: "Thinking…", threadId });
 
+  const secrets = secretEnv(botId);
+  const hidden = scrubbable(secrets);
+  const hide = (list: MessagePart[]): MessagePart[] =>
+    hidden.length
+      ? list.map((p) => (p.type === "text" ? { ...p, text: scrubSecrets(p.text, [], hidden) } : p.type === "tool" ? { ...p, summary: scrubSecrets(p.summary, [], hidden) } : p))
+      : list;
   const parts: MessagePart[] = [];
   let rawText = "";
   let liveTail = "";
@@ -360,7 +375,7 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
     const snap = snapshotParts();
     if (!dirty || (opts.canPass && mayPass(snap))) return;
     dirty = false;
-    msg = db.updateMessage(msg.id, snap);
+    msg = db.updateMessage(msg.id, hide(snap));
     publish({ type: "message", message: msg });
   };
   const timer = setInterval(flush, 150);
@@ -450,7 +465,7 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
     await provider.run(
       {
         bot,
-        launch: { ...launch, env: { ...launch.env, ...plugins.env } },
+        launch: { ...launch, env: { ...secrets, ...launch.env, ...plugins.env } },
         prompt: buildPrompt(thread, bot, pending, fresh),
         systemPrompt: systemPrompt(bot, thread, plugins.unavailable),
         sessionId: resume,
@@ -469,7 +484,7 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
     turnsByToken.delete(token);
     aborts.delete(key(threadId, botId));
   }
-  if (error && plugins) error = scrubSecrets(error, plugins.connectors, Object.values(plugins.env));
+  if (error) error = scrubSecrets(error, plugins?.connectors ?? [], [...Object.values(plugins?.env ?? {}), ...hidden]);
 
   closeText();
   // A turn that never produced a session (e.g. auth failure) shouldn't advance what the bot has "seen".
@@ -486,7 +501,7 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
     if (!hasContent) parts.push({ type: "text", text: "_(no reply)_" });
     const bots = db.listBots();
     for (const p of parts) if (p.type === "text") p.text = linkHandles(p.text, bots);
-    msg = db.updateMessage(msg.id, parts, error ? "error" : "done");
+    msg = db.updateMessage(msg.id, hide(parts), error ? "error" : "done");
     publish({ type: "message", message: msg });
 
     replyText = textOf(msg);
@@ -501,8 +516,10 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
   activeTurns.set(botId, remaining);
   const asked = parts.some((p) => p.type === "question" && p.answered === undefined);
   const handedOver = parts.findLast((p) => p.type === "screen" && !p.outcome);
+  const wantsSecret = parts.findLast((p) => p.type === "secret" && isPendingSecret(p));
   if (remaining <= 0) {
     if (error) setStatus(botId, { state: "error", text: clip(error, 60), threadId: null });
+    else if (wantsSecret?.type === "secret") setStatus(botId, { state: "blocked", text: needsSecret(wantsSecret.name), threadId });
     else if (handedOver?.type === "screen") setStatus(botId, { state: "blocked", text: `Needs you on its ${handedOver.surface === "computer" ? "computer" : "screen"}`, threadId });
     else if (asked) setStatus(botId, { state: "blocked", text: "Waiting for your answer", threadId });
     else settle(botId);
@@ -544,6 +561,7 @@ function lastPartSummary(parts: MessagePart[]): string {
   if (p.type === "html") return p.title || "Visual";
   if (p.type === "question") return p.question;
   if (p.type === "approval") return `Needs approval: ${p.tool}`;
+  if (p.type === "secret") return needsSecret(p.name);
   if (p.type === "tool") return p.name;
   return "";
 }

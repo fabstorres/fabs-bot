@@ -11,8 +11,9 @@ import type { Bot, Message, MessagePart, Thread } from "../shared/types";
 import { FILES_DIR, VERSION } from "./config";
 import * as db from "./db";
 import { getStatus, publish, setStatus } from "./bus";
-import { bringInBot, directThread, kickoff, messageBot, turnsByToken, type TurnContext } from "./orchestrator";
+import { bringInBot, directThread, kickoff, messageBot, needsSecret, turnsByToken, type TurnContext } from "./orchestrator";
 import { reschedule } from "./scheduler";
+import { envKeyProblem } from "./secrets";
 import { clip } from "./providers/spawn";
 import * as computer from "./computer";
 import * as screen from "./screen";
@@ -156,6 +157,7 @@ function describeMessage(m: Message, bots: Bot[]): string {
       }
       if (p.type === "html") return formatVisualPart(p);
       if (p.type === "question") return `[asked: ${p.question}]`;
+      if (p.type === "secret") return `[asked for a secret: ${p.name} as ${p.envKey}, ${p.status ?? "pending"}]`;
       return "";
     })
     .filter(Boolean)
@@ -574,6 +576,31 @@ const tools: ToolDef[] = [
       if (threadKind(ctx.threadId) !== "group") return reject("not_a_group", "Webhooks are set up per group chat, and this isn't one. Ask the user to open a group chat for it first.");
       ctx.addPart({ type: "webhook-setup" });
       return "Posted the setup card. The user enters the address and any signing secret there; you never see them. End your turn with one short line pointing to the card.";
+    },
+  },
+  {
+    name: "request_secret",
+    description:
+      "Post a secure card asking the user for an API key, token or password. They paste it into the card and it is stored on this PC, never in chat. You never see the value: it is set in your environment as env_key from your next turn on. Never ask for secrets in chat. After posting, end your turn.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        name: str("What it is, e.g. 'Blotato API key'"),
+        env_key: str("Environment variable that will hold it, e.g. BLOTATO_API_KEY"),
+        description: str("Where the user finds it, e.g. 'Find it in Blotato under Settings, then API.'"),
+      },
+      required: ["name", "env_key"],
+    },
+    run(args, ctx) {
+      const name = clip(stripVisualMarkers(requiredText(args, "name")).trim(), 80);
+      const envKey = requiredText(args, "env_key").trim();
+      const problem = envKeyProblem(envKey);
+      if (problem) return reject("bad_env_key", problem);
+      const description = clip(stripVisualMarkers(String(args.description ?? "")).trim(), 300);
+      ctx.addPart({ type: "secret", requestId: crypto.randomUUID(), botId: ctx.botId, name, envKey, description, status: "pending" });
+      publishThread(ctx.threadId);
+      setStatus(ctx.botId, { state: "blocked", text: needsSecret(name), threadId: ctx.threadId });
+      return `Posted the secure card for ${envKey}. End your turn now with one short line pointing to the card. You'll get a message once the user saves it, and $${envKey} is set in your environment from then on.`;
     },
   },
   {

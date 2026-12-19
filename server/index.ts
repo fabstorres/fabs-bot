@@ -15,12 +15,13 @@ import { closeAllComputers, computerViewerMessage, forgetComputer, listComputers
 import { handleMcp, decideApproval } from "./mcp";
 import { SignInError, configureClient, forget, signOut, startSignIn, usesConfiguredClient } from "./oauth";
 import { realPathWithin, within } from "./paths";
-import { bringInBot, directThread, editMessageParts, greet, postUserMessage, replyToCard, stopTurns } from "./orchestrator";
+import { bringInBot, directThread, editMessageParts, greet, isPendingSecret, postUserMessage, replyToCard, stopTurns } from "./orchestrator";
 import { isProviderId, launchFor, providerInfo, providerSettings, updateProvider } from "./providers";
 import { scanClaudeInventory } from "./providers/claude";
 import { scanCodexInventory } from "./providers/codex";
 import { isLimitsProviderId, providerLimits } from "./providers/limits";
 import { fireRoutine, reschedule, withNextRun } from "./scheduler";
+import { deleteSecret, forgetSecrets, listSecrets, saveSecret, SECRET_MAX } from "./secrets";
 import { closeAllScreens, findChromium, forgetScreen, listScreens, releaseScreen, unwatchScreen, viewerMessage, watchScreen, type Viewer } from "./screen";
 import { disableServe, enableServe, killRunningCommands, tailscaleState, type ServeProblem } from "./tailscale";
 import { isHtmlFilename, VISUAL_MAX_BYTES, visualHeaders, wrapVisualHtml } from "./visuals";
@@ -248,6 +249,7 @@ route("PUT", "/api/bots/:id", async (req, p) => {
 route("DELETE", "/api/bots/:id", async (_r, p) => {
   await forgetScreen(p.id!);
   await forgetComputer(p.id!);
+  forgetSecrets(p.id!);
   db.deleteBot(p.id!);
   publish({ type: "bot.deleted", botId: p.id! });
   reschedule();
@@ -256,6 +258,14 @@ route("DELETE", "/api/bots/:id", async (_r, p) => {
 route("POST", "/api/bots/:id/reset", (_r, p) => {
   db.resetSessionsForBot(p.id!);
   return json({ ok: true });
+});
+route("GET", "/api/bots/:id/secrets", (_r, p) => {
+  if (!db.getBot(p.id!)) return bad("not found", 404);
+  return json(listSecrets(p.id!));
+});
+route("DELETE", "/api/bots/:id/secrets/:envKey", (_r, p) => {
+  if (!deleteSecret(p.id!, p.envKey!)) return bad("not found", 404);
+  return json(listSecrets(p.id!));
 });
 route("POST", "/api/bots/:id/direct", (_r, p) => json(directThread(p.id!, API)));
 route("GET", "/api/bots/:id/files", (_r, p, url) => {
@@ -408,6 +418,24 @@ route("POST", "/api/messages/:id/screen", async (req, p) => {
   if (where === "computer") releaseComputer(part.botId);
   else releaseScreen(part.botId);
   const text = done ? `I'm done on your ${where}. It's yours again, carry on.` : `Skip that step on your ${where} and carry on without it.`;
+  await replyToCard(m, text);
+  return json({ ok: true });
+});
+route("POST", "/api/messages/:id/secret", async (req, p) => {
+  const b = await body<{ partIndex: number; value?: unknown; cancel?: boolean }>(req);
+  const m = db.getMessage(p.id!);
+  const part = m?.parts[b.partIndex];
+  if (!m || part?.type !== "secret" || !isPendingSecret(part)) return bad("that request is already settled", 409);
+  const cancel = b.cancel === true;
+  const value = typeof b.value === "string" ? b.value.trim() : "";
+  if (!cancel && !value) return bad("Paste the value first.");
+  if (value.length > SECRET_MAX) return bad("That's too long for a key.");
+  if (!cancel) saveSecret(part.botId, part.envKey, part.name, value);
+  editMessageParts(m.id, (parts) => {
+    const live = parts[b.partIndex];
+    if (live?.type === "secret") live.status = cancel ? "cancelled" : "saved";
+  });
+  const text = cancel ? `I'm not adding ${part.name} right now. Carry on without it.` : `I saved ${part.name} securely. It's set in your environment as $${part.envKey}.`;
   await replyToCard(m, text);
   return json({ ok: true });
 });
