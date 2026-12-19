@@ -446,6 +446,14 @@ route("POST", "/api/routines", async (req) => {
   reschedule();
   return json(withNextRun(r));
 });
+route("PATCH", "/api/routines/:id", async (req, p) => {
+  const { enabled } = await body(req);
+  if (typeof enabled !== "boolean") return bad("enabled must be true or false");
+  const r = db.setRoutineEnabled(p.id!, enabled);
+  if (!r) return bad("not found", 404);
+  reschedule();
+  return json(withNextRun(r));
+});
 route("DELETE", "/api/routines/:id", (_r, p) => {
   db.deleteRoutine(p.id!);
   reschedule();
