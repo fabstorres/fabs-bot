@@ -1,9 +1,9 @@
 import type { ComponentProps, ReactNode } from "react";
-import { Gauge, PanelLeft, Plus, Search, Settings, Star } from "lucide-react";
+import { Gauge, PanelLeft, Plug, Plus, Search, Settings, Star } from "lucide-react";
 import type { Bot, Thread } from "../../../shared/types";
 import { formatTime } from "../api";
 import { useWide } from "../hooks";
-import { openDirect, openLimits, openNestedThread, openSettings, openThread, startCreating, threadTitle, toggleSidebar, useStore } from "../store";
+import { openDirect, openLimits, openNestedThread, openSettings, openSettingsSection, openThread, startCreating, threadTitle, toggleSidebar, useStore } from "../store";
 import { AvatarStack, BotAvatar, LiveAvatar } from "./BotAvatar";
 import { PcMenu } from "./PcMenu";
 import { Badge } from "@/components/ui/badge";
@@ -321,6 +321,9 @@ function Rail({ rows, lead }: { rows: Row[]; lead?: BotRowData }) {
         <footer className="flex flex-col items-center gap-1 pt-2 pb-[max(12px,env(safe-area-inset-bottom))]">
           <RailButton label="New bot" onClick={startCreating}>
             <Plus className="size-5" />
+          </RailButton>
+          <RailButton label="Plugins" onClick={() => openSettingsSection("plugins")}>
+            <Plug className="size-5" />
           </RailButton>
           <RailButton id="open-limits" label="Limits" onClick={openLimits}>
             <Gauge className="size-5" />

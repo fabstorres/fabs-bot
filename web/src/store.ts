@@ -374,8 +374,10 @@ function savedSidebarCollapsed() {
 
 export function toggleSidebar() {
   const sidebarCollapsed = !get().sidebarCollapsed;
-  if (sidebarCollapsed) localStorage.setItem("sidebarCollapsed", "1");
-  else localStorage.removeItem("sidebarCollapsed");
+  try {
+    if (sidebarCollapsed) localStorage.setItem("sidebarCollapsed", "1");
+    else localStorage.removeItem("sidebarCollapsed");
+  } catch {}
   flushSync(() => set({ sidebarCollapsed }));
   document.getElementById("sidebar-toggle")?.focus();
 }
