@@ -83,7 +83,16 @@ export type MessagePart =
     }
   | { type: "screen"; botId: string; reason: string; outcome?: ScreenOutcome; surface?: ScreenSurface }
   | { type: "webhook"; requestId: string; state: "sending" | "received" | "failed"; detail: string }
-  | { type: "webhook-setup" };
+  | { type: "webhook-setup" }
+  | {
+      type: "connector";
+      botId: string;
+      preset: string;
+      name: string;
+      connectorId?: string;
+      connected?: boolean;
+      closed?: boolean;
+    };
 
 export type ScreenOutcome = "done" | "skipped" | "closed";
 

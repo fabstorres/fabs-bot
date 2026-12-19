@@ -321,7 +321,7 @@ export const openThread = (threadId: string) => go({ thread: threadId }, false);
 /** Stacks on top of the current chat, so Back returns to it. */
 export const openNestedThread = (threadId: string) => go({ thread: threadId }, true);
 export const startCreating = () => go({ creating: true }, false);
-export const openSettings = () => set({ settings: wide() ? { section: "providers" } : {} });
+export const openSettings = (section?: SettingsSection) => set({ settings: { section: section ?? (wide() ? "providers" : undefined) } });
 export const closeSettings = () => set({ settings: null });
 export const openLimits = () => set({ limitsOpen: true });
 export const closeLimits = () => set({ limitsOpen: false });

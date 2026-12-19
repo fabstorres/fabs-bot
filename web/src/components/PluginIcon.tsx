@@ -12,7 +12,7 @@ const LOGOS = [
   { key: "notion", src: notion, match: /notion/ },
   { key: "gdrive", src: googleDrive, match: /gdrive|google drive/ },
   { key: "gmail", src: gmail, match: /gmail/ },
-  { key: "gcal", src: googleCalendar, match: /google calendar/ },
+  { key: "gcal", src: googleCalendar, match: /gcal|google calendar/ },
   { key: "gdocs", src: googleDocs, match: /google docs/ },
   { key: "github", src: github, match: /github/ },
   { key: "playwright", src: playwright, match: /playwright/ },
@@ -23,8 +23,10 @@ export function pluginLogo(name: string) {
   return LOGOS.find((l) => l.match.test(text))?.key;
 }
 
+export const pluginLogoSrc = (logo: string) => LOGOS.find((l) => l.key === logo)?.src;
+
 export function PluginIcon({ logo, className }: { logo?: string; className?: string }) {
-  const src = LOGOS.find((l) => l.key === logo)?.src;
+  const src = logo && pluginLogoSrc(logo);
   return (
     <span className={cn("flex size-8 flex-none items-center justify-center rounded-lg border bg-background", className)}>
       {src ? (

@@ -179,3 +179,23 @@ test.skipIf(!screen.findChromium() || computer.computerSupport() !== "ready")(
   },
   90_000,
 );
+
+test("request_connector posts no card for an app the bot already has, and an open card flags the thread only until it's connected", async () => {
+  const browser = db.saveConnector({ id: crypto.randomUUID(), name: "Browser", preset: "playwright", kind: "stdio", command: "npx", args: [], env: {}, url: "", headers: {} });
+  const caller = db.saveBot({ ...bot("Connector"), connectorIds: [browser.id] });
+  const ready = await call(caller, "request_connector", { app: "playwright" });
+  expect(ready.result.content[0]!.text).toContain("already connected");
+  expect(ready.parts).toEqual([]);
+
+  const unknown = await call(caller, "request_connector", { app: "Fax machine" });
+  expect(unknown.result.isError).toBe(true);
+  expect(unknown.result.content[0]!.text).toContain("gmail, gcal");
+
+  const thread = db.createThread("direct", [caller.id]);
+  const asked = await call(caller, "request_connector", { app: "gcal" }, thread);
+  expect(asked.parts).toEqual([{ type: "connector", botId: caller.id, preset: "gcal", name: "Google Calendar" }]);
+  const m = db.addMessage({ threadId: thread.id, author: "bot", botId: caller.id, parts: asked.parts });
+  expect(db.getThread(thread.id)!.needsYou).toBe(true);
+  db.updateMessage(m.id, [{ ...(asked.parts[0] as Extract<MessagePart, { type: "connector" }>), connected: true }]);
+  expect(db.getThread(thread.id)!.needsYou).toBe(false);
+});

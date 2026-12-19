@@ -243,7 +243,9 @@ function toThread(r: ThreadRow): Thread {
            AND ((json_extract(p.value, '$.type') = 'question' AND json_extract(p.value, '$.answered') IS NULL
                  AND json_extract(p.value, '$.greeting') IS NULL)
              OR (json_extract(p.value, '$.type') = 'approval' AND json_extract(p.value, '$.decision') IS NULL)
-             OR (json_extract(p.value, '$.type') = 'screen' AND json_extract(p.value, '$.outcome') IS NULL))
+             OR (json_extract(p.value, '$.type') = 'screen' AND json_extract(p.value, '$.outcome') IS NULL)
+             OR (json_extract(p.value, '$.type') = 'connector' AND json_extract(p.value, '$.connected') IS NULL
+                 AND json_extract(p.value, '$.closed') IS NULL))
          LIMIT 1`,
       )
       .get(r.id),
