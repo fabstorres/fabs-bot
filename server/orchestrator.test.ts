@@ -290,6 +290,8 @@ test("failed set_status does not freeze working status and tool-only previews hi
     ]),
   ).toBe("📎 note.txt");
   expect(lastPartSummary([{ type: "approval", requestId: "r1", tool: "send_webhook", summary: "post" }])).toBe("Waiting for your approval");
+  expect(lastPartSummary([{ type: "tool", id: "1", name: "fabsbot · message_bot", summary: 'No teammate named "Unknown".', status: "error" }], [{ name: "Design" }])).toBe("No reply");
+  expect(lastPartSummary([{ type: "tool", id: "1", name: "fabsbot · message_bot", summary: "Design: check layout", status: "done" }], [{ name: "Design" }])).toBe("Talked with Design");
 
   const statusBot = bot("StatusCheck");
   const run = providers.claude.run;

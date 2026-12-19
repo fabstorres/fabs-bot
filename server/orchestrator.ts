@@ -495,7 +495,7 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
 
     replyText = textOf(msg);
     const t = db.updateThread(threadId, {
-      preview: clip(plain(readable(replyText, bots)) || lastPartSummary(parts), 140),
+      preview: clip(plain(readable(replyText, bots)) || lastPartSummary(parts, bots), 140),
       unread: (db.getThread(threadId)?.unread ?? 0) + 1,
     });
     if (t) publish({ type: "thread", thread: t });
@@ -541,14 +541,17 @@ export function textOf(m: Message): string {
     .trim();
 }
 
-export function lastPartSummary(parts: MessagePart[]): string {
+export function lastPartSummary(parts: MessagePart[], bots: Pick<Bot, "name">[] = []): string {
   for (let i = parts.length - 1; i >= 0; i--) {
     const p = parts[i]!;
     if (p.type === "file") return `📎 ${p.name}`;
     if (p.type === "html") return p.title || "Visual";
     if (p.type === "question") return p.question;
     if (p.type === "approval") return "Waiting for your approval";
-    if (p.type === "tool" && /message_bot$/.test(p.name)) return p.summary ? `Talked with ${p.summary.split(": ", 1)[0]}` : "Talked with a teammate";
+    if (p.type === "tool" && p.status !== "error" && /message_bot$/.test(p.name)) {
+      const target = bots.find((b) => p.summary.startsWith(`${b.name}: `));
+      if (target) return `Talked with ${target.name}`;
+    }
   }
   return parts.some((p) => p.type === "tool") ? "No reply" : "";
 }
