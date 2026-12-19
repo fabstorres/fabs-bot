@@ -155,7 +155,7 @@ export function summarizeToolInput(name: string, input: any): string {
   if (typeof input.bot === "string" && typeof input.message === "string") return clip(`${input.bot}: ${input.message}`);
   if (/screen_type$/.test(name ?? "")) return clip(`into ${input.ref ?? input.selector ?? "the focused field"}`);
   if (/computer_type$/.test(name ?? "")) return "into the focused field";
-  if (/schedule_routine$/.test(name ?? "") && typeof input.name === "string") return clip(input.name);
+  if (/schedule_routine$/.test(name ?? "") && typeof input.name === "string" && input.name.trim()) return clip(`routine: ${input.name.trim()}`);
   const pick =
     input.command ?? input.cmd ?? input.file_path ?? input.path ?? input.paths ?? input.pattern ?? input.query ?? input.url ??
     input.description ?? input.prompt ?? input.message ?? input.bot ?? input.title ?? input.reason ?? input.key ?? input.ref ?? input.selector;

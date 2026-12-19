@@ -25,9 +25,9 @@ type FilePart = Extract<MessagePart, { type: "file" }>;
 /** The teammate a message_bot call went to, read from its "<Name>: <message>" summary. */
 const exchangeTarget = (p: ToolPart, bots: Bot[]) => (/message_bot$/.test(p.name) ? bots.find((b) => p.summary.startsWith(`${b.name}: `)) : undefined);
 
-const isRoutine = (p: ToolPart) => /schedule_routine$/.test(p.name) && p.status !== "error" && !!p.summary;
+const routineName = (p: ToolPart) => (/schedule_routine$/.test(p.name) && p.status !== "error" && p.summary.startsWith("routine: ") ? p.summary.slice(9) : "");
 
-const isEvent = (p: ToolPart, bots: Bot[]) => isRoutine(p) || !!exchangeTarget(p, bots);
+const isEvent = (p: ToolPart, bots: Bot[]) => !!routineName(p) || !!exchangeTarget(p, bots);
 
 /** Consecutive images form a grid; teammate exchanges and routine notices stand on their own and other tool calls stay out of the chat. */
 function groupParts(parts: MessagePart[], bots: Bot[], cleanMarkers: boolean) {
@@ -181,7 +181,7 @@ function Part({ part, index, message, bot, bots, error }: { part: MessagePart; i
       );
     }
     case "tool":
-      return isRoutine(part) ? <RoutineEvent tool={part} /> : <Exchange tool={part} from={bot} />;
+      return routineName(part) ? <RoutineEvent tool={part} name={routineName(part)} /> : <Exchange tool={part} from={bot} />;
     case "file":
       return <FileChip fileId={part.fileId} name={part.name} size={part.size} />;
     case "html":
@@ -228,13 +228,13 @@ function Exchange({ tool, from }: { tool: ToolPart; from?: Bot }) {
   );
 }
 
-function RoutineEvent({ tool }: { tool: ToolPart }) {
+function RoutineEvent({ tool, name }: { tool: ToolPart; name: string }) {
   const live = tool.status === "running";
   return (
     <p className="flex max-w-full items-center gap-1 self-center px-2 py-0.5 text-xs text-muted-foreground">
       <span className={cn(live && "shimmer")}>{live ? "Creating routine" : "Created routine"}</span>
       <Clock className="size-3.5 flex-none" aria-hidden />
-      <span className="truncate font-medium">{tool.summary}</span>
+      <span className="truncate font-medium">{name}</span>
     </p>
   );
 }
