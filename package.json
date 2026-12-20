@@ -1,11 +1,11 @@
 {
   "name": "fabs-bot",
   "version": "0.1.0-alpha.12",
-  "description": "A team of always-on agents that live on your PC",
   "license": "MIT",
   "private": true,
   "type": "module",
   "main": "dist/desktop/main.cjs",
+  "description": "A team of always-on agents that live on your PC",
   "scripts": {
     "dev": "bun scripts/dev.ts",
     "dev:server": "bun --watch server/index.ts",
