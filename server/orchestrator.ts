@@ -48,6 +48,15 @@ const queues = new Map<string, QueuedTurn[]>();
 const draining = new Set<string>();
 const live = new Map<string, LiveTurn>();
 const batching = new Map<string, ReturnType<typeof setTimeout>>();
+interface RoutineRun {
+  threadId: string;
+  triggerId: string;
+  preview: string;
+  updatedAt: number;
+  prevPreview: string;
+  prevUpdatedAt: number;
+}
+const routineRuns = new Set<RoutineRun>();
 /** Running turn count per bot. */
 const activeTurns = new Map<string, number>();
 
@@ -84,11 +93,16 @@ export interface TurnOptions {
   /** Nesting depth of message_bot calls. */
   depth?: number;
   canPass?: boolean;
+  canQuiet?: boolean;
+  routine?: { name: string; prompt: string };
   priority?: "user" | "background";
   triggerMessageId?: string;
 }
 
 export const PASS = "[pass]";
+export const QUIET = "[quiet]";
+const quietRule = (thread: Thread) =>
+  `This is a scheduled routine run. If nothing here needs the user's attention, reply with exactly ${QUIET} and nothing else. If something is worth flagging, ${thread.kind === "direct" ? "write a short update." : "write a short update, or use notify_user to ping their 1:1."}`;
 
 function passText(parts: MessagePart[]) {
   if (!parts.every((p) => p.type === "text" || p.type === "tool")) return null;
@@ -105,9 +119,24 @@ function isPass(parts: MessagePart[]) {
   return text === PASS || text === "";
 }
 
+function mayQuiet(parts: MessagePart[]) {
+  const text = passText(parts);
+  return text !== null && QUIET.startsWith(text);
+}
+
+function isQuiet(parts: MessagePart[]) {
+  return passText(parts) === QUIET;
+}
+
 /** Queue a turn for `botId` in `threadId`. Resolves with the bot's reply message (or null if it had nothing to answer). */
 export function runTurn(threadId: string, botId: string, opts: TurnOptions = {}): Promise<Message | null> {
   const k = key(threadId, botId);
+  const pendingBatch = batching.get(k);
+  if (pendingBatch && opts.priority === "background") {
+    clearTimeout(pendingBatch);
+    batching.delete(k);
+    void runTurn(threadId, botId, { priority: "user" });
+  }
   const queue = queues.get(k) ?? [];
   const turn: QueuedTurn = { opts, stopAt: stopCount(threadId), done: Promise.withResolvers() };
   const firstBackground = queue.findIndex((t) => t.opts.priority === "background");
@@ -441,6 +470,18 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
   const bot = db.getBot(botId);
   const thread = db.getThread(threadId);
   if (!bot || !thread) return null;
+  let routineRun: RoutineRun | null = null;
+  if (opts.routine) {
+    const prevPreview = thread.preview;
+    const prevUpdatedAt = thread.updatedAt;
+    const text = `⏰ Scheduled run of "${opts.routine.name}":\n${opts.routine.prompt}`;
+    const trigger = db.addMessage({ threadId: thread.id, author: "system", parts: [{ type: "text", text }] });
+    publish({ type: "message", message: trigger });
+    const t = db.updateThread(thread.id, { preview: `⏰ ${opts.routine.name}` });
+    if (t) publish({ type: "thread", thread: t });
+    routineRun = { threadId: thread.id, triggerId: trigger.id, preview: t?.preview ?? "", updatedAt: t?.updatedAt ?? 0, prevPreview, prevUpdatedAt };
+    routineRuns.add(routineRun);
+  }
   const provider = providers[bot.provider];
   const member = db.getMember(threadId, botId) ?? { session_id: null, last_seen_seq: 0, context_hash: null };
   const resume = provider.resumable && member.session_id ? member.session_id : null;
@@ -583,7 +624,7 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
   let dirty = false;
   const flush = () => {
     const snap = snapshotParts();
-    if (!dirty || (opts.canPass && mayPass(snap))) return;
+    if (!dirty || (opts.canPass && mayPass(snap)) || (opts.canQuiet && mayQuiet(snap))) return;
     dirty = false;
     msg = db.updateMessage(msg.id, hide(snap));
     publish({ type: "message", message: msg });
@@ -691,7 +732,7 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
     harness = harnessPrefix(sysPrompt, plugins.connectors.map((c) => c.id), { includeApprove: includesApprove(bot) });
     const ctxText = dynamicContext(bot, thread, plugins.unavailable);
     const ctxHash = createHash("sha256").update(ctxText).digest("hex");
-    const prompt = buildPrompt(thread, bot, pending, fresh);
+    const prompt = buildPrompt(thread, bot, pending, fresh) + (opts.routine ? `\n\n${quietRule(thread)}` : "");
     const withContext = fresh || member.context_hash !== ctxHash ? `${prompt}\n\n<context>\n${ctxText}\n</context>` : prompt;
     contextHash = ctxHash;
     const launch = launchFor(bot.provider);
@@ -757,15 +798,25 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
 
   closeText();
   // A turn that never produced a session (e.g. auth failure) shouldn't advance what the bot has "seen".
-  if (sessionId || !provider.resumable) {
-    db.setMemberSession(threadId, botId, sessionId, steered ? member.last_seen_seq : snapshotSeq, error || ctrl.signal.aborted ? member.context_hash : contextHash);
-  }
   const passed = !!opts.canPass && !error && isPass(parts);
-  const dropped = steered && !parts.some((p) => p.type !== "tool" && (p.type !== "text" || p.text.trim()));
+  const quiet = !passed && !!opts.canQuiet && !error && isQuiet(parts);
+  if (sessionId || !provider.resumable) {
+    db.setMemberSession(threadId, botId, sessionId, steered || quiet ? member.last_seen_seq : snapshotSeq, error || ctrl.signal.aborted ? member.context_hash : contextHash);
+  }
+  if (routineRun) routineRuns.delete(routineRun);
+  const dropped =
+    !passed &&
+    !quiet &&
+    steered &&
+    (!parts.some((p) => p.type !== "tool" && (p.type !== "text" || p.text.trim())) ||
+      (!!opts.canPass && mayPass(parts)) ||
+      (!!opts.canQuiet && mayQuiet(parts)));
   let replyText = "";
   if (passed || dropped) {
     db.deleteMessage(msg.id);
     publish({ type: "message.deleted", threadId, messageId: msg.id });
+  } else if (quiet) {
+    endQuietRun(thread, msg.id, routineRun, ctx.turnId);
   } else {
     for (const p of parts) if (p.type === "tool" && p.status === "running") p.status = error ? "error" : "done";
     if (error) parts.push({ type: "text", text: error });
@@ -801,15 +852,43 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
   }
 
   const later = db.listMessages(threadId, snapshotSeq).filter((m) => m.author === "user" && meantFor(m, db.getThread(threadId) ?? thread, botId));
-  if (later.length && !ctrl.signal.aborted) void runTurn(threadId, botId, { ...opts, triggerMessageId: undefined, priority: "user" });
+  if (later.length && !ctrl.signal.aborted) {
+    void runTurn(threadId, botId, { ...opts, triggerMessageId: undefined, priority: "user", canQuiet: false, routine: undefined });
+  }
 
-  if (thread.kind === "group" && !passed && !error && !ctrl.signal.aborted) {
+  if (thread.kind === "group" && !passed && !quiet && !error && !ctrl.signal.aborted) {
     const hops = (opts.hops ?? 0) + 1;
     if (hops <= MAX_HOPS) {
       for (const target of mentioned(replyText, db.getThread(threadId) ?? thread, botId)) void runTurn(threadId, target, { hops });
     }
   }
-  return passed || dropped ? null : msg;
+  return passed || quiet || dropped ? null : msg;
+}
+
+function endQuietRun(
+  thread: Thread,
+  replyId: string,
+  routineRun: RoutineRun | null,
+  turnId: string,
+) {
+  for (const id of [routineRun?.triggerId, replyId]) {
+    if (!id) continue;
+    db.deleteMessage(id);
+    publish({ type: "message.deleted", threadId: thread.id, messageId: id });
+  }
+  if (routineRun) {
+    const now = db.getThread(thread.id);
+    if (now?.preview === routineRun.preview && now.updatedAt === routineRun.updatedAt) {
+      const t = db.updateThread(thread.id, { preview: routineRun.prevPreview, updatedAt: routineRun.prevUpdatedAt });
+      if (t) publish({ type: "thread", thread: t });
+    }
+    for (const later of routineRuns) {
+      if (later.threadId !== routineRun.threadId || later.prevPreview !== routineRun.preview || later.prevUpdatedAt !== routineRun.updatedAt) continue;
+      later.prevPreview = routineRun.prevPreview;
+      later.prevUpdatedAt = routineRun.prevUpdatedAt;
+    }
+  }
+  db.logEvent({ type: "routine.quiet", actor: "scheduler", threadId: thread.id, threadKind: thread.kind, turnId, outcome: "succeeded" });
 }
 
 /** Plain text for one-line previews: drop Markdown punctuation. */
@@ -876,7 +955,7 @@ export async function postUserMessage(threadId: string, parts: MessagePart[], ca
     const queuedAt = stopCount(threadId);
     void (async () => {
       for (const id of targets) if (stopCount(threadId) === queuedAt) await runTurn(threadId, id, { canPass: true });
-      if (stopCount(threadId) === queuedAt && !db.listMessages(threadId, m.seq).some((r) => r.author === "bot")) nobodyTookIt(threadId);
+      if (stopCount(threadId) === queuedAt && !db.listMessages(threadId, m.seq).some((r) => r.author === "bot" && r.status !== "streaming")) nobodyTookIt(threadId);
     })();
   } else {
     for (const id of targets) {
@@ -933,7 +1012,7 @@ export async function messageBot(from: Bot, to: Bot, text: string, depth: number
 
   const link = startLink(from.id, to.id, thread.id);
   try {
-    const reply = await runTurn(thread.id, to.id, { depth: depth + 1, hops, priority: "background" });
+    const reply = await runTurn(thread.id, to.id, { depth: depth + 1, hops, priority: "background", triggerMessageId: m.id });
     if (!reply) return "(no reply)";
     const bots = db.listBots();
     const out = reply.parts
