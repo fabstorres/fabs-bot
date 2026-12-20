@@ -134,7 +134,7 @@ export function SidebarToggle() {
       id="sidebar-toggle"
       variant="ghost"
       size="icon"
-      className="hidden rounded-full md:inline-flex"
+      className="hidden shrink-0 rounded-full md:inline-flex"
       onClick={toggleSidebar}
       aria-label={label}
       aria-expanded={!collapsed}

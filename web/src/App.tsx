@@ -65,7 +65,7 @@ export function App() {
       <div className={cn("h-full w-full md:block md:w-auto", showMain && "hidden")}>
         <Sidebar />
       </div>
-      <main className={cn("h-full min-w-0 flex-1 md:flex", showMain ? "flex" : "hidden")}>
+      <main className={cn("@container relative h-full min-w-0 flex-1 md:flex", showMain ? "flex" : "hidden")}>
         {creating ? (
           <NewBot />
         ) : thread && screenBot ? (

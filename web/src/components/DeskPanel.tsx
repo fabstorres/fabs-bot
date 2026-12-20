@@ -29,7 +29,7 @@ export function DeskPanel({ thread }: { thread: Thread }) {
   return (
     <aside
       aria-label={`${bot.name}'s desk`}
-      className="fixed inset-0 z-40 flex flex-col bg-background animate-in slide-in-from-right-4 md:static md:z-auto md:w-[360px] md:flex-none md:border-l"
+      className="fixed inset-0 z-40 flex flex-col bg-background animate-in slide-in-from-right-4 md:absolute md:inset-y-0 md:right-0 md:left-auto md:z-30 md:w-[360px] md:max-w-full md:flex-none md:border-l md:shadow-lg md:@[30rem]:static md:@[30rem]:z-auto md:@[30rem]:shadow-none"
     >
       <header className="window-drag max-md:traffic-lights-space flex h-14 flex-none items-center gap-1 px-3">
         <WindowControls className="md:hidden" />

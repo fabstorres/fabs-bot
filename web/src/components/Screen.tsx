@@ -440,24 +440,24 @@ export function ScreenView({ bot, surface, thread, onBack }: { bot: Bot; surface
 
   return (
     <section
-      className="fixed inset-0 z-40 flex min-w-0 flex-col bg-background animate-in fade-in-0 md:static md:z-auto md:flex-1"
+      className="@container fixed inset-0 z-40 flex min-w-0 flex-col bg-background animate-in fade-in-0 md:static md:z-auto md:flex-1"
       role="region"
       aria-label={`${bot.name}'s ${noun(surface)}`}
     >
-      <header className="window-drag max-md:traffic-lights-space flex h-14 flex-none items-center gap-2 px-3 md:px-4">
+      <header className="window-drag max-md:traffic-lights-space flex h-14 flex-none items-center gap-2 overflow-hidden px-3 md:px-4">
         <WindowControls className="md:hidden" />
         <SidebarToggle />
-        <Button variant="ghost" size="icon" className="rounded-full" onClick={onBack} aria-label="Back to desk">
+        <Button variant="ghost" size="icon" className="shrink-0 rounded-full" onClick={onBack} aria-label="Back to desk">
           <ChevronLeft className="size-5" />
         </Button>
         <LiveAvatar bot={bot} size={28} />
-        <h2 className="flex-none truncate text-[17px] font-semibold">
+        <h2 className="min-w-0 flex-1 truncate text-[17px] font-semibold md:@[42rem]:flex-none">
           {bot.name}'s {noun(surface)}
         </h2>
         {controlling ? (
-          <p className="hidden min-w-0 flex-1 truncate text-sm md:block">You're in control. {bot.name} is waiting.</p>
+          <p className="hidden min-w-0 flex-1 truncate text-sm md:@[42rem]:block">You're in control. {bot.name} is waiting.</p>
         ) : (
-          <span className="hidden min-w-0 flex-1 md:flex">
+          <span className="hidden min-w-0 flex-1 md:@[42rem]:flex">
             {open && surface === "browser" && (
               <span className="max-w-full truncate rounded-full bg-muted px-3 py-1 text-[13px] text-muted-foreground" title={state.url} aria-label="Address">
                 {displayUrl(state.url)}
@@ -465,18 +465,17 @@ export function ScreenView({ bot, surface, thread, onBack }: { bot: Bot; surface
             )}
           </span>
         )}
-        <span className="flex-1 md:hidden" />
-        <StatusChip bot={bot} state={state} controlling={controlling} now={now} className="hidden md:flex" />
+        <StatusChip bot={bot} state={state} controlling={controlling} now={now} className="hidden shrink-0 md:@[36rem]:flex" />
         {controlling ? (
-          <Button className="hidden rounded-full md:inline-flex" onClick={handBack}>
+          <Button className="hidden shrink-0 rounded-full md:@[32rem]:inline-flex" onClick={handBack}>
             Hand back to {bot.name}
           </Button>
         ) : (
-          <Button className="hidden rounded-full md:inline-flex" disabled={!canTake} onClick={take}>
+          <Button className="hidden shrink-0 rounded-full md:@[32rem]:inline-flex" disabled={!canTake} onClick={take}>
             Take control
           </Button>
         )}
-        <Button variant="ghost" size="icon" className="rounded-full" onClick={closeScreen} aria-label={`Close ${noun(surface)}`}>
+        <Button variant="ghost" size="icon" className="shrink-0 rounded-full" onClick={closeScreen} aria-label={`Close ${noun(surface)}`}>
           <X className="size-5" />
         </Button>
       </header>
@@ -515,11 +514,11 @@ export function ScreenView({ bot, surface, thread, onBack }: { bot: Bot; surface
 
       {controlling && surface === "browser" && stream.chooser && <FilePicker key={stream.chooser.id} bot={bot} chooser={stream.chooser} onChoose={stream.choose} />}
 
-      <footer className="flex flex-none flex-col gap-3 p-4 md:hidden">
+      <footer className="flex flex-none flex-col gap-3 p-4 md:@[32rem]:hidden">
         <StatusChip bot={bot} state={state} controlling={controlling} now={now} className="self-start bg-muted" />
         {controlling ? (
           <div className="flex gap-2">
-            <Button variant="outline" size="icon-lg" className="flex-none rounded-full" onClick={() => keys.current?.focus()} aria-label="Show keyboard">
+            <Button variant="outline" size="icon-lg" className="flex-none rounded-full md:hidden" onClick={() => keys.current?.focus()} aria-label="Show keyboard">
               <Keyboard className="size-5" />
             </Button>
             <Button size="lg" className="flex-1 rounded-full" onClick={handBack}>
