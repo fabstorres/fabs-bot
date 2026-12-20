@@ -48,6 +48,15 @@ const queues = new Map<string, QueuedTurn[]>();
 const draining = new Set<string>();
 const live = new Map<string, LiveTurn>();
 const batching = new Map<string, ReturnType<typeof setTimeout>>();
+interface RoutineRun {
+  threadId: string;
+  triggerId: string;
+  preview: string;
+  updatedAt: number;
+  prevPreview: string;
+  prevUpdatedAt: number;
+}
+const routineRuns = new Set<RoutineRun>();
 /** Running turn count per bot. */
 const activeTurns = new Map<string, number>();
 
@@ -453,7 +462,7 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
   const bot = db.getBot(botId);
   const thread = db.getThread(threadId);
   if (!bot || !thread) return null;
-  let routineRun: { triggerId: string; triggerSeq: number; prevPreview: string; prevUpdatedAt: number } | null = null;
+  let routineRun: RoutineRun | null = null;
   if (opts.routine) {
     const prevPreview = thread.preview;
     const prevUpdatedAt = thread.updatedAt;
@@ -462,7 +471,8 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
     publish({ type: "message", message: trigger });
     const t = db.updateThread(thread.id, { preview: `⏰ ${opts.routine.name}` });
     if (t) publish({ type: "thread", thread: t });
-    routineRun = { triggerId: trigger.id, triggerSeq: trigger.seq, prevPreview, prevUpdatedAt };
+    routineRun = { threadId: thread.id, triggerId: trigger.id, preview: t?.preview ?? "", updatedAt: t?.updatedAt ?? 0, prevPreview, prevUpdatedAt };
+    routineRuns.add(routineRun);
   }
   const provider = providers[bot.provider];
   const member = db.getMember(threadId, botId) ?? { session_id: null, last_seen_seq: 0, context_hash: null };
@@ -774,6 +784,7 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
   if (sessionId || !provider.resumable) {
     db.setMemberSession(threadId, botId, sessionId, steered ? member.last_seen_seq : snapshotSeq, error || ctrl.signal.aborted ? member.context_hash : contextHash);
   }
+  if (routineRun) routineRuns.delete(routineRun);
   const passed = !!opts.canPass && !error && isPass(parts);
   const quiet = !passed && !!opts.canQuiet && !error && isQuiet(parts);
   const dropped =
@@ -840,7 +851,7 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
 function endQuietRun(
   thread: Thread,
   replyId: string,
-  routineRun: { triggerId: string; triggerSeq: number; prevPreview: string; prevUpdatedAt: number } | null,
+  routineRun: RoutineRun | null,
   turnId: string,
 ) {
   for (const id of [routineRun?.triggerId, replyId]) {
@@ -849,10 +860,17 @@ function endQuietRun(
     publish({ type: "message.deleted", threadId: thread.id, messageId: id });
   }
   db.rewindSeenSeq(thread.id);
-  const hasNewer = routineRun !== null && db.listMessages(thread.id, routineRun.triggerSeq).length > 0;
-  if (routineRun && !hasNewer) {
-    const t = db.updateThread(thread.id, { preview: routineRun.prevPreview, updatedAt: routineRun.prevUpdatedAt });
-    if (t) publish({ type: "thread", thread: t });
+  if (routineRun) {
+    const now = db.getThread(thread.id);
+    if (now?.preview === routineRun.preview && now.updatedAt === routineRun.updatedAt) {
+      const t = db.updateThread(thread.id, { preview: routineRun.prevPreview, updatedAt: routineRun.prevUpdatedAt });
+      if (t) publish({ type: "thread", thread: t });
+    }
+    for (const later of routineRuns) {
+      if (later.threadId !== routineRun.threadId || later.prevPreview !== routineRun.preview || later.prevUpdatedAt !== routineRun.updatedAt) continue;
+      later.prevPreview = routineRun.prevPreview;
+      later.prevUpdatedAt = routineRun.prevUpdatedAt;
+    }
   }
   db.logEvent({ type: "routine.quiet", actor: "scheduler", threadId: thread.id, threadKind: thread.kind, turnId, outcome: "succeeded" });
 }

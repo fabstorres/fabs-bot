@@ -240,3 +240,51 @@ test("the quiet instruction leaves a routine prompt's full history budget to the
   expect(prompts[0]).toContain("FAILED: checkout is down.");
   expect(prompts[0]).toContain("reply with exactly [quiet]");
 });
+
+test("overlapping routines from two bots in one group never restore a stale preview", async () => {
+  const ops = db.saveBot({
+    id: crypto.randomUUID(),
+    name: "Ops",
+    label: "",
+    role: "",
+    instructions: "",
+    shape: "blob",
+    color: "#888888",
+    provider: "claude",
+    model: "claude-haiku-5-5",
+    cwd: join(scratch, "work", "ops"),
+    autonomy: "ask",
+    connectorIds: [],
+    isTeamLead: false,
+  });
+  const gates = new Map<string, ReturnType<typeof Promise.withResolvers<string>>>();
+  providers.claude.run = async (opts, emit) => {
+    const gate = Promise.withResolvers<string>();
+    gates.set(opts.bot.id, gate);
+    emit({ type: "session", id: crypto.randomUUID() });
+    emit({ type: "text", text: await gate.promise });
+  };
+  const overlap = async (first: string, second: string) => {
+    gates.clear();
+    const group = db.createThread("group", [bot.id, ops.id], "Ops room");
+    db.updateThread(group.id, { preview: "Before", updatedAt: 1_700_000_000_000 });
+    const routine = (botId: string, name: string) =>
+      db.saveRoutine({ id: crypto.randomUUID(), botId, name, cron: "0 8 * * *", prompt: "Check", threadId: group.id, enabled: false });
+    const a = fireRoutine(routine(bot.id, "A").id);
+    for (let i = 0; i < 300 && !gates.has(bot.id); i++) await Bun.sleep(10);
+    const b = fireRoutine(routine(ops.id, "B").id);
+    for (let i = 0; i < 300 && !gates.has(ops.id); i++) await Bun.sleep(10);
+    gates.get(bot.id)!.resolve(first);
+    await a;
+    const afterFirst = db.getThread(group.id)!;
+    gates.get(ops.id)!.resolve(second);
+    await b;
+    return { afterFirst, end: db.getThread(group.id)! };
+  };
+
+  const noisyThenQuiet = await overlap("Checkout is down.", "[quiet]");
+  expect(noisyThenQuiet.end).toMatchObject({ preview: "Checkout is down.", updatedAt: noisyThenQuiet.afterFirst.updatedAt });
+
+  const bothQuiet = await overlap("[quiet]", "[quiet]");
+  expect(bothQuiet.end).toMatchObject({ preview: "Before", updatedAt: 1_700_000_000_000 });
+});
