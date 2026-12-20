@@ -337,32 +337,3 @@ test("a routine without a thread runs in the bot's 1:1, and a quiet run leaves n
   expect(db.getRoutine(routine.id)).toMatchObject({ threadId: direct.id });
   expect(db.getThread(direct.id)).toMatchObject({ preview: direct.preview, updatedAt: direct.updatedAt });
 });
-
-test("a quiet-capable routine saves its running tool steps without showing them", async () => {
-  const thread = db.createThread("direct", [bot.id]);
-  const gate = Promise.withResolvers<void>();
-  providers.claude.run = async (_opts, emit) => {
-    emit({ type: "session", id: "tool-routine-session" });
-    emit({ type: "tool.start", id: "t1", name: "Bash", summary: "check builds" });
-    await gate.promise;
-    emit({ type: "tool.end", id: "t1" });
-    emit({ type: "text", text: "[quiet]" });
-  };
-  const shown: unknown[] = [];
-  const stop = subscribe((e: ServerEvent) => {
-    if (e.type === "message" && e.message.author === "bot") shown.push(...e.message.parts);
-  });
-  const routine = db.saveRoutine({ id: crypto.randomUUID(), botId: bot.id, name: "Builds", cron: "0 8 * * *", prompt: "Check builds", threadId: thread.id, enabled: false });
-
-  const run = fireRoutine(routine.id);
-  const savedTool = () => db.listMessages(thread.id).find((m) => m.author === "bot" && m.parts.some((p) => p.type === "tool" && p.status === "running"));
-  for (let i = 0; i < 300 && !savedTool(); i++) await Bun.sleep(10);
-  const saved = savedTool();
-  gate.resolve();
-  await run;
-  stop();
-
-  expect(saved?.status).toBe("streaming");
-  expect(shown).toEqual([]);
-  expect(db.listMessages(thread.id)).toEqual([]);
-});

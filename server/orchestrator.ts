@@ -617,12 +617,8 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
   let dirty = false;
   const flush = () => {
     const snap = snapshotParts();
-    if (!dirty) return;
+    if (!dirty || (opts.canPass && mayPass(snap)) || (opts.canQuiet && mayQuiet(snap))) return;
     dirty = false;
-    if ((opts.canPass && mayPass(snap)) || (opts.canQuiet && mayQuiet(snap))) {
-      msg = db.updateMessage(msg.id, hide(snap.filter((p) => p.type === "tool")));
-      return;
-    }
     msg = db.updateMessage(msg.id, hide(snap));
     publish({ type: "message", message: msg });
   };
