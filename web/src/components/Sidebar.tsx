@@ -1,12 +1,11 @@
 import type { ComponentProps, ReactNode } from "react";
-import { Gauge, PanelLeft, Plug, Plus, Search, Settings, Star } from "lucide-react";
+import { Gauge, PanelLeft, Plus, Search, Settings, Star } from "lucide-react";
 import type { Bot, Thread } from "../../../shared/types";
 import { formatTime } from "../api";
 import { useWide } from "../hooks";
-import { openDirect, openLimits, openNestedThread, openSettings, openSettingsSection, openThread, startCreating, threadTitle, toggleSidebar, useStore } from "../store";
+import { openDirect, openLimits, openNestedThread, openSettings, openThread, startCreating, threadTitle, toggleSidebar, useStore } from "../store";
 import { AvatarStack, BotAvatar, LiveAvatar } from "./BotAvatar";
 import { PcMenu } from "./PcMenu";
-import { pluginLogoSrc } from "./PluginIcon";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -110,15 +109,7 @@ export function Sidebar() {
       </nav>
       <footer className="flex items-center gap-1 px-3 pt-2 pb-[max(12px,env(safe-area-inset-bottom))]">
         <PcMenu />
-        <Button variant="outline" className="ml-auto h-9 shrink-0 gap-2 rounded-full px-3" onClick={() => openSettings("plugins")}>
-          Connect apps
-          <span className="flex gap-0.5">
-            {["gmail", "gcal"].map((logo) => (
-              <img key={logo} src={pluginLogoSrc(logo)} alt="" className="size-3.5" />
-            ))}
-          </span>
-        </Button>
-        <Button id="open-settings" variant="ghost" size="icon" className="rounded-full" onClick={() => openSettings()} aria-label="Settings" title="Settings">
+        <Button id="open-settings" variant="ghost" size="icon" className="ml-auto rounded-full" onClick={() => openSettings()} aria-label="Settings" title="Settings">
           <Settings className="size-5" />
         </Button>
       </footer>
@@ -334,9 +325,6 @@ function Rail({ rows, lead }: { rows: Row[]; lead?: BotRowData }) {
         <footer className="flex flex-col items-center gap-1 pt-2 pb-[max(12px,env(safe-area-inset-bottom))]">
           <RailButton label="New bot" onClick={startCreating}>
             <Plus className="size-5" />
-          </RailButton>
-          <RailButton label="Plugins" onClick={() => openSettingsSection("plugins")}>
-            <Plug className="size-5" />
           </RailButton>
           <RailButton id="open-limits" label="Limits" onClick={openLimits}>
             <Gauge className="size-5" />

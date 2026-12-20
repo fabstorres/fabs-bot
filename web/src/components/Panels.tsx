@@ -3,7 +3,7 @@ import Markdown from "react-markdown";
 import remarkBreaks from "remark-breaks";
 import remarkGfm from "remark-gfm";
 import QRCode from "qrcode";
-import { Check, ChevronDown, Copy as CopyIcon, Ellipsis, ExternalLink, ListFilter, LoaderCircle, LogIn, Pencil, Plus, RefreshCw, Search, Trash2, Unplug } from "lucide-react";
+import { Check, Copy as CopyIcon, Ellipsis, ExternalLink, ListFilter, LoaderCircle, LogIn, Pencil, Plus, RefreshCw, Search, Trash2, Unplug } from "lucide-react";
 import { toast } from "sonner";
 import type { Connector, ConnectorAccess, ConnectorCheck, ConnectorStatus, Device, HostInfo, PairingLink, ProviderInfo } from "../../../shared/types";
 import type { ConnectorPreset } from "../../../shared/templates";
@@ -13,6 +13,7 @@ import { useLoad } from "../hooks";
 import { useStore } from "../store";
 import { BotAvatar } from "./BotAvatar";
 import { Modal } from "./Modal";
+import { AppsSection } from "./Apps";
 import { PluginIcon, pluginLogo } from "./PluginIcon";
 import { providerName } from "./Providers";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -299,8 +300,6 @@ export function PluginsSettings() {
   ];
   const words = query.trim().toLowerCase();
   const shown = rows.filter((r) => (source === "all" || source === r.source) && r.name.toLowerCase().includes(words));
-  const taken = new Set(rows.map((r) => r.logo));
-  const builtIn = presets.filter((p) => p.preset !== "custom" && !taken.has(pluginLogo(p.preset)));
   const custom = presets.find((p) => p.preset === "custom");
   const accessOf = (id: string) => status.data?.access.find((a) => a.connectorId === id);
   const beginSignIn = async (c: Connector) => {
@@ -324,133 +323,128 @@ export function PluginsSettings() {
   });
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex items-center gap-2">
-        <InputGroup className="min-w-0 flex-1 sm:max-w-xs">
-          <InputGroupAddon>
-            <Search />
-          </InputGroupAddon>
-          <InputGroupInput value={query} placeholder="Search plugins" aria-label="Search plugins" onChange={(e) => setQuery(e.target.value)} />
-        </InputGroup>
-        <div className="ml-auto flex gap-2">
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="icon" aria-label="Filter plugins" title="Filter plugins">
-                <ListFilter />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuRadioGroup value={source} onValueChange={(v) => setSource(v as PluginSource)}>
-                <DropdownMenuRadioItem value="all">All plugins</DropdownMenuRadioItem>
-                <DropdownMenuRadioItem value="fabs">Added in Fabs Bot</DropdownMenuRadioItem>
-                <DropdownMenuRadioItem value="claude">From Claude</DropdownMenuRadioItem>
-                <DropdownMenuRadioItem value="codex">From Codex</DropdownMenuRadioItem>
-              </DropdownMenuRadioGroup>
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button>
-                <Plus /> Add <ChevronDown />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-52">
-              {builtIn.map((p) => (
-                <DropdownMenuItem key={p.preset} onSelect={() => setForm(p)}>
-                  <PluginIcon logo={pluginLogo(p.preset)} className="size-6 rounded-md" /> {p.name}
-                </DropdownMenuItem>
-              ))}
-              {builtIn.length > 0 && custom && <DropdownMenuSeparator />}
-              {custom && (
-                <DropdownMenuItem onSelect={() => setForm(custom)}>
-                  <PluginIcon className="size-6 rounded-md" /> Custom server
-                </DropdownMenuItem>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
+    <div className="flex flex-col gap-6">
+      <AppsSection presets={presets} rows={rows} accessOf={accessOf} onConnect={setForm} onSignIn={beginSignIn} />
+
+      <section aria-labelledby="servers-title" className="flex flex-col gap-4">
+        <div>
+          <h3 id="servers-title" className="font-medium">
+            MCP servers
+          </h3>
+          <p className="text-sm text-muted-foreground">Every server a bot can use: the apps above, your own servers, and the ones already set up in each CLI.</p>
         </div>
-      </div>
+        <div className="flex items-center gap-2">
+          <InputGroup className="min-w-0 flex-1 sm:max-w-xs">
+            <InputGroupAddon>
+              <Search />
+            </InputGroupAddon>
+            <InputGroupInput value={query} placeholder="Search plugins" aria-label="Search plugins" onChange={(e) => setQuery(e.target.value)} />
+          </InputGroup>
+          <div className="ml-auto flex gap-2">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="icon" aria-label="Filter plugins" title="Filter plugins">
+                  <ListFilter />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuRadioGroup value={source} onValueChange={(v) => setSource(v as PluginSource)}>
+                  <DropdownMenuRadioItem value="all">All plugins</DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem value="fabs">Added in Fabs Bot</DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem value="claude">From Claude</DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem value="codex">From Codex</DropdownMenuRadioItem>
+                </DropdownMenuRadioGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            {custom && (
+              <Button onClick={() => setForm(custom)}>
+                <Plus /> Add server
+              </Button>
+            )}
+          </div>
+        </div>
 
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Plugin</TableHead>
-            <TableHead>Type</TableHead>
-            <TableHead>Status</TableHead>
-            <TableHead className="w-10">
-              <span className="sr-only">Actions</span>
-            </TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {shown.map((r) => (
-            <TableRow key={r.id}>
-              <TableCell className="whitespace-normal">
-                <div className="flex items-center gap-3">
-                  <PluginIcon logo={r.logo} />
-                  <div className="flex min-w-0 flex-col">
-                    <span className="font-medium wrap-anywhere">{r.name}</span>
-                    {r.connector && accessOf(r.connector.id)?.problem && (
-                      <span className="text-xs text-muted-foreground wrap-anywhere">{accessOf(r.connector.id)!.problem}</span>
-                    )}
-                  </div>
-                </div>
-              </TableCell>
-              <TableCell>
-                <div className="flex items-center gap-2 text-muted-foreground">
-                  {r.type}
-                  {r.custom && <Badge variant="outline">Custom</Badge>}
-                  {r.source !== "fabs" && <Badge variant="outline">{CLI_NAME[r.source]}</Badge>}
-                </div>
-              </TableCell>
-              <TableCell className="whitespace-normal">
-                {r.connector?.kind === "http" && accessOf(r.connector.id) ? (
-                  <AccessStatus name={r.name} access={accessOf(r.connector.id)!} onSignIn={() => beginSignIn(r.connector!)} />
-                ) : PLUGIN_READY[r.status] ? (
-                  <Check className="size-4" aria-label={PLUGIN_READY[r.status]} />
-                ) : (
-                  <span className="text-muted-foreground">{PLUGIN_STATUS[r.status] ?? r.status}</span>
-                )}
-              </TableCell>
-              <TableCell>
-                {r.connector && (
-                  <PluginRowMenu
-                    connector={r.connector}
-                    access={accessOf(r.connector.id)}
-                    onEdit={(c) => setForm({ ...c, blurb: "", secretKeys: [] })}
-                    onRemove={(c) => api.del(`/api/connectors/${c.id}`).then(connectors.reload)}
-                    onSignIn={beginSignIn}
-                    onRevoke={revoke}
-                  />
-                )}
-              </TableCell>
-            </TableRow>
-          ))}
-          {shown.length === 0 && (
+        <Table>
+          <TableHeader>
             <TableRow>
-              <TableCell colSpan={4} className="py-8 text-center text-muted-foreground">
-                {rows.length === 0 ? "No plugins yet." : "No plugins match."}
-              </TableCell>
+              <TableHead>Plugin</TableHead>
+              <TableHead>Type</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead className="w-10">
+                <span className="sr-only">Actions</span>
+              </TableHead>
             </TableRow>
-          )}
-        </TableBody>
-      </Table>
+          </TableHeader>
+          <TableBody>
+            {shown.map((r) => (
+              <TableRow key={r.id}>
+                <TableCell className="whitespace-normal">
+                  <div className="flex items-center gap-3">
+                    <PluginIcon logo={r.logo} />
+                    <div className="flex min-w-0 flex-col">
+                      <span className="font-medium wrap-anywhere">{r.name}</span>
+                      {r.connector && accessOf(r.connector.id)?.problem && (
+                        <span className="text-xs text-muted-foreground wrap-anywhere">{accessOf(r.connector.id)!.problem}</span>
+                      )}
+                    </div>
+                  </div>
+                </TableCell>
+                <TableCell>
+                  <div className="flex items-center gap-2 text-muted-foreground">
+                    {r.type}
+                    {r.custom && <Badge variant="outline">Custom</Badge>}
+                    {r.source !== "fabs" && <Badge variant="outline">{CLI_NAME[r.source]}</Badge>}
+                  </div>
+                </TableCell>
+                <TableCell className="whitespace-normal">
+                  {r.connector?.kind === "http" && accessOf(r.connector.id) ? (
+                    <AccessStatus name={r.name} access={accessOf(r.connector.id)!} onSignIn={() => beginSignIn(r.connector!)} />
+                  ) : PLUGIN_READY[r.status] ? (
+                    <Check className="size-4" aria-label={PLUGIN_READY[r.status]} />
+                  ) : (
+                    <span className="text-muted-foreground">{PLUGIN_STATUS[r.status] ?? r.status}</span>
+                  )}
+                </TableCell>
+                <TableCell>
+                  {r.connector && (
+                    <PluginRowMenu
+                      connector={r.connector}
+                      access={accessOf(r.connector.id)}
+                      onEdit={(c) => setForm({ ...c, blurb: "", secretKeys: [] })}
+                      onRemove={(c) => api.del(`/api/connectors/${c.id}`).then(connectors.reload)}
+                      onSignIn={beginSignIn}
+                      onRevoke={revoke}
+                    />
+                  )}
+                </TableCell>
+              </TableRow>
+            ))}
+            {shown.length === 0 && (
+              <TableRow>
+                <TableCell colSpan={4} className="py-8 text-center text-muted-foreground">
+                  {rows.length === 0 ? "No plugins yet." : "No plugins match."}
+                </TableCell>
+              </TableRow>
+            )}
+          </TableBody>
+        </Table>
 
-      <div className="flex flex-col gap-1.5 text-sm text-muted-foreground">
-        <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <Badge variant="outline">Claude</Badge>
-          <Badge variant="outline">Codex</Badge> Already set up in each CLI, used automatically by bots on that CLI ·
-          <Button variant="link" className="h-auto p-0 text-muted-foreground" onClick={rescan} disabled={scanning}>
-            {scanning ? "Scanning…" : "Rescan"}
-          </Button>
-          {inherited && !scanning && <span>scanned {formatTime(inherited.scannedAt)}</span>}
-        </p>
-        <p>Turn plugins on in each bot's settings.</p>
-        <p>
-          Sign-ins for plugins added in Fabs Bot are held by Fabs Bot on this PC and shared by every bot they're turned on for, on any provider. Claude and Codex rows
-          are signed in inside that CLI.
-        </p>
-      </div>
+        <div className="flex flex-col gap-1.5 text-sm text-muted-foreground">
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <Badge variant="outline">Claude</Badge>
+            <Badge variant="outline">Codex</Badge> Already set up in each CLI, used automatically by bots on that CLI ·
+            <Button variant="link" className="h-auto p-0 text-muted-foreground" onClick={rescan} disabled={scanning}>
+              {scanning ? "Scanning…" : "Rescan"}
+            </Button>
+            {inherited && !scanning && <span>scanned {formatTime(inherited.scannedAt)}</span>}
+          </p>
+          <p>Turn plugins on in each bot's settings.</p>
+          <p>
+            Sign-ins for plugins added in Fabs Bot are held by Fabs Bot on this PC and shared by every bot they're turned on for, on any provider. Claude and Codex rows
+            are signed in inside that CLI.
+          </p>
+        </div>
+      </section>
 
       {access.length > 0 && (
         <section aria-labelledby="bot-access-title" className="flex flex-col gap-2">
