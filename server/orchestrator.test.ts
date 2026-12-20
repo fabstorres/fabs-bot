@@ -455,6 +455,25 @@ test("cumulative Codex usage records per-turn deltas across resumes, missing usa
     const mixed = db.usageSummary([...rows.slice(0, 2), ...claudeRows]);
     expect(mixed.costUsd).toBeCloseTo(0.025, 6);
     expect(mixed.costPartial).toBe(true);
+
+    const legacyThread = db.createThread("direct", [codexBot.id], "Legacy Codex");
+    db.setMemberSession(legacyThread.id, codexBot.id, "pre-upgrade-session", 0);
+    scripted.push(
+      { inputTokens: 8000, cacheReadTokens: 26000, cacheWriteTokens: 0, outputTokens: 40, costUsd: null },
+      { inputTokens: 8050, cacheReadTokens: 43000, cacheWriteTokens: 0, outputTokens: 48, costUsd: null },
+    );
+    const runLegacy = async (text: string) => {
+      const before = db.listTurnUsage({ threadId: legacyThread.id }).length;
+      await postUserMessage(legacyThread.id, [{ type: "text", text }]);
+      await until(() => db.listTurnUsage({ threadId: legacyThread.id }).length > before && !isBusy(legacyThread.id, codexBot.id));
+    };
+    await runLegacy("first-after-upgrade");
+    await runLegacy("second-after-upgrade");
+    const legacyRows = db.listTurnUsage({ threadId: legacyThread.id });
+    expect(legacyRows.map((r) => [r.resumed, r.inputTokens, r.cacheReadTokens, r.outputTokens])).toEqual([
+      [true, 0, 0, 0],
+      [true, 50, 17000, 8],
+    ]);
   } finally {
     providers.codex.run = codexRun;
     providers.claude.run = claudeRun;

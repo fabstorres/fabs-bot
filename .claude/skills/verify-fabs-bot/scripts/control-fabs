@@ -342,7 +342,7 @@ const commands: Record<string, () => Promise<void>> = {
       rows.push([
         String(i + 1), t.provider, t.resumed ? "yes" : "no", t.prefixHash.slice(0, 8), t.cacheBroken ? "BREAK" : "-", String(t.toolCount),
         String(t.toolSchemaBytes), String(t.systemPromptBytes), String(t.inputTokens), String(t.cacheReadTokens), String(t.cacheWriteTokens), String(t.outputTokens),
-        pct(total > 0 ? t.cacheReadTokens / total : 0), cost(t.costUsd),
+        total > 0 ? pct(t.cacheReadTokens / total) : "-", cost(t.costUsd),
       ]);
     }
     const widths = rows[0]!.map((_, c) => Math.max(...rows.map((r) => r[c]!.length)));

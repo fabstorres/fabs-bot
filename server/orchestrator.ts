@@ -148,10 +148,11 @@ export const isCacheBroken = (resume: string | null, prev: Pick<TurnUsageRecord,
 export function resolveCumulativeUsage(
   reported: TurnUsage,
   prev: TurnUsage | null,
-): { turn: TurnUsage; nextBaseline: TurnUsage | null } {
+  resumed = false,
+): { turn: TurnUsage | null; nextBaseline: TurnUsage | null } {
   const reportedTotal = reported.inputTokens + reported.cacheReadTokens + reported.cacheWriteTokens;
   if (reportedTotal === 0 && reported.outputTokens === 0) return { turn: reported, nextBaseline: prev };
-  if (!prev) return { turn: reported, nextBaseline: reported };
+  if (!prev) return { turn: resumed ? null : reported, nextBaseline: reported };
   const prevTotal = prev.inputTokens + prev.cacheReadTokens + prev.cacheWriteTokens;
   if (
     reportedTotal < prevTotal ||
@@ -578,9 +579,9 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
   if (error) error = scrubSecrets(error, plugins?.connectors ?? [], [...Object.values(plugins?.env ?? {}), ...hidden]);
   if (harness) {
     const prev = db.lastTurnUsage(threadId, botId);
-    let turnUsage = usage;
+    let turnUsage: TurnUsage | null | undefined = usage;
     if (turnUsage && cumulativeUsage && sessionId) {
-      const resolved = resolveCumulativeUsage(turnUsage, db.getSessionUsage(threadId, botId, sessionId));
+      const resolved = resolveCumulativeUsage(turnUsage, db.getSessionUsage(threadId, botId, sessionId), resume !== null);
       turnUsage = resolved.turn;
       if (resolved.nextBaseline) db.saveSessionUsage(threadId, botId, sessionId, resolved.nextBaseline);
     }
