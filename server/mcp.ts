@@ -6,6 +6,7 @@ import { copyFileSync, existsSync, statSync } from "node:fs";
 import { basename, isAbsolute, join, resolve } from "node:path";
 import { Cron } from "croner";
 import { botsNamed, handleOf, linkHandles, mentionedBots, readable } from "../shared/mentions";
+import { isSomethingElse, SOMETHING_ELSE } from "../shared/questions";
 import { stripVisualMarkers } from "../shared/visuals";
 import type { Bot, Message, MessagePart, Thread } from "../shared/types";
 import { FILES_DIR, VERSION } from "./config";
@@ -176,7 +177,7 @@ async function askApproval(ctx: TurnContext, callId: string, tool: string, summa
   const index = ctx.addPart(part);
   publishThread(ctx.threadId);
   const prev = getStatus(ctx.botId);
-  setStatus(ctx.botId, { state: "blocked", text: `Needs your OK: ${tool}`, threadId: ctx.threadId });
+  setStatus(ctx.botId, { state: "blocked", text: "Waiting for your approval", threadId: ctx.threadId });
   const outcome = await new Promise<ApprovalOutcome>((res) => {
     pendingApprovals.set(requestId, { resolve: res, ctx, index });
     if (ctx.signal.aborted) decideApproval(requestId, "cancel");
@@ -187,7 +188,7 @@ async function askApproval(ctx: TurnContext, callId: string, tool: string, summa
   const decision = outcome === "approved" ? "allow" : "deny";
   ctx.updatePart(index, { ...part, decision });
   publishThread(ctx.threadId);
-  if (isLive(ctx)) setStatus(ctx.botId, { state: "working", text: prev.text, threadId: ctx.threadId });
+  if (isLive(ctx)) setStatus(ctx.botId, { state: "working", text: ctx.statusText ?? prev.text, threadId: ctx.threadId });
   return decision;
 }
 
@@ -255,12 +256,14 @@ const tools: ToolDef[] = [
   {
     name: "ask_user",
     description:
-      "Ask the user a short multiple-choice question (2–6 options). They tap an option on their phone; their answer arrives as your next message. End your turn after calling this.",
+      "Ask the user a short multiple-choice question (2–6 options). They tap an option on their phone; their answer arrives as your next message. With multi, they pick every option that applies and you get all of them. With allowOther, they can type their own answer instead. End your turn after calling this.",
     inputSchema: {
       type: "object",
       properties: {
         question: str("The question, one sentence"),
         options: { type: "array", items: { type: "string" }, description: "2–6 short options" },
+        multi: { type: "boolean", description: "Let the user choose all options that apply" },
+        allowOther: { type: "boolean", description: `Add a "${SOMETHING_ELSE}" choice so the user can type their own answer` },
       },
       required: ["question", "options"],
     },
@@ -272,7 +275,8 @@ const tools: ToolDef[] = [
         .slice(0, 6)
         .map((o: string) => scrubBotSecrets(ctx.botId, o));
       if (options.length < 2) return reject("too_few_options", "Give at least two options.");
-      ctx.addPart({ type: "question", question, options });
+      if (args.allowOther === true && !options.some(isSomethingElse)) options.push(SOMETHING_ELSE);
+      ctx.addPart({ type: "question", question, options, ...(args.multi === true && { multi: true }) });
       publishThread(ctx.threadId);
       setStatus(ctx.botId, { state: "blocked", text: "Waiting for your answer", threadId: ctx.threadId });
       return "Question posted. End your turn now; the user's choice will arrive as a new message.";
@@ -328,7 +332,9 @@ const tools: ToolDef[] = [
     description: "Show a short live status under your avatar, e.g. 'Reading tomorrow's calendar'. Under 8 words.",
     inputSchema: { type: "object", properties: { text: str("Status line") }, required: ["text"] },
     run(args, ctx) {
-      setStatus(ctx.botId, { state: "working", text: clip(scrubBotSecrets(ctx.botId, requiredText(args, "text")), 60), threadId: ctx.threadId });
+      const text = clip(scrubBotSecrets(ctx.botId, requiredText(args, "text")), 60);
+      ctx.statusText = text;
+      setStatus(ctx.botId, { state: "working", text, threadId: ctx.threadId });
       return "ok";
     },
   },

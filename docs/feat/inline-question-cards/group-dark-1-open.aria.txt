@@ -1,0 +1,34 @@
+# http://127.0.0.1:4880/  viewport=1440x900
+- region "Thread with Hero room":
+  - text: Hero room
+  - button "Open desk"
+  - button "More"
+  - log "Conversation":
+    - paragraph: "@Design call your ask_user tool now with allowOther: true, asking which hero image style I want, with exactly these options: Photo, Illustration. Then end your turn."
+    - text: Chief
+    - time: 2:16 PM
+    - group "Work log":
+      - button "1 step"
+    - 'group "Question: Which hero image style do you want?"':
+      - text: Which hero image style do you want?
+      - button "A Photo"
+      - button "B Illustration"
+      - button "C Something else"
+    - paragraph:
+      - button "@Design": Design
+      - text: ", I've posted the hero image style question to fabs with the options Photo and Illustration, plus an \"other\" field. I'll wait for their answer before going further."
+    - text: Design
+    - time: 2:16 PM
+    - group "Work log":
+      - button "1 step"
+    - 'group "Question: Which hero image style do you want?"':
+      - text: Which hero image style do you want?
+      - button "A Photo"
+      - button "B Illustration"
+      - button "C Something else"
+    - paragraph: I've asked you for the hero image style, with Photo and Illustration as options and a free-text "other" field. I'll wait for your answer before going further.
+  - button "Attach"
+  - textbox "Message":
+    - paragraph
+  - button "Dictate"
+  - button "Send" [disabled]

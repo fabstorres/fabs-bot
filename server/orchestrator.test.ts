@@ -11,9 +11,9 @@ process.env.FABS_DATA_DIR = join(scratch, "data");
 process.env.FABS_WORK_ROOT = join(scratch, "work");
 const db = await import("./db");
 const { MAX_HOPS } = await import("./config");
-const { isBusy, kickoff, messageBot, postUserMessage, replyToCard, stopTurns, systemPrompt } = await import("./orchestrator");
+const { isBusy, kickoff, lastPartSummary, messageBot, postUserMessage, replyToCard, stopTurns, systemPrompt } = await import("./orchestrator");
 const { providers } = await import("./providers");
-const { subscribe } = await import("./bus");
+const { getStatus, subscribe } = await import("./bus");
 
 const bot = (name: string): Bot =>
   db.saveBot({
@@ -157,6 +157,21 @@ test("a card reply in a group reaches only the card's bot, even while the team l
   }
 });
 
+test("tagging a teammate in a 1:1 wakes the 1:1's bot and keeps the chat to itself", async () => {
+  const owner = bot("Owner");
+  replies.set("Owner", ["I'll loop in @Design."]);
+  const direct = db.createThread("direct", [owner.id], "");
+  const threadsBefore = db.listThreads().length;
+  await postUserMessage(direct.id, [{ type: "text", text: `ask ${mentionOf(design)} for a logo` }]);
+  await until(() => db.listMessages(direct.id).some((m) => m.author === "bot" && m.status === "done"));
+
+  expect(db.listMessages(direct.id).map((m) => m.botId ?? m.author)).toEqual(["user", owner.id]);
+  expect(db.listMessages(direct.id)[1]?.parts).toEqual([{ type: "text", text: `I'll loop in ${mentionOf(design)}.` }]);
+  expect(db.getThread(direct.id)?.memberIds).toEqual([owner.id]);
+  expect(db.listThreads().length).toBe(threadsBefore);
+  expect(isBusy(direct.id, design.id)).toBe(false);
+});
+
 test("streamed visualize markers never leak raw characters, handle bad/missing files cleanly, and keep working after original deletion", async () => {
   const viz = bot("Visualizer");
   mkdirSync(viz.cwd, { recursive: true });
@@ -276,6 +291,41 @@ test("mixed bot-to-bot replies preserve text and visuals in order, and non-UTF-8
       { type: "text", text: `${VISUAL_LOAD_ERROR}\n\nAfter` },
       { type: "text", text: "stream dropped" },
     ]);
+  } finally {
+    providers.claude.run = run;
+  }
+});
+
+test("failed set_status does not freeze working status and tool-only previews hide raw tool names", async () => {
+  expect(lastPartSummary([{ type: "tool", id: "1", name: "Bash", summary: "ls", status: "done" }])).toBe("No reply");
+  expect(
+    lastPartSummary([
+      { type: "file", fileId: "f1", name: "note.txt", size: 10 },
+      { type: "tool", id: "1", name: "Bash", summary: "ls", status: "done" },
+    ]),
+  ).toBe("📎 note.txt");
+  expect(lastPartSummary([{ type: "approval", requestId: "r1", tool: "send_webhook", summary: "post" }])).toBe("Waiting for your approval");
+  expect(lastPartSummary([{ type: "tool", id: "1", name: "fabsbot · message_bot", summary: 'No teammate named "Unknown".', status: "error" }], [{ name: "Design" }])).toBe("No reply");
+  expect(lastPartSummary([{ type: "tool", id: "1", name: "fabsbot · message_bot", summary: "Design: check layout", status: "done" }], [{ name: "Design" }])).toBe("Talked with Design");
+
+  const statusBot = bot("StatusCheck");
+  const run = providers.claude.run;
+  let seenDuringBash = "";
+  providers.claude.run = async (opts, emit) => {
+    if (opts.bot.id !== statusBot.id) return run(opts, emit);
+    emit({ type: "session", id: crypto.randomUUID() });
+    emit({ type: "tool.start", id: "s1", name: "fabsbot · set_status", summary: "" });
+    emit({ type: "tool.end", id: "s1", error: true });
+    emit({ type: "tool.start", id: "b1", name: "Bash", summary: "sleep 1" });
+    seenDuringBash = getStatus(statusBot.id).text;
+    emit({ type: "tool.end", id: "b1" });
+  };
+  try {
+    const t = db.createThread("direct", [statusBot.id], "Status check");
+    await postUserMessage(t.id, [{ type: "text", text: "go" }]);
+    await until(() => db.listMessages(t.id).some((m) => m.author === "bot" && m.status === "done"));
+    expect(seenDuringBash).toBe("Working on it");
+    expect(db.getThread(t.id)?.preview).toBe("No reply");
   } finally {
     providers.claude.run = run;
   }

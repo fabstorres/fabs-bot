@@ -1,8 +1,10 @@
 import { hostname, userInfo } from "node:os";
 import { mkdirSync } from "node:fs";
 import { handleOf, linkHandles, mentionedBots, mentionOf, readable } from "../shared/mentions";
+import { SOMETHING_ELSE } from "../shared/questions";
 import { scanVisualMarkers, stripVisualMarkers, VISUAL_LOAD_ERROR, type VisualSegment } from "../shared/visuals";
 import type { Bot, Message, MessagePart, Thread } from "../shared/types";
+import { workingLabel } from "../shared/working";
 import { LOCAL_BASE, MAX_HOPS, SHARED_DIR } from "./config";
 import * as db from "./db";
 import { endLink, getStatus, publish, setStatus, startLink } from "./bus";
@@ -24,6 +26,7 @@ export interface TurnContext {
   hops: number;
   signal: AbortSignal;
   messageId: string;
+  statusText?: string;
   editParts(edit: (parts: MessagePart[]) => void): void;
   addPart(part: MessagePart): number;
   updatePart(index: number, part: MessagePart): void;
@@ -150,6 +153,9 @@ export function systemPrompt(bot: Bot, thread: Thread, unavailable: string[] = [
     `- If the user starts work on a different project, suggest starting a new chat for it.`,
     thread.kind === "group" && members.length
       ? `\nThis is a group thread with ${members.map((b) => `@${handleOf(b.name)} (${b.role || "general helper"})`).join(", ")}. Write a teammate's handle to hand them the floor; only do that when you need them. If nobody @mentioned you and the message isn't for your role, reply with exactly ${PASS} and nothing else.`
+      : "",
+    thread.kind === "direct"
+      ? `\nThis is your 1:1 with the user. Write a teammate's @handle to tag them inline; it doesn't bring them into this chat. When the user tags a teammate here, they're talking to you about that teammate.`
       : "",
     thread.kind === "backchannel"
       ? `\nThis is a private channel between you and another bot. Answer them directly and completely; the user may read it later.`
@@ -457,7 +463,9 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
         const summary = scrub(e.summary);
         toolIndex.set(e.id, parts.length);
         parts.push({ type: "tool", id: e.id, name: e.name, summary, status: "running" });
-        if (!e.name.startsWith("fabsbot · set_status")) setStatus(botId, { state: "working", text: clip(`${e.name} ${summary}`, 60), threadId });
+        if (!e.name.startsWith("fabsbot · set_status")) {
+          setStatus(botId, { state: "working", text: ctx.statusText ?? workingLabel(e.name), threadId });
+        }
         touch();
         break;
       }
@@ -527,7 +535,7 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
 
     replyText = textOf(msg);
     const t = db.updateThread(threadId, {
-      preview: clip(plain(readable(replyText, bots)) || lastPartSummary(safeParts), 140),
+      preview: clip(plain(readable(replyText, bots)) || lastPartSummary(safeParts, bots), 140),
       unread: (db.getThread(threadId)?.unread ?? 0) + 1,
     });
     if (t) publish({ type: "thread", thread: t });
@@ -575,16 +583,20 @@ export function textOf(m: Message): string {
     .trim();
 }
 
-function lastPartSummary(parts: MessagePart[]): string {
-  const p = parts[parts.length - 1];
-  if (!p) return "";
-  if (p.type === "file") return `📎 ${p.name}`;
-  if (p.type === "html") return p.title || "Visual";
-  if (p.type === "question") return p.question;
-  if (p.type === "approval") return `Needs approval: ${p.tool}`;
-  if (p.type === "secret") return needsSecret(p.name);
-  if (p.type === "tool") return p.name;
-  return "";
+export function lastPartSummary(parts: MessagePart[], bots: Pick<Bot, "name">[] = []): string {
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const p = parts[i]!;
+    if (p.type === "file") return `📎 ${p.name}`;
+    if (p.type === "html") return p.title || "Visual";
+    if (p.type === "question") return p.question;
+    if (p.type === "approval") return "Waiting for your approval";
+    if (p.type === "secret") return needsSecret(p.name);
+    if (p.type === "tool" && p.status !== "error" && /message_bot$/.test(p.name)) {
+      const target = bots.find((b) => p.summary.startsWith(`${b.name}: `));
+      if (target) return `Talked with ${target.name}`;
+    }
+  }
+  return parts.some((p) => p.type === "tool") ? "No reply" : "";
 }
 
 /** Thread members whose name is @mentioned in `text` (excluding `selfId`). */
@@ -612,7 +624,7 @@ export async function postUserMessage(threadId: string, parts: MessagePart[], ca
   if (t) publish({ type: "thread", thread: t });
 
   const named = cardBotId ? [cardBotId] : mentioned(text, thread, null);
-  const targets = named.length ? named : thread.kind === "direct" ? thread.memberIds : thread.memberIds;
+  const targets = named.length ? named : thread.memberIds;
   if (thread.kind === "group" && !named.length) {
     const queuedAt = stopCount(threadId);
     void (async () => {
@@ -625,12 +637,12 @@ export async function postUserMessage(threadId: string, parts: MessagePart[], ca
   return m;
 }
 
-export async function replyToCard(card: Message, text: string) {
+export async function replyToCard(card: Message, text: string, extra: MessagePart[] = []) {
   const thread = db.getThread(card.threadId);
   if (!thread) return;
   if (!card.botId || !thread.memberIds.includes(card.botId)) return publish({ type: "thread", thread });
   const to = thread.kind === "direct" ? "" : `${mentionOf({ id: card.botId })} `;
-  await postUserMessage(thread.id, [{ type: "text", text: to + text }], card.botId);
+  await postUserMessage(thread.id, [{ type: "text", text: to + text }, ...extra], card.botId);
 }
 
 function nobodyTookIt(threadId: string) {
@@ -694,6 +706,11 @@ export function directThread(botId: string, origin?: db.EventOrigin): Thread {
   return t;
 }
 
+export function noteRename(bot: Bot) {
+  const m = db.addMessage({ threadId: directThread(bot.id).id, author: "system", parts: [{ type: "text", text: `Renamed to ${bot.name}` }] });
+  publish({ type: "message", message: m });
+}
+
 export function bringInBot(threadId: string, botId: string, origin?: db.EventOrigin): Thread | null {
   const thread = db.getThread(threadId);
   if (!thread || !db.getBot(botId)) return null;
@@ -709,7 +726,7 @@ export function bringInBot(threadId: string, botId: string, origin?: db.EventOri
   return t;
 }
 
-const GREETING_OPTIONS = ["Day-to-day ops", "A specific project", "Research and writing", "Something else"];
+const GREETING_OPTIONS = ["Day-to-day ops", "A specific project", "Research and writing", SOMETHING_ELSE];
 
 /** Open a new bot's direct chat with a hello and a first question, so it's ready to go. */
 export function greet(bot: Bot): Thread {

@@ -1,0 +1,45 @@
+# http://127.0.0.1:4880/  viewport=1440x900
+- region "Thread with Hero room":
+  - text: Hero room
+  - button "Open desk"
+  - button "More"
+  - log "Conversation":
+    - paragraph: "@Design call your ask_user tool now with allowOther: true, asking which hero image style I want, with exactly these options: Photo, Illustration. Then end your turn."
+    - text: Chief
+    - time: 2:16 PM
+    - group "Work log":
+      - button "1 step"
+    - 'group "Question: Which hero image style do you want?"':
+      - text: Which hero image style do you want?
+      - button "A Photo"
+      - button "B Illustration"
+      - button "C Something else"
+    - paragraph:
+      - button "@Design": Design
+      - text: ", I've posted the hero image style question to fabs with the options Photo and Illustration, plus an \"other\" field. I'll wait for their answer before going further."
+    - text: Design
+    - time: 2:16 PM
+    - group "Work log":
+      - button "1 step"
+    - 'group "Question: Which hero image style do you want?"':
+      - text: Which hero image style do you want?
+      - list "Your answer":
+        - listitem: C A clean 3D render of the app on a laptop
+    - paragraph: I've asked you for the hero image style, with Photo and Illustration as options and a free-text "other" field. I'll wait for your answer before going further.
+    - text: Design
+    - time: 2:16 PM
+    - paragraph: "Got it: a clean 3D render of the app on a laptop as the hero image."
+    - paragraph: "To draft the concept, I need two things:"
+    - list:
+      - listitem:
+        - strong: Which screen
+        - text: of the app should show on the laptop screen? A screenshot or the name of the page works.
+      - listitem:
+        - strong: Brand colors or a reference
+        - text: ", if you have them. Otherwise I'll use a neutral palette with one accent color."
+    - paragraph: Once I have those, I'll write a short art brief with the composition, lighting, and the hero copy, and share it in the shared folder for the team.
+  - button "Attach"
+  - textbox "Message":
+    - paragraph
+  - button "Dictate"
+  - button "Send" [disabled]

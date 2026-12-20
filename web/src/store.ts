@@ -37,6 +37,7 @@ interface State {
   settings: SettingsView | null;
   limitsOpen: boolean;
   panelOpen: boolean;
+  sidebarCollapsed: boolean;
   modal: Modal;
   /** The control focus returns to once the modal closes. */
   modalOpener: HTMLElement | null;
@@ -68,6 +69,7 @@ export const useStore = create<State>(() => ({
   settings: null,
   limitsOpen: false,
   panelOpen: false,
+  sidebarCollapsed: savedSidebarCollapsed(),
   modal: null,
   modalOpener: null,
   search: "",
@@ -306,7 +308,8 @@ function go(view: View, stack: boolean) {
   show(view);
 }
 
-const wide = () => window.matchMedia("(min-width: 768px)").matches;
+export const wideQuery = () => window.matchMedia("(min-width: 768px)");
+const wide = () => wideQuery().matches;
 
 /** On desktop, start in the latest chat instead of an empty pane. */
 function land(threads: Thread[]) {
@@ -360,6 +363,25 @@ export const openModal = (modal: Modal) => set({ modal, modalOpener: focusedOpen
 export const closeModal = () => set({ modal: null });
 export const togglePanel = () => set({ panelOpen: !get().panelOpen });
 export const closePanel = () => set({ panelOpen: false });
+
+function savedSidebarCollapsed() {
+  try {
+    return localStorage.getItem("sidebarCollapsed") === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function toggleSidebar() {
+  const sidebarCollapsed = !get().sidebarCollapsed;
+  try {
+    if (sidebarCollapsed) localStorage.setItem("sidebarCollapsed", "1");
+    else localStorage.removeItem("sidebarCollapsed");
+  } catch {}
+  flushSync(() => set({ sidebarCollapsed }));
+  document.getElementById("sidebar-toggle")?.focus();
+}
+
 export const openScreen = (botId: string, take = false, surface?: ScreenSurface) => set({ screen: { botId, take, openedAt: Date.now(), surface } });
 
 export const shownSurface = (computers: Record<string, ScreenState>, botId: string): ScreenSurface =>

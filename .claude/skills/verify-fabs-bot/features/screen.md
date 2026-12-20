@@ -1,11 +1,11 @@
 # Bot screen
 
-Every bot has its own screen: a headless Chromium on the PC that runs Fabs Bot, which the bot drives with the `screen_*` tools and the user watches from any device. The desk panel starts with a `<Bot>'s screen` tile showing the live page with an Open pill. Open expands it next to the chat, where the user can take control, click and type on the page, and hand it back. The chat header's monitor button gets a dot in the bot's color while the bot is using its screen. When a page needs the user (a sign-in, a CAPTCHA), the bot posts an amber "Needs you" card with Take over / I'm done / Skip. Each bot keeps its own logins between chats and after its screen closes.
+Every bot has its own screen: a headless Chromium on the PC that runs Fabs Bot, which the bot drives with the `screen_*` tools and the user watches from any device. The desk panel starts with a `<Bot>'s screen` tile showing the live page with an Open pill. Open expands it next to the chat, where the user can take control, click and type on the page, and hand it back. The chat header's pill (the `Open desk` button) gets a dot in the bot's color while the bot is using its screen. When a page needs the user (a sign-in, a CAPTCHA), the bot posts an amber "Needs you" card with Take over / I'm done / Skip. Each bot keeps its own logins between chats and after its screen closes.
 
 ## Sub-features
 
 - `screen-tile` shows the bot's live page in the desk with an Open pill and the `<Bot>'s screen` caption; `Nothing open` with a sleepy avatar when closed.
-- `screen-dot` puts a dot in the bot's color on the header's `Open desk` button while the bot used its screen in the last 20 s.
+- `screen-dot` puts a dot in the bot's color on the header pill (`Open desk`) while the bot used its screen in the last 20 s.
 - `screen-expand` opens the screen beside a narrow chat column with the address, a status chip (`<Bot> is using it` / `Idle` / `You`), `Take control` and `Close screen`; `Back to desk` returns to the tile.
 - `screen-control` lets the user click, scroll and type on the page; the bot's screen tools are refused while the user has control, and leaving the view hands control back.
 - `screen-hand-over` shows the bot's request as a card; `Take over` opens the screen already in control, `Hand back to <Bot>` or `I'm done` settle it and the bot carries on, `Skip` tells the bot to go without it. The sidebar row reads `Needs you on its screen` with the `Needs you` dot until then.
@@ -17,10 +17,10 @@ Every bot has its own screen: a headless Chromium on the PC that runs Fabs Bot, 
 ## How to get to it (user POV)
 
 - Ask a bot to do something in a browser; it opens its screen on its own.
-- Open the desk with the monitor button in the chat header; the tile is at the top.
+- Open the desk by clicking the pill in the chat header; the tile is at the top, with `Asleep`, `Idle` or `Active` under it.
 - Click the tile (Open) to watch it large; Take control from there.
 - Tap `Take over` on a "Needs you" card in the chat.
-- On the phone: chat → monitor button → tile → Open.
+- On the phone: chat → header pill → tile → Open.
 
 ## Driving it with control-fabs
 

@@ -5,6 +5,7 @@ import { basename, join, relative } from "node:path";
 import type { Server, ServerWebSocket } from "bun";
 import { ENV_NAME, type Bot, type HostInfo, type MessagePart, type PairingLink, type ProviderSettings, type ScreenSurface, type ServerEvent, type WebhookSettings } from "../shared/types";
 import { duplicateName, sameDestination } from "../shared/connectors";
+import { type AnswerInput, cardAnswer } from "../shared/questions";
 import { BOT_TEMPLATES, CONNECTOR_PRESETS } from "../shared/templates";
 import { FILES_DIR, LOCAL_BASE, PORT, SERVE_TARGET_PORT, SHARED_DIR, TAILSCALE_SERVE_PORT, VERSION, WEB_DIST, WORK_ROOT } from "./config";
 import * as db from "./db";
@@ -15,7 +16,7 @@ import { closeAllComputers, computerViewerMessage, forgetComputer, listComputers
 import { handleMcp, decideApproval } from "./mcp";
 import { SignInError, configureClient, forget, signOut, startSignIn, usesConfiguredClient } from "./oauth";
 import { realPathWithin, within } from "./paths";
-import { bringInBot, directThread, editMessageParts, greet, isPendingSecret, postUserMessage, replyToCard, stopTurns } from "./orchestrator";
+import { bringInBot, directThread, editMessageParts, greet, isPendingSecret, noteRename, postUserMessage, replyToCard, stopTurns } from "./orchestrator";
 import { isProviderId, launchFor, providerInfo, providerSettings, updateProvider } from "./providers";
 import { scanClaudeInventory } from "./providers/claude";
 import { scanCodexInventory } from "./providers/codex";
@@ -244,6 +245,7 @@ route("PUT", "/api/bots/:id", async (req, p) => {
   if (next.provider !== existing.provider || next.cwd !== existing.cwd) db.resetSessionsForBot(existing.id);
   const bot = saveAndPublish({ ...next, createdAt: existing.createdAt });
   botSaved(existing, bot);
+  if (bot.name !== existing.name) noteRename(bot);
   return json(bot);
 });
 route("DELETE", "/api/bots/:id", async (_r, p) => {
@@ -401,16 +403,17 @@ route("DELETE", "/api/threads/:id/webhook", (_r, p) => {
 });
 
 route("POST", "/api/messages/:id/answer", async (req, p) => {
-  const { partIndex, option } = await body<{ partIndex: number; option: number }>(req);
+  const { partIndex, ...input } = await body<AnswerInput & { partIndex: number }>(req);
   const m = db.getMessage(p.id!);
   const part = m?.parts[partIndex];
   if (!m || part?.type !== "question" || part.answered !== undefined) return bad("can't answer that");
+  const answer = cardAnswer(part, input);
+  if (!answer) return bad("Pick an option or type an answer.");
   editMessageParts(m.id, (parts) => {
     const live = parts[partIndex];
-    if (live?.type === "question") live.answered = option;
+    if (live?.type === "question") Object.assign(live, answer.fields);
   });
-  const letter = String.fromCharCode(65 + option);
-  await replyToCard(m, `${letter}. ${part.options[option]}`);
+  await replyToCard(m, answer.text, [{ type: "answer", messageId: m.id }]);
   return json({ ok: true });
 });
 route("POST", "/api/messages/:id/screen", async (req, p) => {
@@ -489,6 +492,14 @@ route("POST", "/api/routines", async (req) => {
     threadId: b.threadId ?? null,
     enabled: b.enabled !== false,
   });
+  reschedule();
+  return json(withNextRun(r));
+});
+route("PATCH", "/api/routines/:id", async (req, p) => {
+  const enabled = (await body(req))?.enabled;
+  if (typeof enabled !== "boolean") return bad("enabled must be true or false");
+  const r = db.setRoutineEnabled(p.id!, enabled);
+  if (!r) return bad("not found", 404);
   reschedule();
   return json(withNextRun(r));
 });
