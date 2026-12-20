@@ -66,9 +66,13 @@ export interface TurnOptions {
   /** Nesting depth of message_bot calls. */
   depth?: number;
   canPass?: boolean;
+  canQuiet?: boolean;
+  routineTriggerMessageId?: string;
+  restorePreview?: string;
 }
 
 export const PASS = "[pass]";
+export const QUIET = "[quiet]";
 
 function passText(parts: MessagePart[]) {
   if (!parts.every((p) => p.type === "text" || p.type === "tool")) return null;
@@ -83,6 +87,15 @@ function mayPass(parts: MessagePart[]) {
 function isPass(parts: MessagePart[]) {
   const text = passText(parts);
   return text === PASS || text === "";
+}
+
+function mayQuiet(parts: MessagePart[]) {
+  const text = passText(parts);
+  return text !== null && QUIET.startsWith(text);
+}
+
+function isQuiet(parts: MessagePart[]) {
+  return passText(parts) === QUIET;
 }
 
 /** Queue a turn for `botId` in `threadId`. Resolves with the bot's reply message (or null if it had nothing to answer). */
@@ -447,7 +460,7 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
   let dirty = false;
   const flush = () => {
     const snap = snapshotParts();
-    if (!dirty || (opts.canPass && mayPass(snap))) return;
+    if (!dirty || (opts.canPass && mayPass(snap)) || (opts.canQuiet && mayQuiet(snap))) return;
     dirty = false;
     msg = db.updateMessage(msg.id, hide(snap));
     publish({ type: "message", message: msg });
@@ -613,10 +626,13 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
     db.setMemberSession(threadId, botId, sessionId, snapshotSeq, error || ctrl.signal.aborted ? member.context_hash : contextHash);
   }
   const passed = !!opts.canPass && !error && isPass(parts);
+  const quiet = !passed && !!opts.canQuiet && !error && isQuiet(parts);
   let replyText = "";
   if (passed) {
     db.deleteMessage(msg.id);
     publish({ type: "message.deleted", threadId, messageId: msg.id });
+  } else if (quiet) {
+    endQuietRun(thread, msg.id, opts, ctx.turnId);
   } else {
     for (const p of parts) if (p.type === "tool" && p.status === "running") p.status = error ? "error" : "done";
     if (error) parts.push({ type: "text", text: error });
@@ -652,7 +668,7 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
   }
 
   const later = db.listMessages(threadId, snapshotSeq).filter((m) => m.author === "user" && meantFor(m, db.getThread(threadId) ?? thread, botId));
-  if (later.length && !ctrl.signal.aborted) void runTurn(threadId, botId, opts);
+  if (later.length && !ctrl.signal.aborted) void runTurn(threadId, botId, { ...opts, canQuiet: false });
 
   if (thread.kind === "group" && !passed && !error && !ctrl.signal.aborted) {
     const hops = (opts.hops ?? 0) + 1;
@@ -660,7 +676,19 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
       for (const target of mentioned(replyText, db.getThread(threadId) ?? thread, botId)) void runTurn(threadId, target, { hops });
     }
   }
-  return passed ? null : msg;
+  return passed || quiet ? null : msg;
+}
+
+function endQuietRun(thread: Thread, replyId: string, opts: TurnOptions, turnId: string) {
+  for (const id of [opts.routineTriggerMessageId, replyId]) {
+    if (!id) continue;
+    db.deleteMessage(id);
+    publish({ type: "message.deleted", threadId: thread.id, messageId: id });
+  }
+  db.rewindSeenSeq(thread.id);
+  const t = db.updateThread(thread.id, { preview: opts.restorePreview ?? "" });
+  if (t) publish({ type: "thread", thread: t });
+  db.logEvent({ type: "routine.quiet", actor: "scheduler", threadId: thread.id, threadKind: thread.kind, turnId, outcome: "succeeded" });
 }
 
 /** Plain text for one-line previews: drop Markdown punctuation. */

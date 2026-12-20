@@ -125,3 +125,43 @@ test("unknown tool names and exception text never reach the events table", async
   expect(outcomes(t.id, "tool.result")).toEqual(["rejected", "rejected"]);
   expect(JSON.stringify(db.db.query("SELECT * FROM events").all())).not.toContain("SECRET_MARKER");
 });
+
+test("a reply cut off by a restart settles its running tool and open screen, and only an empty one gets the interrupted line", () => {
+  const t = db.createThread("direct", [bot.id]);
+  db.addMessage({ threadId: t.id, author: "user", parts: [{ type: "text", text: "Book it" }] });
+  const empty = db.addMessage({
+    threadId: t.id,
+    author: "bot",
+    botId: bot.id,
+    status: "streaming",
+    parts: [{ type: "tool", id: "t1", name: "Bash", summary: "ls", status: "running" }],
+  });
+  const other = db.createThread("direct", [bot.id]);
+  db.updateThread(other.id, { preview: "Halfway" });
+  const partial = db.addMessage({
+    threadId: other.id,
+    author: "bot",
+    botId: bot.id,
+    status: "streaming",
+    parts: [
+      { type: "text", text: "Halfway" },
+      { type: "screen", botId: bot.id, reason: "Log in", surface: "screen" },
+    ],
+  });
+  expect(db.getThread(other.id)!.needsYou).toBe(true);
+  db.closeDanglingMessages();
+
+  expect(db.getMessage(empty.id)).toMatchObject({
+    status: "error",
+    parts: [
+      { type: "tool", status: "error" },
+      { type: "text", text: "Interrupted when Fabs Bot restarted." },
+    ],
+  });
+  expect(db.getThread(t.id)!.preview).toBe("Interrupted when Fabs Bot restarted.");
+  expect(db.getMessage(partial.id)!.parts).toEqual([
+    { type: "text", text: "Halfway" },
+    { type: "screen", botId: bot.id, reason: "Log in", surface: "screen", outcome: "closed" },
+  ]);
+  expect(db.getThread(other.id)).toMatchObject({ preview: "Halfway", needsYou: false });
+});

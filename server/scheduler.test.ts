@@ -2,12 +2,15 @@ import { expect, test } from "bun:test";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { ServerEvent } from "../shared/types";
 
 const scratch = mkdtempSync(join(tmpdir(), "fabs-scheduler-test-"));
 process.env.FABS_DATA_DIR = join(scratch, "data");
 process.env.FABS_WORK_ROOT = join(scratch, "work");
 const db = await import("./db");
-const { reschedule, withNextRun } = await import("./scheduler");
+const { fireRoutine, reschedule, withNextRun } = await import("./scheduler");
+const { providers } = await import("./providers");
+const { subscribe } = await import("./bus");
 
 const bot = db.saveBot({
   id: crypto.randomUUID(),
@@ -46,4 +49,44 @@ test("toggling a routine keeps its schedule and last run, and only enabled ones 
 
 test("toggling an unknown routine returns null", () => {
   expect(db.setRoutineEnabled("missing", true)).toBeNull();
+});
+
+test("a quiet routine run leaves no trace in the chat, and the next run in that thread still reaches the bot", async () => {
+  const thread = db.createThread("direct", [bot.id]);
+  db.addMessage({ threadId: thread.id, author: "user", parts: [{ type: "text", text: "Watch the builds" }] });
+  db.updateThread(thread.id, { preview: "Watch the builds" });
+  let chunks = ["[qu", "iet]"];
+  const prompts: string[] = [];
+  providers.claude.run = async ({ prompt }, emit) => {
+    prompts.push(prompt);
+    emit({ type: "session", id: "routine-session" });
+    for (const text of chunks) {
+      emit({ type: "text", text });
+      await Bun.sleep(200);
+    }
+  };
+  const quiet = db.saveRoutine({ id: crypto.randomUUID(), botId: bot.id, name: "Builds", cron: "0 8 * * *", prompt: "Check the builds", threadId: thread.id, enabled: false });
+  const shown: string[] = [];
+  const deleted: string[] = [];
+  const stop = subscribe((e: ServerEvent) => {
+    if (e.type === "message" && e.message.author === "bot") shown.push(JSON.stringify(e.message.parts));
+    if (e.type === "message.deleted") deleted.push(e.messageId);
+  });
+  await fireRoutine(quiet.id);
+  stop();
+
+  expect(shown.filter((parts) => parts.includes("qu"))).toEqual([]);
+  expect(deleted).toHaveLength(2);
+  expect(db.listMessages(thread.id).map((m) => m.author)).toEqual(["user"]);
+  expect(db.getThread(thread.id)).toMatchObject({ preview: "Watch the builds", unread: 0 });
+  expect(db.getRoutine(quiet.id)!.lastRunAt).not.toBeNull();
+  expect(db.listEvents(thread.id, 0, 500).filter((e: any) => e.type === "routine.quiet").map((e: any) => [e.actor, e.outcome])).toEqual([["scheduler", "succeeded"]]);
+
+  chunks = ["Two builds are failing on main."];
+  const noisy = db.saveRoutine({ id: crypto.randomUUID(), botId: bot.id, name: "Failures", cron: "0 9 * * *", prompt: "Check for failures", threadId: thread.id, enabled: false });
+  await fireRoutine(noisy.id);
+
+  expect(prompts.at(-1)).toContain("Check for failures");
+  expect(db.listMessages(thread.id).map((m) => m.author)).toEqual(["user", "system", "bot"]);
+  expect(db.getThread(thread.id)).toMatchObject({ preview: "Two builds are failing on main.", unread: 1 });
 });

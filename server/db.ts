@@ -409,6 +409,12 @@ export function getMessage(id: string): Message | null {
   const r = db.query("SELECT * FROM messages WHERE id = ?").get(id) as MessageRow | null;
   return r ? toMessage(r) : null;
 }
+export function lastSeq(threadId: string): number {
+  return (db.query("SELECT MAX(seq) AS s FROM messages WHERE thread_id = ?").get(threadId) as { s: number | null }).s ?? 0;
+}
+export function rewindSeenSeq(threadId: string) {
+  db.query("UPDATE thread_members SET last_seen_seq = MIN(last_seen_seq, ?) WHERE thread_id = ?").run(lastSeq(threadId), threadId);
+}
 export function addMessage(m: {
   threadId: string;
   author: Message["author"];
@@ -418,8 +424,7 @@ export function addMessage(m: {
   status?: Message["status"];
 }): Message {
   const id = newId();
-  const seq =
-    ((db.query("SELECT MAX(seq) AS s FROM messages WHERE thread_id = ?").get(m.threadId) as { s: number | null }).s ?? 0) + 1;
+  const seq = lastSeq(m.threadId) + 1;
   db.query(
     "INSERT INTO messages (id, thread_id, seq, author, bot_id, from_bot_id, parts, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
   ).run(id, m.threadId, seq, m.author, m.botId ?? null, m.fromBotId ?? null, JSON.stringify(m.parts), m.status ?? "done", now());
@@ -433,6 +438,7 @@ export function updateMessage(id: string, parts: MessagePart[], status?: Message
 export function deleteMessage(id: string) {
   db.query("DELETE FROM messages WHERE id = ?").run(id);
 }
+export const INTERRUPTED = "Interrupted when Fabs Bot restarted.";
 export function closeDanglingMessages() {
   const rows = db.query("SELECT * FROM messages WHERE status = 'streaming'").all() as MessageRow[];
   for (const m of rows.map(toMessage)) {
@@ -440,14 +446,21 @@ export function closeDanglingMessages() {
     for (const p of m.parts)
       if (p.type === "approval" && !p.decision)
         logEvent({ type: "approval.decision", actor: "system", threadId: m.threadId, threadKind: kind, approvalId: p.requestId, outcome: "cancelled" });
-    const parts = m.parts.map((p) =>
+    const parts: MessagePart[] = m.parts.map((p) =>
       p.type === "approval" && !p.decision
         ? { ...p, decision: "deny" as const }
         : p.type === "webhook" && p.state === "sending"
           ? { ...p, state: "failed" as const, detail: WEBHOOK_STOPPED }
-          : p,
+          : p.type === "tool" && p.status === "running"
+            ? { ...p, status: "error" as const }
+            : p.type === "screen" && !p.outcome
+              ? { ...p, outcome: "closed" as const }
+              : p,
     );
+    const visible = parts.some((p) => (p.type === "text" && p.text.trim()) || p.type !== "tool");
+    if (!visible) parts.push({ type: "text", text: INTERRUPTED });
     updateMessage(m.id, parts, "error");
+    if (!visible && lastSeq(m.threadId) === m.seq) updateThread(m.threadId, { preview: INTERRUPTED });
   }
 }
 
@@ -632,7 +645,7 @@ export type EventActor = "api" | "bot" | "scheduler" | "system";
 export type EventOutcome = "rejected" | "denied" | "approved" | "bypassed" | "succeeded" | "error" | "cancelled";
 export type EventOrigin = { actor: EventActor; turnId?: string | null; callId?: string | null };
 export type TrailEvent = EventOrigin & {
-  type: "tool.call" | "tool.result" | "approval.request" | "approval.decision" | "thread.create" | "thread.delete";
+  type: "tool.call" | "tool.result" | "approval.request" | "approval.decision" | "thread.create" | "thread.delete" | "routine.quiet";
   threadId: string | null;
   threadKind: ThreadKind | null;
   approvalId?: string | null;
