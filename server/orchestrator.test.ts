@@ -5,13 +5,14 @@ import { join } from "node:path";
 import { linkHandles, mentionOf } from "../shared/mentions";
 import { MARKER_END, MARKER_SEP, MARKER_START, VISUAL_LOAD_ERROR } from "../shared/visuals";
 import type { Bot, ServerEvent } from "../shared/types";
+import type { ProviderEvent } from "./providers/types";
 
 const scratch = mkdtempSync(join(tmpdir(), "fabs-orchestrator-test-"));
 process.env.FABS_DATA_DIR = join(scratch, "data");
 process.env.FABS_WORK_ROOT = join(scratch, "work");
 const db = await import("./db");
 const { MAX_HOPS } = await import("./config");
-const { compactFreshHistory, harnessPrefix, isBusy, kickoff, lastPartSummary, messageBot, postUserMessage, replyToCard, stopTurns, systemPrompt } = await import("./orchestrator");
+const { compactFreshHistory, harnessPrefix, isBusy, kickoff, lastPartSummary, messageBot, postUserMessage, replyToCard, runTurn, setBatchWindow, stopTurns, systemPrompt } = await import("./orchestrator");
 const { providers } = await import("./providers");
 const { getStatus, subscribe } = await import("./bus");
 
@@ -31,6 +32,8 @@ const bot = (name: string): Bot =>
     connectorIds: [],
     isTeamLead: false,
   });
+
+setBatchWindow(50);
 
 const chief = bot("Chief");
 const design = bot("Design");
@@ -563,5 +566,150 @@ test("cumulative Codex usage records per-turn deltas across resumes, missing usa
   } finally {
     providers.codex.run = codexRun;
     providers.claude.run = claudeRun;
+  }
+});
+
+function scripted(target: Bot, script: (opts: { prompt: string; signal: AbortSignal }, emit: (e: ProviderEvent) => void, call: number) => Promise<void>) {
+  const run = providers.claude.run;
+  const prompts: string[] = [];
+  providers.claude.run = async (opts, emit) => {
+    if (opts.bot.id !== target.id) return run(opts, emit);
+    prompts.push(opts.prompt);
+    emit({ type: "session", id: opts.sessionId ?? crypto.randomUUID() });
+    await script(opts, emit, prompts.length);
+  };
+  return { prompts, restore: () => (providers.claude.run = run) };
+}
+
+const aborted = (signal: AbortSignal) => new Promise<void>((resolve) => signal.addEventListener("abort", () => resolve(), { once: true }));
+
+async function stoppedLikeClaude(signal: AbortSignal, emit: (e: ProviderEvent) => void) {
+  await aborted(signal);
+  emit({ type: "error", message: "Stopped." });
+}
+
+test("a burst of messages to an idle bot is answered in one turn that sees them all", async () => {
+  const burst = bot("Burst");
+  const { prompts, restore } = scripted(burst, async (_o, emit) => emit({ type: "text", text: "All three." }));
+  try {
+    const t = db.createThread("direct", [burst.id], "Burst");
+    for (const text of ["one", "two", "three"]) await postUserMessage(t.id, [{ type: "text", text }]);
+    expect(isBusy(t.id, burst.id)).toBe(true);
+    await until(() => db.listMessages(t.id).some((m) => m.author === "bot" && m.status === "done") && !isBusy(t.id, burst.id));
+
+    expect(prompts).toHaveLength(1);
+    expect(prompts[0]).toStartWith("one\n\ntwo\n\nthree");
+  } finally {
+    restore();
+  }
+});
+
+test("a message mid-turn steers the bot without a Stopped bubble, dropping an empty reply and keeping a partial one", async () => {
+  for (const partial of [false, true]) {
+    const steady = bot(partial ? "SteadyPartial" : "Steady");
+    const { prompts, restore } = scripted(steady, async (o, emit, call) => {
+      if (call > 1) return emit({ type: "text", text: "Blue it is." });
+      if (partial) emit({ type: "text", text: "Painting it red" });
+      emit({ type: "tool.start", id: "b1", name: "Bash", summary: "sleep 6" });
+      await stoppedLikeClaude(o.signal, emit);
+    });
+    try {
+      const t = db.createThread("direct", [steady.id], "Steer");
+      await postUserMessage(t.id, [{ type: "text", text: "paint it red" }]);
+      await until(() => prompts.length === 1 && db.listMessages(t.id).some((m) => m.author === "bot"));
+      await postUserMessage(t.id, [{ type: "text", text: "actually blue" }]);
+      await until(() => db.listMessages(t.id).filter((m) => m.author === "bot" && m.status === "done").length === (partial ? 2 : 1) && !isBusy(t.id, steady.id));
+
+      const msgs = db.listMessages(t.id);
+      expect(msgs.map((m) => (m.author === "bot" ? m.status : m.author))).toEqual(partial ? ["user", "done", "user", "done"] : ["user", "user", "done"]);
+      if (partial) expect(msgs[1]!.parts).toEqual([{ type: "text", text: "Painting it red" }, { type: "tool", id: "b1", name: "Bash", summary: "sleep 6", status: "done" }]);
+      expect(JSON.stringify(msgs)).not.toContain("Stopped.");
+      expect(prompts[1]).toContain("paint it red");
+      expect(prompts[1]).toContain("actually blue");
+      const usage = db.listTurnUsage({ threadId: t.id });
+      expect(usage).toHaveLength(2);
+      expect(usage.map((u) => u.error)).toEqual([null, null]);
+    } finally {
+      restore();
+    }
+  }
+});
+
+test("Stop still shows Stopped and drops queued and batching turns", async () => {
+  const halt = bot("Halt");
+  const { prompts, restore } = scripted(halt, async (o, emit) => stoppedLikeClaude(o.signal, emit));
+  try {
+    const t = db.createThread("direct", [halt.id], "Halt");
+    await postUserMessage(t.id, [{ type: "text", text: "go" }]);
+    await until(() => prompts.length === 1);
+    db.addMessage({ threadId: t.id, author: "system", parts: [{ type: "text", text: "routine" }] });
+    const queued = runTurn(t.id, halt.id, { priority: "background" });
+    stopTurns(t.id);
+    expect(await queued).toBeNull();
+    await until(() => !isBusy(t.id, halt.id));
+    expect(db.listMessages(t.id).find((m) => m.author === "bot")).toMatchObject({ status: "error", parts: [{ type: "text", text: "Stopped." }] });
+
+    const idle = db.createThread("direct", [halt.id], "Halt soon");
+    await postUserMessage(idle.id, [{ type: "text", text: "go" }]);
+    stopTurns(idle.id);
+    expect(isBusy(idle.id, halt.id)).toBe(false);
+    await Bun.sleep(100);
+    expect(prompts).toHaveLength(1);
+  } finally {
+    restore();
+  }
+});
+
+test("a user turn runs ahead of a background routine queued for the same bot without starving it", async () => {
+  const keeper = bot("Keeper");
+  const gate = Promise.withResolvers<void>();
+  const { prompts, restore } = scripted(keeper, async (_o, emit, call) => {
+    if (call === 1) await gate.promise;
+    emit({ type: "text", text: `reply ${call}` });
+  });
+  try {
+    const t = db.createThread("direct", [keeper.id], "Routines");
+    const r1 = db.addMessage({ threadId: t.id, author: "system", parts: [{ type: "text", text: "routine one" }] });
+    const first = runTurn(t.id, keeper.id, { priority: "background", triggerMessageId: r1.id });
+    await until(() => db.listMessages(t.id).some((m) => m.author === "bot"));
+    const r2 = db.addMessage({ threadId: t.id, author: "system", parts: [{ type: "text", text: "routine two" }] });
+    const background = runTurn(t.id, keeper.id, { priority: "background", triggerMessageId: r2.id });
+    db.addMessage({ threadId: t.id, author: "user", parts: [{ type: "text", text: "status?" }] });
+    const user = runTurn(t.id, keeper.id, { priority: "user" });
+    gate.resolve();
+
+    expect((await first)?.parts).toEqual([{ type: "text", text: "reply 1" }]);
+    expect((await user)?.parts).toEqual([{ type: "text", text: "reply 2" }]);
+    expect((await background)?.parts).toEqual([{ type: "text", text: "reply 3" }]);
+    expect(prompts[1]).toContain("status?");
+    expect(prompts[1]).not.toContain("routine two");
+    expect(prompts[2]).toContain("routine two");
+  } finally {
+    restore();
+  }
+});
+
+test("a follow-up turn for a user message arriving during a routine does not re-run the completed routine", async () => {
+  const worker = bot("RoutineFollowUp");
+  const t = db.createThread("direct", [worker.id], "FollowUp");
+  const r1 = db.addMessage({ threadId: t.id, author: "system", parts: [{ type: "text", text: "routine check" }] });
+  let added = false;
+  const { prompts, restore } = scripted(worker, async (_o, emit) => {
+    if (!added) {
+      added = true;
+      db.addMessage({ threadId: t.id, author: "user", parts: [{ type: "text", text: "quick question" }] });
+    }
+    emit({ type: "text", text: "done" });
+  });
+  try {
+    await runTurn(t.id, worker.id, { priority: "background", triggerMessageId: r1.id });
+    await until(() => prompts.length >= 2 && !isBusy(t.id, worker.id));
+    await Bun.sleep(50);
+    expect(prompts).toHaveLength(2);
+    expect(prompts[0]).toContain("routine check");
+    expect(prompts[1]).toContain("quick question");
+    expect(prompts[1]).not.toContain("routine check");
+  } finally {
+    restore();
   }
 });
