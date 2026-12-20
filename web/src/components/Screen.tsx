@@ -188,7 +188,7 @@ function SurfaceTile({ bot, surface, onOpen }: { bot: Bot; surface: ScreenSurfac
   const state = useScreenState(bot.id, surface);
   const stream = useScreenStream(bot.id, surface);
   const online = useStore(isConnected);
-  const now = useNow(30_000);
+  const now = useNow(5_000);
   const live = state.status !== "closed" && stream.hasFrame;
   const stale = live && !online;
   return (
@@ -214,11 +214,13 @@ function SurfaceTile({ bot, surface, onOpen }: { bot: Bot; surface: ScreenSurfac
         )}
       </button>
       <p className="mt-2 text-center text-[13px] text-muted-foreground">
-        {bot.name}'s {noun(surface)}
+        {bot.name}'s {noun(surface)} · <span className="font-medium text-foreground">{tileStatus(state, now)}</span>
       </p>
     </section>
   );
 }
+
+const tileStatus = (state: ScreenState, now: number) => (state.status === "closed" ? "Asleep" : usingScreen(state, now) ? "Active" : "Idle");
 
 export function ScreenThumb({ bot, surface }: { bot: Bot; surface: ScreenSurface }) {
   const state = useScreenState(bot.id, surface);

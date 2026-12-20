@@ -450,6 +450,10 @@ export function saveRoutine(r: Omit<Routine, "nextRunAt" | "lastRunAt"> & { last
   });
   return getRoutine(r.id)!;
 }
+export function setRoutineEnabled(id: string, enabled: boolean): Routine | null {
+  db.query("UPDATE routines SET enabled = ? WHERE id = ?").run(enabled ? 1 : 0, id);
+  return getRoutine(id);
+}
 export function markRoutineRun(id: string, threadId: string) {
   db.query("UPDATE routines SET last_run_at = ?, thread_id = ? WHERE id = ?").run(now(), threadId, id);
 }

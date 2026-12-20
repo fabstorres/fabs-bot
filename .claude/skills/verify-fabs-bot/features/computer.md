@@ -1,13 +1,13 @@
 # Bot computer
 
-On Linux, every bot also has its own computer: a private, headless KDE desktop (1280×800, no taskbar) with a soft brushed-silver wallpaper that's lightest in the morning and graphite at night. The bot starts programs on it and drives them with the `computer_*` tools, which return screenshots. A bot has only one of its screen and its computer open at a time: opening the computer closes the screen, and the screen can't open again until the computer is closed. The desk keeps a single tile that shows whichever is open: `<Bot>'s computer` while the computer is open, otherwise `<Bot>'s screen`. Open expands it next to the chat, where the user can take control, click and type, and hand it back. The chat header's monitor dot follows the same surface. When something needs the user, the bot posts an amber "Needs you" card with Take over / I'm done / Skip. Nothing it runs reaches the user's real desktop.
+On Linux, every bot also has its own computer: a private, headless KDE desktop (1280×800, no taskbar) with a soft brushed-silver wallpaper that's lightest in the morning and graphite at night. The bot starts programs on it and drives them with the `computer_*` tools, which return screenshots. A bot has only one of its screen and its computer open at a time: opening the computer closes the screen, and the screen can't open again until the computer is closed. The desk keeps a single tile that shows whichever is open: `<Bot>'s computer` while the computer is open, otherwise `<Bot>'s screen`. Open expands it next to the chat, where the user can take control, click and type, and hand it back. The dot on the chat header's pill follows the same surface. When something needs the user, the bot posts an amber "Needs you" card with Take over / I'm done / Skip. Nothing it runs reaches the user's real desktop.
 
 ## Sub-features
 
 - `computer-tile` turns the desk's single tile into the bot's live desktop with an Open pill and the `<Bot>'s computer` caption while the computer is open. It goes back to `<Bot>'s screen` when the computer closes.
 - `computer-one-at-a-time` closes the bot's screen when it opens its computer (logins kept, open pages lost, and the tool result says so), refuses `screen_open` while the computer is open, and refuses `computer_open` while the user has control of the screen.
 - `computer-wallpaper` shows a soft brushed-silver wallpaper behind the bot's windows, in the tile, the expanded view and the bot's own screenshots. It has a broad diagonal sheen and fine horizontal brushed streaks, and changes by the PC's clock: deep night 00–06, morning 06–12 (lightest), afternoon 12–18, evening 18–21, night 21–24.
-- `computer-dot` puts a dot in the bot's color on the header's `Open desk` button while the bot used its computer in the last 20 s (`<Bot> is using its computer`).
+- `computer-dot` puts a dot in the bot's color on the header pill (`Open desk`) while the bot used its computer in the last 20 s (`<Bot> is using its computer`).
 - `computer-expand` opens the desktop beside a narrow chat column with a status chip (`<Bot> is using it` / `Idle` / `You`), `Take control` and `Close computer`; `Back to desk` returns to the tile.
 - `computer-control` lets the user click, scroll and type on the desktop; the bot's computer tools are refused while the user has control, and leaving the view hands control back.
 - `computer-hand-over` shows the bot's request as a `Computer: <reason>` card; `Take over` opens the computer already in control, `Hand back to <Bot>` or `I'm done` settle it and the bot carries on. The sidebar row reads `Needs you on its computer` until then.
@@ -18,10 +18,10 @@ On Linux, every bot also has its own computer: a private, headless KDE desktop (
 ## How to get to it (user POV)
 
 - Ask a bot to do something in a desktop app or a native dialog; it starts a program on its computer on its own.
-- Open the desk with the monitor button in the chat header; while the computer is open, the tile at the top shows it.
+- Open the desk by clicking the pill in the chat header; while the computer is open, the tile at the top shows it.
 - Click the tile (Open) to watch it large; Take control from there.
 - Tap `Take over` on a "Needs you" card in the chat.
-- On the phone: chat → monitor button → computer tile → Open.
+- On the phone: chat → header pill → computer tile → Open.
 
 ## Driving it with control-fabs
 
