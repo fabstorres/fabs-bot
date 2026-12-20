@@ -1,6 +1,5 @@
 import { Cron } from "croner";
 import type { Routine } from "../shared/types";
-import { publish } from "./bus";
 import * as db from "./db";
 
 const jobs = new Map<string, Cron>();
@@ -27,17 +26,8 @@ export async function fireRoutine(id: string) {
   const r = db.getRoutine(id);
   if (!r) return;
   // Imported lazily to avoid a cycle (orchestrator → mcp → scheduler).
-  const { runTurn } = await import("./orchestrator");
-  let thread = r.threadId ? db.getThread(r.threadId) : null;
-  const created = !thread;
-  if (!thread) {
-    thread = db.createThread("direct", [r.botId], r.name, { actor: "scheduler" });
-    db.updateThread(thread.id, { topic: "Routine" });
-  }
+  const { directThread, runTurn } = await import("./orchestrator");
+  const thread = (r.threadId ? db.getThread(r.threadId) : null) ?? directThread(r.botId, { actor: "scheduler" });
   db.markRoutineRun(r.id, thread.id);
   await runTurn(thread.id, r.botId, { priority: "background", canQuiet: true, routine: { name: r.name, prompt: r.prompt } });
-  if (created && db.listMessages(thread.id).length === 0) {
-    db.deleteThread(thread.id, { actor: "scheduler" });
-    publish({ type: "thread.deleted", threadId: thread.id });
-  }
 }

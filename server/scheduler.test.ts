@@ -318,16 +318,20 @@ test("deleting the newest message never leaves a seen seq the next message would
   expect(db.getMember(thread.id, bot.id)!.last_seen_seq).toBeLessThan(next.seq);
 });
 
-test("a routine's first quiet run removes the empty thread it created", async () => {
+test("a routine without a thread runs in the bot's 1:1, and a quiet run leaves no new thread behind", async () => {
+  const { directThread } = await import("./orchestrator");
   providers.claude.run = async (_opts, emit) => {
-    emit({ type: "session", id: "first-quiet-session" });
+    emit({ type: "session", id: "direct-quiet-session" });
     emit({ type: "text", text: "[quiet]" });
   };
-  const before = db.listThreads().map((t) => t.id);
+  const direct = directThread(bot.id);
+  const before = db.listThreads().map((t) => t.id).sort();
   const routine = db.saveRoutine({ id: crypto.randomUUID(), botId: bot.id, name: "Fresh watch", cron: "0 8 * * *", prompt: "Check quietly", threadId: null, enabled: false });
 
   await fireRoutine(routine.id);
+  await fireRoutine(routine.id);
 
-  expect(db.listThreads().map((t) => t.id)).toEqual(before);
-  expect(db.getRoutine(routine.id)!.lastRunAt).not.toBeNull();
+  expect(db.listThreads().map((t) => t.id).sort()).toEqual(before);
+  expect(db.getRoutine(routine.id)).toMatchObject({ threadId: direct.id });
+  expect(db.getThread(direct.id)).toMatchObject({ preview: direct.preview, updatedAt: direct.updatedAt });
 });

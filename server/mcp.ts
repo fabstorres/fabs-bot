@@ -448,7 +448,7 @@ const tools: ToolDef[] = [
   {
     name: "schedule_routine",
     description:
-      "Create a recurring routine for yourself. At each run you get `prompt` as a new message in a dedicated thread. Cron uses the PC's local time, e.g. '41 8 * * 0' = Sundays 8:41.",
+      "Create a recurring routine for yourself. At each run you get `prompt` as a new message in your 1:1 chat with the user. Cron uses the PC's local time, e.g. '41 8 * * 0' = Sundays 8:41.",
     inputSchema: {
       type: "object",
       properties: { name: str("Short name"), cron: str("5-field cron expression"), prompt: str("What to do each run") },

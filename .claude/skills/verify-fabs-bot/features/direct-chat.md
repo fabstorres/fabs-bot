@@ -59,5 +59,5 @@ Preconditions:
 - `browser start` restarts Chromium. Switching to the phone viewport drops the open chat; reopen it. It also opens a new tab, and drafts live in the tab's session storage, so every composer starts empty.
 - The app looks up the speech API when `Dictate` is clicked, so a test class installed after load is used. It only shows `Dictate` if the browser had a speech API at load; headless Chromium does.
 - `document.querySelector("footer")` finds the sidebar's footer first. Scope composer reads to `[role=region][data-thread-id] footer`.
-- Clicking a bot opens its direct thread (the most recent one if a routine made others). Other threads with the bot are listed under `Chats` in its desk panel.
+- Clicking a bot opens its most recent direct thread. A routine without a thread of its own runs in this 1:1 (a quiet run leaves it exactly as it was); routines saved earlier with their own thread keep using it. Other threads with the bot are listed under `Chats` in its desk panel.
 - Each routine in the desk panel has a `Run <name> now` button that shows on hover or focus. It starts a run at once, even for a paused routine. Add or delete routines in the bot's full editor (`Settings` tab → `More settings`).
