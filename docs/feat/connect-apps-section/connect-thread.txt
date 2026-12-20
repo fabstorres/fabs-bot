@@ -1,0 +1,3 @@
+#1 Design (done): "Hey, I'm Design. What's the main thing you want me on?" [question "What should I own for you?" options=4 answered=-1 custom="Please ask me to connect Notion. Use tool_search to find request_connector, then"]
+#2 user (done): "D. Something else: Please ask me to connect Notion. Use tool_search to find request_connector, then call it with tool_call for Notion. Don't reply in prose." [answer to f9311fe3-513c-4461-8f6b-7538d9d78d4e]
+#3 Design (done): [tool fabsbot · tool_search done] [tool fabsbot · request_connector done] [connector "Notion" pending] "Connect card for Notion is posted above. Tap it to sign in."

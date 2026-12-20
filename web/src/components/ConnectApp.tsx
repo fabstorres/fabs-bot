@@ -169,9 +169,9 @@ function ConnectFlow({ part, index, message, bot, onClose }: CardProps & { bot: 
               openSettings("plugins");
             }}
           >
-            Connect apps
+            Apps
           </button>{" "}
-          in the sidebar
+          in Settings → Plugins
         </p>
         <Button
           className="mt-4 w-full rounded-full"

@@ -1,0 +1,49 @@
+# http://127.0.0.1:4870/  viewport=1440x900
+- region "Plugins":
+  - heading "Plugins" [level=2]
+  - region "Apps":
+    - heading "Apps" [level=3]
+    - paragraph: Connect an app once here, then turn it on in each bot's settings.
+    - list "Apps":
+      - group "App Gmail":
+        - text: Gmail Search, read and draft email
+        - button "Connect Gmail": Connect
+      - group "App Google Drive":
+        - text: Google Drive Find and read your files
+        - button "Connect Google Drive": Connect
+      - group "App Google Calendar":
+        - text: Google Calendar Check and schedule events
+        - button "Connect Google Calendar": Connect
+      - group "App Notion":
+        - text: Notion Pages, databases and notes
+        - button "Connect Notion": Connect
+      - group "App GitHub":
+        - text: GitHub Repos, issues and pull requests
+        - button "Connect GitHub": Connect
+      - group "App Browser":
+        - text: Browser Browse the web on this PC
+        - button "Connect Browser": Connect
+  - region "MCP servers":
+    - heading "MCP servers" [level=3]
+    - paragraph: "Every server a bot can use: the apps above, your own servers, and the ones already set up in each CLI."
+    - group:
+      - group
+      - textbox "Search plugins"
+    - button "Filter plugins"
+    - button "Add server"
+    - table:
+      - rowgroup:
+        - row "Plugin Type Status Actions":
+          - columnheader "Plugin"
+          - columnheader "Type"
+          - columnheader "Status"
+          - columnheader "Actions"
+      - rowgroup:
+        - row "No plugins yet.":
+          - cell "No plugins yet."
+    - paragraph:
+      - text: Claude Codex Already set up in each CLI, used automatically by bots on that CLI ·
+      - button "Rescan"
+      - text: scanned 5:23 PM
+    - paragraph: Turn plugins on in each bot's settings.
+    - paragraph: Sign-ins for plugins added in Fabs Bot are held by Fabs Bot on this PC and shared by every bot they're turned on for, on any provider. Claude and Codex rows are signed in inside that CLI.
