@@ -56,8 +56,11 @@ Usage telemetry and thread event logs (`/api/usage`, `/api/threads/:id/events`) 
 
 ```sh
 bun run desktop      # builds, then opens the Electron app
-bun run package:mac  # on a Mac: builds the Apple silicon DMG into dist/release
+bun run package:mac    # on a Mac: builds the Apple silicon DMG into dist/release
+bun run package:linux  # on Linux: builds an x64 AppImage and a tar.gz into dist/release
 ```
+
+On Linux, `chmod +x` the AppImage and run it. It needs no install and no `libfuse2`. Or unpack the tar.gz and run `fabs-bot` inside it.
 
 The macOS app icon is `assets/icon.icns`. It is made from `assets/icon.svg` with `bun scripts/mac-icon.ts`; run that again after changing the SVG.
 
