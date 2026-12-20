@@ -1,4 +1,5 @@
-import { clip, jsonSession, parseJson, spawnLines, summarizeToolInput } from "./spawn";
+import type { TurnUsage } from "../../shared/types";
+import { clip, jsonSession, parseJson, spawnLines, summarizeToolInput, tokenCount } from "./spawn";
 import { serverKey, type CheckResult, type Launch, type Provider, type RunConnector } from "./types";
 
 export function prettyToolName(name: string): string {
@@ -42,6 +43,18 @@ function resultText(content: unknown): string | undefined {
   if (typeof content === "string") return content;
   if (!Array.isArray(content)) return undefined;
   return content.find((c) => c?.type === "text" && typeof c.text === "string")?.text;
+}
+
+export function claudeUsage(ev: any): TurnUsage {
+  const u = ev?.usage ?? {};
+  const cost = ev?.total_cost_usd;
+  return {
+    inputTokens: tokenCount(u.input_tokens),
+    cacheReadTokens: tokenCount(u.cache_read_input_tokens),
+    cacheWriteTokens: tokenCount(u.cache_creation_input_tokens),
+    outputTokens: tokenCount(u.output_tokens),
+    costUsd: typeof cost === "number" && Number.isFinite(cost) && cost >= 0 ? cost : null,
+  };
 }
 
 export const claude: Provider = {
@@ -138,7 +151,7 @@ export const claude: Provider = {
             gotResult = true;
             if (ev.session_id) emit({ type: "session", id: ev.session_id });
             if (ev.is_error) emit({ type: "error", message: String(ev.result ?? ev.subtype) });
-            emit({ type: "done", costUsd: ev.total_cost_usd });
+            emit({ type: "done", usage: claudeUsage(ev) });
             break;
         }
       },

@@ -1,15 +1,17 @@
+import { createHash } from "node:crypto";
 import { hostname, userInfo } from "node:os";
 import { mkdirSync } from "node:fs";
 import { handleOf, linkHandles, mentionedBots, mentionOf, readable } from "../shared/mentions";
 import { SOMETHING_ELSE } from "../shared/questions";
 import { scanVisualMarkers, stripVisualMarkers, VISUAL_LOAD_ERROR, type VisualSegment } from "../shared/visuals";
-import type { Bot, Message, MessagePart, Thread } from "../shared/types";
+import type { Bot, Message, MessagePart, Thread, TurnUsage, TurnUsageRecord } from "../shared/types";
 import { workingLabel } from "../shared/working";
 import { LOCAL_BASE, MAX_HOPS, SHARED_DIR } from "./config";
 import * as db from "./db";
 import { endLink, getStatus, publish, setStatus, startLink } from "./bus";
 import { computerSupport } from "./computer";
 import { connectorsForRun, scrubSecrets } from "./connectors";
+import { offeredToolSchemas } from "./mcp";
 import { launchFor, providers } from "./providers";
 import type { ProviderEvent } from "./providers/types";
 import { clip } from "./providers/spawn";
@@ -129,6 +131,19 @@ const isOpenCard = (p: MessagePart) =>
 export function isBusy(threadId: string, botId: string) {
   return queues.has(key(threadId, botId));
 }
+
+export function harnessPrefix(sysPrompt: string, connectorIds: string[]) {
+  const schemas = offeredToolSchemas();
+  return {
+    prefixHash: createHash("sha256").update(JSON.stringify({ systemPrompt: sysPrompt, tools: schemas, connectors: [...connectorIds].sort() })).digest("hex"),
+    systemPromptBytes: Buffer.byteLength(sysPrompt),
+    toolCount: schemas.length,
+    toolSchemaBytes: Buffer.byteLength(JSON.stringify(schemas)),
+  };
+}
+
+export const isCacheBroken = (resume: string | null, prev: Pick<TurnUsageRecord, "sessionId" | "prefixHash"> | null, prefixHash: string) =>
+  resume !== null && prev !== null && prev.sessionId === resume && prev.prefixHash !== prefixHash;
 
 export function systemPrompt(bot: Bot, thread: Thread, unavailable: string[] = []): string {
   const team = db
@@ -440,6 +455,7 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
   turnsByToken.set(token, ctx);
 
   let sessionId = resume;
+  let usage: TurnUsage | undefined;
   let error: string | null = null;
   let breakNext = false;
   const toolIndex = new Map<string, number>();
@@ -487,19 +503,25 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
       case "error":
         error = e.message;
         break;
+      case "done":
+        usage ??= e.usage;
+        break;
     }
   };
 
   let plugins: Awaited<ReturnType<typeof connectorsForRun>> | null = null;
+  let harness: ReturnType<typeof harnessPrefix> | null = null;
   try {
     plugins = await connectorsForRun(bot);
+    const sysPrompt = systemPrompt(bot, thread, plugins.unavailable);
+    harness = harnessPrefix(sysPrompt, plugins.connectors.map((c) => c.id));
     const launch = launchFor(bot.provider);
     await provider.run(
       {
         bot,
         launch: { ...launch, env: { ...secrets, ...launch.env, ...plugins.env } },
         prompt: buildPrompt(thread, bot, pending, fresh),
-        systemPrompt: systemPrompt(bot, thread, plugins.unavailable),
+        systemPrompt: sysPrompt,
         sessionId: resume,
         cwd: bot.cwd,
         mcpUrl: `${LOCAL_BASE}/mcp/${token}`,
@@ -518,6 +540,26 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
     aborts.delete(key(threadId, botId));
   }
   if (error) error = scrubSecrets(error, plugins?.connectors ?? [], [...Object.values(plugins?.env ?? {}), ...hidden]);
+  if (harness) {
+    const prev = db.lastTurnUsage(threadId, botId);
+    db.recordTurnUsage({
+      turnId: ctx.turnId,
+      threadId,
+      botId,
+      provider: bot.provider,
+      model: bot.model,
+      sessionId,
+      resumed: resume !== null,
+      cacheBroken: isCacheBroken(resume, prev, harness.prefixHash),
+      ...harness,
+      inputTokens: usage?.inputTokens ?? 0,
+      cacheReadTokens: usage?.cacheReadTokens ?? 0,
+      cacheWriteTokens: usage?.cacheWriteTokens ?? 0,
+      outputTokens: usage?.outputTokens ?? 0,
+      costUsd: usage?.costUsd ?? null,
+      error: error ? clip(error, 200) : null,
+    });
+  }
 
   closeText();
   // A turn that never produced a session (e.g. auth failure) shouldn't advance what the bot has "seen".

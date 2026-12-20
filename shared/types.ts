@@ -357,3 +357,43 @@ export interface ProviderLimits {
   resetCredits?: { available: number; nextExpiresAt?: number };
   error?: string;
 }
+
+export interface TurnUsage {
+  inputTokens: number;
+  cacheReadTokens: number;
+  cacheWriteTokens: number;
+  outputTokens: number;
+  costUsd: number | null;
+}
+
+export interface TurnUsageRecord extends TurnUsage {
+  id: number;
+  createdAt: number;
+  turnId: string;
+  threadId: string;
+  botId: string;
+  provider: ProviderId;
+  model: string;
+  sessionId: string | null;
+  resumed: boolean;
+  prefixHash: string;
+  cacheBroken: boolean;
+  systemPromptBytes: number;
+  toolCount: number;
+  toolSchemaBytes: number;
+  error: string | null;
+}
+
+export interface UsageSummary {
+  turnCount: number;
+  resumedTurns: number;
+  cacheBreaks: number;
+  inputTokens: number;
+  cacheReadTokens: number;
+  cacheWriteTokens: number;
+  outputTokens: number;
+  totalInputTokens: number;
+  cacheHitRate: number;
+  resumedCacheHitRate: number;
+  costUsd: number;
+}

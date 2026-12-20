@@ -346,6 +346,16 @@ route("GET", "/api/threads/:id/events", (_r, p, url) => {
   return json(db.listEvents(p.id!, after, limit));
 });
 route("GET", "/api/threads/:id/messages", (_r, p) => json(db.listMessages(p.id!)));
+route("GET", "/api/usage", (_r, _p, url) => {
+  const limit = Number(url.searchParams.get("limit") ?? 100);
+  if (!Number.isInteger(limit)) return bad("limit must be a whole number");
+  const turns = db.listTurnUsage({
+    threadId: url.searchParams.get("threadId") ?? undefined,
+    botId: url.searchParams.get("botId") ?? undefined,
+    limit: Math.min(Math.max(limit, 1), 500),
+  });
+  return json({ turns, summary: db.usageSummary(turns) });
+});
 route("POST", "/api/threads/:id/messages", async (req, p) => {
   const b = await body<{ text?: string; fileIds?: string[] }>(req);
   const parts = messageParts(b.text, b.fileIds);
@@ -684,7 +694,7 @@ async function fetchHandler(req: Request, server: Server<WsData>, viaServe = fal
   const isApi = url.pathname.startsWith("/api/") || url.pathname.startsWith("/files/") || url.pathname === "/ws" || url.pathname === "/screen" || url.pathname === "/computer";
   if (isApi && !authorized(req, ip, viaServe)) return json({ error: "unpaired" }, 401);
   if (isApi && !sameOrigin(req)) return bad("cross-origin request refused", 403);
-  if (/^\/api\/threads\/[^/]+\/events$/.test(url.pathname) && !ownerOnly(req, ip, viaServe)) return bad("only available on this PC", 403);
+  if ((/^\/api\/threads\/[^/]+\/events$/.test(url.pathname) || url.pathname === "/api/usage") && !ownerOnly(req, ip, viaServe)) return bad("only available on this PC", 403);
 
   if (url.pathname === "/ws") {
     return server.upgrade(req, { data: { deviceId: deviceId(req) } }) ? undefined : new Response("expected websocket", { status: 400 });

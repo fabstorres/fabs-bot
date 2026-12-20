@@ -875,6 +875,7 @@ const tools: ToolDef[] = [
 ];
 
 const offeredTools = () => (computer.computerSupport() === "ready" ? tools : tools.filter((t) => !t.name.startsWith("computer_")));
+export const offeredToolSchemas = () => offeredTools().map(({ name, description, inputSchema }) => ({ name, description, inputSchema }));
 
 type RpcRequest = { jsonrpc: "2.0"; id?: number | string; method: string; params?: any };
 
@@ -908,7 +909,7 @@ async function handleRpc(r: RpcRequest, ctx: TurnContext) {
     case "ping":
       return ok({});
     case "tools/list":
-      return ok({ tools: offeredTools().map(({ name, description, inputSchema }) => ({ name, description, inputSchema })) });
+      return ok({ tools: offeredToolSchemas() });
     case "tools/call": {
       const callId = crypto.randomUUID();
       const tool = tools.find((t) => t.name === r.params?.name);

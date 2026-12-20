@@ -1,10 +1,24 @@
 import { version } from "../../package.json";
-import { clip, jsonSession, parseJson, spawnLines, summarizeToolInput } from "./spawn";
+import type { TurnUsage } from "../../shared/types";
+import { clip, jsonSession, parseJson, spawnLines, summarizeToolInput, tokenCount } from "./spawn";
 import { serverKey, type CheckResult, type Launch, type Provider, type RunConnector } from "./types";
 import type { InheritedServer } from "./claude";
 
 /** Codex `-c key=value` values are parsed as TOML; JSON strings are valid TOML basic strings. */
 const toml = (v: unknown) => JSON.stringify(v);
+
+export function codexUsage(ev: any): TurnUsage {
+  const u = ev?.usage ?? {};
+  const rawInput = tokenCount(u.input_tokens);
+  const cacheReadTokens = Math.min(rawInput, tokenCount(u.cached_input_tokens));
+  return {
+    inputTokens: Math.max(0, rawInput - cacheReadTokens),
+    cacheReadTokens,
+    cacheWriteTokens: 0,
+    outputTokens: tokenCount(u.output_tokens),
+    costUsd: null,
+  };
+}
 
 export const codex: Provider = {
   id: "codex",
@@ -82,7 +96,7 @@ export const codex: Provider = {
           }
           case "turn.completed":
             finished = true;
-            emit({ type: "done" });
+            emit({ type: "done", usage: codexUsage(ev) });
             break;
           case "turn.failed":
             failed = true;

@@ -12,6 +12,8 @@ import type {
   Routine,
   Thread,
   ThreadKind,
+  TurnUsageRecord,
+  UsageSummary,
   WebhookEncoding,
 } from "../shared/types";
 
@@ -127,6 +129,29 @@ CREATE TABLE IF NOT EXISTS events (
   outcome_code TEXT
 );
 CREATE INDEX IF NOT EXISTS events_thread ON events(thread_id, created_at);
+CREATE TABLE IF NOT EXISTS turn_usage (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  created_at INTEGER NOT NULL,
+  turn_id TEXT NOT NULL,
+  thread_id TEXT NOT NULL,
+  bot_id TEXT NOT NULL,
+  provider TEXT NOT NULL,
+  model TEXT NOT NULL DEFAULT '',
+  session_id TEXT,
+  resumed INTEGER NOT NULL,
+  prefix_hash TEXT NOT NULL,
+  cache_broken INTEGER NOT NULL,
+  system_prompt_bytes INTEGER NOT NULL,
+  tool_count INTEGER NOT NULL,
+  tool_schema_bytes INTEGER NOT NULL,
+  input_tokens INTEGER NOT NULL DEFAULT 0,
+  cache_read_tokens INTEGER NOT NULL DEFAULT 0,
+  cache_write_tokens INTEGER NOT NULL DEFAULT 0,
+  output_tokens INTEGER NOT NULL DEFAULT 0,
+  cost_usd REAL,
+  error TEXT
+);
+CREATE INDEX IF NOT EXISTS turn_usage_thread_bot ON turn_usage(thread_id, bot_id, id);
 `);
 
 const botColumns = db.query("PRAGMA table_info(bots)").all() as { name: string }[];
@@ -623,4 +648,84 @@ export function listEvents(threadId: string, afterId: number, limit: number) {
        ORDER BY id LIMIT ?`,
     )
     .all(threadId, threadId, afterId, now() - EVENT_RETENTION_MS, Math.min(Math.max(limit, 1), EVENT_PAGE_MAX));
+}
+
+type TurnUsageRow = {
+  id: number; created_at: number; turn_id: string; thread_id: string; bot_id: string; provider: string; model: string;
+  session_id: string | null; resumed: number; prefix_hash: string; cache_broken: number; system_prompt_bytes: number;
+  tool_count: number; tool_schema_bytes: number; input_tokens: number; cache_read_tokens: number; cache_write_tokens: number;
+  output_tokens: number; cost_usd: number | null; error: string | null;
+};
+const toTurnUsage = (r: TurnUsageRow): TurnUsageRecord => ({
+  id: r.id,
+  createdAt: r.created_at,
+  turnId: r.turn_id,
+  threadId: r.thread_id,
+  botId: r.bot_id,
+  provider: r.provider as TurnUsageRecord["provider"],
+  model: r.model,
+  sessionId: r.session_id,
+  resumed: r.resumed === 1,
+  prefixHash: r.prefix_hash,
+  cacheBroken: r.cache_broken === 1,
+  systemPromptBytes: r.system_prompt_bytes,
+  toolCount: r.tool_count,
+  toolSchemaBytes: r.tool_schema_bytes,
+  inputTokens: r.input_tokens,
+  cacheReadTokens: r.cache_read_tokens,
+  cacheWriteTokens: r.cache_write_tokens,
+  outputTokens: r.output_tokens,
+  costUsd: r.cost_usd,
+  error: r.error,
+});
+
+export function recordTurnUsage(u: Omit<TurnUsageRecord, "id" | "createdAt">) {
+  db.query(
+    `INSERT INTO turn_usage (created_at, turn_id, thread_id, bot_id, provider, model, session_id, resumed, prefix_hash, cache_broken,
+       system_prompt_bytes, tool_count, tool_schema_bytes, input_tokens, cache_read_tokens, cache_write_tokens, output_tokens, cost_usd, error)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  ).run(
+    now(), u.turnId, u.threadId, u.botId, u.provider, u.model, u.sessionId, u.resumed ? 1 : 0, u.prefixHash, u.cacheBroken ? 1 : 0,
+    u.systemPromptBytes, u.toolCount, u.toolSchemaBytes, u.inputTokens, u.cacheReadTokens, u.cacheWriteTokens, u.outputTokens, u.costUsd, u.error,
+  );
+}
+
+export function lastTurnUsage(threadId: string, botId: string): TurnUsageRecord | null {
+  const r = db.query("SELECT * FROM turn_usage WHERE thread_id = ? AND bot_id = ? ORDER BY id DESC LIMIT 1").get(threadId, botId) as TurnUsageRow | null;
+  return r ? toTurnUsage(r) : null;
+}
+
+export function listTurnUsage(where: { threadId?: string; botId?: string; limit?: number } = {}): TurnUsageRecord[] {
+  const rows = db
+    .query(
+      `SELECT * FROM (
+         SELECT * FROM turn_usage WHERE ($threadId IS NULL OR thread_id = $threadId) AND ($botId IS NULL OR bot_id = $botId)
+         ORDER BY id DESC LIMIT $limit
+       ) ORDER BY id`,
+    )
+    .all({ $threadId: where.threadId ?? null, $botId: where.botId ?? null, $limit: where.limit ?? 100 }) as TurnUsageRow[];
+  return rows.map(toTurnUsage);
+}
+
+export function usageSummary(turns: TurnUsageRecord[]): UsageSummary {
+  const sum = (list: TurnUsageRecord[], pick: (t: TurnUsageRecord) => number) => list.reduce((n, t) => n + pick(t), 0);
+  const totalInput = (t: TurnUsageRecord) => t.inputTokens + t.cacheReadTokens + t.cacheWriteTokens;
+  const hitRate = (list: TurnUsageRecord[]) => {
+    const total = sum(list, totalInput);
+    return total > 0 ? sum(list, (t) => t.cacheReadTokens) / total : 0;
+  };
+  const resumed = turns.filter((t) => t.resumed);
+  return {
+    turnCount: turns.length,
+    resumedTurns: resumed.length,
+    cacheBreaks: turns.filter((t) => t.cacheBroken).length,
+    inputTokens: sum(turns, (t) => t.inputTokens),
+    cacheReadTokens: sum(turns, (t) => t.cacheReadTokens),
+    cacheWriteTokens: sum(turns, (t) => t.cacheWriteTokens),
+    outputTokens: sum(turns, (t) => t.outputTokens),
+    totalInputTokens: sum(turns, totalInput),
+    cacheHitRate: hitRate(turns),
+    resumedCacheHitRate: hitRate(resumed),
+    costUsd: sum(turns, (t) => t.costUsd ?? 0),
+  };
 }

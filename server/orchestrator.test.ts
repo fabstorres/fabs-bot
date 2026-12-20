@@ -330,3 +330,44 @@ test("failed set_status does not freeze working status and tool-only previews hi
     providers.claude.run = run;
   }
 });
+
+test("a cache break is flagged only when a resumed session's harness prefix changed since that session's last turn", async () => {
+  const cachey = bot("Cachey");
+  const teammate = bot("Teammate");
+  const run = providers.claude.run;
+  let freshSession = "s1";
+  providers.claude.run = async (opts, emit) => {
+    if (opts.bot.id !== cachey.id) return run(opts, emit);
+    emit({ type: "session", id: opts.sessionId ?? freshSession });
+    emit({ type: "text", text: "ok" });
+    emit({ type: "done", usage: { inputTokens: 10, cacheReadTokens: opts.sessionId ? 90 : 0, cacheWriteTokens: opts.sessionId ? 0 : 90, outputTokens: 5, costUsd: 0.001 } });
+  };
+  try {
+    const t = db.createThread("direct", [cachey.id], "Cache");
+    const turn = async (text: string) => {
+      const before = db.listTurnUsage({ threadId: t.id }).length;
+      await postUserMessage(t.id, [{ type: "text", text }]);
+      await until(() => db.listTurnUsage({ threadId: t.id }).length > before && !isBusy(t.id, cachey.id));
+      return db.lastTurnUsage(t.id, cachey.id)!;
+    };
+
+    const cold = await turn("one");
+    expect([cold.resumed, cold.cacheBroken, cold.sessionId]).toEqual([false, false, "s1"]);
+
+    const warm = await turn("two");
+    expect([warm.resumed, warm.cacheBroken, warm.prefixHash]).toEqual([true, false, cold.prefixHash]);
+
+    db.saveBot({ ...teammate, name: "Renamed" });
+    const broken = await turn("three");
+    expect([broken.resumed, broken.cacheBroken]).toEqual([true, true]);
+    expect(broken.prefixHash).not.toBe(warm.prefixHash);
+
+    db.resetSessionsForBot(cachey.id);
+    freshSession = "s2";
+    db.saveBot({ ...teammate, name: "Renamed Again" });
+    const fresh = await turn("four");
+    expect([fresh.resumed, fresh.cacheBroken, fresh.sessionId]).toEqual([false, false, "s2"]);
+  } finally {
+    providers.claude.run = run;
+  }
+});
