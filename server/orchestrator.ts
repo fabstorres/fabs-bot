@@ -3,6 +3,7 @@ import { mkdirSync } from "node:fs";
 import { handleOf, linkHandles, mentionedBots, mentionOf, readable } from "../shared/mentions";
 import { scanVisualMarkers, stripVisualMarkers, VISUAL_LOAD_ERROR, type VisualSegment } from "../shared/visuals";
 import type { Bot, Message, MessagePart, Thread } from "../shared/types";
+import { workingLabel } from "../shared/working";
 import { LOCAL_BASE, MAX_HOPS, SHARED_DIR } from "./config";
 import * as db from "./db";
 import { endLink, getStatus, publish, setStatus, startLink } from "./bus";
@@ -23,6 +24,7 @@ export interface TurnContext {
   hops: number;
   signal: AbortSignal;
   messageId: string;
+  statusText?: string;
   editParts(edit: (parts: MessagePart[]) => void): void;
   addPart(part: MessagePart): number;
   updatePart(index: number, part: MessagePart): void;
@@ -423,7 +425,9 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
         closeText();
         toolIndex.set(e.id, parts.length);
         parts.push({ type: "tool", id: e.id, name: e.name, summary: e.summary, status: "running" });
-        if (!e.name.startsWith("fabsbot · set_status")) setStatus(botId, { state: "working", text: clip(`${e.name} ${e.summary}`, 60), threadId });
+        if (!e.name.startsWith("fabsbot · set_status")) {
+          setStatus(botId, { state: "working", text: ctx.statusText ?? workingLabel(e.name), threadId });
+        }
         touch();
         break;
       }
@@ -491,7 +495,7 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
 
     replyText = textOf(msg);
     const t = db.updateThread(threadId, {
-      preview: clip(plain(readable(replyText, bots)) || lastPartSummary(parts), 140),
+      preview: clip(plain(readable(replyText, bots)) || lastPartSummary(parts, bots), 140),
       unread: (db.getThread(threadId)?.unread ?? 0) + 1,
     });
     if (t) publish({ type: "thread", thread: t });
@@ -537,15 +541,19 @@ export function textOf(m: Message): string {
     .trim();
 }
 
-function lastPartSummary(parts: MessagePart[]): string {
-  const p = parts[parts.length - 1];
-  if (!p) return "";
-  if (p.type === "file") return `📎 ${p.name}`;
-  if (p.type === "html") return p.title || "Visual";
-  if (p.type === "question") return p.question;
-  if (p.type === "approval") return `Needs approval: ${p.tool}`;
-  if (p.type === "tool") return p.name;
-  return "";
+export function lastPartSummary(parts: MessagePart[], bots: Pick<Bot, "name">[] = []): string {
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const p = parts[i]!;
+    if (p.type === "file") return `📎 ${p.name}`;
+    if (p.type === "html") return p.title || "Visual";
+    if (p.type === "question") return p.question;
+    if (p.type === "approval") return "Waiting for your approval";
+    if (p.type === "tool" && p.status !== "error" && /message_bot$/.test(p.name)) {
+      const target = bots.find((b) => p.summary.startsWith(`${b.name}: `));
+      if (target) return `Talked with ${target.name}`;
+    }
+  }
+  return parts.some((p) => p.type === "tool") ? "No reply" : "";
 }
 
 /** Thread members whose name is @mentioned in `text` (excluding `selfId`). */

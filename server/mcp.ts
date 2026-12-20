@@ -174,7 +174,7 @@ async function askApproval(ctx: TurnContext, callId: string, tool: string, summa
   const index = ctx.addPart(part);
   publishThread(ctx.threadId);
   const prev = getStatus(ctx.botId);
-  setStatus(ctx.botId, { state: "blocked", text: `Needs your OK: ${tool}`, threadId: ctx.threadId });
+  setStatus(ctx.botId, { state: "blocked", text: "Waiting for your approval", threadId: ctx.threadId });
   const outcome = await new Promise<ApprovalOutcome>((res) => {
     pendingApprovals.set(requestId, { resolve: res, ctx, index });
     if (ctx.signal.aborted) decideApproval(requestId, "cancel");
@@ -185,7 +185,7 @@ async function askApproval(ctx: TurnContext, callId: string, tool: string, summa
   const decision = outcome === "approved" ? "allow" : "deny";
   ctx.updatePart(index, { ...part, decision });
   publishThread(ctx.threadId);
-  if (isLive(ctx)) setStatus(ctx.botId, { state: "working", text: prev.text, threadId: ctx.threadId });
+  if (isLive(ctx)) setStatus(ctx.botId, { state: "working", text: ctx.statusText ?? prev.text, threadId: ctx.threadId });
   return decision;
 }
 
@@ -322,7 +322,9 @@ const tools: ToolDef[] = [
     description: "Show a short live status under your avatar, e.g. 'Reading tomorrow's calendar'. Under 8 words.",
     inputSchema: { type: "object", properties: { text: str("Status line") }, required: ["text"] },
     run(args, ctx) {
-      setStatus(ctx.botId, { state: "working", text: clip(requiredText(args, "text"), 60), threadId: ctx.threadId });
+      const text = clip(requiredText(args, "text"), 60);
+      ctx.statusText = text;
+      setStatus(ctx.botId, { state: "working", text, threadId: ctx.threadId });
       return "ok";
     },
   },
