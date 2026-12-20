@@ -69,6 +69,7 @@ export interface TurnOptions {
   canQuiet?: boolean;
   routineTriggerMessageId?: string;
   restorePreview?: string;
+  restoreUpdatedAt?: number;
 }
 
 export const PASS = "[pass]";
@@ -680,14 +681,18 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
 }
 
 function endQuietRun(thread: Thread, replyId: string, opts: TurnOptions, turnId: string) {
+  const triggerSeq = opts.routineTriggerMessageId ? db.getMessage(opts.routineTriggerMessageId)?.seq : undefined;
   for (const id of [opts.routineTriggerMessageId, replyId]) {
     if (!id) continue;
     db.deleteMessage(id);
     publish({ type: "message.deleted", threadId: thread.id, messageId: id });
   }
   db.rewindSeenSeq(thread.id);
-  const t = db.updateThread(thread.id, { preview: opts.restorePreview ?? "" });
-  if (t) publish({ type: "thread", thread: t });
+  const hasNewer = triggerSeq !== undefined && db.listMessages(thread.id, triggerSeq).length > 0;
+  if (!hasNewer) {
+    const t = db.updateThread(thread.id, { preview: opts.restorePreview ?? "", updatedAt: opts.restoreUpdatedAt });
+    if (t) publish({ type: "thread", thread: t });
+  }
   db.logEvent({ type: "routine.quiet", actor: "scheduler", threadId: thread.id, threadKind: thread.kind, turnId, outcome: "succeeded" });
 }
 

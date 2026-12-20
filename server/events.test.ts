@@ -145,8 +145,16 @@ test("a reply cut off by a restart settles its running tool and open screen, and
     status: "streaming",
     parts: [
       { type: "text", text: "Halfway" },
-      { type: "screen", botId: bot.id, reason: "Log in", surface: "screen" },
+      { type: "screen", botId: bot.id, reason: "Log in", surface: "browser" },
     ],
+  });
+  const blankThread = db.createThread("direct", [bot.id]);
+  const blank = db.addMessage({
+    threadId: blankThread.id,
+    author: "bot",
+    botId: bot.id,
+    status: "streaming",
+    parts: [{ type: "text", text: "   \n  " }],
   });
   expect(db.getThread(other.id)!.needsYou).toBe(true);
   db.closeDanglingMessages();
@@ -161,7 +169,9 @@ test("a reply cut off by a restart settles its running tool and open screen, and
   expect(db.getThread(t.id)!.preview).toBe("Interrupted when Fabs Bot restarted.");
   expect(db.getMessage(partial.id)!.parts).toEqual([
     { type: "text", text: "Halfway" },
-    { type: "screen", botId: bot.id, reason: "Log in", surface: "screen", outcome: "closed" },
+    { type: "screen", botId: bot.id, reason: "Log in", surface: "browser", outcome: "closed" },
   ]);
   expect(db.getThread(other.id)).toMatchObject({ preview: "Halfway", needsYou: false });
+  expect(db.getMessage(blank.id)!.parts.at(-1)).toEqual({ type: "text", text: "Interrupted when Fabs Bot restarted." });
+  expect(db.getThread(blankThread.id)!.preview).toBe("Interrupted when Fabs Bot restarted.");
 });

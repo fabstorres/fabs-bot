@@ -319,7 +319,7 @@ export function createThread(kind: ThreadKind, memberIds: string[], title = "", 
   })();
   return getThread(id)!;
 }
-export function updateThread(id: string, patch: Partial<Pick<Thread, "title" | "topic" | "preview" | "unread">>) {
+export function updateThread(id: string, patch: Partial<Pick<Thread, "title" | "topic" | "preview" | "unread" | "updatedAt">>) {
   const t = getThread(id);
   if (!t) return null;
   const next = { ...t, ...patch };
@@ -328,7 +328,7 @@ export function updateThread(id: string, patch: Partial<Pick<Thread, "title" | "
     next.topic,
     next.preview,
     next.unread,
-    patch.preview !== undefined ? now() : t.updatedAt,
+    patch.updatedAt ?? (patch.preview !== undefined ? now() : t.updatedAt),
     id,
   );
   return getThread(id);
@@ -457,7 +457,7 @@ export function closeDanglingMessages() {
               ? { ...p, outcome: "closed" as const }
               : p,
     );
-    const visible = parts.some((p) => (p.type === "text" && p.text.trim()) || p.type !== "tool");
+    const visible = parts.some((p) => (p.type === "text" ? Boolean(p.text.trim()) : p.type !== "tool"));
     if (!visible) parts.push({ type: "text", text: INTERRUPTED });
     updateMessage(m.id, parts, "error");
     if (!visible && lastSeq(m.threadId) === m.seq) updateThread(m.threadId, { preview: INTERRUPTED });

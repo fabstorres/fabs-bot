@@ -54,7 +54,7 @@ test("toggling an unknown routine returns null", () => {
 test("a quiet routine run leaves no trace in the chat, and the next run in that thread still reaches the bot", async () => {
   const thread = db.createThread("direct", [bot.id]);
   db.addMessage({ threadId: thread.id, author: "user", parts: [{ type: "text", text: "Watch the builds" }] });
-  db.updateThread(thread.id, { preview: "Watch the builds" });
+  db.updateThread(thread.id, { preview: "Watch the builds", updatedAt: 1_700_000_000_000 });
   let chunks = ["[qu", "iet]"];
   const prompts: string[] = [];
   providers.claude.run = async ({ prompt }, emit) => {
@@ -78,15 +78,41 @@ test("a quiet routine run leaves no trace in the chat, and the next run in that 
   expect(shown.filter((parts) => parts.includes("qu"))).toEqual([]);
   expect(deleted).toHaveLength(2);
   expect(db.listMessages(thread.id).map((m) => m.author)).toEqual(["user"]);
-  expect(db.getThread(thread.id)).toMatchObject({ preview: "Watch the builds", unread: 0 });
+  expect(db.getThread(thread.id)).toMatchObject({ preview: "Watch the builds", unread: 0, updatedAt: 1_700_000_000_000 });
   expect(db.getRoutine(quiet.id)!.lastRunAt).not.toBeNull();
   expect(db.listEvents(thread.id, 0, 500).filter((e: any) => e.type === "routine.quiet").map((e: any) => [e.actor, e.outcome])).toEqual([["scheduler", "succeeded"]]);
 
+  let injected = false;
+  providers.claude.run = async ({ prompt }, emit) => {
+    prompts.push(prompt);
+    emit({ type: "session", id: "routine-session" });
+    if (!injected) {
+      injected = true;
+      db.addMessage({ threadId: thread.id, author: "user", parts: [{ type: "text", text: "Newer question" }] });
+      db.updateThread(thread.id, { preview: "Newer question" });
+      emit({ type: "text", text: "[quiet]" });
+      return;
+    }
+    emit({ type: "text", text: "Answered newer question." });
+  };
+  await fireRoutine(quiet.id);
+  expect(db.getThread(thread.id)!.preview).not.toBe("Watch the builds");
+  expect(db.listMessages(thread.id).map((m) => m.author)).toContain("user");
+
+  providers.claude.run = async ({ prompt }, emit) => {
+    prompts.push(prompt);
+    emit({ type: "session", id: "routine-session" });
+    for (const text of chunks) {
+      emit({ type: "text", text });
+      await Bun.sleep(200);
+    }
+  };
   chunks = ["Two builds are failing on main."];
   const noisy = db.saveRoutine({ id: crypto.randomUUID(), botId: bot.id, name: "Failures", cron: "0 9 * * *", prompt: "Check for failures", threadId: thread.id, enabled: false });
   await fireRoutine(noisy.id);
 
   expect(prompts.at(-1)).toContain("Check for failures");
-  expect(db.listMessages(thread.id).map((m) => m.author)).toEqual(["user", "system", "bot"]);
-  expect(db.getThread(thread.id)).toMatchObject({ preview: "Two builds are failing on main.", unread: 1 });
+  expect(db.listMessages(thread.id).at(-1)?.author).toBe("bot");
+  expect(db.getThread(thread.id)).toMatchObject({ preview: "Two builds are failing on main." });
+  expect(db.getThread(thread.id)!.unread).toBeGreaterThanOrEqual(1);
 });

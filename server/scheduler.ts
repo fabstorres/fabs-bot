@@ -35,10 +35,11 @@ export async function fireRoutine(id: string) {
   }
   db.markRoutineRun(r.id, thread.id);
   const prevPreview = thread.preview;
+  const prevUpdatedAt = thread.updatedAt;
   const text = `⏰ Scheduled run of "${r.name}":\n${r.prompt}\n\nIf nothing here needs the user's attention, reply with exactly ${QUIET} and nothing else. If something is worth flagging, write a short update, or use notify_user to ping their 1:1.`;
   const m = db.addMessage({ threadId: thread.id, author: "system", parts: [{ type: "text", text }] });
   publish({ type: "message", message: m });
   const t = db.updateThread(thread.id, { preview: `⏰ ${r.name}` });
   if (t) publish({ type: "thread", thread: t });
-  await runTurn(thread.id, r.botId, { canQuiet: true, routineTriggerMessageId: m.id, restorePreview: prevPreview });
+  await runTurn(thread.id, r.botId, { canQuiet: true, routineTriggerMessageId: m.id, restorePreview: prevPreview, restoreUpdatedAt: prevUpdatedAt });
 }
