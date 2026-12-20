@@ -150,16 +150,18 @@ export function clip(s: string, n = 120): string {
 }
 
 /** One-line human summary of a tool call input. */
-export function summarizeToolInput(name: string, input: any): string {
+export function summarizeToolInput(name: string, input: any, scrub?: (s: string) => string): string {
+  const safeClip = (s: string) => clip(scrub ? scrub(s) : s);
   if (!input || typeof input !== "object") return "";
-  if (typeof input.bot === "string" && typeof input.message === "string") return clip(`${input.bot}: ${input.message}`);
-  if (/screen_type$/.test(name ?? "")) return clip(`into ${input.ref ?? input.selector ?? "the focused field"}`);
+  if (typeof input.bot === "string" && typeof input.message === "string") return safeClip(`${input.bot}: ${input.message}`);
+  if (/screen_type$/.test(name ?? "")) return safeClip(`into ${input.ref ?? input.selector ?? "the focused field"}`);
   if (/computer_type$/.test(name ?? "")) return "into the focused field";
+  if (/schedule_routine$/.test(name ?? "") && typeof input.name === "string" && input.name.trim()) return clip(`routine: ${input.name.trim()}`);
   const pick =
     input.command ?? input.cmd ?? input.file_path ?? input.path ?? input.paths ?? input.pattern ?? input.query ?? input.url ??
     input.description ?? input.prompt ?? input.message ?? input.bot ?? input.title ?? input.reason ?? input.key ?? input.ref ?? input.selector;
-  if (typeof pick === "string") return clip(pick);
-  if (Array.isArray(pick)) return clip(pick.join(" "));
+  if (typeof pick === "string") return safeClip(pick);
+  if (Array.isArray(pick)) return safeClip(pick.join(" "));
   const json = JSON.stringify(input);
-  return json === "{}" ? "" : clip(json);
+  return json === "{}" ? "" : safeClip(json);
 }

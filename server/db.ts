@@ -245,7 +245,8 @@ function toThread(r: ThreadRow): Thread {
              OR (json_extract(p.value, '$.type') = 'approval' AND json_extract(p.value, '$.decision') IS NULL)
              OR (json_extract(p.value, '$.type') = 'screen' AND json_extract(p.value, '$.outcome') IS NULL)
              OR (json_extract(p.value, '$.type') = 'connector' AND json_extract(p.value, '$.connected') IS NULL
-                 AND json_extract(p.value, '$.closed') IS NULL))
+                 AND json_extract(p.value, '$.closed') IS NULL)
+             OR (json_extract(p.value, '$.type') = 'secret' AND COALESCE(json_extract(p.value, '$.status'), 'pending') = 'pending'))
          LIMIT 1`,
       )
       .get(r.id),
@@ -451,6 +452,10 @@ export function saveRoutine(r: Omit<Routine, "nextRunAt" | "lastRunAt"> & { last
     $lastRunAt: r.lastRunAt ?? null,
   });
   return getRoutine(r.id)!;
+}
+export function setRoutineEnabled(id: string, enabled: boolean): Routine | null {
+  db.query("UPDATE routines SET enabled = ? WHERE id = ?").run(enabled ? 1 : 0, id);
+  return getRoutine(id);
 }
 export function markRoutineRun(id: string, threadId: string) {
   db.query("UPDATE routines SET last_run_at = ?, thread_id = ? WHERE id = ?").run(now(), threadId, id);

@@ -5,6 +5,7 @@ import { basename, join, relative } from "node:path";
 import type { Server, ServerWebSocket } from "bun";
 import { ENV_NAME, type Bot, type HostInfo, type MessagePart, type PairingLink, type ProviderSettings, type ScreenSurface, type ServerEvent, type WebhookSettings } from "../shared/types";
 import { duplicateName, sameDestination } from "../shared/connectors";
+import { type AnswerInput, cardAnswer } from "../shared/questions";
 import { BOT_TEMPLATES, CONNECTOR_PRESETS } from "../shared/templates";
 import { FILES_DIR, LOCAL_BASE, PORT, SERVE_TARGET_PORT, SHARED_DIR, TAILSCALE_SERVE_PORT, VERSION, WEB_DIST, WORK_ROOT } from "./config";
 import * as db from "./db";
@@ -15,12 +16,13 @@ import { closeAllComputers, computerViewerMessage, forgetComputer, listComputers
 import { handleMcp, decideApproval } from "./mcp";
 import { SignInError, access, configureClient, forget, signOut, startSignIn, usesConfiguredClient } from "./oauth";
 import { realPathWithin, within } from "./paths";
-import { bringInBot, directThread, editMessageParts, greet, postUserMessage, replyToCard, stopTurns } from "./orchestrator";
+import { bringInBot, directThread, editMessageParts, greet, isPendingSecret, noteRename, postUserMessage, replyToCard, stopTurns } from "./orchestrator";
 import { isProviderId, launchFor, providerInfo, providerSettings, updateProvider } from "./providers";
 import { scanClaudeInventory } from "./providers/claude";
 import { scanCodexInventory } from "./providers/codex";
 import { isLimitsProviderId, providerLimits } from "./providers/limits";
 import { fireRoutine, reschedule, withNextRun } from "./scheduler";
+import { deleteSecret, forgetSecrets, listSecrets, saveSecret, SECRET_MAX, SECRET_MIN } from "./secrets";
 import { closeAllScreens, findChromium, forgetScreen, listScreens, releaseScreen, unwatchScreen, viewerMessage, watchScreen, type Viewer } from "./screen";
 import { disableServe, enableServe, killRunningCommands, tailscaleState, type ServeProblem } from "./tailscale";
 import { isHtmlFilename, VISUAL_MAX_BYTES, visualHeaders, wrapVisualHtml } from "./visuals";
@@ -243,11 +245,22 @@ route("PUT", "/api/bots/:id", async (req, p) => {
   if (next.provider !== existing.provider || next.cwd !== existing.cwd) db.resetSessionsForBot(existing.id);
   const bot = saveAndPublish({ ...next, createdAt: existing.createdAt });
   botSaved(existing, bot);
+  if (bot.name !== existing.name) noteRename(bot);
   return json(bot);
 });
 route("DELETE", "/api/bots/:id", async (_r, p) => {
   await forgetScreen(p.id!);
   await forgetComputer(p.id!);
+  for (const thread of db.listThreads()) {
+    for (const msg of db.listMessages(thread.id)) {
+      if (msg.parts.some((part) => part.type === "secret" && part.botId === p.id! && isPendingSecret(part))) {
+        editMessageParts(msg.id, (parts) => {
+          for (const part of parts) if (part.type === "secret" && part.botId === p.id! && isPendingSecret(part)) part.status = "cancelled";
+        });
+      }
+    }
+  }
+  forgetSecrets(p.id!);
   db.deleteBot(p.id!);
   publish({ type: "bot.deleted", botId: p.id! });
   reschedule();
@@ -256,6 +269,14 @@ route("DELETE", "/api/bots/:id", async (_r, p) => {
 route("POST", "/api/bots/:id/reset", (_r, p) => {
   db.resetSessionsForBot(p.id!);
   return json({ ok: true });
+});
+route("GET", "/api/bots/:id/secrets", (_r, p) => {
+  if (!db.getBot(p.id!)) return bad("not found", 404);
+  return json(listSecrets(p.id!));
+});
+route("DELETE", "/api/bots/:id/secrets/:envKey", (_r, p) => {
+  if (!deleteSecret(p.id!, p.envKey!)) return bad("not found", 404);
+  return json(listSecrets(p.id!));
 });
 route("POST", "/api/bots/:id/direct", (_r, p) => json(directThread(p.id!, API)));
 route("GET", "/api/bots/:id/files", (_r, p, url) => {
@@ -382,16 +403,17 @@ route("DELETE", "/api/threads/:id/webhook", (_r, p) => {
 });
 
 route("POST", "/api/messages/:id/answer", async (req, p) => {
-  const { partIndex, option } = await body<{ partIndex: number; option: number }>(req);
+  const { partIndex, ...input } = await body<AnswerInput & { partIndex: number }>(req);
   const m = db.getMessage(p.id!);
   const part = m?.parts[partIndex];
   if (!m || part?.type !== "question" || part.answered !== undefined) return bad("can't answer that");
+  const answer = cardAnswer(part, input);
+  if (!answer) return bad("Pick an option or type an answer.");
   editMessageParts(m.id, (parts) => {
     const live = parts[partIndex];
-    if (live?.type === "question") live.answered = option;
+    if (live?.type === "question") Object.assign(live, answer.fields);
   });
-  const letter = String.fromCharCode(65 + option);
-  await replyToCard(m, `${letter}. ${part.options[option]}`);
+  await replyToCard(m, answer.text, [{ type: "answer", messageId: m.id }]);
   return json({ ok: true });
 });
 route("POST", "/api/messages/:id/screen", async (req, p) => {
@@ -432,6 +454,33 @@ route("POST", "/api/messages/:id/connector", async (req, p) => {
   await replyToCard(m, `I connected ${c.name} for you. Its tools are yours now, so carry on.`);
   return json({ ok: true });
 });
+route("POST", "/api/messages/:id/secret", async (req, p) => {
+  const b = await body<{ partIndex: number; value?: unknown; cancel?: boolean }>(req);
+  const m = db.getMessage(p.id!);
+  const part = m?.parts[b.partIndex];
+  if (!m || part?.type !== "secret" || !isPendingSecret(part)) return bad("that request is already settled", 409);
+  const cancel = b.cancel === true;
+  const thread = db.getThread(m.threadId);
+  if (!cancel && (!db.getBot(part.botId) || !thread?.memberIds.includes(part.botId))) {
+    editMessageParts(m.id, (parts) => {
+      const live = parts[b.partIndex];
+      if (live?.type === "secret" && isPendingSecret(live)) live.status = "cancelled";
+    });
+    return bad("that bot is no longer in this chat", 409);
+  }
+  const value = typeof b.value === "string" ? b.value.trim() : "";
+  if (!cancel && !value) return bad("Paste the value first.");
+  if (!cancel && value.length < SECRET_MIN) return bad(`Use at least ${SECRET_MIN} characters.`);
+  if (value.length > SECRET_MAX) return bad("That's too long for a key.");
+  if (!cancel) saveSecret(part.botId, part.envKey, part.name, value);
+  editMessageParts(m.id, (parts) => {
+    const live = parts[b.partIndex];
+    if (live?.type === "secret") live.status = cancel ? "cancelled" : "saved";
+  });
+  const text = cancel ? `I'm not adding ${part.name} right now. Carry on without it.` : `I saved ${part.name} securely. It's set in your environment as $${part.envKey}.`;
+  await replyToCard(m, text);
+  return json({ ok: true });
+});
 route("POST", "/api/approvals/:id", async (req, p) => {
   const { decision } = await body(req);
   return decideApproval(p.id!, decision === "allow" ? "allow" : "deny") ? json({ ok: true }) : bad("already decided", 409);
@@ -464,6 +513,14 @@ route("POST", "/api/routines", async (req) => {
     threadId: b.threadId ?? null,
     enabled: b.enabled !== false,
   });
+  reschedule();
+  return json(withNextRun(r));
+});
+route("PATCH", "/api/routines/:id", async (req, p) => {
+  const enabled = (await body(req))?.enabled;
+  if (typeof enabled !== "boolean") return bad("enabled must be true or false");
+  const r = db.setRoutineEnabled(p.id!, enabled);
+  if (!r) return bad("not found", 404);
   reschedule();
   return json(withNextRun(r));
 });

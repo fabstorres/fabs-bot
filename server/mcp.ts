@@ -8,13 +8,15 @@ import { Cron } from "croner";
 import { matchApp } from "../shared/connectors";
 import { botsNamed, handleOf, linkHandles, mentionedBots, readable } from "../shared/mentions";
 import { CONNECTOR_PRESETS } from "../shared/templates";
+import { isSomethingElse, SOMETHING_ELSE } from "../shared/questions";
 import { stripVisualMarkers } from "../shared/visuals";
 import type { Bot, Message, MessagePart, Thread } from "../shared/types";
 import { FILES_DIR, VERSION } from "./config";
 import * as db from "./db";
 import { getStatus, publish, setStatus } from "./bus";
-import { bringInBot, directThread, kickoff, messageBot, turnsByToken, type TurnContext } from "./orchestrator";
+import { bringInBot, directThread, kickoff, messageBot, needsSecret, turnsByToken, type TurnContext } from "./orchestrator";
 import { reschedule } from "./scheduler";
+import { envKeyProblem, scrubBotSecrets } from "./secrets";
 import { clip } from "./providers/spawn";
 import * as computer from "./computer";
 import * as screen from "./screen";
@@ -159,6 +161,7 @@ function describeMessage(m: Message, bots: Bot[]): string {
       }
       if (p.type === "html") return formatVisualPart(p);
       if (p.type === "question") return `[asked: ${p.question}]`;
+      if (p.type === "secret") return `[asked for a secret: ${p.name} as ${p.envKey}, ${p.status ?? "pending"}]`;
       return "";
     })
     .filter(Boolean)
@@ -172,12 +175,12 @@ function describeMessage(m: Message, bots: Bot[]): string {
 
 async function askApproval(ctx: TurnContext, callId: string, tool: string, summary: string): Promise<"allow" | "deny"> {
   const requestId = crypto.randomUUID();
-  const part: MessagePart = { type: "approval", requestId, tool, summary };
+  const part: MessagePart = { type: "approval", requestId, tool, summary: scrubBotSecrets(ctx.botId, summary) };
   logTurnEvent(ctx, callId, { type: "approval.request", approvalId: requestId, toolName: tool });
   const index = ctx.addPart(part);
   publishThread(ctx.threadId);
   const prev = getStatus(ctx.botId);
-  setStatus(ctx.botId, { state: "blocked", text: `Needs your OK: ${tool}`, threadId: ctx.threadId });
+  setStatus(ctx.botId, { state: "blocked", text: "Waiting for your approval", threadId: ctx.threadId });
   const outcome = await new Promise<ApprovalOutcome>((res) => {
     pendingApprovals.set(requestId, { resolve: res, ctx, index });
     if (ctx.signal.aborted) decideApproval(requestId, "cancel");
@@ -188,7 +191,7 @@ async function askApproval(ctx: TurnContext, callId: string, tool: string, summa
   const decision = outcome === "approved" ? "allow" : "deny";
   ctx.updatePart(index, { ...part, decision });
   publishThread(ctx.threadId);
-  if (isLive(ctx)) setStatus(ctx.botId, { state: "working", text: prev.text, threadId: ctx.threadId });
+  if (isLive(ctx)) setStatus(ctx.botId, { state: "working", text: ctx.statusText ?? prev.text, threadId: ctx.threadId });
   return decision;
 }
 
@@ -267,20 +270,27 @@ const tools: ToolDef[] = [
   {
     name: "ask_user",
     description:
-      "Ask the user a short multiple-choice question (2–6 options). They tap an option on their phone; their answer arrives as your next message. End your turn after calling this.",
+      "Ask the user a short multiple-choice question (2–6 options). They tap an option on their phone; their answer arrives as your next message. With multi, they pick every option that applies and you get all of them. With allowOther, they can type their own answer instead. End your turn after calling this.",
     inputSchema: {
       type: "object",
       properties: {
         question: str("The question, one sentence"),
         options: { type: "array", items: { type: "string" }, description: "2–6 short options" },
+        multi: { type: "boolean", description: "Let the user choose all options that apply" },
+        allowOther: { type: "boolean", description: `Add a "${SOMETHING_ELSE}" choice so the user can type their own answer` },
       },
       required: ["question", "options"],
     },
     run(args, ctx) {
-      const question = requiredText(args, "question");
-      const options = (Array.isArray(args.options) ? args.options : []).filter((o: unknown) => typeof o === "string" && o.trim()).slice(0, 6);
+      const question = scrubBotSecrets(ctx.botId, requiredText(args, "question"));
+      const rawOptions: unknown[] = Array.isArray(args.options) ? args.options : [];
+      const options = rawOptions
+        .filter((o): o is string => typeof o === "string" && !!o.trim())
+        .slice(0, 6)
+        .map((o: string) => scrubBotSecrets(ctx.botId, o));
       if (options.length < 2) return reject("too_few_options", "Give at least two options.");
-      ctx.addPart({ type: "question", question, options });
+      if (args.allowOther === true && !options.some(isSomethingElse)) options.push(SOMETHING_ELSE);
+      ctx.addPart({ type: "question", question, options, ...(args.multi === true && { multi: true }) });
       publishThread(ctx.threadId);
       setStatus(ctx.botId, { state: "blocked", text: "Waiting for your answer", threadId: ctx.threadId });
       return "Question posted. End your turn now; the user's choice will arrive as a new message.";
@@ -336,7 +346,9 @@ const tools: ToolDef[] = [
     description: "Show a short live status under your avatar, e.g. 'Reading tomorrow's calendar'. Under 8 words.",
     inputSchema: { type: "object", properties: { text: str("Status line") }, required: ["text"] },
     run(args, ctx) {
-      setStatus(ctx.botId, { state: "working", text: clip(requiredText(args, "text"), 60), threadId: ctx.threadId });
+      const text = clip(scrubBotSecrets(ctx.botId, requiredText(args, "text")), 60);
+      ctx.statusText = text;
+      setStatus(ctx.botId, { state: "working", text, threadId: ctx.threadId });
       return "ok";
     },
   },
@@ -345,7 +357,7 @@ const tools: ToolDef[] = [
     description: "Tag the current thread with a 1–3 word topic, e.g. 'Meal prepping'.",
     inputSchema: { type: "object", properties: { topic: str("Topic") }, required: ["topic"] },
     run(args, ctx) {
-      const t = db.updateThread(ctx.threadId, { topic: clip(requiredText(args, "topic"), 32) });
+      const t = db.updateThread(ctx.threadId, { topic: clip(scrubBotSecrets(ctx.botId, requiredText(args, "topic")), 32) });
       if (t) publish({ type: "thread", thread: t });
       return "ok";
     },
@@ -356,7 +368,7 @@ const tools: ToolDef[] = [
       "Post a message to the user in your direct thread with them. Use from routines or bot-to-bot channels when something needs their attention.",
     inputSchema: { type: "object", properties: { message: str("Message") }, required: ["message"] },
     run(args, ctx, callId) {
-      const cleaned = stripVisualMarkers(requiredText(args, "message")).trim();
+      const cleaned = scrubBotSecrets(ctx.botId, stripVisualMarkers(requiredText(args, "message")).trim());
       if (!cleaned) return reject("no_message", "Pass message as non-empty text.");
       const t = directThread(ctx.botId, { actor: "bot", turnId: ctx.turnId, callId });
       if (t.id === ctx.threadId) return reject("already_direct", "You're already talking to the user here; just reply.");
@@ -607,6 +619,31 @@ const tools: ToolDef[] = [
     },
   },
   {
+    name: "request_secret",
+    description:
+      "Post a secure card asking the user for an API key, token or password. They paste it into the card and it is stored on this PC (never in chat) and set in your environment as env_key from your next turn on. Never ask for secrets in chat and never print them. After posting, end your turn.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        name: str("What it is, e.g. 'Blotato API key'"),
+        env_key: str("Environment variable that will hold it, e.g. BLOTATO_API_KEY"),
+        description: str("Where the user finds it, e.g. 'Find it in Blotato under Settings, then API.'"),
+      },
+      required: ["name", "env_key"],
+    },
+    run(args, ctx) {
+      const name = clip(scrubBotSecrets(ctx.botId, stripVisualMarkers(requiredText(args, "name")).trim()), 80);
+      const envKey = requiredText(args, "env_key").trim();
+      const problem = envKeyProblem(envKey);
+      if (problem) return reject("bad_env_key", problem);
+      const description = clip(scrubBotSecrets(ctx.botId, stripVisualMarkers(String(args.description ?? "")).trim()), 300);
+      ctx.addPart({ type: "secret", requestId: crypto.randomUUID(), botId: ctx.botId, name, envKey, description, status: "pending" });
+      publishThread(ctx.threadId);
+      setStatus(ctx.botId, { state: "blocked", text: needsSecret(name), threadId: ctx.threadId });
+      return `Posted the secure card for ${envKey}. End your turn now with one short line pointing to the card. You'll get a message once the user saves it, and $${envKey} is set in your environment from then on.`;
+    },
+  },
+  {
     name: "screen_open",
     description:
       "Open a web page on your screen: your own Chromium browser on the user's PC, which the user can watch as your screen. It keeps your logins between chats. Use it when a task needs a real browser (signing in, clicking, filling forms, checking a site you built); WebFetch is fine for just reading a page.",
@@ -721,7 +758,7 @@ const tools: ToolDef[] = [
     inputSchema: { type: "object", properties: { reason: str("What they should do, e.g. 'Sign in to the dashboard, then hand the screen back.'") }, required: ["reason"] },
     run(args, ctx) {
       if (!screen.isOpen(ctx.botId)) return reject("not_open", "Your screen has nothing open. Open the page first with screen_open.");
-      const reason = clip(String(args.reason ?? "").trim(), 300);
+      const reason = clip(scrubBotSecrets(ctx.botId, String(args.reason ?? "").trim()), 300);
       if (!reason) return reject("no_reason", "Pass reason: what the user should do on your screen, e.g. 'Sign in to the dashboard, then hand the screen back.'");
       ctx.addPart({ type: "screen", botId: ctx.botId, reason });
       publishThread(ctx.threadId);
@@ -811,7 +848,7 @@ const tools: ToolDef[] = [
     inputSchema: { type: "object", properties: { reason: str("What they should do, e.g. 'Unlock the wallet, then hand the computer back.'") }, required: ["reason"] },
     run(args, ctx) {
       if (!computer.isComputerOn(ctx.botId)) return reject("off", "Your computer is off. Start the program first with computer_open.");
-      const reason = clip(String(args.reason ?? "").trim(), 300);
+      const reason = clip(scrubBotSecrets(ctx.botId, String(args.reason ?? "").trim()), 300);
       if (!reason) return reject("no_reason", "Pass reason: what the user should do on your computer, e.g. 'Unlock the wallet, then hand the computer back.'");
       ctx.addPart({ type: "screen", botId: ctx.botId, reason, surface: "computer" });
       publishThread(ctx.threadId);

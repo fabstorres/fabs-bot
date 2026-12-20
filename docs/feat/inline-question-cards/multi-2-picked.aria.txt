@@ -1,0 +1,9 @@
+# http://127.0.0.1:4880/  viewport=1440x900
+- 'group "Question: Which launch areas should I track?"':
+  - text: Which launch areas should I track? Choose all that apply
+  - button "A Marketing site" [pressed]
+  - button "B Pricing page"
+  - button "C Docs" [pressed]
+  - button "D Support macros"
+  - button "E Something else"
+  - button "Done"

@@ -3,10 +3,12 @@ import Markdown, { type Components, type ExtraProps } from "react-markdown";
 import rehypeHighlight from "rehype-highlight";
 import remarkBreaks from "remark-breaks";
 import remarkGfm from "remark-gfm";
-import { Check, ChevronDown, ChevronRight, Computer, Download, Monitor, Zap } from "lucide-react";
+import { Clock, Computer, Download, Eye, EyeOff, KeyRound, Monitor, ShieldCheck, Zap } from "lucide-react";
 import { hideDeleted, type MdNode, splitMentions, textNodes } from "../../../shared/mentions";
+import { chosenOptions, customAnswerIndex, isCardAnswer, isSomethingElse, letterOf, type QuestionPart } from "../../../shared/questions";
 import { cleanDisplayText } from "../../../shared/visuals";
-import type { Bot, Message, MessagePart } from "../../../shared/types";
+import type { Bot, BotState, Message, MessagePart } from "../../../shared/types";
+import { workingLabel } from "../../../shared/working";
 import { api, formatSize, formatTime, isImage } from "../api";
 import { isConnected, openDirect, openModal, openNestedThread, openScreen, useStore } from "../store";
 import { BotAvatar } from "./BotAvatar";
@@ -17,7 +19,7 @@ import { MentionChip } from "./MentionChip";
 import { VisualCard } from "./Visual";
 import { WebhookDelivery, WebhookSetupCard } from "./Webhook";
 import { Button } from "@/components/ui/button";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
 import { cn } from "@/lib/utils";
 
 type ToolPart = Extract<MessagePart, { type: "tool" }>;
@@ -26,19 +28,20 @@ type FilePart = Extract<MessagePart, { type: "file" }>;
 /** The teammate a message_bot call went to, read from its "<Name>: <message>" summary. */
 const exchangeTarget = (p: ToolPart, bots: Bot[]) => (/message_bot$/.test(p.name) ? bots.find((b) => p.summary.startsWith(`${b.name}: `)) : undefined);
 
-/** Consecutive images form a grid and tool calls a work log; teammate exchanges stand on their own. */
+const routineName = (p: ToolPart) => (/schedule_routine$/.test(p.name) && p.status !== "error" && p.summary.startsWith("routine: ") ? p.summary.slice(9) : "");
+
+const isEvent = (p: ToolPart, bots: Bot[]) => !!routineName(p) || !!exchangeTarget(p, bots);
+
+/** Consecutive images form a grid; teammate exchanges and routine notices stand on their own and other tool calls stay out of the chat. */
 function groupParts(parts: MessagePart[], bots: Bot[], cleanMarkers: boolean) {
-  const out: ({ kind: "images"; files: FilePart[] } | { kind: "tools"; tools: ToolPart[] } | { kind: "part"; part: MessagePart; index: number })[] = [];
+  const out: ({ kind: "images"; files: FilePart[] } | { kind: "part"; part: MessagePart; index: number })[] = [];
   let strippedVisual = false;
   parts.forEach((p, index) => {
+    if (p.type === "tool" && !isEvent(p, bots)) return;
     if (p.type === "file" && isImage(p.name)) {
       const last = out[out.length - 1];
       if (last?.kind === "images") last.files.push(p);
       else out.push({ kind: "images", files: [p] });
-    } else if (p.type === "tool" && !exchangeTarget(p, bots)) {
-      const last = out[out.length - 1];
-      if (last?.kind === "tools") last.tools.push(p);
-      else out.push({ kind: "tools", tools: [p] });
     } else if (p.type === "text") {
       if (cleanMarkers) {
         const cleaned = cleanDisplayText(p.text);
@@ -54,23 +57,46 @@ function groupParts(parts: MessagePart[], bots: Bot[], cleanMarkers: boolean) {
   return { groups: out, strippedVisual };
 }
 
-export function MessageList({ messages, bots, multi }: { messages: Message[]; bots: Bot[]; multi: boolean }) {
+export function MessageList({
+  messages,
+  bots,
+  multi,
+  onSelectOther,
+}: {
+  messages: Message[];
+  bots: Bot[];
+  multi: boolean;
+  onSelectOther?: (messageId: string, index: number) => void;
+}) {
+  const shown = messages.filter((m) => !isCardAnswer(m));
   return (
     <>
-      {messages.map((m, i) => {
-        const prev = messages[i - 1];
+      {shown.map((m, i) => {
+        const prev = shown[i - 1];
         const showAuthor = m.author === "bot" && (multi || prev?.author !== "bot" || prev.botId !== m.botId);
         const gap = prev && (prev.author !== m.author || prev.botId !== m.botId);
-        return <MessageView key={m.id} m={m} bots={bots} showAuthor={showAuthor && multi} gap={!!gap} />;
+        return <MessageView key={m.id} m={m} bots={bots} showAuthor={showAuthor && multi} gap={!!gap} onSelectOther={onSelectOther} />;
       })}
     </>
   );
 }
 
-function MessageView({ m, bots, showAuthor, gap }: { m: Message; bots: Bot[]; showAuthor: boolean; gap: boolean }) {
+function MessageView({
+  m,
+  bots,
+  showAuthor,
+  gap,
+  onSelectOther,
+}: {
+  m: Message;
+  bots: Bot[];
+  showAuthor: boolean;
+  gap: boolean;
+  onSelectOther?: (messageId: string, index: number) => void;
+}) {
   if (m.author === "system") {
     return (
-      <p className="mx-auto w-full max-w-3xl py-1 text-center text-[13px] text-muted-foreground">
+      <p className="mx-auto w-full max-w-3xl py-1 text-center text-xs text-muted-foreground">
         {m.parts.map((p) => (p.type === "text" ? p.text.split("\n")[0] : "")).join(" ")}
       </p>
     );
@@ -104,29 +130,19 @@ function MessageView({ m, bots, showAuthor, gap }: { m: Message; bots: Bot[]; sh
         const node =
           g.kind === "images" ? (
             <ImageGrid files={g.files} />
-          ) : g.kind === "tools" ? (
-            <WorkLog tools={g.tools} live={m.status === "streaming" && i === groups.length - 1} bot={bot} />
           ) : (
-            <Part part={g.part} index={g.index} message={m} bot={bot} bots={bots} error={m.status === "error" && i === groups.length - 1} />
+            <Part part={g.part} index={g.index} message={m} bot={bot} bots={bots} error={m.status === "error" && i === groups.length - 1} onSelectOther={onSelectOther} />
           );
         if (!hasWide) return <div key={key} className={cn("flex w-full flex-col", mine ? "items-end" : "items-start")}>{node}</div>;
         if (isWide) return <div key={key} className="mx-auto w-full max-w-5xl">{node}</div>;
         return <div key={key} className={cn("mx-auto flex w-full max-w-3xl flex-col", mine ? "items-end" : "items-start")}>{node}</div>;
       })}
-      {m.status !== "streaming" && empty && strippedVisual && (
+      {!mine && m.status !== "streaming" && empty && (
         <div className={cn("rounded-2xl border bg-background px-4 py-3 text-sm text-muted-foreground", hasWide && "mx-auto w-full max-w-3xl")} role="status">
-          This visual isn't available.
+          {strippedVisual ? "This visual isn't available." : "No reply"}
         </div>
       )}
-      {m.status === "streaming" && empty && (
-        <div className={cn("rounded-3xl bg-bubble px-[18px] py-4 text-muted-foreground", hasWide && "mx-auto w-full max-w-3xl")}>
-          <span className="typing">
-            <i />
-            <i />
-            <i />
-          </span>
-        </div>
-      )}
+      {m.status === "streaming" && <WorkingStatus message={m} bot={bot} className={cn(hasWide && "mx-auto w-full max-w-3xl")} />}
     </div>
   );
 }
@@ -168,7 +184,23 @@ const MARKDOWN_COMPONENTS: Components = {
   span: MarkdownSpan,
 };
 
-function Part({ part, index, message, bot, bots, error }: { part: MessagePart; index: number; message: Message; bot?: Bot; bots: Bot[]; error: boolean }) {
+function Part({
+  part,
+  index,
+  message,
+  bot,
+  bots,
+  error,
+  onSelectOther,
+}: {
+  part: MessagePart;
+  index: number;
+  message: Message;
+  bot?: Bot;
+  bots: Bot[];
+  error: boolean;
+  onSelectOther?: (messageId: string, index: number) => void;
+}) {
   switch (part.type) {
     case "text": {
       const mine = message.author === "user";
@@ -191,13 +223,13 @@ function Part({ part, index, message, bot, bots, error }: { part: MessagePart; i
       );
     }
     case "tool":
-      return <Exchange tool={part} from={bot} />;
+      return routineName(part) ? <RoutineEvent tool={part} name={routineName(part)} /> : <Exchange tool={part} from={bot} />;
     case "file":
       return <FileChip fileId={part.fileId} name={part.name} size={part.size} />;
     case "html":
       return <VisualCard fileId={part.fileId} title={part.title} wide={part.wide} />;
     case "question":
-      return <QuestionCard part={part} index={index} message={message} />;
+      return <QuestionCard part={part} index={index} message={message} bots={bots} onSelectOther={onSelectOther} />;
     case "approval":
       return <ApprovalCard part={part} />;
     case "screen":
@@ -208,6 +240,8 @@ function Part({ part, index, message, bot, bots, error }: { part: MessagePart; i
       return <WebhookSetupCard threadId={message.threadId} />;
     case "connector":
       return <ConnectorCard part={part} index={index} message={message} />;
+    case "secret":
+      return <SecretCard part={part} index={index} message={message} />;
     default:
       return null;
   }
@@ -219,73 +253,50 @@ function Exchange({ tool, from }: { tool: ToolPart; from?: Bot }) {
   const threads = useStore((s) => s.threads);
   const openId = useStore((s) => s.openThreadId);
   if (!to) return null;
-  const text = tool.summary.slice(to.name.length + 2);
   const found = from && threads.find((t) => t.kind === "backchannel" && t.memberIds.includes(from.id) && t.memberIds.includes(to.id));
   const channel = found && found.id !== openId ? found : undefined;
   const live = tool.status === "running";
-  const who = to.name;
   return (
     <button
-      aria-label={`Exchange with ${who}`}
+      aria-label={`Exchange with ${to.name}`}
+      title={tool.summary.slice(to.name.length + 2)}
       disabled={!channel}
       onClick={() => channel && openNestedThread(channel.id)}
-      className="flex w-full max-w-[88%] items-center gap-3 rounded-2xl border bg-background px-3 py-2.5 text-left transition-colors hover:bg-muted/60 disabled:cursor-default md:max-w-md"
+      className="flex max-w-full items-center gap-1 self-center rounded-full px-2 py-0.5 text-xs text-muted-foreground transition-colors enabled:hover:bg-muted enabled:hover:text-foreground"
     >
-      <span className="flex flex-none -space-x-2">
-        {from && <BotAvatar shape={from.shape} color={from.color} size={28} />}
-        <BotAvatar shape={to.shape} color={to.color} size={28} state={live ? "working" : "idle"} />
+      <span className={cn(live && "shimmer")}>{live ? "Messaging" : "Messaged"}</span>
+      <BotAvatar shape={to.shape} color={to.color} size={14} state={live ? "working" : "idle"} />
+      <span className="truncate font-medium">
+        {to.name}
+        {live && "…"}
       </span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-sm font-medium">{live ? `Talking with ${who}…` : `Talked with ${who}`}</span>
-        <span className="block truncate text-[13px] text-muted-foreground">{text}</span>
-      </span>
-      {channel && <ChevronRight className="size-4 flex-none text-muted-foreground" />}
     </button>
   );
 }
 
-function WorkLog({ tools, live, bot }: { tools: ToolPart[]; live: boolean; bot?: Bot }) {
-  const [open, setOpen] = useState(false);
-  const [peek, setPeek] = useState(false);
-  const current = tools.find((t) => t.status === "running") ?? tools[tools.length - 1];
-  const errors = tools.filter((t) => t.status === "error").length;
+function RoutineEvent({ tool, name }: { tool: ToolPart; name: string }) {
+  const live = tool.status === "running";
   return (
-    <div className="max-w-[88%] text-[13px] text-muted-foreground" role="group" aria-label="Work log">
-      <TooltipProvider>
-        <Tooltip open={live && peek} onOpenChange={setPeek}>
-          <TooltipTrigger asChild>
-            <button className="flex max-w-full items-center gap-2 rounded-full py-1 pr-2 pl-1 hover:bg-muted" aria-expanded={open} onClick={() => setOpen(!open)}>
-              {bot && <BotAvatar shape={bot.shape} color={bot.color} size={20} state={live ? "working" : "idle"} />}
-              <span className="truncate">
-                {tools.length} step{tools.length > 1 ? "s" : ""}
-                {errors > 0 && (
-                  <>
-                    {" · "}
-                    <span className="text-failing">{errors} failed</span>
-                  </>
-                )}
-              </span>
-              <ChevronDown className={cn("size-3.5 flex-none transition-transform", !open && "-rotate-90")} />
-            </button>
-          </TooltipTrigger>
-          <TooltipContent side="top" align="start" className="max-w-80">
-            {current?.name} <span className="opacity-60">{current?.summary}</span>
-          </TooltipContent>
-        </Tooltip>
-      </TooltipProvider>
-      {open && (
-        <ol className="mt-1 flex flex-col gap-1 pl-8">
-          {tools.map((t) => {
-            const shimmer = live && t.status === "running";
-            return (
-              <li key={t.id} className={cn("flex min-w-0 gap-1.5 leading-5", shimmer && "shimmer", t.status === "error" && "text-failing")}>
-                <span className={cn("flex-none", !shimmer && t.status !== "error" && "text-foreground")}>{t.name}</span>
-                <span className="truncate">{t.summary}</span>
-              </li>
-            );
-          })}
-        </ol>
-      )}
+    <p className="flex max-w-full items-center gap-1 self-center px-2 py-0.5 text-xs text-muted-foreground">
+      <span className={cn(live && "shimmer")}>{live ? "Creating routine" : "Created routine"}</span>
+      <Clock className="size-3.5 flex-none" aria-hidden />
+      <span className="truncate font-medium">{name}</span>
+    </p>
+  );
+}
+
+const ACTIVE: BotState[] = ["thinking", "working", "waiting", "blocked"];
+
+/** What a bot is up to while it replies, in plain words: its own status line, else the tool it's running. */
+function WorkingStatus({ message, bot, className }: { message: Message; bot?: Bot; className?: string }) {
+  const status = useStore((s) => (bot ? s.statuses[bot.id] : undefined));
+  const ownStatus = status && status.threadId === message.threadId && ACTIVE.includes(status.state) ? status.text : "";
+  const tool = message.parts.findLast((p) => p.type === "tool");
+  const text = ownStatus || (tool ? workingLabel(tool.name) : "Thinking…");
+  return (
+    <div className={cn("flex items-center gap-2 py-1 pl-1 text-sm", className)} role="status">
+      {bot && <BotAvatar shape={bot.shape} color={bot.color} size={22} state="working" />}
+      <span className="shimmer truncate">{text}</span>
     </div>
   );
 }
@@ -333,35 +344,114 @@ export function FileChip({ fileId, name, size }: { fileId: string; name: string;
   );
 }
 
-function QuestionCard({ part, index, message }: { part: Extract<MessagePart, { type: "question" }>; index: number; message: Message }) {
+function QuestionCard({
+  part,
+  index,
+  message,
+  bots,
+  onSelectOther,
+}: {
+  part: QuestionPart;
+  index: number;
+  message: Message;
+  bots: Bot[];
+  onSelectOther?: (messageId: string, index: number) => void;
+}) {
   const online = useStore(isConnected);
   const [busy, setBusy] = useState(false);
+  const [picked, setPicked] = useState<number[]>([]);
   const answered = part.answered !== undefined;
+
+  async function answer(input: { option?: number; options?: number[] }) {
+    setBusy(true);
+    await api.post(`/api/messages/${message.id}/answer`, { partIndex: index, ...input }).finally(() => setBusy(false));
+  }
+
+  function choose(option: number, button: HTMLElement) {
+    if (isSomethingElse(part.options[option]!)) {
+      onSelectOther?.(message.id, index);
+      return focusComposer(button);
+    }
+    if (!part.multi) return void answer({ option });
+    setPicked(picked.includes(option) ? picked.filter((i) => i !== option) : [...picked, option]);
+  }
+
+  const chosen = chosenOptions(part).map((i) => ({ index: i, text: part.options[i] ?? "", custom: false }));
+  if (part.customAnswer) chosen.push({ index: customAnswerIndex(part), text: part.customAnswer, custom: true });
+
   return (
     <div className="w-full max-w-md rounded-3xl border bg-background p-4" role="group" aria-label={`Question: ${part.question}`}>
-      <div className="mb-3 font-medium">{part.question}</div>
-      <div className="flex flex-col gap-1.5">
-        {part.options.map((o, i) => (
-          <button
-            key={i}
-            disabled={answered || busy || !online}
-            className={cn(
-              "flex items-center gap-3 rounded-2xl bg-muted px-3 py-2.5 text-left transition-colors enabled:hover:bg-accent disabled:pointer-events-none disabled:opacity-50",
-              answered && part.answered === i && "bg-foreground text-background",
-            )}
-            onClick={async () => {
-              setBusy(true);
-              await api.post(`/api/messages/${message.id}/answer`, { partIndex: index, option: i }).finally(() => setBusy(false));
-            }}
-          >
-            <span className="grid size-6 flex-none place-items-center rounded-full bg-black/8 text-xs font-semibold dark:bg-white/10">{String.fromCharCode(65 + i)}</span>
-            <span className="flex-1">{o}</span>
-            {part.answered === i && <Check className="size-4" />}
-          </button>
-        ))}
-      </div>
+      <div className={cn("font-medium", answered && "font-normal text-muted-foreground")}>{part.question}</div>
+      {part.multi && <div className="text-sm text-muted-foreground">Choose all that apply</div>}
+      {answered ? (
+        chosen.length > 0 && (
+          <ul className="mt-3 flex flex-col gap-2" aria-label="Your answer">
+            {chosen.map((c) => (
+              <li key={c.index} className="flex items-start gap-3">
+                <LetterBadge index={c.index} on />
+                <span className="flex-1 whitespace-pre-wrap">{c.custom ? <AnswerText text={c.text} bots={bots} /> : c.text}</span>
+              </li>
+            ))}
+          </ul>
+        )
+      ) : (
+        <div className="mt-3 flex flex-col gap-1.5">
+          {part.options.map((o, i) => {
+            const other = isSomethingElse(o);
+            const on = picked.includes(i);
+            return (
+              <button
+                key={i}
+                disabled={busy || !online}
+                aria-pressed={part.multi && !other ? on : undefined}
+                className={cn(
+                  "flex items-center gap-3 rounded-2xl bg-muted px-3 py-2.5 text-left transition-colors enabled:hover:bg-accent disabled:pointer-events-none disabled:opacity-50",
+                  other && "text-muted-foreground",
+                )}
+                onClick={(e) => choose(i, e.currentTarget)}
+              >
+                <LetterBadge index={i} on={on} />
+                <span className="flex-1">{o}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+      {part.multi && !answered && (
+        <div className="mt-3 flex justify-end">
+          <Button className="rounded-full" disabled={!picked.length || busy || !online} onClick={() => answer({ options: picked })}>
+            Done
+          </Button>
+        </div>
+      )}
     </div>
   );
+}
+
+function AnswerText({ text, bots }: { text: string; bots: Bot[] }) {
+  return (
+    <>
+      {splitMentions(text, bots).map((p, i) =>
+        typeof p === "string" ? (
+          <span key={i}>{hideDeleted(p)}</span>
+        ) : (
+          <MentionChip key={i} bot={p.bot} onClick={() => void openDirect(p.bot.id)} />
+        ),
+      )}
+    </>
+  );
+}
+
+function LetterBadge({ index, on }: { index: number; on: boolean }) {
+  return (
+    <span className={cn("grid size-6 flex-none place-items-center rounded-md text-xs font-semibold", on ? "bg-blue-600 text-white dark:bg-blue-500" : "bg-black/8 dark:bg-white/10")}>
+      {letterOf(index)}
+    </span>
+  );
+}
+
+function focusComposer(from: HTMLElement) {
+  from.closest("[data-thread-id]")?.querySelector<HTMLElement>('[contenteditable][aria-label="Message"]')?.focus();
 }
 
 function ApprovalCard({ part }: { part: Extract<MessagePart, { type: "approval" }> }) {
@@ -453,5 +543,97 @@ function ScreenCard({ part, index, message }: { part: Extract<MessagePart, { typ
         </div>
       )}
     </div>
+  );
+}
+
+function SecretCard({ part, index, message }: { part: Extract<MessagePart, { type: "secret" }>; index: number; message: Message }) {
+  const online = useStore(isConnected);
+  const [value, setValue] = useState("");
+  const [shown, setShown] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const status = part.status ?? "pending";
+  const inputId = `secret-${message.id}-${index}`;
+
+  const send = async (body: { value?: string; cancel?: boolean }) => {
+    setBusy(true);
+    setError("");
+    try {
+      await api.post(`/api/messages/${message.id}/secret`, { partIndex: index, ...body });
+      setValue("");
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(false);
+    }
+  };
+
+  if (status !== "pending") {
+    return (
+      <div className="flex w-full max-w-md items-center gap-2 rounded-2xl border bg-background px-3 py-2.5 text-sm" role="group" aria-label={`Secret: ${part.name}`}>
+        {status === "saved" ? <ShieldCheck className="size-4 flex-none text-green-600" /> : <KeyRound className="size-4 flex-none text-muted-foreground" />}
+        <span className="min-w-0 flex-1 truncate" role="status">
+          {status === "saved" ? (
+            <>
+              Saved securely · available as <code className="font-mono text-xs">{part.envKey}</code>
+            </>
+          ) : (
+            <span className="text-muted-foreground">Not added: {part.name}</span>
+          )}
+        </span>
+      </div>
+    );
+  }
+
+  return (
+    <form
+      className="w-full max-w-md rounded-3xl border bg-background p-4"
+      role="group"
+      aria-label={`Secret: ${part.name}`}
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (value.trim()) void send({ value });
+      }}
+    >
+      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+        <KeyRound className="size-3.5" />
+        Secrets
+      </div>
+      <div className="mt-3 font-semibold">{part.name}</div>
+      {part.description && <p className="mt-0.5 text-sm text-muted-foreground">{part.description}</p>}
+      <label htmlFor={inputId} className="mt-4 block font-mono text-xs text-muted-foreground">
+        {part.envKey}
+      </label>
+      <InputGroup className="mt-1.5">
+        <InputGroupInput
+          id={inputId}
+          type={shown ? "text" : "password"}
+          autoComplete="off"
+          spellCheck={false}
+          value={value}
+          disabled={busy}
+          onChange={(e) => setValue(e.target.value)}
+        />
+        <InputGroupAddon align="inline-end">
+          <InputGroupButton size="icon-xs" aria-label={shown ? "Hide value" : "Show value"} onClick={() => setShown(!shown)}>
+            {shown ? <EyeOff /> : <Eye />}
+          </InputGroupButton>
+        </InputGroupAddon>
+      </InputGroup>
+      {error && (
+        <p role="alert" className="mt-2 text-sm text-failing">
+          {error}
+        </p>
+      )}
+      <div className="mt-4 flex items-center gap-2">
+        <ShieldCheck className="size-3.5 flex-none text-muted-foreground" />
+        <span className="flex-1 text-xs text-muted-foreground">Stored on this PC and available to your bot through its environment.</span>
+        <Button type="button" variant="ghost" size="sm" className="rounded-full px-2.5 text-muted-foreground" disabled={busy || !online} onClick={() => void send({ cancel: true })}>
+          Not now
+        </Button>
+        <Button type="submit" size="sm" className="rounded-full px-4" disabled={busy || !online || !value.trim()}>
+          Submit
+        </Button>
+      </div>
+    </form>
   );
 }

@@ -69,11 +69,14 @@ export type MessagePart =
       type: "question";
       question: string;
       options: string[];
-      /** Index of the tapped option, or -1 when the user answered by typing. */
       answered?: number;
+      multi?: boolean;
+      answeredOptions?: number[];
+      customAnswer?: string;
       /** A new bot's opening question. It invites an answer but doesn't flag the thread as needing you. */
       greeting?: boolean;
     }
+  | { type: "answer"; messageId: string }
   | {
       type: "approval";
       requestId: string;
@@ -93,7 +96,16 @@ export type MessagePart =
       connected?: boolean;
       closed?: boolean;
       signedInAt?: number | null;
-    };
+    }
+  | { type: "secret"; requestId: string; botId: string; name: string; envKey: string; description: string; status?: SecretStatus };
+
+export type SecretStatus = "pending" | "saved" | "cancelled";
+
+export interface SecretInfo {
+  envKey: string;
+  name: string;
+  updatedAt: number;
+}
 
 export type ScreenOutcome = "done" | "skipped" | "closed";
 

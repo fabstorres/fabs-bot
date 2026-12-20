@@ -49,7 +49,7 @@ export const cursor: Provider = {
           const call = ev.tool_call ?? {};
           const key = Object.keys(call)[0] ?? "tool";
           const name = key.replace(/ToolCall$/, "");
-          if (ev.subtype === "started") emit({ type: "tool.start", id: ev.call_id, name, summary: summarizeToolInput(name, call[key]?.args) });
+          if (ev.subtype === "started") emit({ type: "tool.start", id: ev.call_id, name, summary: summarizeToolInput(name, call[key]?.args, o.scrub) });
           else emit({ type: "tool.end", id: ev.call_id });
         }
         if (ev.type === "result") {
@@ -105,12 +105,12 @@ export const opencode: Provider = {
           emit({ type: "text", text: part.text });
         } else if (ev.type === "tool_use") {
           const id = part.callID ?? part.id ?? crypto.randomUUID();
-          emit({ type: "tool.start", id, name: part.tool ?? "tool", summary: summarizeToolInput(part.tool, part.state?.input) });
+          emit({ type: "tool.start", id, name: part.tool ?? "tool", summary: summarizeToolInput(part.tool, part.state?.input, o.scrub) });
           if (part.state?.status === "completed" || part.state?.status === "error")
             emit({ type: "tool.end", id, error: part.state.status === "error" });
         } else if (ev.type === "error") {
           failed = true;
-          emit({ type: "error", message: clip(ev.error?.data?.message ?? ev.error?.name ?? "OpenCode error", 400) });
+          emit({ type: "error", message: clip(o.scrub ? o.scrub(ev.error?.data?.message ?? ev.error?.name ?? "OpenCode error") : (ev.error?.data?.message ?? ev.error?.name ?? "OpenCode error"), 400) });
         }
       },
     });

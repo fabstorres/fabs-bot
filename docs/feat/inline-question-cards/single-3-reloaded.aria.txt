@@ -1,0 +1,17 @@
+# http://127.0.0.1:4880/  viewport=1440x900
+- region "Thread with Design":
+  - text: Design
+  - button "Open desk"
+  - button "More"
+  - log "Conversation":
+    - paragraph: Hey, I'm Design. What's the main thing you want me on?
+    - 'group "Question: What should I own for you?"':
+      - text: What should I own for you?
+      - list "Your answer":
+        - listitem: B A specific project
+    - paragraph: "Got it. Which project should I own? Tell me the name, or a link or path to it, and what you need from me on it: UI proposals, copy, or both."
+  - button "Attach"
+  - textbox "Message":
+    - paragraph
+  - button "Dictate"
+  - button "Send" [disabled]
