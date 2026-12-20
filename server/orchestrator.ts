@@ -939,7 +939,7 @@ export async function postUserMessage(threadId: string, parts: MessagePart[], ca
     const queuedAt = stopCount(threadId);
     void (async () => {
       for (const id of targets) if (stopCount(threadId) === queuedAt) await runTurn(threadId, id, { canPass: true });
-      if (stopCount(threadId) === queuedAt && !db.listMessages(threadId, m.seq).some((r) => r.author === "bot")) nobodyTookIt(threadId);
+      if (stopCount(threadId) === queuedAt && !db.listMessages(threadId, m.seq).some((r) => r.author === "bot" && r.status !== "streaming")) nobodyTookIt(threadId);
     })();
   } else {
     for (const id of targets) {

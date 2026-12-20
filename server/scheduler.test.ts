@@ -337,3 +337,37 @@ test("a routine without a thread runs in the bot's 1:1, and a quiet run leaves n
   expect(db.getRoutine(routine.id)).toMatchObject({ threadId: direct.id });
   expect(db.getThread(direct.id)).toMatchObject({ preview: direct.preview, updatedAt: direct.updatedAt });
 });
+
+test("a routine still streaming when every group bot passes doesn't hide the nobody-took-it notice", async () => {
+  const { postUserMessage } = await import("./orchestrator");
+  const scout = teammate("Scout");
+  const group = db.createThread("group", [scout.id, bot.id], "Triage");
+  const routineGate = Promise.withResolvers<string>();
+  const chiefGate = Promise.withResolvers<string>();
+  let routineStarted = false;
+  let chiefStarted = false;
+  providers.claude.run = async (opts, emit) => {
+    emit({ type: "session", id: crypto.randomUUID() });
+    if (opts.bot.id === scout.id && opts.prompt.includes("Scheduled run")) {
+      routineStarted = true;
+      return emit({ type: "text", text: await routineGate.promise });
+    }
+    if (opts.bot.id === bot.id) {
+      chiefStarted = true;
+      return emit({ type: "text", text: await chiefGate.promise });
+    }
+    emit({ type: "text", text: "[pass]" });
+  };
+  const routine = db.saveRoutine({ id: crypto.randomUUID(), botId: scout.id, name: "Sweep", cron: "0 8 * * *", prompt: "Check quietly", threadId: group.id, enabled: false });
+
+  await postUserMessage(group.id, [{ type: "text", text: "Who owns the outage?" }]);
+  for (let i = 0; i < 300 && !chiefStarted; i++) await Bun.sleep(10);
+  const run = fireRoutine(routine.id);
+  for (let i = 0; i < 300 && !routineStarted; i++) await Bun.sleep(10);
+  chiefGate.resolve("[pass]");
+  for (let i = 0; i < 300 && !db.listMessages(group.id).some((m) => m.author === "system" && m.parts.some((p) => p.type === "text" && p.text.startsWith("Nobody took this one"))); i++) await Bun.sleep(10);
+  routineGate.resolve("[quiet]");
+  await run;
+
+  expect(db.listMessages(group.id).map((m) => m.author)).toEqual(["user", "system"]);
+});
