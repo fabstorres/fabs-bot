@@ -189,3 +189,28 @@ test("a quiet routine firing during the user batching window flushes the user tu
   expect(db.listMessages(thread.id).map((m) => m.author)).toEqual(["user", "bot"]);
   expect(db.getThread(thread.id)!.preview).toBe("Answered your question.");
 });
+
+test("a routine prompt too long for fresh history still tells the bot how to stay quiet", async () => {
+  const thread = db.createThread("direct", [bot.id]);
+  const prompts: string[] = [];
+  providers.claude.run = async ({ prompt }, emit) => {
+    prompts.push(prompt);
+    emit({ type: "session", id: "long-routine-session" });
+    emit({ type: "text", text: "[quiet]" });
+  };
+  const routine = db.saveRoutine({
+    id: crypto.randomUUID(),
+    botId: bot.id,
+    name: "Long watch",
+    cron: "0 8 * * *",
+    prompt: "Check every dashboard. ".repeat(200),
+    threadId: thread.id,
+    enabled: false,
+  });
+
+  await fireRoutine(routine.id);
+
+  expect(prompts).toHaveLength(1);
+  expect(prompts[0]).toContain("[clipped]");
+  expect(prompts[0]).toContain("reply with exactly [quiet]");
+});
