@@ -1,6 +1,7 @@
 import { type ReactNode, type RefObject, type UIEvent, useId, useRef, useState } from "react";
 import { ArrowUp, ChevronLeft, Ellipsis, LoaderCircle, Mic, Paperclip, Pencil, Square, Trash2, UserPlus, Webhook, X } from "lucide-react";
 import { mentionedBots } from "../../../shared/mentions";
+import { openQuestion } from "../../../shared/questions";
 import type { Bot, Thread } from "../../../shared/types";
 import { api, isImage } from "../api";
 import { toast } from "sonner";
@@ -31,6 +32,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
+type OpenQuestion = ReturnType<typeof openQuestion>;
+
 export function Chat({ thread, side = false }: { thread: Thread; side?: boolean }) {
   const bots = useStore((s) => s.bots);
   const messages = useStore((s) => s.messages[thread.id]);
@@ -43,6 +46,15 @@ export function Chat({ thread, side = false }: { thread: Thread; side?: boolean 
   const tint = accent === "bot" && thread.kind === "direct" && members[0] ? accentStyle(members[0].color) : undefined;
   const hasDesk = members.length > 0 && thread.kind !== "backchannel" && !side;
   const hasWindowControls = !!pcBridge?.windowControls;
+  const [selectedCard, setSelectedCard] = useState<{ messageId: string; index: number } | null>(null);
+  const pickedCard: OpenQuestion = selectedCard
+    ? (() => {
+        const m = (messages ?? []).find((x) => x.id === selectedCard.messageId);
+        const p = m?.parts[selectedCard.index];
+        return m && p?.type === "question" && p.answered === undefined ? { message: m, index: selectedCard.index, part: p } : null;
+      })()
+    : null;
+  const activeCard = pickedCard ?? openQuestion(messages ?? []);
 
   return (
     <section
@@ -94,11 +106,11 @@ export function Chat({ thread, side = false }: { thread: Thread; side?: boolean 
             </div>
           )}
           {messages && messages.length === 0 && members[0] && <Hello members={members} title={title} />}
-          {messages && <MessageList messages={messages} bots={bots} multi={multi} />}
+          {messages && <MessageList messages={messages} bots={bots} multi={multi} onSelectOther={(messageId, index) => setSelectedCard({ messageId, index })} />}
         </div>
       </div>
 
-      <Composer thread={thread} members={members} working={working} />
+      <Composer thread={thread} members={members} working={working} card={activeCard} onClearCard={() => setSelectedCard(null)} />
     </section>
   );
 }
@@ -346,7 +358,7 @@ function RenameThread({ thread, trigger, onClose }: { thread: Thread; trigger: R
   );
 }
 
-function Composer({ thread, members, working }: { thread: Thread; members: Bot[]; working: boolean }) {
+function Composer({ thread, members, working, card, onClearCard }: { thread: Thread; members: Bot[]; working: boolean; card: OpenQuestion; onClearCard(): void }) {
   const bots = useStore((s) => s.bots);
   const online = useStore(isConnected);
   const draftKey = `draft:${thread.id}`;
@@ -386,7 +398,8 @@ function Composer({ thread, members, working }: { thread: Thread; members: Bot[]
       });
       return;
     }
-    const joining = thread.kind === "group" ? mentionedBots(body, bots).filter((b) => !thread.memberIds.includes(b.id)) : [];
+    const answering = card && !files.length && mentionedBots(body, bots).every((b) => b.id === card.message.botId);
+    const joining = answering || thread.kind !== "group" ? [] : mentionedBots(body, bots).filter((b) => !thread.memberIds.includes(b.id));
     for (const b of joining) await api.post(`/api/threads/${thread.id}/members`, { botId: b.id });
     const sending = files;
     const message = { text: body, fileIds: sending.map((f) => f.fileId) };
@@ -396,7 +409,12 @@ function Composer({ thread, members, working }: { thread: Thread; members: Bot[]
       redraft([body, sessionStorage.getItem(draftKey)].filter(Boolean).join("\n"));
       updateAttachments(thread.id, (f) => [...sending, ...f]);
     };
-    await api.post(`/api/threads/${thread.id}/messages`, message).catch(restore);
+    if (answering) {
+      onClearCard();
+      await api.post(`/api/messages/${card.message.id}/answer`, { partIndex: card.index, text: body }).catch(restore);
+    } else {
+      await api.post(`/api/threads/${thread.id}/messages`, message).catch(restore);
+    }
   }
 
   const name = members.length === 1 ? members[0]!.name : thread.kind === "backchannel" ? "both bots" : "the group · @ to pick";
@@ -458,7 +476,7 @@ function Composer({ thread, members, working }: { thread: Thread; members: Bot[]
             onSubmit={send}
             bots={bots}
             ariaLabel="Message"
-            placeholder={`Message ${name}`}
+            placeholder={card ? "Type your answer, or talk about something else" : `Message ${name}`}
             onPasteFiles={attach}
           />
           {dictation.listening ? (

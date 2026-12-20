@@ -95,6 +95,14 @@ test("sibling tools reject missing or non-string required text instead of storin
   expect(mixed.parts).toEqual([{ type: "question", question: "Pick one", options: ["Yes", "No"] }]);
 });
 
+test("ask_user adds one Something else row for allowOther, even when the bot already listed it", async () => {
+  const caller = bot("Asker");
+  const added = await call(caller, "ask_user", { question: "Topics?", options: ["Tech", "Sports"], multi: true, allowOther: true });
+  expect(added.parts).toEqual([{ type: "question", question: "Topics?", options: ["Tech", "Sports", "Something else"], multi: true }]);
+  const listed = await call(caller, "ask_user", { question: "Fruit?", options: ["Mango", "something else"], allowOther: true, multi: "yes" });
+  expect(listed.parts).toEqual([{ type: "question", question: "Fruit?", options: ["Mango", "something else"] }]);
+});
+
 test("a start_group without a kickoff is an error with no approval card and no group, even from the lead", async () => {
   for (const caller of [bot("Helper"), bot("Lead", true)]) {
     const groupsBefore = db.listThreads().filter((t) => t.kind === "group").length;

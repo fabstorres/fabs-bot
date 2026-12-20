@@ -69,11 +69,14 @@ export type MessagePart =
       type: "question";
       question: string;
       options: string[];
-      /** Index of the tapped option, or -1 when the user answered by typing. */
       answered?: number;
+      multi?: boolean;
+      answeredOptions?: number[];
+      customAnswer?: string;
       /** A new bot's opening question. It invites an answer but doesn't flag the thread as needing you. */
       greeting?: boolean;
     }
+  | { type: "answer"; messageId: string }
   | {
       type: "approval";
       requestId: string;

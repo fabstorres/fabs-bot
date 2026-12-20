@@ -6,6 +6,7 @@ import { copyFileSync, existsSync, statSync } from "node:fs";
 import { basename, isAbsolute, join, resolve } from "node:path";
 import { Cron } from "croner";
 import { botsNamed, handleOf, linkHandles, mentionedBots, readable } from "../shared/mentions";
+import { isSomethingElse, SOMETHING_ELSE } from "../shared/questions";
 import { stripVisualMarkers } from "../shared/visuals";
 import type { Bot, Message, MessagePart, Thread } from "../shared/types";
 import { FILES_DIR, VERSION } from "./config";
@@ -253,12 +254,14 @@ const tools: ToolDef[] = [
   {
     name: "ask_user",
     description:
-      "Ask the user a short multiple-choice question (2–6 options). They tap an option on their phone; their answer arrives as your next message. End your turn after calling this.",
+      "Ask the user a short multiple-choice question (2–6 options). They tap an option on their phone; their answer arrives as your next message. With multi, they pick every option that applies and you get all of them. With allowOther, they can type their own answer instead. End your turn after calling this.",
     inputSchema: {
       type: "object",
       properties: {
         question: str("The question, one sentence"),
         options: { type: "array", items: { type: "string" }, description: "2–6 short options" },
+        multi: { type: "boolean", description: "Let the user choose all options that apply" },
+        allowOther: { type: "boolean", description: `Add a "${SOMETHING_ELSE}" choice so the user can type their own answer` },
       },
       required: ["question", "options"],
     },
@@ -266,7 +269,8 @@ const tools: ToolDef[] = [
       const question = requiredText(args, "question");
       const options = (Array.isArray(args.options) ? args.options : []).filter((o: unknown) => typeof o === "string" && o.trim()).slice(0, 6);
       if (options.length < 2) return reject("too_few_options", "Give at least two options.");
-      ctx.addPart({ type: "question", question, options });
+      if (args.allowOther === true && !options.some(isSomethingElse)) options.push(SOMETHING_ELSE);
+      ctx.addPart({ type: "question", question, options, ...(args.multi === true && { multi: true }) });
       publishThread(ctx.threadId);
       setStatus(ctx.botId, { state: "blocked", text: "Waiting for your answer", threadId: ctx.threadId });
       return "Question posted. End your turn now; the user's choice will arrive as a new message.";
