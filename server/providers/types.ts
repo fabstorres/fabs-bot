@@ -12,7 +12,7 @@ export type ProviderEvent =
   | { type: "tool.start"; id: string; name: string; summary: string }
   | { type: "tool.end"; id: string; error?: boolean; summary?: string }
   | { type: "error"; message: string }
-  | { type: "done"; usage?: TurnUsage; cumulative?: boolean };
+  | { type: "done"; usage?: TurnUsage; cumulative?: boolean; cumulativeCost?: boolean };
 
 export interface Launch {
   bin: string;

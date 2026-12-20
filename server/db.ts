@@ -162,6 +162,7 @@ CREATE TABLE IF NOT EXISTS session_usage (
   cache_read_tokens INTEGER NOT NULL,
   cache_write_tokens INTEGER NOT NULL,
   output_tokens INTEGER NOT NULL,
+  cost_usd REAL,
   PRIMARY KEY (thread_id, bot_id, session_id)
 );
 `);
@@ -171,6 +172,8 @@ if (!botColumns.some((c) => c.name === "label")) db.exec("ALTER TABLE bots ADD C
 if (!botColumns.some((c) => c.name === "is_team_lead")) db.exec("ALTER TABLE bots ADD COLUMN is_team_lead INTEGER NOT NULL DEFAULT 0");
 const memberColumns = db.query("PRAGMA table_info(thread_members)").all() as { name: string }[];
 if (!memberColumns.some((c) => c.name === "context_hash")) db.exec("ALTER TABLE thread_members ADD COLUMN context_hash TEXT");
+const sessionUsageColumns = db.query("PRAGMA table_info(session_usage)").all() as { name: string }[];
+if (!sessionUsageColumns.some((c) => c.name === "cost_usd")) db.exec("ALTER TABLE session_usage ADD COLUMN cost_usd REAL");
 db.exec("CREATE UNIQUE INDEX IF NOT EXISTS bots_one_team_lead ON bots(is_team_lead) WHERE is_team_lead = 1");
 
 export const newId = () => crypto.randomUUID();
@@ -713,23 +716,24 @@ export function lastTurnUsage(threadId: string, botId: string): TurnUsageRecord 
 
 export function getSessionUsage(threadId: string, botId: string, sessionId: string): TurnUsage | null {
   const r = db
-    .query("SELECT input_tokens, cache_read_tokens, cache_write_tokens, output_tokens FROM session_usage WHERE thread_id = ? AND bot_id = ? AND session_id = ?")
-    .get(threadId, botId, sessionId) as { input_tokens: number; cache_read_tokens: number; cache_write_tokens: number; output_tokens: number } | null;
+    .query("SELECT input_tokens, cache_read_tokens, cache_write_tokens, output_tokens, cost_usd FROM session_usage WHERE thread_id = ? AND bot_id = ? AND session_id = ?")
+    .get(threadId, botId, sessionId) as { input_tokens: number; cache_read_tokens: number; cache_write_tokens: number; output_tokens: number; cost_usd: number | null } | null;
   return r
-    ? { inputTokens: r.input_tokens, cacheReadTokens: r.cache_read_tokens, cacheWriteTokens: r.cache_write_tokens, outputTokens: r.output_tokens, costUsd: null }
+    ? { inputTokens: r.input_tokens, cacheReadTokens: r.cache_read_tokens, cacheWriteTokens: r.cache_write_tokens, outputTokens: r.output_tokens, costUsd: r.cost_usd }
     : null;
 }
 
 export function saveSessionUsage(threadId: string, botId: string, sessionId: string, u: TurnUsage) {
   db.query(
-    `INSERT INTO session_usage (thread_id, bot_id, session_id, input_tokens, cache_read_tokens, cache_write_tokens, output_tokens)
-     VALUES (?, ?, ?, ?, ?, ?, ?)
+    `INSERT INTO session_usage (thread_id, bot_id, session_id, input_tokens, cache_read_tokens, cache_write_tokens, output_tokens, cost_usd)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(thread_id, bot_id, session_id) DO UPDATE SET
        input_tokens = excluded.input_tokens,
        cache_read_tokens = excluded.cache_read_tokens,
        cache_write_tokens = excluded.cache_write_tokens,
-       output_tokens = excluded.output_tokens`,
-  ).run(threadId, botId, sessionId, u.inputTokens, u.cacheReadTokens, u.cacheWriteTokens, u.outputTokens);
+       output_tokens = excluded.output_tokens,
+       cost_usd = excluded.cost_usd`,
+  ).run(threadId, botId, sessionId, u.inputTokens, u.cacheReadTokens, u.cacheWriteTokens, u.outputTokens, u.costUsd);
 }
 
 export function listTurnUsage(where: { threadId?: string; botId?: string; limit?: number } = {}): TurnUsageRecord[] {
