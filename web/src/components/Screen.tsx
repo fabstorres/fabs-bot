@@ -249,14 +249,14 @@ function StatusChip({ bot, state, controlling, now, className }: { bot: Bot; sta
   const text =
     state.controller === "user" ? (controlling ? "You" : "You, on another device") : using ? `${bot.name} is using it` : state.status === "closed" ? "Nothing open" : "Idle";
   return (
-    <span className={cn("flex flex-none items-center gap-1.5 rounded-full border px-2.5 py-1 text-[13px] whitespace-nowrap", className)} role="status">
+    <span className={cn("flex max-w-full min-w-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[13px] whitespace-nowrap", className)} role="status">
       {state.status !== "closed" && (
         <span
-          className={cn("size-2 rounded-full", state.controller === "user" ? "bg-foreground" : !using && "bg-muted-foreground/50", using && "animate-pulse")}
+          className={cn("size-2 shrink-0 rounded-full", state.controller === "user" ? "bg-foreground" : !using && "bg-muted-foreground/50", using && "animate-pulse")}
           style={using ? { background: bot.color } : undefined}
         />
       )}
-      {text}
+      <span className="truncate">{text}</span>
     </span>
   );
 }
@@ -465,7 +465,7 @@ export function ScreenView({ bot, surface, thread, onBack }: { bot: Bot; surface
             )}
           </span>
         )}
-        <StatusChip bot={bot} state={state} controlling={controlling} now={now} className="hidden shrink-0 md:@[36rem]:flex" />
+        <StatusChip bot={bot} state={state} controlling={controlling} now={now} className="hidden max-w-40 md:@[36rem]:flex" />
         {controlling ? (
           <Button className="hidden max-w-56 min-w-0 shrink rounded-full md:@[32rem]:inline-flex" onClick={handBack}>
             <span className="truncate">Hand back to {bot.name}</span>
