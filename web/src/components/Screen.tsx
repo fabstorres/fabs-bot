@@ -467,8 +467,8 @@ export function ScreenView({ bot, surface, thread, onBack }: { bot: Bot; surface
         )}
         <StatusChip bot={bot} state={state} controlling={controlling} now={now} className="hidden shrink-0 md:@[36rem]:flex" />
         {controlling ? (
-          <Button className="hidden shrink-0 rounded-full md:@[32rem]:inline-flex" onClick={handBack}>
-            Hand back to {bot.name}
+          <Button className="hidden max-w-56 min-w-0 shrink rounded-full md:@[32rem]:inline-flex" onClick={handBack}>
+            <span className="truncate">Hand back to {bot.name}</span>
           </Button>
         ) : (
           <Button className="hidden shrink-0 rounded-full md:@[32rem]:inline-flex" disabled={!canTake} onClick={take}>
@@ -521,8 +521,8 @@ export function ScreenView({ bot, surface, thread, onBack }: { bot: Bot; surface
             <Button variant="outline" size="icon-lg" className="flex-none rounded-full md:hidden" onClick={() => keys.current?.focus()} aria-label="Show keyboard">
               <Keyboard className="size-5" />
             </Button>
-            <Button size="lg" className="flex-1 rounded-full" onClick={handBack}>
-              Hand back to {bot.name}
+            <Button size="lg" className="min-w-0 flex-1 rounded-full" onClick={handBack}>
+              <span className="truncate">Hand back to {bot.name}</span>
             </Button>
           </div>
         ) : (
