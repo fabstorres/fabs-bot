@@ -12,6 +12,8 @@
     "build": "vite build",
     "start": "bun run build && bun server/index.ts",
     "serve": "bun server/index.ts",
+    "pair": "bun scripts/pair.ts",
+    "service": "bun scripts/service.ts",
     "build:desktop": "bun build desktop/main.ts desktop/preload.ts desktop/pc-preload.ts --outdir dist/desktop --entry-naming [name].cjs --target node --format cjs --external electron",
     "desktop": "bun run build && bun run build:desktop && env -u ELECTRON_RUN_AS_NODE electron .",
     "package:mac": "bun run build && bun run build:desktop && electron-builder --mac --publish never",

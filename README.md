@@ -13,7 +13,7 @@ bun install
 bun run start        # builds the web app, then serves on :4800
 ```
 
-The server listens on `127.0.0.1` and on this PC's Tailscale IP. It never listens on your LAN. To pair a phone or laptop, open the app on the PC, tap *This PC*, choose *Pair a device*, and scan the QR code with your phone (the phone must be on your tailnet). Each pairing link works once and expires after 5 minutes. Every paired device gets its own sign-in and shows up under *Paired devices*, where *Remove* signs out just that device.
+The server listens on `127.0.0.1` and on this PC's Tailscale IP. It never listens on your LAN. To pair a phone or laptop, open the app on the PC, tap *This PC*, choose *Pair a device*, and scan the QR code with your phone (the phone must be on your tailnet). On a PC with no screen, run `bun run pair` there instead (see [Always-on headless PC](#always-on-headless-pc)). Each pairing link works once and expires after 5 minutes. Every paired device gets its own sign-in and shows up under *Paired devices*, where *Remove* signs out just that device.
 
 ### Tailscale HTTPS
 
@@ -24,6 +24,33 @@ Under the hood it runs `tailscale serve --bg --https=8443 http://127.0.0.1:4801`
 - It never uses 443, so other apps' Tailscale HTTPS (for example one already on `:443`) keeps working.
 - If another app already holds 8443, Fabs Bot refuses and changes nothing. Pick a free port with `FABS_TAILSCALE_SERVE_PORT`.
 - Requests through HTTPS arrive on their own loopback port (`FABS_PORT + 1`). There they are never treated as coming from this PC, and the bots' MCP endpoint is refused.
+
+### Always-on headless PC
+
+Fabs Bot doesn't need a screen. Run it on a PC that stays on, such as a Fedora workstation, a home server or a mini PC, and reach it from your phone, laptop or the desktop app over Tailscale. Bots keep working and routines keep firing while your other devices sleep. Bot screens use headless Chromium. A bot's computer needs KDE's `kwin_wayland`, which runs its own virtual display.
+
+On the always-on PC (Linux with systemd), once:
+
+```sh
+bun install
+claude            # sign in to each agent CLI you'll use (codex login, …); SSH is fine
+tailscale up      # the server listens on this PC's tailnet IP
+bun run service install
+bun run pair      # prints a QR code and a one-time pairing link
+```
+
+`bun run service install` writes a systemd user service (`~/.config/systemd/user/fabs-bot.service`), starts it, and turns on lingering, so it starts at boot and keeps running after you log out. If lingering needs admin rights it tells you the `sudo loginctl enable-linger` line to run. The service rebuilds the web app on every start and restarts the server if it crashes. It runs with the `PATH` and `FABS_*` settings of the shell you installed it from, so the agent CLIs are found. Anything that looks secret (`*_KEY`, `*_TOKEN`, …) is left out of the unit file: set those in *Settings → Providers*.
+
+Pair each device with `bun run pair` on that PC. Scan the QR code with your phone (on your tailnet), or paste the link into the desktop app on your laptop: PC menu → *Manage PCs…* → *Add a PC*. `bun run --silent pair --link` prints only the link. Each link works once and expires after 5 minutes, just like the one in *This PC*. After the first device is paired, you can pair the rest from that device's *Settings → This PC*.
+
+| command | |
+|---|---|
+| `bun run service status` | is it running |
+| `bun run service logs` | follow the server log |
+| `bun run service restart` | after `git pull`: rebuilds the web app and restarts |
+| `bun run service uninstall` | stops and removes the service. Bots, chats and desks stay |
+
+Usage telemetry and thread event logs (`/api/usage`, `/api/threads/:id/events`) answer only on the PC itself, so on a headless PC read them with `curl` over SSH.
 
 ### Desktop app
 
@@ -39,7 +66,7 @@ The desktop app is a window onto a Fabs Bot server: this PC's, or another PC's o
 1. On the PC, open *Settings → This PC*, choose *Pair a device*, and copy the link. It works once, within 5 minutes. With Tailscale HTTPS on, the link uses the `https://` address.
 2. On the laptop, open the PC menu at the bottom of the sidebar, choose *Manage PCs…*, and paste it under *Add a PC*.
 
-The app opens straight into a PC, with no picker: the last saved PC you opened, else the newest one you paired, else *This PC*. The PC menu at the bottom of the sidebar switches between *This PC* and your saved PCs in one click, and sets each PC's icon. *Manage PCs…* there, or `Ctrl/Cmd+Shift+O` (*Switch PC…*), goes back to the list. On Windows and Linux the app has no menu bar. On macOS the system menu bar only shows the *Fabs Bot* app menu. PC windows have no system title bar: the minimize, maximize and close buttons sit at the top right on Windows and Linux, the traffic lights sit at the top of the sidebar on macOS, and the sidebar's top row and the chat header move the window. A PC running an older Fabs Bot opens with the normal window frame. For *This PC* it attaches to a server that's already running (`bun run start`); it doesn't start one yet. Its data (saved PCs, sign-ins) lives in its own `Fabs Bot` app-data folder.
+The app opens straight into a PC, with no picker: the last saved PC you opened, else the newest one you paired, else *This PC*. The PC menu at the bottom of the sidebar switches between *This PC* and your saved PCs in one click, and sets each PC's icon. *Manage PCs…* there, or `Ctrl/Cmd+Shift+O` (*Switch PC…*), goes back to the list. On Windows and Linux the app has no menu bar. On macOS the system menu bar only shows the *Fabs Bot* app menu. PC windows have no system title bar: the minimize, maximize and close buttons sit at the top right on Windows and Linux, the traffic lights sit at the top of the sidebar on macOS, and the sidebar's top row and the chat header move the window. A PC running an older Fabs Bot opens with the normal window frame. For *This PC* it attaches to a server that's already running (`bun run start` or `bun run service install`); it doesn't start one yet. Its data (saved PCs, sign-ins) lives in its own `Fabs Bot` app-data folder.
 
 To develop with hot reload: `bun run dev` (server + Vite together), then open `http://127.0.0.1:5173` on this PC. The Vite dev server is loopback-only; use `bun run start` to reach the app from other devices.
 

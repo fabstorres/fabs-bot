@@ -1,0 +1,9 @@
+# before pairing, from the tailnet
+GET /api/host -> 401
+# open the printed link
+GET /pair?code=<code> -> 302 Location=<tailnet-url>/
+fabs_token cookies set: 1
+# with the device cookie
+GET /api/host -> 200
+# same link again
+GET /pair?code=<code> -> 403
