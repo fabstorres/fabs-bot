@@ -214,3 +214,29 @@ test("a routine prompt too long for fresh history still tells the bot how to sta
   expect(prompts[0]).toContain("[clipped]");
   expect(prompts[0]).toContain("reply with exactly [quiet]");
 });
+
+test("the quiet instruction leaves a routine prompt's full history budget to the prompt", async () => {
+  const thread = db.createThread("direct", [bot.id]);
+  const prompts: string[] = [];
+  providers.claude.run = async ({ prompt }, emit) => {
+    prompts.push(prompt);
+    emit({ type: "session", id: "budget-routine-session" });
+    emit({ type: "text", text: "Checkout is down." });
+  };
+  const routine = db.saveRoutine({
+    id: crypto.randomUUID(),
+    botId: bot.id,
+    name: "Watch",
+    cron: "0 8 * * *",
+    prompt: `${"Check every dashboard. ".repeat(168)}FAILED: checkout is down.`,
+    threadId: thread.id,
+    enabled: false,
+  });
+
+  await fireRoutine(routine.id);
+
+  expect(prompts).toHaveLength(1);
+  expect(prompts[0]).not.toContain("[clipped]");
+  expect(prompts[0]).toContain("FAILED: checkout is down.");
+  expect(prompts[0]).toContain("reply with exactly [quiet]");
+});

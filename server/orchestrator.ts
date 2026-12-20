@@ -92,6 +92,7 @@ export interface TurnOptions {
 
 export const PASS = "[pass]";
 export const QUIET = "[quiet]";
+const QUIET_RULE = `This is a scheduled routine run. If nothing here needs the user's attention, reply with exactly ${QUIET} and nothing else. If something is worth flagging, write a short update, or use notify_user to ping their 1:1.`;
 
 function passText(parts: MessagePart[]) {
   if (!parts.every((p) => p.type === "text" || p.type === "tool")) return null;
@@ -456,7 +457,7 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
   if (opts.routine) {
     const prevPreview = thread.preview;
     const prevUpdatedAt = thread.updatedAt;
-    const text = `⏰ Scheduled run of "${opts.routine.name}":\nWhen you're done, if nothing needs the user's attention, reply with exactly ${QUIET} and nothing else. If something is worth flagging, write a short update, or use notify_user to ping their 1:1.\n\n${opts.routine.prompt}`;
+    const text = `⏰ Scheduled run of "${opts.routine.name}":\n${opts.routine.prompt}`;
     const trigger = db.addMessage({ threadId: thread.id, author: "system", parts: [{ type: "text", text }] });
     publish({ type: "message", message: trigger });
     const t = db.updateThread(thread.id, { preview: `⏰ ${opts.routine.name}` });
@@ -711,7 +712,7 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
     harness = harnessPrefix(sysPrompt, plugins.connectors.map((c) => c.id), { includeApprove: includesApprove(bot) });
     const ctxText = dynamicContext(bot, thread, plugins.unavailable);
     const ctxHash = createHash("sha256").update(ctxText).digest("hex");
-    const prompt = buildPrompt(thread, bot, pending, fresh);
+    const prompt = buildPrompt(thread, bot, pending, fresh) + (opts.routine ? `\n\n${QUIET_RULE}` : "");
     const withContext = fresh || member.context_hash !== ctxHash ? `${prompt}\n\n<context>\n${ctxText}\n</context>` : prompt;
     contextHash = ctxHash;
     const launch = launchFor(bot.provider);
