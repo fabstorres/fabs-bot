@@ -97,15 +97,26 @@ test("a long fresh history keeps only the newest messages in order and points at
   const first = compactFreshHistory(msgs, chief);
   expect(compactFreshHistory(msgs, chief)).toEqual(first);
   expect(first.lines.length).toBeLessThanOrEqual(30);
-  expect(first.lines.join("\n\n").length).toBeLessThanOrEqual(24_000);
+  const full = [first.header, ...first.lines].filter(Boolean).join("\n\n");
+  expect(full.length).toBeLessThanOrEqual(24_000);
   const omitted = 60 - first.lines.length;
   expect(first.lines.map((l) => Number(l.match(/message (\d+)/)![1]))).toEqual(Array.from({ length: first.lines.length }, (_, i) => omitted + i));
   expect(first.header).toBe(
     `Earlier in this thread: ${omitted} older messages (seqs ${msgs[0]!.seq}–${msgs[omitted - 1]!.seq}) omitted to fit context budget. Use read_thread (via tool_search/tool_call) with after_seq if you need earlier details.`,
   );
+
+  const tightMsgs = seedThread(10, (i) => `${i} ${"a".repeat(3_990)}`);
+  const tight = compactFreshHistory(tightMsgs, chief);
+  expect([tight.header, ...tight.lines].filter(Boolean).join("\n\n").length).toBeLessThanOrEqual(24_000);
+
+  const noToolsBot: Bot = { ...chief, provider: "opencode" };
+  const noTools = compactFreshHistory(msgs, noToolsBot);
+  expect(noTools.header).toContain("omitted to fit context budget.");
+  expect(noTools.header).not.toContain("read_thread");
+  expect([noTools.header, ...noTools.lines].filter(Boolean).join("\n\n").length).toBeLessThanOrEqual(24_000);
 });
 
-test("an oversized newest message is clipped, never dropped", () => {
+test("an oversized newest message is clipped, never dropped, including under tiny budgets", () => {
   const msgs = seedThread(3, (i) => (i === 2 ? "y".repeat(10_000) : `short ${i}`));
   const { header, lines } = compactFreshHistory(msgs, chief);
   expect(lines.at(-1)).toStartWith("[User]: yyy");
@@ -113,6 +124,11 @@ test("an oversized newest message is clipped, never dropped", () => {
   expect(lines.at(-1)!.length).toBe(4_000);
   expect(compactFreshHistory(msgs.slice(-1), chief, { maxChars: 500 }).lines[0]!.length).toBe(500);
   expect(header).toBe("");
+
+  const tiny = compactFreshHistory(msgs, chief, { maxChars: 5 });
+  expect(tiny.header).toBe("");
+  expect(tiny.lines).toEqual(["[Use…"]);
+  expect(tiny.lines[0]!.length).toBe(5);
 });
 
 test("a short fresh history passes through without an omission header", () => {

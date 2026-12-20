@@ -307,10 +307,17 @@ function unseen(threadId: string, bot: Bot, afterSeq: number, includeOwn = false
 const CLIPPED = "… [clipped]";
 
 function clipMessage(text: string, max: number): string {
+  if (max <= 0) return "";
   if (text.length <= max) return text;
-  let cut = text.slice(0, Math.max(0, max - CLIPPED.length));
+  const marker = max > CLIPPED.length ? CLIPPED : max > 1 ? "…" : "";
+  let cut = text.slice(0, max - marker.length);
   if (/[\uD800-\uDBFF]$/.test(cut)) cut = cut.slice(0, -1);
-  return `${cut.trimEnd()}${CLIPPED}`;
+  return `${cut.trimEnd()}${marker}`;
+}
+
+function omissionHeader(msgs: Message[], omitted: number, supportsTools: boolean): string {
+  const base = `Earlier in this thread: ${omitted} older message${omitted === 1 ? "" : "s"} (seqs ${msgs[0]!.seq}–${msgs[omitted - 1]!.seq}) omitted to fit context budget.`;
+  return supportsTools ? `${base} Use read_thread (via tool_search/tool_call) with after_seq if you need earlier details.` : base;
 }
 
 export function compactFreshHistory(
@@ -318,6 +325,8 @@ export function compactFreshHistory(
   self: Bot,
   { maxMessages = 30, maxChars = 24_000, maxMessageChars = 4_000 }: { maxMessages?: number; maxChars?: number; maxMessageChars?: number } = {},
 ): { header: string; lines: string[] } {
+  if (msgs.length === 0) return { header: "", lines: [] };
+  const supportsTools = providers[self.provider].supportsTools;
   const lines: string[] = [];
   let chars = 0;
   for (let i = msgs.length - 1; i >= 0; i--) {
@@ -328,9 +337,21 @@ export function compactFreshHistory(
     lines.unshift(line);
     chars += cost;
   }
-  const omitted = msgs.length - lines.length;
-  if (omitted === 0) return { header: "", lines };
-  const header = `Earlier in this thread: ${omitted} older message${omitted === 1 ? "" : "s"} (seqs ${msgs[0]!.seq}–${msgs[omitted - 1]!.seq}) omitted to fit context budget. Use read_thread (via tool_search/tool_call) with after_seq if you need earlier details.`;
+  if (lines.length === msgs.length) return { header: "", lines };
+
+  let header = omissionHeader(msgs, msgs.length - lines.length, supportsTools);
+  while (lines.length > 1 && header.length + 2 + chars > maxChars) {
+    const dropped = lines.shift()!;
+    chars -= dropped.length + 2;
+    header = omissionHeader(msgs, msgs.length - lines.length, supportsTools);
+  }
+  if (header.length + 2 + chars > maxChars) {
+    if (header.length + 2 < maxChars) {
+      lines[0] = clipMessage(describeMessage(msgs[msgs.length - 1]!, self), Math.min(maxMessageChars, maxChars - header.length - 2));
+    } else {
+      header = "";
+    }
+  }
   return { header, lines };
 }
 
