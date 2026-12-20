@@ -151,9 +151,13 @@ function sanitizeBot(input: Partial<Bot>, existing?: Bot): Omit<Bot, "createdAt"
 }
 
 function saveAndPublish(next: Omit<Bot, "createdAt"> & { createdAt?: number }): Bot {
+  try {
+    ensureBotMemory(next);
+  } catch (e) {
+    throw new HttpError(400, `Could not prepare desk folder: ${(e as Error).message}`);
+  }
   const formerLead = db.teamLead();
   const bot = db.saveBot(next);
-  ensureBotMemory(bot.cwd);
   publish({ type: "bot", bot });
   const cleared = formerLead && formerLead.id !== bot.id && bot.isTeamLead ? db.getBot(formerLead.id) : null;
   if (cleared) publish({ type: "bot", bot: cleared });

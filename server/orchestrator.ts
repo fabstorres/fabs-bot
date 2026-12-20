@@ -11,7 +11,7 @@ import { endLink, getStatus, publish, setStatus, startLink } from "./bus";
 import { computerSupport } from "./computer";
 import { connectorsForRun, scrubSecrets } from "./connectors";
 import { includesApprove, offeredToolSchemas } from "./mcp";
-import { ensureBotMemory } from "./memory";
+import { botMemoryDir, ensureBotMemory } from "./memory";
 import { launchFor, providers } from "./providers";
 import type { ProviderEvent } from "./providers/types";
 import { clip } from "./providers/spawn";
@@ -182,6 +182,7 @@ export function systemPrompt(bot: Bot, thread: Thread): string {
   const supportsTools = providers[bot.provider].supportsTools;
   const user = userInfo().username;
   const desktop = computerSupport() === "ready";
+  const memoryDir = botMemoryDir(bot);
 
   const lines = [
     `You are ${bot.name}, one of the bots in Fabs Bot: a team of always-on agents that live on ${user}'s PC ("${hostname()}") and use it as their workplace. ${user} talks to you from their phone or laptop, often away from the desk.`,
@@ -194,8 +195,8 @@ export function systemPrompt(bot: Bot, thread: Thread): string {
     `- Each turn may end with a <context> block: the current teammates, group members, saved secrets and plugin status. It is sent when that changes; the latest one is current.`,
     `\nMemory (plain files you read and edit yourself):`,
     `- ${SHARED_DIR}/USER.md: the user's profile, shared by every bot. Durable preferences, routines and facts about the user go here.`,
-    `- ${bot.cwd}/MEMORY.md: your durable memory. Lasting knowledge about your work and projects goes here.`,
-    `- ${bot.cwd}/notes/YYYY-MM-DD.md: daily notes. Day-to-day observations go in today's file.`,
+    `- ${memoryDir}/MEMORY.md: your durable memory. Lasting knowledge about your work and projects goes here.`,
+    `- ${memoryDir}/notes/YYYY-MM-DD.md: daily notes. Day-to-day observations go in today's file.`,
     `- Read them only when relevant to this chat; this chat's scope still applies. Keep entries short and update stale ones instead of appending duplicates.`,
     `- Never store secrets, tokens or passwords in memory files.`,
     `\nThis chat: ${thread.kind} chat${thread.title ? ` "${thread.title}"` : ""}, id ${thread.id}.`,
@@ -329,7 +330,6 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
   if (newSinceLast.length === 0) return null;
   const snapshotSeq = Math.max(...pending.map((m) => m.seq), member.last_seen_seq);
 
-  ensureBotMemory(bot.cwd);
   const token = crypto.randomUUID();
   const ctrl = new AbortController();
   aborts.set(key(threadId, botId), ctrl);
@@ -553,6 +553,7 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
   let harness: ReturnType<typeof harnessPrefix> | null = null;
   let contextHash = member.context_hash;
   try {
+    const memoryDir = ensureBotMemory(bot);
     plugins = await connectorsForRun(bot);
     const sysPrompt = systemPrompt(bot, thread);
     harness = harnessPrefix(sysPrompt, plugins.connectors.map((c) => c.id), { includeApprove: includesApprove(bot) });
@@ -572,7 +573,7 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
         cwd: bot.cwd,
         mcpUrl: `${LOCAL_BASE}/mcp/${token}`,
         connectors: plugins.connectors,
-        addDirs: [SHARED_DIR],
+        addDirs: memoryDir === bot.cwd ? [SHARED_DIR] : [SHARED_DIR, memoryDir],
         signal: ctrl.signal,
         scrub,
       },
