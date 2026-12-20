@@ -103,7 +103,8 @@ test("a bot gets its secret in env only, and an echoed value never reaches store
     const opts = seen as RunOptions | null;
     expect(opts?.launch.env.DEMO_API_KEY).toBe(SECRET);
     expect(opts?.prompt).not.toContain(SECRET);
-    expect(opts?.systemPrompt).toContain("DEMO_API_KEY");
+    expect(opts?.systemPrompt).not.toContain("DEMO_API_KEY");
+    expect(opts?.prompt).toContain("Saved secrets in env: DEMO_API_KEY");
     expect(opts?.systemPrompt).not.toContain(SECRET);
     const stored = JSON.stringify(db.listMessages(thread.id));
     expect(stored).toContain("The key is");

@@ -158,7 +158,7 @@ export function summarizeToolInput(name: string, input: any, scrub?: (s: string)
   if (typeof input.bot === "string" && typeof input.message === "string") return safeClip(`${input.bot}: ${input.message}`);
   if (/screen_type$/.test(name ?? "")) return safeClip(`into ${input.ref ?? input.selector ?? "the focused field"}`);
   if (/computer_type$/.test(name ?? "")) return "into the focused field";
-  if (/schedule_routine$/.test(name ?? "") && typeof input.name === "string" && input.name.trim()) return clip(`routine: ${input.name.trim()}`);
+  if (/schedule_routine$/.test(name ?? "") && typeof input.name === "string" && input.name.trim()) return safeClip(`routine: ${input.name.trim()}`);
   const pick =
     input.command ?? input.cmd ?? input.file_path ?? input.path ?? input.paths ?? input.pattern ?? input.query ?? input.url ??
     input.description ?? input.prompt ?? input.message ?? input.bot ?? input.title ?? input.reason ?? input.key ?? input.ref ?? input.selector;
@@ -166,4 +166,13 @@ export function summarizeToolInput(name: string, input: any, scrub?: (s: string)
   if (Array.isArray(pick)) return safeClip(pick.join(" "));
   const json = JSON.stringify(input);
   return json === "{}" ? "" : safeClip(json);
+}
+
+export function unwrapToolCall(server: string, tool: string, input: any, scrub?: (s: string) => string): { name: string; summary: string } {
+  const inner = server === "fabsbot" && tool === "tool_call" && typeof input?.name === "string" ? input.name.trim() : "";
+  if (inner) {
+    const display = clip(scrub ? scrub(inner) : inner, 80);
+    return { name: `fabsbot · ${display}`, summary: summarizeToolInput(inner, input.arguments, scrub) };
+  }
+  return { name: `${server} · ${tool}`, summary: summarizeToolInput(tool, input, scrub) };
 }

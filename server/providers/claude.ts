@@ -1,12 +1,13 @@
 import type { TurnUsage } from "../../shared/types";
-import { clip, jsonSession, parseJson, spawnLines, summarizeToolInput, tokenCount } from "./spawn";
+import { clip, jsonSession, parseJson, spawnLines, summarizeToolInput, tokenCount, unwrapToolCall } from "./spawn";
 import { serverKey, type CheckResult, type Launch, type Provider, type RunConnector } from "./types";
 
-export function prettyToolName(name: string): string {
-  const m = name.match(/^mcp__(.+?)__(.+)$/);
-  if (!m) return name;
-  const server = m[1]!.replace(/^claude_ai_/, "").replace(/_/g, " ");
-  return `${server} · ${m[2]}`;
+const MCP_NAME = /^mcp__(.+?)__(.+)$/;
+const prettyServer = (server: string) => server.replace(/^claude_ai_/, "").replace(/_/g, " ");
+
+export function describeToolUse(name: string, input: unknown, scrub?: (s: string) => string): { name: string; summary: string } {
+  const m = name.match(MCP_NAME);
+  return m ? unwrapToolCall(prettyServer(m[1]!), m[2]!, input, scrub) : { name, summary: summarizeToolInput(name, input, scrub) };
 }
 
 function connectorServers(connectors: RunConnector[]) {
@@ -130,12 +131,7 @@ export const claude: Provider = {
             for (const block of ev.message?.content ?? []) {
               if (block.type === "tool_use") {
                 if (block.name === "ToolSearch") continue; // Claude loading deferred tool schemas; noise to the user.
-                emit({
-                  type: "tool.start",
-                  id: block.id,
-                  name: prettyToolName(block.name),
-                  summary: summarizeToolInput(block.name, block.input, o.scrub),
-                });
+                emit({ type: "tool.start", id: block.id, ...describeToolUse(block.name, block.input, o.scrub) });
               }
             }
             break;

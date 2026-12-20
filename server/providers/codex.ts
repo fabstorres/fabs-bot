@@ -1,6 +1,6 @@
 import { version } from "../../package.json";
 import type { TurnUsage } from "../../shared/types";
-import { clip, jsonSession, parseJson, spawnLines, summarizeToolInput, tokenCount } from "./spawn";
+import { clip, jsonSession, parseJson, spawnLines, tokenCount, unwrapToolCall } from "./spawn";
 import { serverKey, type CheckResult, type Launch, type Provider, type RunConnector } from "./types";
 import type { InheritedServer } from "./claude";
 
@@ -201,7 +201,7 @@ function describeItem(it: any, scrub?: (s: string) => string): { name: string; s
         summary: safeClip((it.changes ?? []).map((c: any) => `${c.kind ?? ""} ${c.path}`).join(", ")),
       };
     case "mcp_tool_call":
-      return { name: `${it.server} · ${it.tool}`, summary: summarizeToolInput(it.tool, it.arguments, scrub) };
+      return unwrapToolCall(String(it.server), String(it.tool), it.arguments, scrub);
     case "web_search":
       return { name: "Web search", summary: safeClip(String(it.query ?? "")) };
     case "todo_list":
