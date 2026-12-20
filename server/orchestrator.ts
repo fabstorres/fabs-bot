@@ -781,12 +781,12 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
 
   closeText();
   // A turn that never produced a session (e.g. auth failure) shouldn't advance what the bot has "seen".
-  if (sessionId || !provider.resumable) {
-    db.setMemberSession(threadId, botId, sessionId, steered ? member.last_seen_seq : snapshotSeq, error || ctrl.signal.aborted ? member.context_hash : contextHash);
-  }
-  if (routineRun) routineRuns.delete(routineRun);
   const passed = !!opts.canPass && !error && isPass(parts);
   const quiet = !passed && !!opts.canQuiet && !error && isQuiet(parts);
+  if (sessionId || !provider.resumable) {
+    db.setMemberSession(threadId, botId, sessionId, steered || quiet ? member.last_seen_seq : snapshotSeq, error || ctrl.signal.aborted ? member.context_hash : contextHash);
+  }
+  if (routineRun) routineRuns.delete(routineRun);
   const dropped =
     !passed &&
     !quiet &&
@@ -859,7 +859,6 @@ function endQuietRun(
     db.deleteMessage(id);
     publish({ type: "message.deleted", threadId: thread.id, messageId: id });
   }
-  db.rewindSeenSeq(thread.id);
   if (routineRun) {
     const now = db.getThread(thread.id);
     if (now?.preview === routineRun.preview && now.updatedAt === routineRun.updatedAt) {

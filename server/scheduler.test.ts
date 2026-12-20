@@ -12,21 +12,23 @@ const { fireRoutine, reschedule, withNextRun } = await import("./scheduler");
 const { providers } = await import("./providers");
 const { subscribe } = await import("./bus");
 
-const bot = db.saveBot({
-  id: crypto.randomUUID(),
-  name: "Chief",
-  label: "",
-  role: "",
-  instructions: "",
-  shape: "blob",
-  color: "#888888",
-  provider: "claude",
-  model: "claude-haiku-5-5",
-  cwd: join(scratch, "work", "chief"),
-  autonomy: "ask",
-  connectorIds: [],
-  isTeamLead: false,
-});
+const teammate = (name: string) =>
+  db.saveBot({
+    id: crypto.randomUUID(),
+    name,
+    label: "",
+    role: "",
+    instructions: "",
+    shape: "blob",
+    color: "#888888",
+    provider: "claude",
+    model: "claude-haiku-5-5",
+    cwd: join(scratch, "work", name.toLowerCase()),
+    autonomy: "ask",
+    connectorIds: [],
+    isTeamLead: false,
+  });
+const bot = teammate("Chief");
 
 test("toggling a routine keeps its schedule and last run, and only enabled ones get a next run", () => {
   const routine = db.saveRoutine({ id: crypto.randomUUID(), botId: bot.id, name: "Brief", cron: "0 8 * * *", prompt: "Brief me", threadId: null, enabled: true });
@@ -242,21 +244,7 @@ test("the quiet instruction leaves a routine prompt's full history budget to the
 });
 
 test("overlapping routines from two bots in one group never restore a stale preview", async () => {
-  const ops = db.saveBot({
-    id: crypto.randomUUID(),
-    name: "Ops",
-    label: "",
-    role: "",
-    instructions: "",
-    shape: "blob",
-    color: "#888888",
-    provider: "claude",
-    model: "claude-haiku-5-5",
-    cwd: join(scratch, "work", "ops"),
-    autonomy: "ask",
-    connectorIds: [],
-    isTeamLead: false,
-  });
+  const ops = teammate("Ops");
   const gates = new Map<string, ReturnType<typeof Promise.withResolvers<string>>>();
   providers.claude.run = async (opts, emit) => {
     const gate = Promise.withResolvers<string>();
@@ -287,4 +275,59 @@ test("overlapping routines from two bots in one group never restore a stale prev
 
   const bothQuiet = await overlap("[quiet]", "[quiet]");
   expect(bothQuiet.end).toMatchObject({ preview: "Before", updatedAt: 1_700_000_000_000 });
+});
+
+test("a quiet routine that sees an unanswered group question still lets the bot answer it", async () => {
+  const { postUserMessage } = await import("./orchestrator");
+  const lead = teammate("Lead");
+  const group = db.createThread("group", [lead.id, bot.id], "Standup");
+  const leadGate = Promise.withResolvers<void>();
+  const prompts: string[] = [];
+  providers.claude.run = async (opts, emit) => {
+    emit({ type: "session", id: crypto.randomUUID() });
+    if (opts.bot.id === lead.id) {
+      await leadGate.promise;
+      return emit({ type: "text", text: "[pass]" });
+    }
+    prompts.push(opts.prompt);
+    emit({ type: "text", text: opts.prompt.includes("Scheduled run") ? "[quiet]" : "Deploy is green." });
+  };
+  const routine = db.saveRoutine({ id: crypto.randomUUID(), botId: bot.id, name: "Watch", cron: "0 8 * * *", prompt: "Check quietly", threadId: group.id, enabled: false });
+
+  await postUserMessage(group.id, [{ type: "text", text: "Is the deploy green?" }]);
+  await fireRoutine(routine.id);
+  leadGate.resolve();
+  for (let i = 0; i < 300 && !db.listMessages(group.id).some((m) => (m.author === "bot" && m.status === "done") || m.author === "system"); i++) await Bun.sleep(10);
+
+  expect(prompts.at(-1)).toContain("Is the deploy green?");
+  expect(db.listMessages(group.id).map((m) => [m.author, m.botId])).toEqual([
+    ["user", null],
+    ["bot", bot.id],
+  ]);
+});
+
+test("deleting the newest message never leaves a seen seq the next message would reuse", () => {
+  const thread = db.createThread("direct", [bot.id]);
+  db.addMessage({ threadId: thread.id, author: "user", parts: [{ type: "text", text: "one" }] });
+  const placeholder = db.addMessage({ threadId: thread.id, author: "bot", botId: bot.id, parts: [], status: "streaming" });
+  db.setMemberSession(thread.id, bot.id, "seen-session", placeholder.seq);
+
+  db.deleteMessage(placeholder.id);
+  const next = db.addMessage({ threadId: thread.id, author: "system", parts: [{ type: "text", text: "next" }] });
+
+  expect(db.getMember(thread.id, bot.id)!.last_seen_seq).toBeLessThan(next.seq);
+});
+
+test("a routine's first quiet run removes the empty thread it created", async () => {
+  providers.claude.run = async (_opts, emit) => {
+    emit({ type: "session", id: "first-quiet-session" });
+    emit({ type: "text", text: "[quiet]" });
+  };
+  const before = db.listThreads().map((t) => t.id);
+  const routine = db.saveRoutine({ id: crypto.randomUUID(), botId: bot.id, name: "Fresh watch", cron: "0 8 * * *", prompt: "Check quietly", threadId: null, enabled: false });
+
+  await fireRoutine(routine.id);
+
+  expect(db.listThreads().map((t) => t.id)).toEqual(before);
+  expect(db.getRoutine(routine.id)!.lastRunAt).not.toBeNull();
 });

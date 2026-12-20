@@ -412,7 +412,7 @@ export function getMessage(id: string): Message | null {
 export function lastSeq(threadId: string): number {
   return (db.query("SELECT MAX(seq) AS s FROM messages WHERE thread_id = ?").get(threadId) as { s: number | null }).s ?? 0;
 }
-export function rewindSeenSeq(threadId: string) {
+function rewindSeenSeq(threadId: string) {
   db.query("UPDATE thread_members SET last_seen_seq = MIN(last_seen_seq, ?) WHERE thread_id = ?").run(lastSeq(threadId), threadId);
 }
 export function addMessage(m: {
@@ -436,7 +436,9 @@ export function updateMessage(id: string, parts: MessagePart[], status?: Message
   return getMessage(id)!;
 }
 export function deleteMessage(id: string) {
+  const row = db.query("SELECT thread_id FROM messages WHERE id = ?").get(id) as { thread_id: string } | null;
   db.query("DELETE FROM messages WHERE id = ?").run(id);
+  if (row) rewindSeenSeq(row.thread_id);
 }
 export const INTERRUPTED = "Interrupted when Fabs Bot restarted.";
 export function closeDanglingMessages() {
