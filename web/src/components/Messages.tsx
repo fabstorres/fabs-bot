@@ -3,7 +3,7 @@ import Markdown, { type Components, type ExtraProps } from "react-markdown";
 import rehypeHighlight from "rehype-highlight";
 import remarkBreaks from "remark-breaks";
 import remarkGfm from "remark-gfm";
-import { Clock, Computer, Download, Monitor, Zap } from "lucide-react";
+import { Clock, Computer, Download, Eye, EyeOff, KeyRound, Monitor, ShieldCheck, Zap } from "lucide-react";
 import { hideDeleted, type MdNode, splitMentions, textNodes } from "../../../shared/mentions";
 import { chosenOptions, customAnswerIndex, isCardAnswer, isSomethingElse, letterOf, type QuestionPart } from "../../../shared/questions";
 import { cleanDisplayText } from "../../../shared/visuals";
@@ -18,6 +18,7 @@ import { MentionChip } from "./MentionChip";
 import { VisualCard } from "./Visual";
 import { WebhookDelivery, WebhookSetupCard } from "./Webhook";
 import { Button } from "@/components/ui/button";
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
 import { cn } from "@/lib/utils";
 
 type ToolPart = Extract<MessagePart, { type: "tool" }>;
@@ -236,6 +237,8 @@ function Part({
       return <WebhookDelivery part={part} />;
     case "webhook-setup":
       return <WebhookSetupCard threadId={message.threadId} />;
+    case "secret":
+      return <SecretCard part={part} index={index} message={message} />;
     default:
       return null;
   }
@@ -537,5 +540,97 @@ function ScreenCard({ part, index, message }: { part: Extract<MessagePart, { typ
         </div>
       )}
     </div>
+  );
+}
+
+function SecretCard({ part, index, message }: { part: Extract<MessagePart, { type: "secret" }>; index: number; message: Message }) {
+  const online = useStore(isConnected);
+  const [value, setValue] = useState("");
+  const [shown, setShown] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const status = part.status ?? "pending";
+  const inputId = `secret-${message.id}-${index}`;
+
+  const send = async (body: { value?: string; cancel?: boolean }) => {
+    setBusy(true);
+    setError("");
+    try {
+      await api.post(`/api/messages/${message.id}/secret`, { partIndex: index, ...body });
+      setValue("");
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(false);
+    }
+  };
+
+  if (status !== "pending") {
+    return (
+      <div className="flex w-full max-w-md items-center gap-2 rounded-2xl border bg-background px-3 py-2.5 text-sm" role="group" aria-label={`Secret: ${part.name}`}>
+        {status === "saved" ? <ShieldCheck className="size-4 flex-none text-green-600" /> : <KeyRound className="size-4 flex-none text-muted-foreground" />}
+        <span className="min-w-0 flex-1 truncate" role="status">
+          {status === "saved" ? (
+            <>
+              Saved securely · available as <code className="font-mono text-xs">{part.envKey}</code>
+            </>
+          ) : (
+            <span className="text-muted-foreground">Not added: {part.name}</span>
+          )}
+        </span>
+      </div>
+    );
+  }
+
+  return (
+    <form
+      className="w-full max-w-md rounded-3xl border bg-background p-4"
+      role="group"
+      aria-label={`Secret: ${part.name}`}
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (value.trim()) void send({ value });
+      }}
+    >
+      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+        <KeyRound className="size-3.5" />
+        Secrets
+      </div>
+      <div className="mt-3 font-semibold">{part.name}</div>
+      {part.description && <p className="mt-0.5 text-sm text-muted-foreground">{part.description}</p>}
+      <label htmlFor={inputId} className="mt-4 block font-mono text-xs text-muted-foreground">
+        {part.envKey}
+      </label>
+      <InputGroup className="mt-1.5">
+        <InputGroupInput
+          id={inputId}
+          type={shown ? "text" : "password"}
+          autoComplete="off"
+          spellCheck={false}
+          value={value}
+          disabled={busy}
+          onChange={(e) => setValue(e.target.value)}
+        />
+        <InputGroupAddon align="inline-end">
+          <InputGroupButton size="icon-xs" aria-label={shown ? "Hide value" : "Show value"} onClick={() => setShown(!shown)}>
+            {shown ? <EyeOff /> : <Eye />}
+          </InputGroupButton>
+        </InputGroupAddon>
+      </InputGroup>
+      {error && (
+        <p role="alert" className="mt-2 text-sm text-failing">
+          {error}
+        </p>
+      )}
+      <div className="mt-4 flex items-center gap-2">
+        <ShieldCheck className="size-3.5 flex-none text-muted-foreground" />
+        <span className="flex-1 text-xs text-muted-foreground">Stored on this PC and available to your bot through its environment.</span>
+        <Button type="button" variant="ghost" size="sm" className="rounded-full px-2.5 text-muted-foreground" disabled={busy || !online} onClick={() => void send({ cancel: true })}>
+          Not now
+        </Button>
+        <Button type="submit" size="sm" className="rounded-full px-4" disabled={busy || !online || !value.trim()}>
+          Submit
+        </Button>
+      </div>
+    </form>
   );
 }

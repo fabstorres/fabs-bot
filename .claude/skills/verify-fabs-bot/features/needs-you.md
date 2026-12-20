@@ -13,6 +13,8 @@ When a bot needs the user, it asks instead of guessing. A question arrives as a 
 - `needs-deny` makes Deny stop the action, and the bot reports it didn't happen.
 - `needs-persist` keeps the `Needs you` dot while the question is open, across reloads and server restarts. A typed reply closes the question.
 - `needs-stop` makes Stop deny a pending approval and drop work queued before the stop.
+- `needs-secret` shows a Secrets card when a bot calls `request_secret`. The bot's row reads `Needs a secret: <name>` with the `Needs you` dot until the user submits a value or taps `Not now`.
+- `needs-secret-env` puts a submitted value in the bot's environment under its env key from the next turn on. It never appears in messages, the secrets API, SQLite or the server log, and the bot editor lists the key name with `Remove`.
 
 ## How to get to it (user POV)
 
@@ -38,6 +40,10 @@ Preconditions:
 - **Question in a backchannel.** In Chief's chat, send `Use the message_bot tool to tell Design exactly this: 'Please call your ask_user tool right now to ask the user which color they prefer: red or blue. Do not answer for them.' Then reply to me with one short sentence.` Poll `$C api GET /api/threads` until the `backchannel` row has `needsYou: true`. Run `$C browser open /`; `$C browser count --role img --name "Needs you"` prints `2`. Click `Bot Design`; `Thread with Chief ↔ Design` opens and holds `Question: …`. Tap an option; both dots clear.
 - **Answer while streaming.** Ask `@Chief first call ask_user asking which fruit for a smoothie: mango, banana or berries. Right after that, without waiting, write a detailed 600-word essay on the history of smoothies.` After `$C wait <T> --for question`, check that the message is still `streaming`, then type an answer (or tap an option). After `$C wait <T> --for idle`, `$C thread <T>` shows `answered=-1 custom="…"` (typed) or the option index (tapped), and `needsYou` is `false` in `$C api GET /api/threads`.
 - **Stop.** Ask Careful to `touch stopped.txt` and wait for the approval card. Send a second message `reply with only QUEUED_TURN_RAN`, then click `$C browser click --role button --name "Stop" --exact`. Within a few seconds the card reads `Denied` and `$C wait <S> --for text:Stopped` passes, `stopped.txt` doesn't exist, and `$C thread <S>` never shows `QUEUED_TURN_RAN`.
+- **Secret.** In Chief's chat, send `Use your request_secret tool now to ask me for a Demo API key: name 'Demo API key', env_key DEMO_API_KEY, description 'Find it in Demo under Settings, then API.' Then end your turn.` Run `$C wait <T> --for secret`, then `$C wait <T> --for blocked`. The card is `--role group --name "Secret: Demo API key"`, and Chief's row reads `Needs a secret: Demo API key` with `img "Needs you"`. Run `$C browser fill --label "DEMO_API_KEY" --value demo_secret_token_987654` and click `Submit` (`--exact`). `$C browser wait --text "Saved securely"` passes, the dot clears, and a user bubble `I saved Demo API key securely…` starts Chief's next turn.
+- **Secret in env.** Ask Chief to run `printf "len=%s\n" "${#DEMO_API_KEY}"` and report it: it says 24. Then `grep -c demo_secret_token_987654` prints `0` for `$C api GET /api/threads/<T>/messages`, `$C api GET /api/bots/<chief>/secrets` (names only), `<dataDir>/fabs-bot.db*` (use `grep -a`) and `server.log`, and `stat -c %a <dataDir>/bot-secrets.json` prints `600`.
+- **Secret removal.** Open desk, `Show settings`, `Edit Chief`. The dialog holds `--role group --name "Secret DEMO_API_KEY"`; click `Remove DEMO_API_KEY` and the row and the API entry are gone.
+- **Secret declined.** Ask for another secret and click `Not now`. The card reads `Not added: <name>`, a user bubble tells the bot to carry on without it, and `needsYou` is `false`.
 - **Proof.** Capture `needs-you/question.aria.txt` plus `.png` before answering, `needs-you/answered.aria.txt` after, `needs-you/approval.aria.txt` plus `.png` while pending, and `$C thread` dumps for `<T>` and `<A>`.
 
 ## Gotchas
@@ -56,4 +62,7 @@ Preconditions:
 - Approval cards only come from Claude bots in "ask" mode. A Codex bot in that mode is sandboxed to its desk instead and never shows a card.
 - Reads (`Read`, `Grep`, web fetches) never prompt in ask mode. Use a command or a file write to trigger a card.
 - An approval card waits up to an hour. A card left open after its bot's turn has ended (the CLI crashed or was killed) reads `Denied` when you tap either button, and nothing happens.
+- An ARIA snapshot of a Secrets card prints the typed value even though the field is a password. Snapshot before typing, or replace the value in the `.aria.txt` before sharing it.
+- A typed reply doesn't close a Secrets card, unlike questions and screen hand-overs. It stays open until `Submit` or `Not now`, so one card being saved never settles another.
+- A bot only gets a saved secret in later turns, since its environment is set when the turn starts.
 - An approval blocks the bot's turn until answered. Always click Allow or Deny, or run `cleanup`, so the CLI doesn't hang.

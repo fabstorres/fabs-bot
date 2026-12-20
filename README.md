@@ -77,6 +77,7 @@ phone / laptop ──tailnet──▶ Bun server ──spawns per turn──▶ 
 - **The `fabsbot` MCP server** is injected into every Claude and Codex turn. It gives each bot these tools:
   - `message_bot`: a private bot↔bot backchannel. You can read it; the chat shows the exchange as a card that opens it.
   - `ask_user`: tap-to-answer question cards.
+  - `request_secret`: a Secrets card where you paste an API key. It's kept in a `0600` file on this PC and set in the bot's environment, never in chat or prompts.
   - `share_file`
   - `set_status`: the live status line on the bot's sidebar row.
   - `set_topic`

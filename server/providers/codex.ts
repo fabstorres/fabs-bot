@@ -71,7 +71,7 @@ export const codex: Provider = {
               }
               break;
             }
-            const tool = describeItem(it);
+            const tool = describeItem(it, o.scrub);
             if (!tool) break;
             if (ev.type === "item.started") emit({ type: "tool.start", id: it.id, ...tool });
             else if (done) {
@@ -176,21 +176,22 @@ function tomlTable(obj: Record<string, string>) {
   return `{ ${Object.entries(obj).map(([k, v]) => `${JSON.stringify(k)} = ${JSON.stringify(v)}`).join(", ")} }`;
 }
 
-function describeItem(it: any): { name: string; summary: string } | null {
+function describeItem(it: any, scrub?: (s: string) => string): { name: string; summary: string } | null {
+  const safeClip = (s: string) => clip(scrub ? scrub(s) : s);
   switch (it.type) {
     case "command_execution":
-      return { name: "Shell", summary: clip(String(it.command ?? "")) };
+      return { name: "Shell", summary: safeClip(String(it.command ?? "")) };
     case "file_change":
       return {
         name: "Edit",
-        summary: clip((it.changes ?? []).map((c: any) => `${c.kind ?? ""} ${c.path}`).join(", ")),
+        summary: safeClip((it.changes ?? []).map((c: any) => `${c.kind ?? ""} ${c.path}`).join(", ")),
       };
     case "mcp_tool_call":
-      return { name: `${it.server} · ${it.tool}`, summary: summarizeToolInput(it.tool, it.arguments) };
+      return { name: `${it.server} · ${it.tool}`, summary: summarizeToolInput(it.tool, it.arguments, scrub) };
     case "web_search":
-      return { name: "Web search", summary: clip(String(it.query ?? "")) };
+      return { name: "Web search", summary: safeClip(String(it.query ?? "")) };
     case "todo_list":
-      return { name: "Plan", summary: clip((it.items ?? []).map((t: any) => t.text).join(" · ")) };
+      return { name: "Plan", summary: safeClip((it.items ?? []).map((t: any) => t.text).join(" · ")) };
     default:
       return null;
   }

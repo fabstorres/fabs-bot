@@ -13,6 +13,7 @@ import { connectorsForRun, scrubSecrets } from "./connectors";
 import { launchFor, providers } from "./providers";
 import type { ProviderEvent } from "./providers/types";
 import { clip } from "./providers/spawn";
+import { listSecrets, scrubBotSecrets, scrubbable, secretEnv } from "./secrets";
 import { formatVisualPart, resolveVisualizeMarker } from "./visuals";
 
 /** Everything the MCP endpoint needs to know about the turn that is calling it. */
@@ -118,6 +119,9 @@ const closeQuestions = (parts: MessagePart[]) => {
   }
 };
 
+export const isPendingSecret = (p: Extract<MessagePart, { type: "secret" }>) => (p.status ?? "pending") === "pending";
+export const needsSecret = (name: string) => clip(`Needs a secret: ${name}`, 60);
+
 const isOpenCard = (p: MessagePart) => (p.type === "question" && p.answered === undefined) || (p.type === "screen" && !p.outcome);
 
 export function isBusy(threadId: string, botId: string) {
@@ -174,7 +178,10 @@ export function systemPrompt(bot: Bot, thread: Thread, unavailable: string[] = [
       `- screen_open / screen_read / screen_click / screen_type / screen_press / screen_scroll / screen_wait / screen_close: your own Chromium browser, which the user watches as "${bot.name}'s screen". Open a page, read it to get element refs, act on a ref, then read again. It keeps your logins between chats, so stay signed in.`,
       `- screen_upload: put files from this PC into a page's file upload, e.g. a resume PDF. Pass the upload button's ref and the paths. File pickers never appear on your screen, so never use keyboard shortcuts for them; screen_read says when one is open. If you don't have the file, ask the user to attach it in chat.`,
       `- screen_hand_over: when a page needs something only the user can do (signing in, a CAPTCHA, a payment), ask them to take over your screen, then end your turn.`,
+      `- request_secret: when you need an API key, token or password, post a secure card the user fills in, then end your turn. Never ask for secrets in chat. It is stored on this PC (never in chat) and set in your environment under the env_key you chose from your next turn on, so read it as $ENV_KEY in commands and never print it.`,
     );
+    const saved = listSecrets(bot.id).map((s) => s.envKey);
+    if (saved.length) lines.push(`- Secrets the user saved for you, set in your environment: ${saved.join(", ")}.`);
     if (computerSupport() === "ready") {
       lines.push(
         `- computer_open / computer_screenshot / computer_click / computer_type / computer_key / computer_scroll / computer_close: your own Linux desktop, which the user watches as "${bot.name}'s computer". Use it for desktop apps and native dialogs (like a file picker) outside a web page; most work belongs in your screen, and the computer is for when a task needs more. Start a program with computer_open, then act by pixel position on the 1280x800 screenshot each action returns. There's no taskbar: use alt+tab to switch windows. It shuts down after 30 minutes unused and closes its programs, so save your work.`,
@@ -225,6 +232,8 @@ function describeMessage(m: Message, self: Bot): string {
           return `[sent to this group's webhook, request ${p.requestId}: ${p.state === "received" ? "received only, nothing known about the work" : p.state === "failed" ? "not delivered" : "sending"}${p.detail ? `, ${p.detail}` : ""}]`;
         case "webhook-setup":
           return "[posted a card to set up this group's webhook]";
+        case "secret":
+          return `[asked the user for ${p.name} as $${p.envKey}: ${p.status === "saved" ? "saved" : p.status === "cancelled" ? "declined" : "waiting"}]`;
         default:
           return "";
       }
@@ -271,6 +280,30 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
   activeTurns.set(botId, (activeTurns.get(botId) ?? 0) + 1);
   setStatus(botId, { state: "thinking", text: "Thinking…", threadId });
 
+  const secrets = secretEnv(botId);
+  const hidden = scrubbable(secrets);
+  const scrub = (s: string) => (hidden.length ? scrubSecrets(s, [], hidden) : s);
+  const hidePart = (p: MessagePart): MessagePart => {
+    switch (p.type) {
+      case "text":
+        return { ...p, text: scrub(p.text) };
+      case "tool":
+        return { ...p, summary: scrub(p.summary) };
+      case "question":
+        return { ...p, question: scrub(p.question), options: p.options.map(scrub) };
+      case "approval":
+        return { ...p, summary: scrub(p.summary) };
+      case "screen":
+        return { ...p, reason: scrub(p.reason) };
+      case "secret":
+        return { ...p, name: scrub(p.name), description: scrub(p.description) };
+      case "webhook":
+        return { ...p, detail: scrub(p.detail) };
+      default:
+        return p;
+    }
+  };
+  const hide = (list: MessagePart[]): MessagePart[] => (hidden.length ? list.map(hidePart) : list);
   const parts: MessagePart[] = [];
   let rawText = "";
   let liveTail = "";
@@ -366,7 +399,7 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
     const snap = snapshotParts();
     if (!dirty || (opts.canPass && mayPass(snap))) return;
     dirty = false;
-    msg = db.updateMessage(msg.id, snap);
+    msg = db.updateMessage(msg.id, hide(snap));
     publish({ type: "message", message: msg });
   };
   const timer = setInterval(flush, 150);
@@ -427,8 +460,9 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
       case "tool.start": {
         if (toolIndex.has(e.id)) break;
         closeText();
+        const summary = scrub(e.summary);
         toolIndex.set(e.id, parts.length);
-        parts.push({ type: "tool", id: e.id, name: e.name, summary: e.summary, status: "running" });
+        parts.push({ type: "tool", id: e.id, name: e.name, summary, status: "running" });
         if (!e.name.startsWith("fabsbot · set_status")) {
           setStatus(botId, { state: "working", text: ctx.statusText ?? workingLabel(e.name), threadId });
         }
@@ -440,7 +474,7 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
         const p = i !== undefined ? parts[i] : undefined;
         if (p?.type === "tool") {
           p.status = e.error ? "error" : "done";
-          if (e.error && e.summary && p.name.startsWith("fabsbot · ")) p.summary = clip(e.summary, 160);
+          if (e.error && e.summary && p.name.startsWith("fabsbot · ")) p.summary = clip(scrub(e.summary), 160);
           touch();
         }
         break;
@@ -458,7 +492,7 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
     await provider.run(
       {
         bot,
-        launch: { ...launch, env: { ...launch.env, ...plugins.env } },
+        launch: { ...launch, env: { ...secrets, ...launch.env, ...plugins.env } },
         prompt: buildPrompt(thread, bot, pending, fresh),
         systemPrompt: systemPrompt(bot, thread, plugins.unavailable),
         sessionId: resume,
@@ -467,6 +501,7 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
         connectors: plugins.connectors,
         addDirs: [SHARED_DIR],
         signal: ctrl.signal,
+        scrub,
       },
       onEvent,
     );
@@ -477,7 +512,7 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
     turnsByToken.delete(token);
     aborts.delete(key(threadId, botId));
   }
-  if (error && plugins) error = scrubSecrets(error, plugins.connectors, Object.values(plugins.env));
+  if (error) error = scrubSecrets(error, plugins?.connectors ?? [], [...Object.values(plugins?.env ?? {}), ...hidden]);
 
   closeText();
   // A turn that never produced a session (e.g. auth failure) shouldn't advance what the bot has "seen".
@@ -494,12 +529,13 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
     if (!hasContent) parts.push({ type: "text", text: "_(no reply)_" });
     const bots = db.listBots();
     for (const p of parts) if (p.type === "text") p.text = linkHandles(p.text, bots);
-    msg = db.updateMessage(msg.id, parts, error ? "error" : "done");
+    const safeParts = hide(parts);
+    msg = db.updateMessage(msg.id, safeParts, error ? "error" : "done");
     publish({ type: "message", message: msg });
 
     replyText = textOf(msg);
     const t = db.updateThread(threadId, {
-      preview: clip(plain(readable(replyText, bots)) || lastPartSummary(parts, bots), 140),
+      preview: clip(plain(readable(replyText, bots)) || lastPartSummary(safeParts, bots), 140),
       unread: (db.getThread(threadId)?.unread ?? 0) + 1,
     });
     if (t) publish({ type: "thread", thread: t });
@@ -509,8 +545,10 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
   activeTurns.set(botId, remaining);
   const asked = parts.some((p) => p.type === "question" && p.answered === undefined);
   const handedOver = parts.findLast((p) => p.type === "screen" && !p.outcome);
+  const wantsSecret = parts.findLast((p) => p.type === "secret" && isPendingSecret(p));
   if (remaining <= 0) {
     if (error) setStatus(botId, { state: "error", text: clip(error, 60), threadId: null });
+    else if (wantsSecret?.type === "secret") setStatus(botId, { state: "blocked", text: needsSecret(wantsSecret.name), threadId });
     else if (handedOver?.type === "screen") setStatus(botId, { state: "blocked", text: `Needs you on its ${handedOver.surface === "computer" ? "computer" : "screen"}`, threadId });
     else if (asked) setStatus(botId, { state: "blocked", text: "Waiting for your answer", threadId });
     else settle(botId);
@@ -552,6 +590,7 @@ export function lastPartSummary(parts: MessagePart[], bots: Pick<Bot, "name">[] 
     if (p.type === "html") return p.title || "Visual";
     if (p.type === "question") return p.question;
     if (p.type === "approval") return "Waiting for your approval";
+    if (p.type === "secret") return needsSecret(p.name);
     if (p.type === "tool" && p.status !== "error" && /message_bot$/.test(p.name)) {
       const target = bots.find((b) => p.summary.startsWith(`${b.name}: `));
       if (target) return `Talked with ${target.name}`;
@@ -616,13 +655,14 @@ function nobodyTookIt(threadId: string) {
 
 export function kickoff(threadId: string, botId: string, linked: string, hops: number): string[] {
   const bots = db.listBots();
-  const m = db.addMessage({ threadId, author: "bot", botId, fromBotId: botId, parts: [{ type: "text", text: linked }] });
+  const safe = scrubBotSecrets(botId, linked);
+  const m = db.addMessage({ threadId, author: "bot", botId, fromBotId: botId, parts: [{ type: "text", text: safe }] });
   publish({ type: "message", message: m });
-  const thread = db.updateThread(threadId, { preview: clip(plain(readable(linked, bots)), 140), unread: (db.getThread(threadId)?.unread ?? 0) + 1 });
+  const thread = db.updateThread(threadId, { preview: clip(plain(readable(safe, bots)), 140), unread: (db.getThread(threadId)?.unread ?? 0) + 1 });
   if (!thread) return [];
   publish({ type: "thread", thread });
   if (hops + 1 > MAX_HOPS) return [];
-  const targets = mentioned(linked, thread, botId);
+  const targets = mentioned(safe, thread, botId);
   for (const id of targets) void runTurn(threadId, id, { hops: hops + 1 });
   return targets;
 }
@@ -630,7 +670,7 @@ export function kickoff(threadId: string, botId: string, linked: string, hops: n
 /** One bot messages another through their private backchannel and waits for the reply. */
 export async function messageBot(from: Bot, to: Bot, text: string, depth: number, hops = 0): Promise<string> {
   if (depth >= 3) return "Not sent: too many nested bot-to-bot messages. Finish with what you have.";
-  const clean = stripVisualMarkers(text);
+  const clean = scrubBotSecrets(from.id, stripVisualMarkers(text));
   let thread = db.findBackchannel(from.id, to.id);
   if (!thread) {
     thread = db.createThread("backchannel", [from.id, to.id], `${from.name} ↔ ${to.name}`, { actor: "bot" });

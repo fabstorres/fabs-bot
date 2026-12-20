@@ -121,7 +121,7 @@ export const claude: Provider = {
                   type: "tool.start",
                   id: block.id,
                   name: prettyToolName(block.name),
-                  summary: summarizeToolInput(block.name, block.input),
+                  summary: summarizeToolInput(block.name, block.input, o.scrub),
                 });
               }
             }

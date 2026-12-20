@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode, type RefObject } from "react";
-import { Clock, Play, Plus, RefreshCw, Trash2 } from "lucide-react";
-import type { Bot, Connector, ProviderInfo, Routine } from "../../../shared/types";
+import { Clock, KeyRound, Play, Plus, RefreshCw, Trash2 } from "lucide-react";
+import type { Bot, Connector, ProviderInfo, Routine, SecretInfo } from "../../../shared/types";
 import { COLORS, SHAPES } from "../../../shared/templates";
 import { api, formatTime } from "../api";
 import { useLoad } from "../hooks";
@@ -247,6 +247,8 @@ function Editor({ existing, nameRef }: { existing: Bot; nameRef: RefObject<HTMLI
 
         <Routines bot={existing} />
 
+        <Secrets bot={existing} />
+
         {error && <p className="text-sm text-failing">{error}</p>}
         <div className="flex flex-wrap items-center gap-2 border-t pt-4">
           <Button
@@ -353,6 +355,32 @@ function Routines({ bot }: { bot: Bot }) {
             <Plus /> Add routine
           </Button>
         )}
+      </div>
+    </Field>
+  );
+}
+
+function Secrets({ bot }: { bot: Bot }) {
+  const secrets = useLoad(() => api.get<SecretInfo[]>(`/api/bots/${bot.id}/secrets`), [bot.id]);
+  const list = secrets.data ?? [];
+  if (!list.length) return null;
+  return (
+    <Field label="Secrets" hint="set in its environment, values stay hidden">
+      <div className="flex flex-col gap-2">
+        {list.map((s) => (
+          <div key={s.envKey} className="flex items-center gap-3 rounded-xl border px-3 py-2" role="group" aria-label={`Secret ${s.envKey}`}>
+            <KeyRound className="size-4 flex-none text-muted-foreground" />
+            <div className="min-w-0 flex-1">
+              <div className="truncate font-mono text-sm">{s.envKey}</div>
+              <div className="truncate text-xs text-muted-foreground">
+                {s.name} · saved {formatTime(s.updatedAt)}
+              </div>
+            </div>
+            <Button variant="ghost" size="sm" aria-label={`Remove ${s.envKey}`} onClick={() => api.del(`/api/bots/${bot.id}/secrets/${s.envKey}`).then(secrets.reload)}>
+              Remove
+            </Button>
+          </div>
+        ))}
       </div>
     </Field>
   );
