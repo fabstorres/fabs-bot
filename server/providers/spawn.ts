@@ -136,6 +136,8 @@ export async function jsonSession(o: JsonSessionOptions): Promise<{ code: number
   return { code, stderr };
 }
 
+export const tokenCount = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : 0);
+
 export function parseJson(line: string): any | null {
   try {
     return JSON.parse(line);
