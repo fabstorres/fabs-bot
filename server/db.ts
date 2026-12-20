@@ -52,6 +52,7 @@ CREATE TABLE IF NOT EXISTS thread_members (
   position INTEGER NOT NULL DEFAULT 0,
   session_id TEXT,
   last_seen_seq INTEGER NOT NULL DEFAULT 0,
+  context_hash TEXT,
   PRIMARY KEY (thread_id, bot_id)
 );
 CREATE TABLE IF NOT EXISTS messages (
@@ -168,6 +169,8 @@ CREATE TABLE IF NOT EXISTS session_usage (
 const botColumns = db.query("PRAGMA table_info(bots)").all() as { name: string }[];
 if (!botColumns.some((c) => c.name === "label")) db.exec("ALTER TABLE bots ADD COLUMN label TEXT NOT NULL DEFAULT ''");
 if (!botColumns.some((c) => c.name === "is_team_lead")) db.exec("ALTER TABLE bots ADD COLUMN is_team_lead INTEGER NOT NULL DEFAULT 0");
+const memberColumns = db.query("PRAGMA table_info(thread_members)").all() as { name: string }[];
+if (!memberColumns.some((c) => c.name === "context_hash")) db.exec("ALTER TABLE thread_members ADD COLUMN context_hash TEXT");
 db.exec("CREATE UNIQUE INDEX IF NOT EXISTS bots_one_team_lead ON bots(is_team_lead) WHERE is_team_lead = 1");
 
 export const newId = () => crypto.randomUUID();
@@ -358,19 +361,20 @@ export function findBackchannel(a: string, b: string): Thread | null {
 
 export function getMember(threadId: string, botId: string) {
   return db
-    .query("SELECT session_id, last_seen_seq FROM thread_members WHERE thread_id = ? AND bot_id = ?")
-    .get(threadId, botId) as { session_id: string | null; last_seen_seq: number } | null;
+    .query("SELECT session_id, last_seen_seq, context_hash FROM thread_members WHERE thread_id = ? AND bot_id = ?")
+    .get(threadId, botId) as { session_id: string | null; last_seen_seq: number; context_hash: string | null } | null;
 }
-export function setMemberSession(threadId: string, botId: string, sessionId: string | null, lastSeenSeq: number) {
-  db.query("UPDATE thread_members SET session_id = ?, last_seen_seq = ? WHERE thread_id = ? AND bot_id = ?").run(
+export function setMemberSession(threadId: string, botId: string, sessionId: string | null, lastSeenSeq: number, contextHash: string | null = null) {
+  db.query("UPDATE thread_members SET session_id = ?, last_seen_seq = ?, context_hash = ? WHERE thread_id = ? AND bot_id = ?").run(
     sessionId,
     lastSeenSeq,
+    contextHash,
     threadId,
     botId,
   );
 }
 export function resetSessionsForBot(botId: string) {
-  db.query("UPDATE thread_members SET session_id = NULL, last_seen_seq = 0 WHERE bot_id = ?").run(botId);
+  db.query("UPDATE thread_members SET session_id = NULL, last_seen_seq = 0, context_hash = NULL WHERE bot_id = ?").run(botId);
 }
 
 type MessageRow = {
@@ -615,7 +619,8 @@ export function getFile(id: string): FileRow | null {
 
 export const TOOL_NAMES = [
   "list_bots", "message_bot", "ask_user", "share_file", "show_html", "set_status", "set_topic", "notify_user", "list_threads",
-  "read_thread", "schedule_routine", "list_routines", "delete_routine", "start_group", "invite_bot", "approve",
+  "read_thread", "schedule_routine", "list_routines", "delete_routine", "start_group", "invite_bot", "approve", "tool_search", "tool_call",
+  "request_connector", "request_secret",
   "screen_open", "screen_read", "screen_click", "screen_type", "screen_press", "screen_scroll", "screen_wait", "screen_close",
   "screen_upload", "screen_hand_over", "send_webhook", "setup_webhook", "computer_open", "computer_screenshot", "computer_click", "computer_type",
   "computer_key", "computer_scroll", "computer_close", "computer_hand_over",

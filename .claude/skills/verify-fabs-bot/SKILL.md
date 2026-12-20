@@ -132,6 +132,8 @@ $C desktop stop
 
 Real bot turns cost money and take time (usually 3–30 s on haiku). Wait on observable state with `$C wait` or `browser wait`, never fixed sleeps. Phrase prompts so the bot must use the tool you are proving, for example "share it with share_file" or "use ask_user".
 
+Bots load only six fabsbot tools up front (`set_status`, `ask_user`, `share_file`, `message_bot`, `tool_search`, `tool_call`, plus `approve` for Claude in "ask" mode); the rest they find with `tool_search` and run through `tool_call`. `$C thread` and the chat show the inner tool (`[tool fabsbot · tool_search done] [tool fabsbot · schedule_routine done]`). Teammates, group members, saved secret names, webhook status and broken plugins reach a bot as a `<context>` block on its turn, only when they changed, so renaming or adding a bot must not show `break` in `$C usage`.
+
 ## Evidence
 
 Put everything under the run's artifacts dir, using paths relative to it: `--path <feature>/<step>.png`.

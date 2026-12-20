@@ -331,14 +331,22 @@ test("failed set_status does not freeze working status and tool-only previews hi
   }
 });
 
-test("a cache break is flagged only when a resumed session's harness prefix changed since that session's last turn", async () => {
+test("workspace changes reach a resumed bot as <context> without breaking the cache, and only static edits break it", async () => {
   const cachey = bot("Cachey");
   const teammate = bot("Teammate");
   const run = providers.claude.run;
   let freshSession = "s1";
+  let failNext = false;
+  const prompts: string[] = [];
   providers.claude.run = async (opts, emit) => {
     if (opts.bot.id !== cachey.id) return run(opts, emit);
+    prompts.push(opts.prompt);
     emit({ type: "session", id: opts.sessionId ?? freshSession });
+    if (failNext) {
+      failNext = false;
+      emit({ type: "error", message: "overloaded" });
+      return;
+    }
     emit({ type: "text", text: "ok" });
     emit({ type: "done", usage: { inputTokens: 10, cacheReadTokens: opts.sessionId ? 90 : 0, cacheWriteTokens: opts.sessionId ? 0 : 90, outputTokens: 5, costUsd: 0.001 } });
   };
@@ -348,25 +356,42 @@ test("a cache break is flagged only when a resumed session's harness prefix chan
       const before = db.listTurnUsage({ threadId: t.id }).length;
       await postUserMessage(t.id, [{ type: "text", text }]);
       await until(() => db.listTurnUsage({ threadId: t.id }).length > before && !isBusy(t.id, cachey.id));
-      return db.lastTurnUsage(t.id, cachey.id)!;
+      return { usage: db.lastTurnUsage(t.id, cachey.id)!, prompt: prompts.at(-1)! };
     };
 
     const cold = await turn("one");
-    expect([cold.resumed, cold.cacheBroken, cold.sessionId]).toEqual([false, false, "s1"]);
+    expect([cold.usage.resumed, cold.usage.cacheBroken, cold.usage.sessionId]).toEqual([false, false, "s1"]);
+    expect(cold.prompt).toContain("<context>\nTeammates: ");
+    expect(cold.prompt).toContain("Teammate (general helper)");
 
     const warm = await turn("two");
-    expect([warm.resumed, warm.cacheBroken, warm.prefixHash]).toEqual([true, false, cold.prefixHash]);
+    expect([warm.usage.resumed, warm.usage.cacheBroken, warm.usage.prefixHash]).toEqual([true, false, cold.usage.prefixHash]);
+    expect(warm.prompt).toBe("two");
 
     db.saveBot({ ...teammate, name: "Renamed" });
-    const broken = await turn("three");
-    expect([broken.resumed, broken.cacheBroken]).toEqual([true, true]);
-    expect(broken.prefixHash).not.toBe(warm.prefixHash);
+    const renamed = await turn("three");
+    expect([renamed.usage.cacheBroken, renamed.usage.prefixHash]).toEqual([false, cold.usage.prefixHash]);
+    expect(renamed.prompt).toContain("Renamed (general helper)");
+
+    bot("Newcomer");
+    failNext = true;
+    const failed = await turn("four");
+    expect(failed.usage.error).toBe("overloaded");
+    expect(failed.prompt).toContain("Newcomer (general helper)");
+    const retried = await turn("five");
+    expect(retried.prompt).toContain("Newcomer (general helper)");
+    expect((await turn("six")).prompt).toBe("six");
+
+    db.saveBot({ ...db.getBot(cachey.id)!, instructions: "Answer in haiku." });
+    const edited = await turn("seven");
+    expect([edited.usage.resumed, edited.usage.cacheBroken]).toEqual([true, true]);
+    expect(edited.prompt).toBe("seven");
 
     db.resetSessionsForBot(cachey.id);
     freshSession = "s2";
-    db.saveBot({ ...teammate, name: "Renamed Again" });
-    const fresh = await turn("four");
-    expect([fresh.resumed, fresh.cacheBroken, fresh.sessionId]).toEqual([false, false, "s2"]);
+    const fresh = await turn("eight");
+    expect([fresh.usage.resumed, fresh.usage.cacheBroken, fresh.usage.sessionId]).toEqual([false, false, "s2"]);
+    expect(fresh.prompt).toContain("<context>");
   } finally {
     providers.claude.run = run;
   }

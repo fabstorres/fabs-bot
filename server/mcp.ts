@@ -874,8 +874,117 @@ const tools: ToolDef[] = [
   },
 ];
 
-const offeredTools = () => (computer.computerSupport() === "ready" ? tools : tools.filter((t) => !t.name.startsWith("computer_")));
-export const offeredToolSchemas = () => offeredTools().map(({ name, description, inputSchema }) => ({ name, description, inputSchema }));
+const CORE_TOOLS = ["set_status", "ask_user", "share_file", "message_bot"];
+const META_TOOLS = ["tool_search", "tool_call", "approve"];
+const CATEGORIES: { name: string; aliases: string[]; tools: string[] }[] = [
+  {
+    name: "Team & threads",
+    aliases: ["team", "teammate", "bot", "group", "thread", "chat", "topic", "notify", "invite", "summarize"],
+    tools: ["list_bots", "set_topic", "notify_user", "list_threads", "read_thread", "start_group", "invite_bot"],
+  },
+  { name: "Routines", aliases: ["routine", "cron", "schedule", "recurring", "daily", "weekly", "reminder"], tools: ["schedule_routine", "list_routines", "delete_routine"] },
+  {
+    name: "Apps & secrets",
+    aliases: ["app", "plugin", "connector", "connect", "oauth", "gmail", "calendar", "gcal", "notion", "github", "secret", "key", "token", "password", "credential"],
+    tools: ["request_connector", "request_secret"],
+  },
+  { name: "Visuals", aliases: ["visual", "chart", "html", "diagram", "graph", "mockup"], tools: ["show_html"] },
+  { name: "Webhooks for groups", aliases: ["webhook"], tools: ["send_webhook", "setup_webhook"] },
+  {
+    name: "Screen",
+    aliases: ["browser", "web", "screen", "page", "site", "website", "chromium", "login"],
+    tools: ["screen_open", "screen_read", "screen_click", "screen_type", "screen_press", "screen_scroll", "screen_wait", "screen_upload", "screen_close", "screen_hand_over"],
+  },
+  {
+    name: "Computer",
+    aliases: ["desktop", "computer", "native", "dialog", "window", "linux"],
+    tools: ["computer_open", "computer_screenshot", "computer_click", "computer_type", "computer_key", "computer_scroll", "computer_close", "computer_hand_over"],
+  },
+];
+const SEARCH_LIMIT = 12;
+const STOP_WORDS = new Set(["the", "and", "for", "with", "you", "your", "that", "this", "from", "into", "how", "use", "tool", "tools", "can", "want", "need"]);
+
+const isAvailable = (t: ToolDef) => computer.computerSupport() === "ready" || !t.name.startsWith("computer_");
+const deferredTools = () => tools.filter((t) => !CORE_TOOLS.includes(t.name) && !META_TOOLS.includes(t.name) && isAvailable(t));
+const categoryOf = (name: string) => CATEGORIES.find((c) => c.tools.includes(name));
+const oneLine = (description: string) => clip(description.split(/(?<=\.)\s/)[0] ?? description, 110);
+
+function searchScore(t: ToolDef, terms: string[]): number {
+  const aliases = categoryOf(t.name)?.aliases ?? [];
+  const description = t.description.toLowerCase();
+  let score = 0;
+  for (const term of terms) {
+    if (t.name === term) score += 10;
+    else if (t.name.includes(term)) score += 4;
+    if (aliases.some((a) => a === term || term === `${a}s` || (term.length > 3 && a.startsWith(term)))) score += 3;
+    if (description.includes(term)) score += 1;
+  }
+  return score;
+}
+
+function toolCatalog(available: ToolDef[]): string {
+  const groups = CATEGORIES.map((c) => ({ name: c.name, tools: available.filter((t) => c.tools.includes(t.name)) })).filter((g) => g.tools.length);
+  const body = groups.map((g) => `${g.name}:\n${g.tools.map((t) => `- ${t.name}: ${oneLine(t.description)}`).join("\n")}`).join("\n\n");
+  return `Deferred tools. Get a tool's parameters with tool_search({ query: "<tool name or keyword>" }), then call it with tool_call({ name, arguments }).\n\n${body}`;
+}
+
+function searchTools(query: unknown): string {
+  const available = deferredTools();
+  const text = typeof query === "string" ? query.trim().toLowerCase().replace(/^select:/, "") : "";
+  if (!text || text === "*") return toolCatalog(available);
+  const terms = text.split(/[^a-z0-9_]+/).filter((w) => w.length > 2 && !STOP_WORDS.has(w));
+  const ranked = available
+    .map((t) => ({ t, score: searchScore(t, terms) }))
+    .filter((r) => r.score > 0)
+    .sort((a, b) => b.score - a.score);
+  if (!ranked.length) {
+    const categories = CATEGORIES.filter((c) => c.tools.some((name) => available.some((t) => t.name === name))).map((c) => c.name);
+    return `No tools match "${clip(text, 80)}". Categories: ${categories.join(", ")}. Call tool_search with "*" to list every tool.`;
+  }
+  const shown = ranked.slice(0, SEARCH_LIMIT).map(({ t }) => ({ name: t.name, description: t.description, inputSchema: t.inputSchema }));
+  const more = ranked.length > shown.length ? ` ${ranked.length - shown.length} more matched; narrow the query to see them.` : "";
+  return `Call one with tool_call({ name, arguments }).${more}\n${JSON.stringify(shown)}`;
+}
+
+function resolveToolCall(args: any): { tool: ToolDef; args: Record<string, unknown> } {
+  const name = typeof args?.name === "string" ? args.name.trim() : "";
+  if (!name) return reject("no_name", "Pass name: the tool to call, e.g. schedule_routine. Find it with tool_search.");
+  if (META_TOOLS.includes(name)) return reject("not_callable", `${name} can't be called through tool_call.`);
+  const tool = tools.find((t) => t.name === name && isAvailable(t));
+  if (!tool) return reject("unknown_tool", `No tool called "${clip(name, 80)}". Call tool_search to find the right one.`);
+  const inner = args.arguments ?? {};
+  if (typeof inner !== "object" || Array.isArray(inner)) return reject("bad_arguments", "Pass arguments as an object matching the tool's inputSchema.");
+  return { tool, args: inner };
+}
+
+tools.push({
+  name: "tool_search",
+  description: "Load the parameter schemas of Fabs Bot tools that aren't loaded yet, by tool name or keyword. Then run one with tool_call.",
+  inputSchema: { type: "object", properties: { query: str('Tool name or keywords, e.g. "routine"; "*" lists every tool') } },
+  run(args) {
+    return searchTools(args?.query);
+  },
+});
+
+const TOOL_CALL_SCHEMA = {
+  name: "tool_call",
+  description: "Run a Fabs Bot tool found with tool_search.",
+  inputSchema: {
+    type: "object",
+    properties: { name: str("Tool name, e.g. schedule_routine"), arguments: { type: "object", description: "Arguments matching its inputSchema" } },
+    required: ["name"],
+  },
+};
+
+export function offeredToolSchemas(opts: { includeApprove?: boolean } = {}) {
+  const pick = (name: string) => {
+    const { description, inputSchema } = tools.find((t) => t.name === name)!;
+    return { name, description, inputSchema };
+  };
+  return [...CORE_TOOLS.map(pick), pick("tool_search"), TOOL_CALL_SCHEMA, ...(opts.includeApprove ? [pick("approve")] : [])];
+}
+
+export const includesApprove = (bot: Bot | null) => bot?.provider === "claude" && bot.autonomy === "ask";
 
 type RpcRequest = { jsonrpc: "2.0"; id?: number | string; method: string; params?: any };
 
@@ -894,6 +1003,25 @@ export async function handleMcp(req: Request, token: string): Promise<Response> 
   });
 }
 
+async function invoke(tool: ToolDef, args: unknown, ctx: TurnContext, callId: string) {
+  logTurnEvent(ctx, callId, { type: "tool.call", toolName: tool.name });
+  try {
+    const out = await tool.run(args, ctx, callId);
+    logTurnEvent(ctx, callId, { type: "tool.result", toolName: tool.name, outcome: "succeeded" });
+    const { text, image, imageType } = typeof out === "string" ? { text: out, image: undefined, imageType: undefined } : out;
+    const picture = image ? [{ type: "image", data: Buffer.from(image).toString("base64"), mimeType: imageType ?? "image/jpeg" }] : [];
+    return { content: [{ type: "text", text }, ...picture] };
+  } catch (e) {
+    if (e instanceof ToolRejection || e instanceof VisualError || e instanceof screen.ScreenError || e instanceof computer.ComputerError) {
+      console.warn(`mcp ${tool.name} rejected: ${e.code}`);
+      logTurnEvent(ctx, callId, { type: "tool.result", toolName: tool.name, outcome: "rejected" });
+      return { content: [{ type: "text", text: e.message }], isError: true };
+    }
+    logTurnEvent(ctx, callId, { type: "tool.result", toolName: tool.name, outcome: "error" });
+    return { content: [{ type: "text", text: `Error: ${(e as Error).message}` }], isError: true };
+  }
+}
+
 async function handleRpc(r: RpcRequest, ctx: TurnContext) {
   if (r.id === undefined) return null;
   const ok = (result: unknown) => ({ jsonrpc: "2.0", id: r.id, result });
@@ -904,35 +1032,32 @@ async function handleRpc(r: RpcRequest, ctx: TurnContext) {
         protocolVersion: r.params?.protocolVersion ?? "2025-06-18",
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: "fabsbot", version: VERSION },
-        instructions: "Tools for working with the Fabs Bot team: message teammates, ask the user, share files, set status.",
+        instructions: "Tools for working with the Fabs Bot team: message teammates, ask the user, share files, set status. Find the rest with tool_search and call them with tool_call.",
       });
     case "ping":
       return ok({});
     case "tools/list":
-      return ok({ tools: offeredToolSchemas() });
+      return ok({ tools: offeredToolSchemas({ includeApprove: includesApprove(db.getBot(ctx.botId)) }) });
     case "tools/call": {
       const callId = crypto.randomUUID();
-      const tool = tools.find((t) => t.name === r.params?.name);
-      logTurnEvent(ctx, callId, { type: "tool.call", toolName: tool?.name });
+      if (r.params?.name === "tool_call") {
+        try {
+          const inner = resolveToolCall(r.params?.arguments);
+          return ok(await invoke(inner.tool, inner.args, ctx, callId));
+        } catch (e) {
+          if (!(e instanceof ToolRejection)) throw e;
+          logTurnEvent(ctx, callId, { type: "tool.call", toolName: "tool_call" });
+          logTurnEvent(ctx, callId, { type: "tool.result", toolName: "tool_call", outcome: "rejected" });
+          return ok({ content: [{ type: "text", text: e.message }], isError: true });
+        }
+      }
+      const tool = tools.find((t) => t.name === r.params?.name && isAvailable(t));
       if (!tool) {
+        logTurnEvent(ctx, callId, { type: "tool.call" });
         logTurnEvent(ctx, callId, { type: "tool.result", outcome: "rejected" });
         return fail(-32602, `Unknown tool ${r.params?.name}`);
       }
-      try {
-        const out = await tool.run(r.params?.arguments ?? {}, ctx, callId);
-        logTurnEvent(ctx, callId, { type: "tool.result", toolName: tool.name, outcome: "succeeded" });
-        const { text, image, imageType } = typeof out === "string" ? { text: out, image: undefined, imageType: undefined } : out;
-        const picture = image ? [{ type: "image", data: Buffer.from(image).toString("base64"), mimeType: imageType ?? "image/jpeg" }] : [];
-        return ok({ content: [{ type: "text", text }, ...picture] });
-      } catch (e) {
-        if (e instanceof ToolRejection || e instanceof VisualError || e instanceof screen.ScreenError || e instanceof computer.ComputerError) {
-          console.warn(`mcp ${tool.name} rejected: ${e.code}`);
-          logTurnEvent(ctx, callId, { type: "tool.result", toolName: tool.name, outcome: "rejected" });
-          return ok({ content: [{ type: "text", text: e.message }], isError: true });
-        }
-        logTurnEvent(ctx, callId, { type: "tool.result", toolName: tool.name, outcome: "error" });
-        return ok({ content: [{ type: "text", text: `Error: ${(e as Error).message}` }], isError: true });
-      }
+      return ok(await invoke(tool, r.params?.arguments ?? {}, ctx, callId));
     }
     default:
       return fail(-32601, `Method not found: ${r.method}`);

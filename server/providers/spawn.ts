@@ -167,3 +167,9 @@ export function summarizeToolInput(name: string, input: any, scrub?: (s: string)
   const json = JSON.stringify(input);
   return json === "{}" ? "" : safeClip(json);
 }
+
+export function unwrapToolCall(server: string, tool: string, input: any, scrub?: (s: string) => string): { name: string; summary: string } {
+  const inner = server === "fabsbot" && tool === "tool_call" && typeof input?.name === "string" ? input.name.trim() : "";
+  if (inner) return { name: `fabsbot · ${inner}`, summary: summarizeToolInput(inner, input.arguments, scrub) };
+  return { name: `${server} · ${tool}`, summary: summarizeToolInput(tool, input, scrub) };
+}

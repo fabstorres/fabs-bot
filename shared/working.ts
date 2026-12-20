@@ -12,6 +12,7 @@ const LABELS: [RegExp, string][] = [
   [/^(schedule_routine|list_routines|delete_routine)$/, "Setting up a routine"],
   [/^(list_threads|read_thread)$/, "Catching up on chats"],
   [/^(send_webhook|setup_webhook)$/, "Setting up a webhook"],
+  [/^(tool_search|tool_call)$/, "Working on it"],
 ];
 
 /** A plain-English phrase for a running tool call, safe to show in chat. */

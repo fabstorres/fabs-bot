@@ -11,7 +11,7 @@ import * as db from "./db";
 import { endLink, getStatus, publish, setStatus, startLink } from "./bus";
 import { computerSupport } from "./computer";
 import { connectorsForRun, scrubSecrets } from "./connectors";
-import { offeredToolSchemas } from "./mcp";
+import { includesApprove, offeredToolSchemas } from "./mcp";
 import { launchFor, providers } from "./providers";
 import type { ProviderEvent } from "./providers/types";
 import { clip } from "./providers/spawn";
@@ -132,8 +132,8 @@ export function isBusy(threadId: string, botId: string) {
   return queues.has(key(threadId, botId));
 }
 
-export function harnessPrefix(sysPrompt: string, connectorIds: string[]) {
-  const schemas = offeredToolSchemas();
+export function harnessPrefix(sysPrompt: string, connectorIds: string[], opts: { includeApprove?: boolean } = {}) {
+  const schemas = offeredToolSchemas(opts);
   return {
     prefixHash: createHash("sha256").update(JSON.stringify({ systemPrompt: sysPrompt, tools: schemas, connectors: [...connectorIds].sort() })).digest("hex"),
     systemPromptBytes: Buffer.byteLength(sysPrompt),
@@ -178,31 +178,26 @@ export function resolveCumulativeUsage(
   };
 }
 
-export function systemPrompt(bot: Bot, thread: Thread, unavailable: string[] = []): string {
-  const team = db
-    .listBots()
-    .filter((b) => b.id !== bot.id)
-    .map((b) => `- ${b.name}: ${b.role || "general helper"}`)
-    .join("\n");
+export function systemPrompt(bot: Bot, thread: Thread): string {
   const supportsTools = providers[bot.provider].supportsTools;
-  const members = thread.memberIds.filter((id) => id !== bot.id).map((id) => db.getBot(id)).filter((b): b is Bot => !!b);
   const user = userInfo().username;
-  const approval = bot.isTeamLead ? "You are the team lead, so it happens without asking the user." : "The user approves it first.";
+  const desktop = computerSupport() === "ready";
 
   const lines = [
     `You are ${bot.name}, one of the bots in Fabs Bot: a team of always-on agents that live on ${user}'s PC ("${hostname()}") and use it as their workplace. ${user} talks to you from their phone or laptop, often away from the desk.`,
     bot.role ? `Your role: ${bot.role}` : "",
+    bot.isTeamLead ? `You are the team lead: start_group and invite_bot happen without asking the user.` : "",
     bot.instructions ? `\n${bot.instructions}\n` : "",
     `Workplace:`,
     `- Your workspace folder is ${bot.cwd}. Keep your work there unless asked otherwise.`,
     `- ${SHARED_DIR} is shared by every bot. Use it to hand files to teammates.`,
-    team ? `\nYour teammates:\n${team}` : "\nYou have no teammates yet.",
+    `- Each turn may end with a <context> block: the current teammates, group members, saved secrets and plugin status. It is sent when that changes; the latest one is current.`,
     `\nThis chat: ${thread.kind} chat${thread.title ? ` "${thread.title}"` : ""}, id ${thread.id}.`,
     `- This chat owns its context. Shared files, your workspace, or memory from other chats don't make another chat's project relevant here.`,
     `- Only bring up or read another chat when the user asks or it is clearly relevant to this one.`,
     `- If the user starts work on a different project, suggest starting a new chat for it.`,
-    thread.kind === "group" && members.length
-      ? `\nThis is a group thread with ${members.map((b) => `@${handleOf(b.name)} (${b.role || "general helper"})`).join(", ")}. Write a teammate's handle to hand them the floor; only do that when you need them. If nobody @mentioned you and the message isn't for your role, reply with exactly ${PASS} and nothing else.`
+    thread.kind === "group"
+      ? `\nThis is a group thread. Write a teammate's handle to hand them the floor; only do that when you need them. If nobody @mentioned you and the message isn't for your role, reply with exactly ${PASS} and nothing else.`
       : "",
     thread.kind === "direct"
       ? `\nThis is your 1:1 with the user. Write a teammate's @handle to tag them inline; it doesn't bring them into this chat. When the user tags a teammate here, they're talking to you about that teammate.`
@@ -213,48 +208,50 @@ export function systemPrompt(bot: Bot, thread: Thread, unavailable: string[] = [
   ];
   if (supportsTools) {
     lines.push(
-      `\nTools on the "fabsbot" MCP server (mcp__fabsbot__*). They are the ONLY way to reach teammates, the user's phone, and schedules; never use other agent-messaging, cron, or notification tools for this:`,
-      `- message_bot: delegate to or consult a teammate, and get their reply back.`,
-      `- ask_user: when you need a decision, post a short multiple-choice question, then end your turn and wait.`,
+      `\nHow to get things done, in this order:`,
+      `1. Your own tools, local files, the shell and CLIs, or an API.`,
+      `2. A connected plugin or app. If you need one that isn't connected, call request_connector.`,
+      `3. Your browser (screen_*) for web pages with no API or CLI.`,
+      desktop ? `4. Your desktop (computer_*) only for native desktop apps or dialogs outside a web page.` : "",
+      `\nThe "fabsbot" MCP server (mcp__fabsbot__*) is the ONLY way to reach teammates, the user's phone, and schedules; never use other agent-messaging, cron, or notification tools for this. Loaded tools:`,
+      `- set_status: one short line (under 8 words) saying what you are doing right now.`,
+      `- ask_user: post a short multiple-choice question when you need a decision, then end your turn.`,
       `- share_file: attach a file you produced so the user can open it from their phone.`,
-      `- show_html: render an HTML file (up to 1 MB) inline in chat for charts, diagrams, mockups or interactive visuals (optional title and wide). Prefer an HTML fragment (no doctype/html/head/body) using host theme variables (--background, --foreground, --muted-foreground, --border, --viz-series-1..6) and inline data.`,
-      `- set_status: one short line (under 8 words) saying what you are doing right now. Update it as you go.`,
-      `- set_topic: tag this thread with a 1–3 word topic once its subject is clear.`,
-      `- schedule_routine / list_routines / delete_routine: recurring work on a cron schedule.`,
-      `- notify_user: ping the user in your direct thread with them, e.g. from a routine or a backchannel.`,
-      `- list_threads / read_thread: read any thread without posting to it, e.g. to summarize a group chat. Read a page at a time with next_cursor / next_after_seq instead of loading everything.`,
-      `- start_group: open a new group chat with the user, you and named teammates. ${approval} Your kickoff is its first message: the context and who owns what, with each teammate's @handle to start them. The user is taken to the group, and the teamwork and its results belong there through @mention hand-offs, not in this chat or message_bot.`,
-      `- invite_bot: add a teammate to this group chat. ${approval} Outside a group, use start_group.`,
-      `- screen_open / screen_read / screen_click / screen_type / screen_press / screen_scroll / screen_wait / screen_close: your own Chromium browser, which the user watches as "${bot.name}'s screen". Open a page, read it to get element refs, act on a ref, then read again. It keeps your logins between chats, so stay signed in.`,
-      `- screen_upload: put files from this PC into a page's file upload, e.g. a resume PDF. Pass the upload button's ref and the paths. File pickers never appear on your screen, so never use keyboard shortcuts for them; screen_read says when one is open. If you don't have the file, ask the user to attach it in chat.`,
-      `- screen_hand_over: when a page needs something only the user can do (signing in, a CAPTCHA, a payment), ask them to take over your screen, then end your turn.`,
-      `- request_connector: when a task needs an app you can't reach yet (gmail, gcal, notion, github, or a plugin added in Fabs Bot), post a Connect card the user signs in through, then end your turn. Never ask for passwords or tokens in chat.`,
-      `- request_secret: when you need an API key, token or password, post a secure card the user fills in, then end your turn. Never ask for secrets in chat. It is stored on this PC (never in chat) and set in your environment under the env_key you chose from your next turn on, so read it as $ENV_KEY in commands and never print it.`,
+      `- message_bot: delegate to or consult a teammate and get their reply back.`,
+      `- tool_search: load the schema of any tool below. Then run it with tool_call({ name, arguments }).`,
+      `\nMore fabsbot tools, via tool_search then tool_call:`,
+      `- Team & threads: list_bots, set_topic, notify_user, list_threads, read_thread, start_group, invite_bot`,
+      `- Routines: schedule_routine, list_routines, delete_routine`,
+      `- Apps & secrets: request_connector, request_secret`,
+      `- Visuals: show_html`,
+      thread.kind === "group" ? `- Webhooks for groups: send_webhook, setup_webhook` : "",
+      `- Screen: screen_open, screen_read, screen_click, screen_type, screen_press, screen_scroll, screen_wait, screen_upload, screen_close, screen_hand_over`,
+      desktop ? `- Computer: computer_open, computer_screenshot, computer_click, computer_type, computer_key, computer_scroll, computer_close, computer_hand_over` : "",
+      `\nNever ask for passwords, tokens, API keys or webhook secrets in chat: use request_secret, request_connector or setup_webhook. Saved secrets are in your environment as $ENV_KEY; never print them.`,
     );
-    const saved = listSecrets(bot.id).map((s) => s.envKey);
-    if (saved.length) lines.push(`- Secrets the user saved for you, set in your environment: ${saved.join(", ")}.`);
-    if (computerSupport() === "ready") {
-      lines.push(
-        `- computer_open / computer_screenshot / computer_click / computer_type / computer_key / computer_scroll / computer_close: your own Linux desktop, which the user watches as "${bot.name}'s computer". Use it for desktop apps and native dialogs (like a file picker) outside a web page; most work belongs in your screen, and the computer is for when a task needs more. Start a program with computer_open, then act by pixel position on the 1280x800 screenshot each action returns. There's no taskbar: use alt+tab to switch windows. It shuts down after 30 minutes unused and closes its programs, so save your work.`,
-        `- Only one of your screen and your computer is open at a time. computer_open closes your screen (its logins stay, open pages don't); start a browser inside your computer if you need one there. While your computer is open, screen_open is refused: finish, save and computer_close first.`,
-        `- computer_hand_over: when something on your computer needs the user (a password, a confirmation only they can give), ask them to take over your computer, then end your turn.`,
-      );
-    }
-    if (thread.kind === "group") {
-      lines.push(
-        `- send_webhook: when the user asks, send a task to this group's webhook (${db.getWebhook(thread.id) ? "set up" : "not set up yet"}). You never see its address or secret. Success means received only: you won't learn whether the work starts or finishes, and no reply comes back.`,
-        `- setup_webhook: post a card the user taps to set up or change this group's webhook. Never ask for the address or secret in chat.`,
-      );
-    }
   }
-  if (unavailable.length)
-    lines.push(
-      `\nThese plugins are turned on for you, but their tools are missing right now: ${unavailable.join(", ")}. If a task needs one, call request_connector for it, or tell the user to open Settings in Fabs Bot and fix it under Plugins.`,
-    );
   lines.push(
     `\nThe user reads you on a phone. Lead with the result, keep replies short, use Markdown lists sparingly, and put long material in a file you share.`,
   );
   return lines.filter(Boolean).join("\n");
+}
+
+export function dynamicContext(bot: Bot, thread: Thread, unavailable: string[] = []): string {
+  const role = (b: Bot) => b.role || "general helper";
+  const teammates = db
+    .listBots()
+    .filter((b) => b.id !== bot.id)
+    .map((b) => `${b.name} (${role(b)})${b.isTeamLead ? " (team lead)" : ""}`);
+  const lines = [`Teammates: ${teammates.join(", ") || "none"}`];
+  if (thread.kind === "group") {
+    const members = thread.memberIds.filter((id) => id !== bot.id).map((id) => db.getBot(id)).filter((b): b is Bot => !!b);
+    lines.push(`Group members: ${members.map((b) => `@${handleOf(b.name)} (${role(b)})`).join(", ") || "none"}`);
+  }
+  const saved = listSecrets(bot.id).map((s) => s.envKey);
+  if (saved.length) lines.push(`Saved secrets in env: ${saved.join(", ")}`);
+  if (thread.kind === "group") lines.push(`Group webhook: ${db.getWebhook(thread.id) ? "set up" : "not set up yet"}`);
+  if (unavailable.length) lines.push(`Unavailable plugins (open Settings → Plugins or call request_connector): ${unavailable.join(", ")}`);
+  return lines.join("\n");
 }
 
 function describeMessage(m: Message, self: Bot): string {
@@ -317,7 +314,7 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
   const thread = db.getThread(threadId);
   if (!bot || !thread) return null;
   const provider = providers[bot.provider];
-  const member = db.getMember(threadId, botId) ?? { session_id: null, last_seen_seq: 0 };
+  const member = db.getMember(threadId, botId) ?? { session_id: null, last_seen_seq: 0, context_hash: null };
   const resume = provider.resumable && member.session_id ? member.session_id : null;
 
   const pending = unseen(threadId, bot, resume ? member.last_seen_seq : 0, !resume);
@@ -548,16 +545,22 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
 
   let plugins: Awaited<ReturnType<typeof connectorsForRun>> | null = null;
   let harness: ReturnType<typeof harnessPrefix> | null = null;
+  let contextHash = member.context_hash;
   try {
     plugins = await connectorsForRun(bot);
-    const sysPrompt = systemPrompt(bot, thread, plugins.unavailable);
-    harness = harnessPrefix(sysPrompt, plugins.connectors.map((c) => c.id));
+    const sysPrompt = systemPrompt(bot, thread);
+    harness = harnessPrefix(sysPrompt, plugins.connectors.map((c) => c.id), { includeApprove: includesApprove(bot) });
+    const ctxText = dynamicContext(bot, thread, plugins.unavailable);
+    const ctxHash = createHash("sha256").update(ctxText).digest("hex");
+    const prompt = buildPrompt(thread, bot, pending, fresh);
+    const withContext = fresh || member.context_hash !== ctxHash ? `${prompt}\n\n<context>\n${ctxText}\n</context>` : prompt;
+    contextHash = ctxHash;
     const launch = launchFor(bot.provider);
     await provider.run(
       {
         bot,
         launch: { ...launch, env: { ...secrets, ...launch.env, ...plugins.env } },
-        prompt: buildPrompt(thread, bot, pending, fresh),
+        prompt: withContext,
         systemPrompt: sysPrompt,
         sessionId: resume,
         cwd: bot.cwd,
@@ -606,7 +609,9 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
 
   closeText();
   // A turn that never produced a session (e.g. auth failure) shouldn't advance what the bot has "seen".
-  if (sessionId || !provider.resumable) db.setMemberSession(threadId, botId, sessionId, snapshotSeq);
+  if (sessionId || !provider.resumable) {
+    db.setMemberSession(threadId, botId, sessionId, snapshotSeq, error || ctrl.signal.aborted ? member.context_hash : contextHash);
+  }
   const passed = !!opts.canPass && !error && isPass(parts);
   let replyText = "";
   if (passed) {

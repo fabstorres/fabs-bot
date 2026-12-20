@@ -11,7 +11,9 @@ process.env.FABS_CHROMIUM_SANDBOX ??= "0";
 const db = await import("./db");
 const screen = await import("./screen");
 const computer = await import("./computer");
-const { handleMcp } = await import("./mcp");
+const { decideApproval, handleMcp } = await import("./mcp");
+const { describeToolUse } = await import("./providers/claude");
+const { unwrapToolCall } = await import("./providers/spawn");
 const { turnsByToken } = await import("./orchestrator");
 const { getStatus, setStatus } = await import("./bus");
 
@@ -32,8 +34,7 @@ const bot = (name: string, isTeamLead = false): Bot =>
     isTeamLead,
   });
 
-async function call(caller: Bot, name: string, args: Record<string, unknown>, thread = db.createThread("direct", [caller.id])) {
-  const parts: MessagePart[] = [];
+async function rpc(caller: Bot, method: string, params: Record<string, unknown>, thread = db.createThread("direct", [caller.id]), parts: MessagePart[] = []) {
   const token = crypto.randomUUID();
   turnsByToken.set(token, {
     token,
@@ -48,13 +49,16 @@ async function call(caller: Bot, name: string, args: Record<string, unknown>, th
     addPart: (part) => parts.push(part) - 1,
     updatePart: (i, part) => (parts[i] = part),
   });
-  const req = new Request("http://test/mcp", {
-    method: "POST",
-    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }),
-  });
-  const res = (await (await handleMcp(req, token)).json()) as { result: { isError?: boolean; content: { text: string }[] } };
+  const req = new Request("http://test/mcp", { method: "POST", body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) });
+  const res = (await (await handleMcp(req, token)).json()) as { result: any };
   turnsByToken.delete(token);
-  return { result: res.result, parts };
+  return res.result;
+}
+
+async function call(caller: Bot, name: string, args: Record<string, unknown>, thread = db.createThread("direct", [caller.id])) {
+  const parts: MessagePart[] = [];
+  const result = (await rpc(caller, "tools/call", { name, arguments: args }, thread, parts)) as { isError?: boolean; content: { type: string; text: string }[] };
+  return { result, parts };
 }
 
 const mockups = bot("Mockups");
@@ -206,4 +210,110 @@ test("request_connector posts no card for an app the bot already has, and an ope
   expect(db.getThread(thread.id)!.needsYou).toBe(true);
   db.updateMessage(m.id, [{ ...(asked.parts[0] as Extract<MessagePart, { type: "connector" }>), connected: true }]);
   expect(db.getThread(thread.id)!.needsYou).toBe(false);
+});
+
+test("tools/list offers only the core tools, plus approve for Claude bots that ask first", async () => {
+  const names = async (b: Bot) => ((await rpc(b, "tools/list", {})).tools as { name: string }[]).map((t) => t.name);
+  const core = ["set_status", "ask_user", "share_file", "message_bot", "tool_search", "tool_call"];
+  expect(await names(bot("FullClaude"))).toEqual(core);
+  expect(await names(db.saveBot({ ...bot("AskCodex"), provider: "codex", autonomy: "ask" }))).toEqual(core);
+  expect(await names(db.saveBot({ ...bot("AskClaude"), autonomy: "ask" }))).toEqual([...core, "approve"]);
+});
+
+test("tool_search returns full schemas by keyword, lists the catalog for *, and never offers approve or an unavailable computer", async () => {
+  const caller = bot("Searcher");
+  const search = async (query: string) => (await call(caller, "tool_search", { query })).result.content[0]!.text;
+  const found = (text: string) => JSON.parse(text.slice(text.indexOf("\n") + 1)) as { name: string; inputSchema: { required?: string[] } }[];
+
+  const routines = found(await search("schedule a daily routine"));
+  expect(routines[0]!.name).toBe("schedule_routine");
+  expect(routines[0]!.inputSchema.required).toEqual(["name", "cron", "prompt"]);
+  expect(found(await search("webhook")).map((t) => t.name).sort()).toEqual(["send_webhook", "setup_webhook"]);
+
+  const ready = computer.computerSupport() === "ready";
+  const catalog = await search("*");
+  expect(catalog).toContain("Routines:\n- schedule_routine: ");
+  expect(catalog.includes("computer_open")).toBe(ready);
+  expect(await search("   ")).toBe(catalog);
+  expect((await search("desktop")).includes("computer_open")).toBe(ready);
+  for (const text of [catalog, await search("approve"), await search("tool_call")]) {
+    expect(text).not.toContain('"approve"');
+    expect(text).not.toContain("- approve");
+    expect(text).not.toContain('"name":"tool_call"');
+  }
+  expect(await search("zzqx")).toContain("Categories: Team & threads, Routines");
+});
+
+test("tool_call runs a deferred tool and logs it under its real name, and refuses meta tools, bad arguments and unknown tools", async () => {
+  const caller = bot("Dispatcher");
+  const thread = db.createThread("direct", [caller.id]);
+  const made = await call(caller, "tool_call", { name: "schedule_routine", arguments: { name: "Digest", cron: "0 9 * * *", prompt: "Summarize" } }, thread);
+  expect(made.result.isError).toBeUndefined();
+  expect(db.listRoutines(caller.id).map((r) => r.name)).toEqual(["Digest"]);
+  const missing = await call(caller, "tool_call", { name: "schedule_routine", arguments: { name: "Digest" } }, thread);
+  expect(missing.result.content[0]!.text).toContain("Pass cron as non-empty text.");
+  expect(db.listEvents(thread.id, 0, 500).map((e: any) => [e.type, e.toolName, e.outcome])).toEqual([
+    ["thread.create", null, null],
+    ["tool.call", "schedule_routine", null],
+    ["tool.result", "schedule_routine", "succeeded"],
+    ["tool.call", "schedule_routine", null],
+    ["tool.result", "schedule_routine", "rejected"],
+  ]);
+
+  const refusals: [Record<string, unknown>, string][] = [
+    [{ name: "tool_call", arguments: { name: "list_bots" } }, "can't be called through tool_call"],
+    [{ name: "tool_search" }, "can't be called through tool_call"],
+    [{ name: "approve", arguments: { tool_name: "Bash", input: {} } }, "can't be called through tool_call"],
+    [{ name: "list_bots", arguments: ["x"] }, "Pass arguments as an object"],
+    [{ name: "list_bots", arguments: "{}" }, "Pass arguments as an object"],
+    [{ name: "  " }, "Pass name"],
+    [{ name: "fly_drone" }, 'No tool called "fly_drone"'],
+  ];
+  if (computer.computerSupport() !== "ready") refusals.push([{ name: "computer_screenshot" }, 'No tool called "computer_screenshot"']);
+  for (const [args, message] of refusals) {
+    const { result, parts } = await call(caller, "tool_call", args, thread);
+    expect(result.isError).toBe(true);
+    expect(result.content[0]!.text).toContain(message);
+    expect(parts).toEqual([]);
+  }
+  expect(db.listEvents(thread.id, 0, 500).filter((e: any) => e.type === "tool.result").at(-1)).toMatchObject({ toolName: "tool_call", outcome: "rejected" });
+  expect((await call(caller, "tool_call", { name: "list_bots" }, thread)).result.isError).toBeUndefined();
+});
+
+test("tool_call keeps approval cards and screen errors of the tool it runs", async () => {
+  const caller = bot("Grouper");
+  const parts: MessagePart[] = [];
+  const pending = rpc(caller, "tools/call", { name: "tool_call", arguments: { name: "start_group", arguments: { bots: [mockups.name], title: "Plan", kickoff: `@${mockups.name} owns it` } } }, undefined, parts);
+  for (let i = 0; i < 100 && !parts.length; i++) await Bun.sleep(5);
+  const card = parts[0] as Extract<MessagePart, { type: "approval" }>;
+  expect([card.type, card.tool]).toEqual(["approval", "start_group"]);
+  decideApproval(card.requestId, "deny");
+  expect((await pending).content[0].text).toContain("The user declined");
+
+  const closed = await call(caller, "tool_call", { name: "screen_hand_over", arguments: { reason: "Sign in" } });
+  expect(closed.result.isError).toBe(true);
+  expect(closed.result.content[0]!.text).toContain("Your screen has nothing open");
+});
+
+test.skipIf(!screen.findChromium())(
+  "tool_call returns a tool's picture alongside its text",
+  async () => {
+    const caller = bot("Picturer");
+    const page = join(scratch, "picture.html");
+    writeFileSync(page, "<title>Picture</title><h1>Picture</h1>");
+    expect((await call(caller, "tool_call", { name: "screen_open", arguments: { url: `file://${page}` } })).result.isError).toBeFalsy();
+    const read = await call(caller, "tool_call", { name: "screen_read", arguments: { screenshot: true } });
+    expect(read.result.content.map((c) => c.type)).toEqual(["text", "image"]);
+    await call(caller, "screen_close", {});
+  },
+  60_000,
+);
+
+test("a tool_call step shows as the tool it runs, for Claude and Codex", () => {
+  const input = { name: "schedule_routine", arguments: { name: "Morning digest", cron: "0 9 * * *", prompt: "Summarize" } };
+  const shown = { name: "fabsbot · schedule_routine", summary: "routine: Morning digest" };
+  expect(describeToolUse("mcp__fabsbot__tool_call", input)).toEqual(shown);
+  expect(unwrapToolCall("fabsbot", "tool_call", input)).toEqual(shown);
+  expect(unwrapToolCall("notion", "tool_call", input).name).toBe("notion · tool_call");
+  expect(describeToolUse("mcp__fabsbot__tool_call", { arguments: {} }).name).toBe("fabsbot · tool_call");
 });
