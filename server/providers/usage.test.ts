@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { claudeUsage } from "./claude";
+import { claudeEnv, claudeUsage } from "./claude";
 import { codexUsage } from "./codex";
 
 test("Claude and Codex usage normalize to the same uncached inputTokens, so hit rates compare across providers", () => {
@@ -28,4 +28,9 @@ test("missing, partial or garbage usage payloads read as zero tokens and unknown
   expect(codexUsage({})).toEqual(empty);
   expect(claudeUsage({ usage: { input_tokens: -3, cache_read_input_tokens: Number.NaN, output_tokens: "9" }, total_cost_usd: Infinity })).toEqual(empty);
   expect(codexUsage({ usage: { cached_input_tokens: 50 } })).toEqual(empty);
+});
+
+test("Claude runs skip inherited claude.ai MCP servers unless the user's provider env opts back in", () => {
+  expect(claudeEnv({ FOO: "1" })).toEqual({ ENABLE_CLAUDEAI_MCP_SERVERS: "false", FOO: "1" });
+  expect(claudeEnv({ ENABLE_CLAUDEAI_MCP_SERVERS: "true" })).toEqual({ ENABLE_CLAUDEAI_MCP_SERVERS: "true" });
 });

@@ -236,6 +236,13 @@ export function resolveCumulativeUsage(
   };
 }
 
+export function resolveCumulativeCost(reported: number | null, prev: number | null, resumed: boolean): { cost: number | null; nextBaseline: number | null } {
+  if (reported === null) return { cost: null, nextBaseline: prev };
+  if (prev === null) return { cost: resumed ? null : reported, nextBaseline: reported };
+  if (reported < prev) return { cost: reported, nextBaseline: reported };
+  return { cost: Math.max(0, Number((reported - prev).toFixed(8))), nextBaseline: reported };
+}
+
 export function systemPrompt(bot: Bot, thread: Thread): string {
   const supportsTools = providers[bot.provider].supportsTools;
   const user = userInfo().username;
@@ -616,6 +623,7 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
   let sessionId = resume;
   let usage: TurnUsage | undefined;
   let cumulativeUsage = false;
+  let cumulativeCost = false;
   let error: string | null = null;
   let breakNext = false;
   const toolIndex = new Map<string, number>();
@@ -667,6 +675,7 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
         if (!usage && e.usage) {
           usage = e.usage;
           cumulativeUsage = !!e.cumulative;
+          cumulativeCost = !!e.cumulativeCost;
         }
         break;
     }
@@ -719,6 +728,13 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
       const resolved = resolveCumulativeUsage(turnUsage, db.getSessionUsage(threadId, botId, sessionId), resume !== null);
       turnUsage = resolved.turn;
       if (resolved.nextBaseline) db.saveSessionUsage(threadId, botId, sessionId, resolved.nextBaseline);
+    }
+    if (turnUsage && cumulativeCost && sessionId) {
+      const resolved = resolveCumulativeCost(turnUsage.costUsd, db.getSessionUsage(threadId, botId, sessionId)?.costUsd ?? null, resume !== null);
+      turnUsage = { ...turnUsage, costUsd: resolved.cost };
+      if (resolved.nextBaseline !== null) {
+        db.saveSessionUsage(threadId, botId, sessionId, { inputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 0, costUsd: resolved.nextBaseline });
+      }
     }
     db.recordTurnUsage({
       turnId: ctx.turnId,

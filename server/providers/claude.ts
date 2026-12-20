@@ -46,6 +46,8 @@ function resultText(content: unknown): string | undefined {
   return content.find((c) => c?.type === "text" && typeof c.text === "string")?.text;
 }
 
+export const claudeEnv = (env: Record<string, string>): Record<string, string> => ({ ENABLE_CLAUDEAI_MCP_SERVERS: "false", ...env });
+
 export function claudeUsage(ev: any): TurnUsage {
   const u = ev?.usage ?? {};
   const cost = ev?.total_cost_usd;
@@ -64,7 +66,7 @@ export const claude: Provider = {
   bin: "claude",
   supportsTools: true,
   resumable: true,
-  note: "Inherits your Claude Code MCP servers and claude.ai connectors (Notion, Google Drive, …).",
+  note: "Inherits your local Claude Code MCP servers. Connect cloud apps through Fabs Bot Plugins.",
   models: [
     { id: "claude-opus-5-5", name: "Claude Opus 5.5" },
     { id: "claude-sonnet-5-5", name: "Claude Sonnet 5.5" },
@@ -109,7 +111,7 @@ export const claude: Provider = {
     const { code, stderr } = await spawnLines({
       cmd,
       cwd: o.cwd,
-      env: o.launch.env,
+      env: claudeEnv(o.launch.env),
       stdin: o.prompt,
       signal: o.signal,
       onLine(line) {
@@ -147,7 +149,7 @@ export const claude: Provider = {
             gotResult = true;
             if (ev.session_id) emit({ type: "session", id: ev.session_id });
             if (ev.is_error) emit({ type: "error", message: String(ev.result ?? ev.subtype) });
-            emit({ type: "done", usage: claudeUsage(ev) });
+            emit({ type: "done", usage: claudeUsage(ev), cumulativeCost: true });
             break;
         }
       },
@@ -179,7 +181,7 @@ export const claude: Provider = {
         JSON.stringify({ mcpServers: connectorServers(o.connectors) }),
       ],
       cwd: o.cwd,
-      env: o.launch.env,
+      env: claudeEnv(o.launch.env),
       signal: o.signal,
       start: (send) => send({ type: "control_request", request_id: "init", request: { subtype: "initialize" } }),
       onMessage(m, send, finish) {
@@ -223,7 +225,7 @@ export async function scanClaudeInventory(cwd: string, launch: Launch): Promise<
     await spawnLines({
       cmd: [launch.bin, ...launch.args, "mcp", "list"],
       cwd,
-      env: launch.env,
+      env: claudeEnv(launch.env),
       signal: ctrl.signal,
       onLine(line) {
         const m = line.match(/^(.+?): (.+) - (.+)$/);

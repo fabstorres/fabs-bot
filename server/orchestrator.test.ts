@@ -569,6 +569,58 @@ test("cumulative Codex usage records per-turn deltas across resumes, missing usa
   }
 });
 
+test("cumulative Claude costUsd records per-turn deltas across resumes, missing costs, counter resets and pre-upgrade sessions", async () => {
+  const costBot = bot("CostDelta");
+  const run = providers.claude.run;
+  const scriptedCosts: Array<number | null> = [0.01, 0.013, 0.0175, 0.021, null, 0.025, 0.002, 0.0031, 0.5, 0.5123];
+  let step = 0;
+  providers.claude.run = async (opts, emit) => {
+    if (opts.bot.id !== costBot.id) return run(opts, emit);
+    const costUsd = scriptedCosts[step++]!;
+    emit({ type: "session", id: opts.sessionId ?? "cost-session" });
+    if (costUsd === null) emit({ type: "error", message: "overloaded" });
+    else emit({ type: "text", text: "ok" });
+    emit({ type: "done", usage: { inputTokens: 10, cacheReadTokens: 90, cacheWriteTokens: 0, outputTokens: 4, costUsd }, cumulativeCost: true });
+  };
+  try {
+    const runIn = async (threadId: string, text: string) => {
+      const before = db.listTurnUsage({ threadId }).length;
+      await postUserMessage(threadId, [{ type: "text", text }]);
+      await until(() => db.listTurnUsage({ threadId }).length > before && !isBusy(threadId, costBot.id));
+    };
+    const t = db.createThread("direct", [costBot.id], "Claude Cost Deltas");
+    for (const label of ["cold", "two", "three", "four"]) await runIn(t.id, label);
+    const firstFour = db.listTurnUsage({ threadId: t.id });
+    expect(firstFour.map((r) => [r.resumed, r.costUsd])).toEqual([
+      [false, 0.01],
+      [true, 0.003],
+      [true, 0.0045],
+      [true, 0.0035],
+    ]);
+    expect(firstFour.reduce((sum, r) => sum + r.costUsd!, 0)).toBeCloseTo(0.021, 10);
+    expect(firstFour.every((r) => r.inputTokens === 10 && r.cacheReadTokens === 90 && r.outputTokens === 4)).toBe(true);
+
+    for (const label of ["missing", "after-missing", "reset", "after-reset"]) await runIn(t.id, label);
+    expect(db.listTurnUsage({ threadId: t.id }).slice(4).map((r) => [r.costUsd, r.error])).toEqual([
+      [null, "overloaded"],
+      [0.004, null],
+      [0.002, null],
+      [0.0011, null],
+    ]);
+
+    const legacy = db.createThread("direct", [costBot.id], "Legacy Claude");
+    db.setMemberSession(legacy.id, costBot.id, "pre-upgrade-claude", 0);
+    await runIn(legacy.id, "first-after-upgrade");
+    await runIn(legacy.id, "second-after-upgrade");
+    expect(db.listTurnUsage({ threadId: legacy.id }).map((r) => [r.resumed, r.costUsd])).toEqual([
+      [true, null],
+      [true, 0.0123],
+    ]);
+  } finally {
+    providers.claude.run = run;
+  }
+});
+
 function scripted(target: Bot, script: (opts: { prompt: string; signal: AbortSignal }, emit: (e: ProviderEvent) => void, call: number) => Promise<void>) {
   const run = providers.claude.run;
   const prompts: string[] = [];
