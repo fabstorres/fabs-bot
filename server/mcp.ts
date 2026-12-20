@@ -5,7 +5,9 @@
 import { copyFileSync, existsSync, statSync } from "node:fs";
 import { basename, isAbsolute, join, resolve } from "node:path";
 import { Cron } from "croner";
+import { matchApp } from "../shared/connectors";
 import { botsNamed, handleOf, linkHandles, mentionedBots, readable } from "../shared/mentions";
+import { CONNECTOR_PRESETS } from "../shared/templates";
 import { isSomethingElse, SOMETHING_ELSE } from "../shared/questions";
 import { stripVisualMarkers } from "../shared/visuals";
 import type { Bot, Message, MessagePart, Thread } from "../shared/types";
@@ -18,6 +20,7 @@ import { envKeyProblem, scrubBotSecrets } from "./secrets";
 import { clip } from "./providers/spawn";
 import * as computer from "./computer";
 import * as screen from "./screen";
+import { access } from "./oauth";
 import { formatVisualPart, storeVisualFile, VisualError } from "./visuals";
 import { deliver, WEBHOOK_BODY_MAX } from "./webhook";
 
@@ -205,6 +208,17 @@ const NO_WEBHOOK =
 function groupWebhook(ctx: TurnContext): db.ThreadWebhook {
   if (threadKind(ctx.threadId) !== "group") return reject("not_a_group", NOT_A_GROUP);
   return db.getWebhook(ctx.threadId) ?? reject("no_webhook", NO_WEBHOOK);
+}
+
+const READY_AUTH = new Set(["signed-in", "none", "static"]);
+
+function findApp(app: string) {
+  const connectors = db.listConnectors();
+  const found = matchApp(app, connectors, CONNECTOR_PRESETS);
+  if (found && "ambiguous" in found) return reject("ambiguous_app", `"${clip(app, 80)}" matches ${found.ambiguous.join(", ")}. Use the exact plugin name.`);
+  if (found) return found;
+  const names = [...CONNECTOR_PRESETS.filter((p) => p.preset !== "custom").map((p) => p.preset), ...connectors.map((c) => c.name)];
+  return reject("unknown_app", `No app called "${clip(app, 80)}". Pass one of: ${[...new Set(names)].join(", ")}.`);
 }
 
 function findTeammate(name: string, ctx: TurnContext): Bot {
@@ -586,6 +600,22 @@ const tools: ToolDef[] = [
       if (threadKind(ctx.threadId) !== "group") return reject("not_a_group", "Webhooks are set up per group chat, and this isn't one. Ask the user to open a group chat for it first.");
       ctx.addPart({ type: "webhook-setup" });
       return "Posted the setup card. The user enters the address and any signing secret there; you never see them. End your turn with one short line pointing to the card.";
+    },
+  },
+  {
+    name: "request_connector",
+    description:
+      "Ask the user to connect an app for you, like gmail, gcal (Google Calendar), notion or github, or any plugin added in Fabs Bot by name. Posts a Connect card in chat where they sign in, so never ask for passwords or tokens in chat. End your turn after calling this; you get a message once it's connected and its tools are yours.",
+    inputSchema: { type: "object", properties: { app: str("App or plugin name, e.g. gmail, gcal, Google Calendar or Notion") }, required: ["app"] },
+    run(args, ctx) {
+      const { connector, preset } = findApp(requiredText(args, "app"));
+      const name = connector?.name ?? preset!.name;
+      const attached = !!connector && !!db.getBot(ctx.botId)?.connectorIds.includes(connector.id);
+      if (attached && READY_AUTH.has(access(connector).auth)) return `${name} is already connected for you. Use its tools.`;
+      ctx.addPart({ type: "connector", botId: ctx.botId, preset: connector?.preset ?? preset!.preset, name, ...(connector && { connectorId: connector.id }) });
+      publishThread(ctx.threadId);
+      setStatus(ctx.botId, { state: "blocked", text: `Waiting for you to connect ${name}`, threadId: ctx.threadId });
+      return `Posted a Connect card for ${name}. End your turn now with one short line pointing to it; you'll get a message once the user connects it.`;
     },
   },
   {

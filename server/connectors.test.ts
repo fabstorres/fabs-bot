@@ -7,7 +7,8 @@ import type { Connector } from "../shared/types";
 const scratch = mkdtempSync(join(tmpdir(), "fabs-connectors-test-"));
 process.env.FABS_DATA_DIR = join(scratch, "data");
 process.env.FABS_WORK_ROOT = join(scratch, "work");
-const { duplicateName, sameDestination } = await import("../shared/connectors");
+const { duplicateName, matchApp, sameDestination } = await import("../shared/connectors");
+const { CONNECTOR_PRESETS } = await import("../shared/templates");
 const { keepSaved, scrubSecrets, withoutValues } = await import("./connectors");
 
 const connector = (patch: Partial<Connector>): Connector => ({
@@ -51,4 +52,14 @@ test("diagnostics hide auth tokens of any length and long saved values while lea
   });
   const text = scrubSecrets("sent Bearer abc123, token abc123, hdr k123, key env-secret-456, debug true", [c]);
   expect(text).toBe("sent …, token …, hdr …, key …, debug true");
+});
+
+test("an app request prefers a plugin's own name over a preset, refuses two plugins of one service, and never matches custom", () => {
+  const mail = connector({ id: "m", name: "Gmail", preset: "custom" });
+  expect(matchApp("gmail", [mail], CONNECTOR_PRESETS)).toEqual({ connector: mail, preset: undefined });
+  const work = connector({ id: "w", name: "Work mail", preset: "gmail" });
+  const home = connector({ id: "h", name: "Home mail", preset: "gmail" });
+  expect(matchApp("Gmail", [work, home], CONNECTOR_PRESETS)).toEqual({ ambiguous: ["Work mail", "Home mail"] });
+  expect(matchApp(" GOOGLE CALENDAR ", [], CONNECTOR_PRESETS)).toEqual({ preset: CONNECTOR_PRESETS.find((p) => p.preset === "gcal") });
+  expect(matchApp("custom", [], CONNECTOR_PRESETS)).toBeNull();
 });

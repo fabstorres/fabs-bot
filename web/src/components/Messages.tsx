@@ -13,6 +13,7 @@ import { api, formatSize, formatTime, isImage } from "../api";
 import { isConnected, openDirect, openModal, openNestedThread, openScreen, useStore } from "../store";
 import { BotAvatar } from "./BotAvatar";
 import { CodeBlock } from "./CodeBlock";
+import { ConnectorCard } from "./ConnectApp";
 import { ScreenThumb, settleHandOver } from "./Screen";
 import { MentionChip } from "./MentionChip";
 import { VisualCard } from "./Visual";
@@ -237,6 +238,8 @@ function Part({
       return <WebhookDelivery part={part} />;
     case "webhook-setup":
       return <WebhookSetupCard threadId={message.threadId} />;
+    case "connector":
+      return <ConnectorCard part={part} index={index} message={message} />;
     case "secret":
       return <SecretCard part={part} index={index} message={message} />;
     default:

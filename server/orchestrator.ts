@@ -116,13 +116,15 @@ const closeQuestions = (parts: MessagePart[]) => {
   for (const p of parts) {
     if (p.type === "question" && p.answered === undefined) p.answered = -1;
     if (p.type === "screen" && !p.outcome) p.outcome = "closed";
+    if (p.type === "connector" && !p.connected) p.closed = true;
   }
 };
 
 export const isPendingSecret = (p: Extract<MessagePart, { type: "secret" }>) => (p.status ?? "pending") === "pending";
 export const needsSecret = (name: string) => clip(`Needs a secret: ${name}`, 60);
 
-const isOpenCard = (p: MessagePart) => (p.type === "question" && p.answered === undefined) || (p.type === "screen" && !p.outcome);
+const isOpenCard = (p: MessagePart) =>
+  (p.type === "question" && p.answered === undefined) || (p.type === "screen" && !p.outcome) || (p.type === "connector" && !p.connected && !p.closed);
 
 export function isBusy(threadId: string, botId: string) {
   return queues.has(key(threadId, botId));
@@ -178,6 +180,7 @@ export function systemPrompt(bot: Bot, thread: Thread, unavailable: string[] = [
       `- screen_open / screen_read / screen_click / screen_type / screen_press / screen_scroll / screen_wait / screen_close: your own Chromium browser, which the user watches as "${bot.name}'s screen". Open a page, read it to get element refs, act on a ref, then read again. It keeps your logins between chats, so stay signed in.`,
       `- screen_upload: put files from this PC into a page's file upload, e.g. a resume PDF. Pass the upload button's ref and the paths. File pickers never appear on your screen, so never use keyboard shortcuts for them; screen_read says when one is open. If you don't have the file, ask the user to attach it in chat.`,
       `- screen_hand_over: when a page needs something only the user can do (signing in, a CAPTCHA, a payment), ask them to take over your screen, then end your turn.`,
+      `- request_connector: when a task needs an app you can't reach yet (gmail, gcal, notion, github, or a plugin added in Fabs Bot), post a Connect card the user signs in through, then end your turn. Never ask for passwords or tokens in chat.`,
       `- request_secret: when you need an API key, token or password, post a secure card the user fills in, then end your turn. Never ask for secrets in chat. It is stored on this PC (never in chat) and set in your environment under the env_key you chose from your next turn on, so read it as $ENV_KEY in commands and never print it.`,
     );
     const saved = listSecrets(bot.id).map((s) => s.envKey);
@@ -198,7 +201,7 @@ export function systemPrompt(bot: Bot, thread: Thread, unavailable: string[] = [
   }
   if (unavailable.length)
     lines.push(
-      `\nThese plugins are turned on for you, but their tools are missing right now: ${unavailable.join(", ")}. If a task needs one, tell the user to open Settings in Fabs Bot and fix it under Plugins.`,
+      `\nThese plugins are turned on for you, but their tools are missing right now: ${unavailable.join(", ")}. If a task needs one, call request_connector for it, or tell the user to open Settings in Fabs Bot and fix it under Plugins.`,
     );
   lines.push(
     `\nThe user reads you on a phone. Lead with the result, keep replies short, use Markdown lists sparingly, and put long material in a file you share.`,
@@ -232,6 +235,8 @@ function describeMessage(m: Message, self: Bot): string {
           return `[sent to this group's webhook, request ${p.requestId}: ${p.state === "received" ? "received only, nothing known about the work" : p.state === "failed" ? "not delivered" : "sending"}${p.detail ? `, ${p.detail}` : ""}]`;
         case "webhook-setup":
           return "[posted a card to set up this group's webhook]";
+        case "connector":
+          return `[asked the user to connect ${p.name}: ${p.connected ? "connected" : "not connected yet"}]`;
         case "secret":
           return `[asked the user for ${p.name} as $${p.envKey}: ${p.status === "saved" ? "saved" : p.status === "cancelled" ? "declined" : "waiting"}]`;
         default:
@@ -545,12 +550,14 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
   activeTurns.set(botId, remaining);
   const asked = parts.some((p) => p.type === "question" && p.answered === undefined);
   const handedOver = parts.findLast((p) => p.type === "screen" && !p.outcome);
+  const connecting = parts.findLast((p) => p.type === "connector" && !p.connected);
   const wantsSecret = parts.findLast((p) => p.type === "secret" && isPendingSecret(p));
   if (remaining <= 0) {
     if (error) setStatus(botId, { state: "error", text: clip(error, 60), threadId: null });
     else if (wantsSecret?.type === "secret") setStatus(botId, { state: "blocked", text: needsSecret(wantsSecret.name), threadId });
     else if (handedOver?.type === "screen") setStatus(botId, { state: "blocked", text: `Needs you on its ${handedOver.surface === "computer" ? "computer" : "screen"}`, threadId });
     else if (asked) setStatus(botId, { state: "blocked", text: "Waiting for your answer", threadId });
+    else if (connecting?.type === "connector") setStatus(botId, { state: "blocked", text: `Waiting for you to connect ${connecting.name}`, threadId });
     else settle(botId);
   }
 
@@ -590,6 +597,7 @@ export function lastPartSummary(parts: MessagePart[], bots: Pick<Bot, "name">[] 
     if (p.type === "html") return p.title || "Visual";
     if (p.type === "question") return p.question;
     if (p.type === "approval") return "Waiting for your approval";
+    if (p.type === "connector") return `Connect ${p.name}`;
     if (p.type === "secret") return needsSecret(p.name);
     if (p.type === "tool" && p.status !== "error" && /message_bot$/.test(p.name)) {
       const target = bots.find((b) => p.summary.startsWith(`${b.name}: `));

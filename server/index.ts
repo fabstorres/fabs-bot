@@ -14,7 +14,7 @@ import { botSaved, checkConnector, connectorSaved, connectorStatus, findConnecto
 import { getLinks, getStatuses, publish, subscribe } from "./bus";
 import { closeAllComputers, computerViewerMessage, forgetComputer, listComputers, releaseComputer, unwatchComputer, watchComputer } from "./computer";
 import { handleMcp, decideApproval } from "./mcp";
-import { SignInError, configureClient, forget, signOut, startSignIn, usesConfiguredClient } from "./oauth";
+import { SignInError, access, configureClient, forget, signOut, startSignIn, usesConfiguredClient } from "./oauth";
 import { realPathWithin, within } from "./paths";
 import { bringInBot, directThread, editMessageParts, greet, isPendingSecret, noteRename, postUserMessage, replyToCard, stopTurns } from "./orchestrator";
 import { isProviderId, launchFor, providerInfo, providerSettings, updateProvider } from "./providers";
@@ -431,6 +431,27 @@ route("POST", "/api/messages/:id/screen", async (req, p) => {
   else releaseScreen(part.botId);
   const text = done ? `I'm done on your ${where}. It's yours again, carry on.` : `Skip that step on your ${where} and carry on without it.`;
   await replyToCard(m, text);
+  return json({ ok: true });
+});
+route("POST", "/api/messages/:id/connector", async (req, p) => {
+  const { partIndex, connectorId } = await body<{ partIndex: number; connectorId: string }>(req);
+  const m = db.getMessage(p.id!);
+  const part = m?.parts[partIndex];
+  if (!m || part?.type !== "connector") return bad("not found", 404);
+  const c = findConnector(String(connectorId));
+  const bot = db.getBot(part.botId);
+  if (!c || !bot) return bad("not found", 404);
+  const current = access(c);
+  if (["needed", "expired", "failed"].includes(current.auth)) return bad(`Sign in to ${c.name} first.`);
+  const alreadyConnected =
+    !!part.connected && part.connectorId === c.id && bot.connectorIds.includes(c.id) && (part.signedInAt ?? null) === (current.signedInAt ?? null);
+  if (alreadyConnected) return bad("that app is already connected", 409);
+  if (!bot.connectorIds.includes(c.id)) botSaved(bot, saveAndPublish({ ...bot, connectorIds: [...bot.connectorIds, c.id] }));
+  editMessageParts(m.id, (parts) => {
+    const live = parts[partIndex];
+    if (live?.type === "connector") Object.assign(live, { connected: true, connectorId: c.id, name: c.name, signedInAt: current.signedInAt });
+  });
+  await replyToCard(m, `I connected ${c.name} for you. Its tools are yours now, so carry on.`);
   return json({ ok: true });
 });
 route("POST", "/api/messages/:id/secret", async (req, p) => {

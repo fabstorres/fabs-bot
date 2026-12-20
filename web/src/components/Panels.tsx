@@ -249,7 +249,7 @@ const AUTH_TEXT: Partial<Record<ConnectorAccess["auth"], string>> = {
   error: "Can't connect",
 };
 
-type SignInFlow = { connector: Connector; before: number | null; url?: string; pasteBack?: boolean; error?: string };
+export type SignInFlow = { connector: Connector; before: number | null; url?: string; pasteBack?: boolean; error?: string };
 
 export function PluginsSettings() {
   const connectorsVersion = useStore((s) => s.connectorsVersion);
@@ -584,7 +584,7 @@ function CheckStatus({ check }: { check: ConnectorCheck }) {
   }
 }
 
-function SignInDialog({ flow, access, onRetry, onClose }: { flow: SignInFlow; access?: ConnectorAccess; onRetry(): void; onClose(): void }) {
+export function SignInDialog({ flow, access, onRetry, onClose }: { flow: SignInFlow; access?: ConnectorAccess; onRetry(): void; onClose(): void }) {
   const [address, setAddress] = useState("");
   const [finishing, setFinishing] = useState(false);
   const [finishError, setFinishError] = useState("");
@@ -783,16 +783,18 @@ function FormField({ label, hint, children }: { label: string; hint?: string; ch
   );
 }
 
-function ConnectorForm({
+export function ConnectorForm({
   initial,
   access,
   callbackUrl,
   onDone,
+  onSaved,
 }: {
   initial: ConnectorPreset & { id?: string };
   access?: ConnectorAccess;
   callbackUrl: string;
   onDone(): void;
+  onSaved?(c: Connector): void;
 }) {
   const [c, setC] = useState(initial);
   const [clientId, setClientId] = useState(access?.clientId ?? "");
@@ -870,14 +872,15 @@ function ConnectorForm({
             className="rounded-full px-6"
             disabled={!!duplicate}
             onClick={async () => {
-              await api.post("/api/connectors", {
+              const saved = await api.post<Connector>("/api/connectors", {
                 ...c,
                 args: args.split(/\s+/).filter(Boolean),
                 env: fromRows(env),
                 headers: fromRows(headers),
                 ...(c.kind === "http" && { oauthClientId: clientId, ...(clientSecret && { oauthClientSecret: clientSecret }) }),
               });
-              onDone();
+              if (onSaved) onSaved(saved);
+              else onDone();
             }}
           >
             Save

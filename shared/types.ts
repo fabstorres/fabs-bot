@@ -87,6 +87,16 @@ export type MessagePart =
   | { type: "screen"; botId: string; reason: string; outcome?: ScreenOutcome; surface?: ScreenSurface }
   | { type: "webhook"; requestId: string; state: "sending" | "received" | "failed"; detail: string }
   | { type: "webhook-setup" }
+  | {
+      type: "connector";
+      botId: string;
+      preset: string;
+      name: string;
+      connectorId?: string;
+      connected?: boolean;
+      closed?: boolean;
+      signedInAt?: number | null;
+    }
   | { type: "secret"; requestId: string; botId: string; name: string; envKey: string; description: string; status?: SecretStatus };
 
 export type SecretStatus = "pending" | "saved" | "cancelled";

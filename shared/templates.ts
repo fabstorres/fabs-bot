@@ -116,6 +116,32 @@ export const CONNECTOR_PRESETS: ConnectorPreset[] = [
     secretKeys: [],
   },
   {
+    name: "Gmail",
+    preset: "gmail",
+    blurb:
+      "Google's Gmail MCP server. Google needs your own OAuth client: in Google Cloud, enable the Gmail API and gmailmcp.googleapis.com, create an OAuth client for an AI agent, and paste its client ID and secret below.",
+    kind: "http",
+    command: "",
+    args: [],
+    env: {},
+    url: "https://gmailmcp.googleapis.com/mcp/v1",
+    headers: {},
+    secretKeys: [],
+  },
+  {
+    name: "Google Calendar",
+    preset: "gcal",
+    blurb:
+      "Google's Calendar MCP server. Google needs your own OAuth client: in Google Cloud, enable the Calendar API and calendarmcp.googleapis.com, create an OAuth client for an AI agent, and paste its client ID and secret below.",
+    kind: "http",
+    command: "",
+    args: [],
+    env: {},
+    url: "https://calendarmcp.googleapis.com/mcp/v1",
+    headers: {},
+    secretKeys: [],
+  },
+  {
     name: "GitHub",
     preset: "github",
     blurb: "GitHub's hosted MCP server. Paste a fine-grained personal access token.",

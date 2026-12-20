@@ -6,6 +6,7 @@ Settings → Plugins is one table of every MCP server a bot can use. Rows come f
 
 - `plugins-table` lists Claude rows (name without the `claude.ai ` prefix, `Claude` badge, `Connected` check or `Needs sign-in` / `Failed` text), Codex rows (`Codex` badge, `Enabled` check, `Off` for a server switched off in Codex, `Needs sign-in` for an HTTP server Codex isn't logged in to) and Fabs Bot rows (`Added` check, `Custom` badge for custom servers, a `<name> options` menu). Fabs Bot HTTP rows show their sign-in state instead; see [Plugin sign-in](./plugin-sign-in.md).
 - `plugins-icons` shows brand logos for Notion, Google Drive, Gmail, Google Calendar, Google Docs, GitHub and Browser (Playwright), and a neutral server tile for everything else.
+- `plugins-shortcut` the sidebar footer's `"Connect apps"` opens Settings straight on `Plugins`, on desktop and phone.
 - `plugins-add` opens `Add` → a built-in plugin or `Custom server` → the `Add <name>` form → `Save` adds a row.
 - `plugins-add-dedup` hides a built-in plugin from the `Add` menu while a row with the same service is in the table, from any source. Removing that row brings it back. `Custom server` is always offered.
 - `plugins-row-menu` offers `Edit` (opens `Edit <name>` with the saved command or URL) and `Remove` (drops the row).
@@ -16,6 +17,7 @@ Settings → Plugins is one table of every MCP server a bot can use. Rows come f
 ## How to get to it (user POV)
 
 - Sidebar gear → `Plugins` in the Settings nav, on desktop or phone (list → `Plugins`).
+- Sidebar footer → `Connect apps`.
 - Settings search: `mcp`, `connectors`, `notion`, `github`, … match `Plugins`.
 
 ## Driving it with control-fabs
@@ -25,6 +27,7 @@ Preconditions:
 - A launched instance and a logged-in `claude` CLI, plus `codex` for the Codex rows. The inherited rows are the user's real claude.ai connectors, Claude Code MCP servers and Codex MCP servers, read-only. Never run `claude mcp add` / `codex mcp add|remove` or edit their config files to get more rows.
 
 - **Open.** `$C browser click --role button --name "Settings" --exact`, `$C browser click --role button --name "Plugins" --exact`, `$C browser wait --role cell --name "Gmail"` (or any inherited name from `$C api GET /api/connectors/inherited`). Snapshot `--role region --name "Plugins"`: Claude rows read `<name> Web Claude Connected`, Codex rows `<name> Local Codex Enabled` (or `Off`).
+- **Gmail and Google Calendar presets.** They're hidden from `Add` while this PC's Claude setup already has them. To see them, point the instance's Claude at a wrapper whose `mcp list` prints `No MCP servers configured.` (`$C api PUT /api/providers/claude '{"binaryPath":"<wrapper>"}'`), `Rescan`, then `Add` lists `Gmail` and `Google Calendar`. Clear `binaryPath` afterwards.
 - **Add a built-in.** `$C browser click --role button --name "Add" --exact`, snapshot `--role menu`: no item for a service already in the table. `$C browser click --role menuitem --name "Browser"`, `$C browser wait --role dialog --name "Add Browser"`, `$C browser click --role button --name "Save" --exact`: a `Browser Local Added` row appears, `$C api GET /api/connectors` lists it, and the `Add` menu no longer has `Browser`.
 - **Add a custom server.** `Add` → `--role menuitem --name "Custom server"` → `--label "Name"`, `--role button --name "HTTP URL"`, `--label "URL"` → `Save`: the row reads `<name> Web Custom Added` with the server tile.
 - **Row menu.** `$C browser click --role button --name "<name> options"` → `Edit` opens `--role dialog --name "Edit <name>"` with the saved URL or command; `Remove` drops the row and a removed built-in is back in the `Add` menu.
