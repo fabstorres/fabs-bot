@@ -22,7 +22,7 @@ const chief: Bot = db.saveBot({
   color: "#888888",
   provider: "claude",
   model: "claude-haiku-5-5",
-  cwd: join(scratch, "work", "Chief"),
+  cwd: join(WORK_ROOT, `memory-chief-${crypto.randomUUID()}`),
   autonomy: "full",
   connectorIds: [],
   isTeamLead: false,
@@ -83,7 +83,7 @@ test("external desks outside WORK_ROOT store memory under WORK_ROOT instead of p
 });
 
 test("a blocked notes path during a turn records a recoverable error instead of crashing", async () => {
-  const blockedCwd = join(scratch, "work", "Blocked");
+  const blockedCwd = join(WORK_ROOT, `memory-blocked-${crypto.randomUUID()}`);
   mkdirSync(blockedCwd, { recursive: true });
   writeFileSync(join(blockedCwd, "notes"), "not a directory");
   const blockedBot: Bot = db.saveBot({
@@ -97,4 +97,5 @@ test("a blocked notes path during a turn records a recoverable error instead of 
   for (let i = 0; i < 100 && isBusy(thread.id, blockedBot.id); i++) await Bun.sleep(10);
   const reply = db.listMessages(thread.id).find((m) => m.author === "bot");
   expect(reply?.status).toBe("error");
+  expect(reply?.parts.some((p) => p.type === "text" && /EEXIST|notes/i.test(p.text))).toBe(true);
 });
