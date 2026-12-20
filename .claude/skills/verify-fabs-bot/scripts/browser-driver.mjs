@@ -93,6 +93,16 @@ try {
       await pick().fill(value ?? die("--value required"));
       console.log("filled");
       break;
+    case "hover": {
+      await pick().scrollIntoViewIfNeeded();
+      const box = (await pick().boundingBox()) ?? die("the target has no box to hover");
+      const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+      await page.mouse.move(x, y, { steps: 10 });
+      await page.mouse.move(x + 1, y);
+      await page.mouse.move(x, y);
+      console.log("hovered");
+      break;
+    }
     case "press": {
       const key = flag("key") ?? die("--key required");
       if (hasTarget()) await pick().press(key);

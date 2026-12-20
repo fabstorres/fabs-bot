@@ -41,7 +41,7 @@ function useHostStatus() {
   return { connected, text: busy ? `${busy} bot${busy > 1 ? "s" : ""} working` : "All quiet" };
 }
 
-export function PcMenu() {
+export function PcMenu({ compact = false }: { compact?: boolean }) {
   const hostname = useStore((s) => s.hostname);
   const status = useHostStatus();
   const saved = useLoad(() => switcher?.list() ?? Promise.resolve(null), []);
@@ -57,13 +57,23 @@ export function PcMenu() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" className="h-9 min-w-0 max-w-44 shrink justify-start gap-2 rounded-full px-2.5 md:max-w-48" aria-label={`PC ${name}`} title={name}>
-          <PcGlyph icon={current?.icon} className="size-4" />
-          <span className="pc-name truncate font-semibold">{name}</span>
-          <ChevronDown className="size-4 text-muted-foreground" />
+        <Button
+          variant="ghost"
+          size={compact ? "icon" : "default"}
+          className={compact ? "rounded-full" : "h-9 min-w-0 max-w-44 shrink justify-start gap-2 rounded-full px-2.5 md:max-w-48"}
+          aria-label={`PC ${name}`}
+          title={name}
+        >
+          <PcGlyph icon={current?.icon} className={compact ? "size-5" : "size-4"} />
+          {!compact && (
+            <>
+              <span className="pc-name truncate font-semibold">{name}</span>
+              <ChevronDown className="size-4 text-muted-foreground" />
+            </>
+          )}
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent side="top" align="start" className="w-60">
+      <DropdownMenuContent side={compact ? "right" : "top"} align={compact ? "end" : "start"} className="w-60">
         <DropdownMenuLabel className="flex items-center gap-1.5 text-xs font-normal text-muted-foreground">
           <i className={cn("size-1.5 rounded-full", status.connected ? "bg-working" : "bg-muted-foreground")} />
           {status.text}
