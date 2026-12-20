@@ -265,6 +265,7 @@ test("tool_call runs a deferred tool and logs it under its real name, and refuse
     [{ name: "tool_search" }, "can't be called through tool_call"],
     [{ name: "approve", arguments: { tool_name: "Bash", input: {} } }, "can't be called through tool_call"],
     [{ name: "list_bots", arguments: ["x"] }, "Pass arguments as an object"],
+    [{ name: "list_bots", arguments: null }, "Pass arguments as an object"],
     [{ name: "list_bots", arguments: "{}" }, "Pass arguments as an object"],
     [{ name: "  " }, "Pass name"],
     [{ name: "fly_drone" }, 'No tool called "fly_drone"'],
@@ -316,4 +317,19 @@ test("a tool_call step shows as the tool it runs, for Claude and Codex", () => {
   expect(unwrapToolCall("fabsbot", "tool_call", input)).toEqual(shown);
   expect(unwrapToolCall("notion", "tool_call", input).name).toBe("notion · tool_call");
   expect(describeToolUse("mcp__fabsbot__tool_call", { arguments: {} }).name).toBe("fabsbot · tool_call");
+
+  const secret = "sk-live-super-secret-value-987654321";
+  const scrub = (s: string) => s.replaceAll(secret, "[redacted]");
+  const leakedName = unwrapToolCall("fabsbot", "tool_call", { name: `${"a".repeat(60)}${secret}`, arguments: {} }, scrub);
+  expect(leakedName.name).not.toContain("sk-live");
+  expect(leakedName.name).toContain("[redacted]");
+
+  const boundaryRoutine = unwrapToolCall(
+    "fabsbot",
+    "tool_call",
+    { name: "schedule_routine", arguments: { name: `${"r".repeat(95)} ${secret}`, cron: "0 9 * * *", prompt: "p" } },
+    scrub,
+  );
+  expect(boundaryRoutine.summary).not.toContain("sk-live");
+  expect(boundaryRoutine.summary).toContain("[redacted]");
 });

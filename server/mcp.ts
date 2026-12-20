@@ -946,14 +946,19 @@ function searchTools(query: unknown): string {
   return `Call one with tool_call({ name, arguments }).${more}\n${JSON.stringify(shown)}`;
 }
 
-function resolveToolCall(args: any): { tool: ToolDef; args: Record<string, unknown> } {
+function resolveToolCall(args: any, botId?: string): { tool: ToolDef; args: Record<string, unknown> } {
   const name = typeof args?.name === "string" ? args.name.trim() : "";
   if (!name) return reject("no_name", "Pass name: the tool to call, e.g. schedule_routine. Find it with tool_search.");
   if (META_TOOLS.includes(name)) return reject("not_callable", `${name} can't be called through tool_call.`);
   const tool = tools.find((t) => t.name === name && isAvailable(t));
-  if (!tool) return reject("unknown_tool", `No tool called "${clip(name, 80)}". Call tool_search to find the right one.`);
-  const inner = args.arguments ?? {};
-  if (typeof inner !== "object" || Array.isArray(inner)) return reject("bad_arguments", "Pass arguments as an object matching the tool's inputSchema.");
+  if (!tool) {
+    const safeName = clip(botId ? scrubBotSecrets(botId, name) : name, 80);
+    return reject("unknown_tool", `No tool called "${safeName}". Call tool_search to find the right one.`);
+  }
+  const inner = args.arguments === undefined ? {} : args.arguments;
+  if (inner === null || typeof inner !== "object" || Array.isArray(inner)) {
+    return reject("bad_arguments", "Pass arguments as an object matching the tool's inputSchema.");
+  }
   return { tool, args: inner };
 }
 
@@ -1042,7 +1047,7 @@ async function handleRpc(r: RpcRequest, ctx: TurnContext) {
       const callId = crypto.randomUUID();
       if (r.params?.name === "tool_call") {
         try {
-          const inner = resolveToolCall(r.params?.arguments);
+          const inner = resolveToolCall(r.params?.arguments, ctx.botId);
           return ok(await invoke(inner.tool, inner.args, ctx, callId));
         } catch (e) {
           if (!(e instanceof ToolRejection)) throw e;
