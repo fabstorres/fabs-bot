@@ -249,7 +249,7 @@ function StatusChip({ bot, state, controlling, now, className }: { bot: Bot; sta
   const text =
     state.controller === "user" ? (controlling ? "You" : "You, on another device") : using ? `${bot.name} is using it` : state.status === "closed" ? "Nothing open" : "Idle";
   return (
-    <span className={cn("flex max-w-full min-w-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[13px] whitespace-nowrap", className)} role="status">
+    <span className={cn("flex max-w-full flex-none items-center gap-1.5 rounded-full border px-2.5 py-1 text-[13px] whitespace-nowrap", className)} role="status">
       {state.status !== "closed" && (
         <span
           className={cn("size-2 shrink-0 rounded-full", state.controller === "user" ? "bg-foreground" : !using && "bg-muted-foreground/50", using && "animate-pulse")}
@@ -457,7 +457,7 @@ export function ScreenView({ bot, surface, thread, onBack }: { bot: Bot; surface
         {controlling ? (
           <p className="hidden min-w-0 flex-1 truncate text-sm md:@[42rem]:block">You're in control. {bot.name} is waiting.</p>
         ) : (
-          <span className="hidden min-w-0 flex-1 md:@[42rem]:flex">
+          <span className="hidden min-w-0 flex-1 overflow-hidden md:@[42rem]:flex">
             {open && surface === "browser" && (
               <span className="max-w-full truncate rounded-full bg-muted px-3 py-1 text-[13px] text-muted-foreground" title={state.url} aria-label="Address">
                 {displayUrl(state.url)}
@@ -467,11 +467,11 @@ export function ScreenView({ bot, surface, thread, onBack }: { bot: Bot; surface
         )}
         <StatusChip bot={bot} state={state} controlling={controlling} now={now} className="hidden max-w-40 md:@[36rem]:flex" />
         {controlling ? (
-          <Button className="hidden max-w-56 min-w-0 shrink rounded-full md:@[32rem]:inline-flex" onClick={handBack}>
+          <Button className="hidden max-w-56 min-w-0 shrink rounded-full md:@[36rem]:inline-flex" onClick={handBack}>
             <span className="truncate">Hand back to {bot.name}</span>
           </Button>
         ) : (
-          <Button className="hidden shrink-0 rounded-full md:@[32rem]:inline-flex" disabled={!canTake} onClick={take}>
+          <Button className="hidden shrink-0 rounded-full md:@[36rem]:inline-flex" disabled={!canTake} onClick={take}>
             Take control
           </Button>
         )}
@@ -514,7 +514,7 @@ export function ScreenView({ bot, surface, thread, onBack }: { bot: Bot; surface
 
       {controlling && surface === "browser" && stream.chooser && <FilePicker key={stream.chooser.id} bot={bot} chooser={stream.chooser} onChoose={stream.choose} />}
 
-      <footer className="flex flex-none flex-col gap-3 p-4 md:@[32rem]:hidden">
+      <footer className="flex flex-none flex-col gap-3 p-4 md:@[36rem]:hidden">
         <StatusChip bot={bot} state={state} controlling={controlling} now={now} className="self-start bg-muted" />
         {controlling ? (
           <div className="flex gap-2">
