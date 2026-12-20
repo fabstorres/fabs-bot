@@ -101,7 +101,8 @@ export interface TurnOptions {
 
 export const PASS = "[pass]";
 export const QUIET = "[quiet]";
-const QUIET_RULE = `This is a scheduled routine run. If nothing here needs the user's attention, reply with exactly ${QUIET} and nothing else. If something is worth flagging, write a short update, or use notify_user to ping their 1:1.`;
+const quietRule = (thread: Thread) =>
+  `This is a scheduled routine run. If nothing here needs the user's attention, reply with exactly ${QUIET} and nothing else. If something is worth flagging, ${thread.kind === "direct" ? "write a short update." : "write a short update, or use notify_user to ping their 1:1."}`;
 
 function passText(parts: MessagePart[]) {
   if (!parts.every((p) => p.type === "text" || p.type === "tool")) return null;
@@ -616,8 +617,12 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
   let dirty = false;
   const flush = () => {
     const snap = snapshotParts();
-    if (!dirty || (opts.canPass && mayPass(snap)) || (opts.canQuiet && mayQuiet(snap))) return;
+    if (!dirty) return;
     dirty = false;
+    if ((opts.canPass && mayPass(snap)) || (opts.canQuiet && mayQuiet(snap))) {
+      msg = db.updateMessage(msg.id, hide(snap.filter((p) => p.type === "tool")));
+      return;
+    }
     msg = db.updateMessage(msg.id, hide(snap));
     publish({ type: "message", message: msg });
   };
@@ -722,7 +727,7 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
     harness = harnessPrefix(sysPrompt, plugins.connectors.map((c) => c.id), { includeApprove: includesApprove(bot) });
     const ctxText = dynamicContext(bot, thread, plugins.unavailable);
     const ctxHash = createHash("sha256").update(ctxText).digest("hex");
-    const prompt = buildPrompt(thread, bot, pending, fresh) + (opts.routine ? `\n\n${QUIET_RULE}` : "");
+    const prompt = buildPrompt(thread, bot, pending, fresh) + (opts.routine ? `\n\n${quietRule(thread)}` : "");
     const withContext = fresh || member.context_hash !== ctxHash ? `${prompt}\n\n<context>\n${ctxText}\n</context>` : prompt;
     contextHash = ctxHash;
     const launch = launchFor(bot.provider);

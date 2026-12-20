@@ -241,6 +241,7 @@ test("the quiet instruction leaves a routine prompt's full history budget to the
   expect(prompts[0]).not.toContain("[clipped]");
   expect(prompts[0]).toContain("FAILED: checkout is down.");
   expect(prompts[0]).toContain("reply with exactly [quiet]");
+  expect(prompts[0]).not.toContain("notify_user");
 });
 
 test("overlapping routines from two bots in one group never restore a stale preview", async () => {
@@ -299,6 +300,7 @@ test("a quiet routine that sees an unanswered group question still lets the bot 
   leadGate.resolve();
   for (let i = 0; i < 300 && !db.listMessages(group.id).some((m) => (m.author === "bot" && m.status === "done") || m.author === "system"); i++) await Bun.sleep(10);
 
+  expect(prompts[0]).toContain("use notify_user to ping their 1:1");
   expect(prompts.at(-1)).toContain("Is the deploy green?");
   expect(db.listMessages(group.id).map((m) => [m.author, m.botId])).toEqual([
     ["user", null],
@@ -334,4 +336,33 @@ test("a routine without a thread runs in the bot's 1:1, and a quiet run leaves n
   expect(db.listThreads().map((t) => t.id).sort()).toEqual(before);
   expect(db.getRoutine(routine.id)).toMatchObject({ threadId: direct.id });
   expect(db.getThread(direct.id)).toMatchObject({ preview: direct.preview, updatedAt: direct.updatedAt });
+});
+
+test("a quiet-capable routine saves its running tool steps without showing them", async () => {
+  const thread = db.createThread("direct", [bot.id]);
+  const gate = Promise.withResolvers<void>();
+  providers.claude.run = async (_opts, emit) => {
+    emit({ type: "session", id: "tool-routine-session" });
+    emit({ type: "tool.start", id: "t1", name: "Bash", summary: "check builds" });
+    await gate.promise;
+    emit({ type: "tool.end", id: "t1" });
+    emit({ type: "text", text: "[quiet]" });
+  };
+  const shown: unknown[] = [];
+  const stop = subscribe((e: ServerEvent) => {
+    if (e.type === "message" && e.message.author === "bot") shown.push(...e.message.parts);
+  });
+  const routine = db.saveRoutine({ id: crypto.randomUUID(), botId: bot.id, name: "Builds", cron: "0 8 * * *", prompt: "Check builds", threadId: thread.id, enabled: false });
+
+  const run = fireRoutine(routine.id);
+  const savedTool = () => db.listMessages(thread.id).find((m) => m.author === "bot" && m.parts.some((p) => p.type === "tool" && p.status === "running"));
+  for (let i = 0; i < 300 && !savedTool(); i++) await Bun.sleep(10);
+  const saved = savedTool();
+  gate.resolve();
+  await run;
+  stop();
+
+  expect(saved?.status).toBe("streaming");
+  expect(shown).toEqual([]);
+  expect(db.listMessages(thread.id)).toEqual([]);
 });
