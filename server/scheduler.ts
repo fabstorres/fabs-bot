@@ -38,5 +38,5 @@ export async function fireRoutine(id: string) {
   publish({ type: "message", message: m });
   const t = db.updateThread(thread.id, { preview: `⏰ ${r.name}` });
   if (t) publish({ type: "thread", thread: t });
-  await runTurn(thread.id, r.botId);
+  await runTurn(thread.id, r.botId, { priority: "background" });
 }
