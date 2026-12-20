@@ -456,7 +456,7 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
   if (opts.routine) {
     const prevPreview = thread.preview;
     const prevUpdatedAt = thread.updatedAt;
-    const text = `⏰ Scheduled run of "${opts.routine.name}". When you're done, if nothing needs the user's attention, reply with exactly ${QUIET} and nothing else. If something is worth flagging, write a short update, or use notify_user to ping their 1:1.\n\n${opts.routine.prompt}`;
+    const text = `⏰ Scheduled run of "${opts.routine.name}":\nWhen you're done, if nothing needs the user's attention, reply with exactly ${QUIET} and nothing else. If something is worth flagging, write a short update, or use notify_user to ping their 1:1.\n\n${opts.routine.prompt}`;
     const trigger = db.addMessage({ threadId: thread.id, author: "system", parts: [{ type: "text", text }] });
     publish({ type: "message", message: trigger });
     const t = db.updateThread(thread.id, { preview: `⏰ ${opts.routine.name}` });
