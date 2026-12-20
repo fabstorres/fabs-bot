@@ -60,7 +60,7 @@ bun run package:mac    # on a Mac: builds the Apple silicon DMG into dist/releas
 bun run package:linux  # on Linux: builds an x64 AppImage and a tar.gz into dist/release
 ```
 
-On Linux, `chmod +x` the AppImage and run it. It needs no install and no `libfuse2`. Or unpack the tar.gz and run `fabs-bot` inside it.
+On Linux, unpack the tar.gz and run `fabs-bot` inside it. Nothing else needs installing. The AppImage also works: `chmod +x` it and run it. It needs FUSE 2 (`sudo dnf install fuse-libs` on Fedora), or run it with `--appimage-extract-and-run`.
 
 The macOS app icon is `assets/icon.icns`. It is made from `assets/icon.svg` with `bun scripts/mac-icon.ts`; run that again after changing the SVG.
 
