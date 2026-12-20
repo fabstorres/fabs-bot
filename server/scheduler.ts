@@ -1,7 +1,6 @@
 import { Cron } from "croner";
 import type { Routine } from "../shared/types";
 import * as db from "./db";
-import { publish } from "./bus";
 
 const jobs = new Map<string, Cron>();
 
@@ -34,5 +33,5 @@ export async function fireRoutine(id: string) {
     db.updateThread(thread.id, { topic: "Routine" });
   }
   db.markRoutineRun(r.id, thread.id);
-  await runTurn(thread.id, r.botId, { canQuiet: true, routine: { name: r.name, prompt: r.prompt } });
+  await runTurn(thread.id, r.botId, { priority: "background", canQuiet: true, routine: { name: r.name, prompt: r.prompt } });
 }
