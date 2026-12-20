@@ -6,6 +6,7 @@ import { api, isImage } from "../api";
 import { toast } from "sonner";
 import { attachFiles, enterThread, goBack, isConnected, openModal, shownSurface, threadTitle, togglePanel, updateAttachments, useStore, usingScreen } from "../store";
 import { useNow } from "../hooks";
+import { canDictate, useDictation } from "./useDictation";
 import { accentStyle, useTheme } from "../theme";
 import { AvatarStack, BotAvatar, LiveAvatar } from "./BotAvatar";
 import { MentionInput, type MentionInputHandle } from "./MentionInput";
@@ -352,9 +353,9 @@ function Composer({ thread, members, working }: { thread: Thread; members: Bot[]
   const [text, setText] = useState(() => sessionStorage.getItem(draftKey) ?? "");
   const files = useStore((s) => s.attachments[thread.id]) ?? [];
   const uploading = useStore((s) => !!s.uploads[thread.id]);
-  const [listening, setListening] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const input = useRef<MentionInputHandle>(null);
+  const dictation = useDictation(redraft);
 
   function draft(next: string) {
     setText(next);
@@ -375,6 +376,7 @@ function Composer({ thread, members, working }: { thread: Thread; members: Bot[]
   }
 
   async function send(current = input.current?.getText() ?? text) {
+    dictation.abort();
     const body = current.trim();
     if ((!body && !files.length) || uploading) return;
     if (!online) {
@@ -401,20 +403,6 @@ function Composer({ thread, members, working }: { thread: Thread; members: Bot[]
     } else {
       await api.post(`/api/threads/${thread.id}/messages`, message).catch(restore);
     }
-  }
-
-  const SpeechRecognition = (window as any).SpeechRecognition ?? (window as any).webkitSpeechRecognition;
-  function dictate() {
-    if (!SpeechRecognition) return;
-    const rec = new SpeechRecognition();
-    rec.interimResults = false;
-    rec.onresult = (e: any) => {
-      const current = sessionStorage.getItem(draftKey) ?? "";
-      redraft((current ? current + " " : "") + e.results[0][0].transcript);
-    };
-    rec.onend = () => setListening(false);
-    setListening(true);
-    rec.start();
   }
 
   const name = members.length === 1 ? members[0]!.name : thread.kind === "backchannel" ? "both bots" : "the group · @ to pick";
@@ -468,7 +456,10 @@ function Composer({ thread, members, working }: { thread: Thread; members: Bot[]
           <MentionInput
             ref={input}
             value={text}
-            onChange={draft}
+            onChange={(next) => {
+              dictation.abort();
+              draft(next);
+            }}
             autoFocus={window.matchMedia("(pointer: fine)").matches}
             onSubmit={send}
             bots={bots}
@@ -476,10 +467,26 @@ function Composer({ thread, members, working }: { thread: Thread; members: Bot[]
             placeholder={`Message ${name}`}
             onPasteFiles={attach}
           />
-          {SpeechRecognition && (
-            <Button variant="ghost" size="icon" className={cn("rounded-full", listening && "bg-red-50 text-red-600 dark:bg-red-500/15 dark:text-red-400")} onClick={dictate} aria-label="Dictate">
-              <Mic className="size-5" />
-            </Button>
+          {dictation.listening ? (
+            <div role="group" aria-label="Dictation" className="flex h-9 flex-none items-center gap-1 rounded-full bg-background pr-3 text-sm text-muted-foreground shadow-xs ring-1 ring-border">
+              <Button variant="ghost" size="icon" className="rounded-full text-foreground" onClick={dictation.stop} aria-label="Stop dictation">
+                <Square className="size-3 fill-current" />
+              </Button>
+              <span role="timer" aria-label="Dictation time" className="tabular-nums text-foreground">
+                {dictation.elapsed}
+              </span>
+              <span className="typing ml-1 [&_i]:size-1" aria-hidden>
+                <i />
+                <i />
+                <i />
+              </span>
+            </div>
+          ) : (
+            canDictate && (
+              <Button variant="ghost" size="icon" className="rounded-full" onClick={() => dictation.start(input.current?.getText() ?? text)} aria-label="Dictate">
+                <Mic className="size-5" />
+              </Button>
+            )
           )}
           {working && !ready ? (
             <Button size="icon" className="rounded-full bg-bubble-user text-bubble-user-foreground hover:bg-bubble-user/90" onClick={() => api.post(`/api/threads/${thread.id}/stop`)} aria-label="Stop" disabled={!online}>
