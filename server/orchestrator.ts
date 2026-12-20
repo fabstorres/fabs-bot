@@ -977,7 +977,7 @@ export async function messageBot(from: Bot, to: Bot, text: string, depth: number
 
   const link = startLink(from.id, to.id, thread.id);
   try {
-    const reply = await runTurn(thread.id, to.id, { depth: depth + 1, hops, priority: "background" });
+    const reply = await runTurn(thread.id, to.id, { depth: depth + 1, hops, priority: "background", triggerMessageId: m.id });
     if (!reply) return "(no reply)";
     const bots = db.listBots();
     const out = reply.parts

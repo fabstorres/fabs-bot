@@ -713,3 +713,24 @@ test("a follow-up turn for a user message arriving during a routine does not re-
     restore();
   }
 });
+
+test("a bot request sent during the user batching window keeps its own reply", async () => {
+  const asker = bot("Asker");
+  const helper = bot("Helper");
+  const { prompts, restore } = scripted(helper, async ({ prompt }, emit) =>
+    emit({ type: "text", text: prompt.includes("draft the logo") ? "Logo drafted." : "Hi there." }),
+  );
+  try {
+    const backchannel = db.createThread("backchannel", [asker.id, helper.id], "Asker ↔ Helper", { actor: "bot" });
+    await postUserMessage(backchannel.id, [{ type: "text", text: `${mentionOf(helper)} quick hello` }]);
+    const reply = await messageBot(asker, helper, "draft the logo", 0);
+
+    expect(reply).toBe("Logo drafted.");
+    expect(prompts).toHaveLength(2);
+    expect(prompts[0]).toContain("quick hello");
+    expect(prompts[0]).not.toContain("draft the logo");
+    expect(prompts[1]).toContain("draft the logo");
+  } finally {
+    restore();
+  }
+});
