@@ -157,6 +157,21 @@ test("a card reply in a group reaches only the card's bot, even while the team l
   }
 });
 
+test("tagging a teammate in a 1:1 wakes the 1:1's bot and keeps the chat to itself", async () => {
+  const owner = bot("Owner");
+  replies.set("Owner", ["I'll loop in @Design."]);
+  const direct = db.createThread("direct", [owner.id], "");
+  const threadsBefore = db.listThreads().length;
+  await postUserMessage(direct.id, [{ type: "text", text: `ask ${mentionOf(design)} for a logo` }]);
+  await until(() => db.listMessages(direct.id).some((m) => m.author === "bot" && m.status === "done"));
+
+  expect(db.listMessages(direct.id).map((m) => m.botId ?? m.author)).toEqual(["user", owner.id]);
+  expect(db.listMessages(direct.id)[1]?.parts).toEqual([{ type: "text", text: `I'll loop in ${mentionOf(design)}.` }]);
+  expect(db.getThread(direct.id)?.memberIds).toEqual([owner.id]);
+  expect(db.listThreads().length).toBe(threadsBefore);
+  expect(isBusy(direct.id, design.id)).toBe(false);
+});
+
 test("streamed visualize markers never leak raw characters, handle bad/missing files cleanly, and keep working after original deletion", async () => {
   const viz = bot("Visualizer");
   mkdirSync(viz.cwd, { recursive: true });

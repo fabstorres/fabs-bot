@@ -3,7 +3,7 @@ import Markdown, { type Components, type ExtraProps } from "react-markdown";
 import rehypeHighlight from "rehype-highlight";
 import remarkBreaks from "remark-breaks";
 import remarkGfm from "remark-gfm";
-import { Check, ChevronRight, Computer, Download, Monitor, Zap } from "lucide-react";
+import { Check, Clock, Computer, Download, Monitor, Zap } from "lucide-react";
 import { hideDeleted, type MdNode, splitMentions, textNodes } from "../../../shared/mentions";
 import { cleanDisplayText } from "../../../shared/visuals";
 import type { Bot, BotState, Message, MessagePart } from "../../../shared/types";
@@ -25,12 +25,16 @@ type FilePart = Extract<MessagePart, { type: "file" }>;
 /** The teammate a message_bot call went to, read from its "<Name>: <message>" summary. */
 const exchangeTarget = (p: ToolPart, bots: Bot[]) => (/message_bot$/.test(p.name) ? bots.find((b) => p.summary.startsWith(`${b.name}: `)) : undefined);
 
-/** Consecutive images form a grid; teammate exchanges stand on their own and other tool calls stay out of the chat. */
+const routineName = (p: ToolPart) => (/schedule_routine$/.test(p.name) && p.status !== "error" && p.summary.startsWith("routine: ") ? p.summary.slice(9) : "");
+
+const isEvent = (p: ToolPart, bots: Bot[]) => !!routineName(p) || !!exchangeTarget(p, bots);
+
+/** Consecutive images form a grid; teammate exchanges and routine notices stand on their own and other tool calls stay out of the chat. */
 function groupParts(parts: MessagePart[], bots: Bot[], cleanMarkers: boolean) {
   const out: ({ kind: "images"; files: FilePart[] } | { kind: "part"; part: MessagePart; index: number })[] = [];
   let strippedVisual = false;
   parts.forEach((p, index) => {
-    if (p.type === "tool" && !exchangeTarget(p, bots)) return;
+    if (p.type === "tool" && !isEvent(p, bots)) return;
     if (p.type === "file" && isImage(p.name)) {
       const last = out[out.length - 1];
       if (last?.kind === "images") last.files.push(p);
@@ -66,7 +70,7 @@ export function MessageList({ messages, bots, multi }: { messages: Message[]; bo
 function MessageView({ m, bots, showAuthor, gap }: { m: Message; bots: Bot[]; showAuthor: boolean; gap: boolean }) {
   if (m.author === "system") {
     return (
-      <p className="mx-auto w-full max-w-3xl py-1 text-center text-[13px] text-muted-foreground">
+      <p className="mx-auto w-full max-w-3xl py-1 text-center text-xs text-muted-foreground">
         {m.parts.map((p) => (p.type === "text" ? p.text.split("\n")[0] : "")).join(" ")}
       </p>
     );
@@ -177,7 +181,7 @@ function Part({ part, index, message, bot, bots, error }: { part: MessagePart; i
       );
     }
     case "tool":
-      return <Exchange tool={part} from={bot} />;
+      return routineName(part) ? <RoutineEvent tool={part} name={routineName(part)} /> : <Exchange tool={part} from={bot} />;
     case "file":
       return <FileChip fileId={part.fileId} name={part.name} size={part.size} />;
     case "html":
@@ -203,28 +207,35 @@ function Exchange({ tool, from }: { tool: ToolPart; from?: Bot }) {
   const threads = useStore((s) => s.threads);
   const openId = useStore((s) => s.openThreadId);
   if (!to) return null;
-  const text = tool.summary.slice(to.name.length + 2);
   const found = from && threads.find((t) => t.kind === "backchannel" && t.memberIds.includes(from.id) && t.memberIds.includes(to.id));
   const channel = found && found.id !== openId ? found : undefined;
   const live = tool.status === "running";
-  const who = to.name;
   return (
     <button
-      aria-label={`Exchange with ${who}`}
+      aria-label={`Exchange with ${to.name}`}
+      title={tool.summary.slice(to.name.length + 2)}
       disabled={!channel}
       onClick={() => channel && openNestedThread(channel.id)}
-      className="flex w-full max-w-[88%] items-center gap-3 rounded-2xl border bg-background px-3 py-2.5 text-left transition-colors hover:bg-muted/60 disabled:cursor-default md:max-w-md"
+      className="flex max-w-full items-center gap-1 self-center rounded-full px-2 py-0.5 text-xs text-muted-foreground transition-colors enabled:hover:bg-muted enabled:hover:text-foreground"
     >
-      <span className="flex flex-none -space-x-2">
-        {from && <BotAvatar shape={from.shape} color={from.color} size={28} />}
-        <BotAvatar shape={to.shape} color={to.color} size={28} state={live ? "working" : "idle"} />
+      <span className={cn(live && "shimmer")}>{live ? "Messaging" : "Messaged"}</span>
+      <BotAvatar shape={to.shape} color={to.color} size={14} state={live ? "working" : "idle"} />
+      <span className="truncate font-medium">
+        {to.name}
+        {live && "…"}
       </span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-sm font-medium">{live ? `Talking with ${who}…` : `Talked with ${who}`}</span>
-        <span className="block truncate text-[13px] text-muted-foreground">{text}</span>
-      </span>
-      {channel && <ChevronRight className="size-4 flex-none text-muted-foreground" />}
     </button>
+  );
+}
+
+function RoutineEvent({ tool, name }: { tool: ToolPart; name: string }) {
+  const live = tool.status === "running";
+  return (
+    <p className="flex max-w-full items-center gap-1 self-center px-2 py-0.5 text-xs text-muted-foreground">
+      <span className={cn(live && "shimmer")}>{live ? "Creating routine" : "Created routine"}</span>
+      <Clock className="size-3.5 flex-none" aria-hidden />
+      <span className="truncate font-medium">{name}</span>
+    </p>
   );
 }
 

@@ -386,9 +386,8 @@ function Composer({ thread, members, working }: { thread: Thread; members: Bot[]
       });
       return;
     }
-    const joining = thread.kind === "backchannel" ? [] : mentionedBots(body, bots).filter((b) => !thread.memberIds.includes(b.id));
-    const regroup = thread.kind === "direct" && joining.length > 0;
-    if (!regroup) for (const b of joining) await api.post(`/api/threads/${thread.id}/members`, { botId: b.id });
+    const joining = thread.kind === "group" ? mentionedBots(body, bots).filter((b) => !thread.memberIds.includes(b.id)) : [];
+    for (const b of joining) await api.post(`/api/threads/${thread.id}/members`, { botId: b.id });
     const sending = files;
     const message = { text: body, fileIds: sending.map((f) => f.fileId) };
     redraft("");
@@ -397,12 +396,7 @@ function Composer({ thread, members, working }: { thread: Thread; members: Bot[]
       redraft([body, sessionStorage.getItem(draftKey)].filter(Boolean).join("\n"));
       updateAttachments(thread.id, (f) => [...sending, ...f]);
     };
-    if (regroup) {
-      const group = await api.post<Thread>("/api/threads", { ...message, botIds: [...thread.memberIds, ...joining.map((b) => b.id)] }).catch(restore);
-      if (group) enterThread(group);
-    } else {
-      await api.post(`/api/threads/${thread.id}/messages`, message).catch(restore);
-    }
+    await api.post(`/api/threads/${thread.id}/messages`, message).catch(restore);
   }
 
   const name = members.length === 1 ? members[0]!.name : thread.kind === "backchannel" ? "both bots" : "the group · @ to pick";

@@ -149,6 +149,9 @@ export function systemPrompt(bot: Bot, thread: Thread, unavailable: string[] = [
     thread.kind === "group" && members.length
       ? `\nThis is a group thread with ${members.map((b) => `@${handleOf(b.name)} (${b.role || "general helper"})`).join(", ")}. Write a teammate's handle to hand them the floor; only do that when you need them. If nobody @mentioned you and the message isn't for your role, reply with exactly ${PASS} and nothing else.`
       : "",
+    thread.kind === "direct"
+      ? `\nThis is your 1:1 with the user. Write a teammate's @handle to tag them inline; it doesn't bring them into this chat. When the user tags a teammate here, they're talking to you about that teammate.`
+      : "",
     thread.kind === "backchannel"
       ? `\nThis is a private channel between you and another bot. Answer them directly and completely; the user may read it later.`
       : "",
@@ -581,7 +584,7 @@ export async function postUserMessage(threadId: string, parts: MessagePart[], ca
   if (t) publish({ type: "thread", thread: t });
 
   const named = cardBotId ? [cardBotId] : mentioned(text, thread, null);
-  const targets = named.length ? named : thread.kind === "direct" ? thread.memberIds : thread.memberIds;
+  const targets = named.length ? named : thread.memberIds;
   if (thread.kind === "group" && !named.length) {
     const queuedAt = stopCount(threadId);
     void (async () => {
@@ -660,6 +663,11 @@ export function directThread(botId: string, origin?: db.EventOrigin): Thread {
   const t = db.createThread("direct", [botId], "", origin);
   publish({ type: "thread", thread: t });
   return t;
+}
+
+export function noteRename(bot: Bot) {
+  const m = db.addMessage({ threadId: directThread(bot.id).id, author: "system", parts: [{ type: "text", text: `Renamed to ${bot.name}` }] });
+  publish({ type: "message", message: m });
 }
 
 export function bringInBot(threadId: string, botId: string, origin?: db.EventOrigin): Thread | null {
