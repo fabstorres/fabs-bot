@@ -1,0 +1,24 @@
+$ bun scripts/service.ts install --name fabs-bot-verify --print
+[Unit]
+Description=Fabs Bot (headless, always on)
+Documentation=https://github.com/fabstorres/fabs-bot#always-on-headless-pc
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=~/.t3/worktrees/fabs-bot/t3-3b965323-13ce96f5f571efbd
+Environment="FABS_DATA_DIR=<scratch>/svc-data"
+Environment="FABS_HOST=127.0.0.1"
+Environment="FABS_PORT=4890"
+Environment="FABS_WORK_ROOT=<scratch>/svc-work"
+ExecStartPre="~/.bun/bin/bun" run build
+ExecStart="~/.bun/bin/bun" server/index.ts
+KillSignal=SIGTERM
+TimeoutStopSec=20
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target
+
