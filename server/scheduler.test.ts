@@ -157,3 +157,35 @@ test("queued and overlapping quiet routines keep the completed reply and origina
   expect(db.listMessages(thread.id).map((m) => m.author)).toEqual(["user", "bot"]);
   expect(db.getThread(thread.id)).toMatchObject({ preview: "Completed answer", updatedAt: stableUpdatedAt });
 });
+
+test("a quiet routine firing during the user batching window flushes the user turn first", async () => {
+  const { postUserMessage, isBusy } = await import("./orchestrator");
+  const thread = db.createThread("direct", [bot.id]);
+  const prompts: string[] = [];
+  providers.claude.run = async ({ prompt }, emit) => {
+    prompts.push(prompt);
+    emit({ type: "session", id: "batch-routine-session" });
+    if (prompt.includes("Scheduled run")) emit({ type: "text", text: "[quiet]" });
+    else emit({ type: "text", text: "Answered your question." });
+  };
+  const routine = db.saveRoutine({
+    id: crypto.randomUUID(),
+    botId: bot.id,
+    name: "Watch",
+    cron: "0 8 * * *",
+    prompt: "Check quietly",
+    threadId: thread.id,
+    enabled: false,
+  });
+
+  await postUserMessage(thread.id, [{ type: "text", text: "What is the status?" }]);
+  await fireRoutine(routine.id);
+  for (let i = 0; i < 100 && isBusy(thread.id, bot.id); i++) await Bun.sleep(10);
+
+  expect(prompts).toHaveLength(2);
+  expect(prompts[0]).toContain("What is the status?");
+  expect(prompts[0]).not.toContain("Scheduled run");
+  expect(prompts[1]).toContain("Check quietly");
+  expect(db.listMessages(thread.id).map((m) => m.author)).toEqual(["user", "bot"]);
+  expect(db.getThread(thread.id)!.preview).toBe("Answered your question.");
+});

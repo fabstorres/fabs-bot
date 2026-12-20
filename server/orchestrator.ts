@@ -120,6 +120,12 @@ function isQuiet(parts: MessagePart[]) {
 /** Queue a turn for `botId` in `threadId`. Resolves with the bot's reply message (or null if it had nothing to answer). */
 export function runTurn(threadId: string, botId: string, opts: TurnOptions = {}): Promise<Message | null> {
   const k = key(threadId, botId);
+  const pendingBatch = batching.get(k);
+  if (pendingBatch && opts.priority === "background") {
+    clearTimeout(pendingBatch);
+    batching.delete(k);
+    void runTurn(threadId, botId, { priority: "user" });
+  }
   const queue = queues.get(k) ?? [];
   const turn: QueuedTurn = { opts, stopAt: stopCount(threadId), done: Promise.withResolvers() };
   const firstBackground = queue.findIndex((t) => t.opts.priority === "background");
