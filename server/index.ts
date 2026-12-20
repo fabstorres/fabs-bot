@@ -14,6 +14,7 @@ import { botSaved, checkConnector, connectorSaved, connectorStatus, findConnecto
 import { getLinks, getStatuses, publish, subscribe } from "./bus";
 import { closeAllComputers, computerViewerMessage, forgetComputer, listComputers, releaseComputer, unwatchComputer, watchComputer } from "./computer";
 import { handleMcp, decideApproval } from "./mcp";
+import { ensureBotMemory, ensureSharedUserMemory } from "./memory";
 import { SignInError, access, configureClient, forget, signOut, startSignIn, usesConfiguredClient } from "./oauth";
 import { realPathWithin, within } from "./paths";
 import { bringInBot, directThread, editMessageParts, greet, isPendingSecret, noteRename, postUserMessage, replyToCard, stopTurns } from "./orchestrator";
@@ -150,9 +151,13 @@ function sanitizeBot(input: Partial<Bot>, existing?: Bot): Omit<Bot, "createdAt"
 }
 
 function saveAndPublish(next: Omit<Bot, "createdAt"> & { createdAt?: number }): Bot {
+  try {
+    ensureBotMemory(next);
+  } catch (e) {
+    throw new HttpError(400, `Could not prepare desk folder: ${(e as Error).message}`);
+  }
   const formerLead = db.teamLead();
   const bot = db.saveBot(next);
-  mkdirSync(bot.cwd, { recursive: true });
   publish({ type: "bot", bot });
   const cleared = formerLead && formerLead.id !== bot.id && bot.isTeamLead ? db.getBot(formerLead.id) : null;
   if (cleared) publish({ type: "bot", bot: cleared });
@@ -781,6 +786,7 @@ function listen(hostname: string) {
   return s;
 }
 
+ensureSharedUserMemory();
 onboard();
 process.on("SIGINT", shutdown);
 process.on("SIGTERM", shutdown);

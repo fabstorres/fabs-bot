@@ -116,3 +116,44 @@ test("a quiet routine run leaves no trace in the chat, and the next run in that 
   expect(db.getThread(thread.id)).toMatchObject({ preview: "Two builds are failing on main." });
   expect(db.getThread(thread.id)!.unread).toBeGreaterThanOrEqual(1);
 });
+
+test("queued and overlapping quiet routines keep the completed reply and original sidebar state", async () => {
+  const { postUserMessage, isBusy } = await import("./orchestrator");
+  const thread = db.createThread("direct", [bot.id]);
+  let releaseReply!: () => void;
+  const replyGate = new Promise<void>((r) => (releaseReply = r));
+  let startedRegular!: () => void;
+  const regularStarted = new Promise<void>((r) => (startedRegular = r));
+  let call = 0;
+  providers.claude.run = async (_o, emit) => {
+    call += 1;
+    emit({ type: "session", id: "overlap-session" });
+    if (call === 1) {
+      startedRegular();
+      await replyGate;
+      emit({ type: "text", text: "Completed answer" });
+      return;
+    }
+    await Bun.sleep(40);
+    emit({ type: "text", text: "[quiet]" });
+  };
+
+  const rA = db.saveRoutine({ id: crypto.randomUUID(), botId: bot.id, name: "A", cron: "0 8 * * *", prompt: "Check A", threadId: thread.id, enabled: false });
+  const rB = db.saveRoutine({ id: crypto.randomUUID(), botId: bot.id, name: "B", cron: "0 8 * * *", prompt: "Check B", threadId: thread.id, enabled: false });
+
+  await postUserMessage(thread.id, [{ type: "text", text: "Original question" }]);
+  await regularStarted;
+  const pA = fireRoutine(rA.id);
+  const pB = fireRoutine(rB.id);
+  releaseReply();
+  await Promise.all([pA, pB]);
+  for (let i = 0; i < 100 && isBusy(thread.id, bot.id); i++) await Bun.sleep(10);
+
+  expect(db.listMessages(thread.id).map((m) => m.author)).toEqual(["user", "bot"]);
+  expect(db.getThread(thread.id)!.preview).toBe("Completed answer");
+
+  const stableUpdatedAt = db.getThread(thread.id)!.updatedAt;
+  await Promise.all([fireRoutine(rA.id), fireRoutine(rB.id)]);
+  expect(db.listMessages(thread.id).map((m) => m.author)).toEqual(["user", "bot"]);
+  expect(db.getThread(thread.id)).toMatchObject({ preview: "Completed answer", updatedAt: stableUpdatedAt });
+});
