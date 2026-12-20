@@ -38,7 +38,7 @@ export const turnsByToken = new Map<string, TurnContext>();
 interface QueuedTurn {
   opts: TurnOptions;
   stopAt: number;
-  done: PromiseWithResolvers<Message | null>;
+  done: ReturnType<typeof Promise.withResolvers<Message | null>>;
 }
 interface LiveTurn {
   ctrl: AbortController;
@@ -85,6 +85,7 @@ export interface TurnOptions {
   depth?: number;
   canPass?: boolean;
   priority?: "user" | "background";
+  triggerMessageId?: string;
 }
 
 export const PASS = "[pass]";
@@ -374,9 +375,18 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
   const member = db.getMember(threadId, botId) ?? { session_id: null, last_seen_seq: 0, context_hash: null };
   const resume = provider.resumable && member.session_id ? member.session_id : null;
 
-  const pending = unseen(threadId, bot, resume ? member.last_seen_seq : 0, !resume);
+  const reserved = new Set(
+    (queues.get(key(threadId, botId)) ?? []).map((t) => t.opts.triggerMessageId).filter((id): id is string => !!id),
+  );
+  const trigger = opts.triggerMessageId ? db.getMessage(opts.triggerMessageId) : null;
+  const includeTrigger = (list: Message[]) => {
+    const filtered = reserved.size ? list.filter((m) => !reserved.has(m.id)) : list;
+    if (!trigger || trigger.threadId !== threadId || filtered.some((m) => m.id === trigger.id)) return filtered;
+    return [...filtered, trigger].sort((a, b) => a.seq - b.seq);
+  };
+  const pending = includeTrigger(unseen(threadId, bot, resume ? member.last_seen_seq : 0, !resume));
   const fresh = !resume;
-  const newSinceLast = resume ? pending : unseen(threadId, bot, member.last_seen_seq);
+  const newSinceLast = resume ? pending : includeTrigger(unseen(threadId, bot, member.last_seen_seq));
   if (newSinceLast.length === 0) return null;
   const snapshotSeq = Math.max(...pending.map((m) => m.seq), member.last_seen_seq);
 

@@ -565,7 +565,9 @@ test("a message mid-turn steers the bot without a Stopped bubble, dropping an em
       expect(JSON.stringify(msgs)).not.toContain("Stopped.");
       expect(prompts[1]).toContain("paint it red");
       expect(prompts[1]).toContain("actually blue");
-      expect(db.lastTurnUsage(t.id, steady.id)?.error).toBeNull();
+      const usage = db.listTurnUsage({ threadId: t.id });
+      expect(usage).toHaveLength(2);
+      expect(usage.map((u) => u.error)).toEqual([null, null]);
     } finally {
       restore();
     }
@@ -597,27 +599,30 @@ test("Stop still shows Stopped and drops queued and batching turns", async () =>
   }
 });
 
-test("a user turn runs ahead of a background turn already queued for the same bot", async () => {
+test("a user turn runs ahead of a background routine queued for the same bot without starving it", async () => {
   const keeper = bot("Keeper");
   const gate = Promise.withResolvers<void>();
-  const { restore } = scripted(keeper, async (_o, emit, call) => {
+  const { prompts, restore } = scripted(keeper, async (_o, emit, call) => {
     if (call === 1) await gate.promise;
     emit({ type: "text", text: `reply ${call}` });
   });
   try {
     const t = db.createThread("direct", [keeper.id], "Routines");
-    db.addMessage({ threadId: t.id, author: "system", parts: [{ type: "text", text: "routine one" }] });
-    const first = runTurn(t.id, keeper.id, { priority: "background" });
+    const r1 = db.addMessage({ threadId: t.id, author: "system", parts: [{ type: "text", text: "routine one" }] });
+    const first = runTurn(t.id, keeper.id, { priority: "background", triggerMessageId: r1.id });
     await until(() => db.listMessages(t.id).some((m) => m.author === "bot"));
-    db.addMessage({ threadId: t.id, author: "system", parts: [{ type: "text", text: "routine two" }] });
-    const background = runTurn(t.id, keeper.id, { priority: "background" });
+    const r2 = db.addMessage({ threadId: t.id, author: "system", parts: [{ type: "text", text: "routine two" }] });
+    const background = runTurn(t.id, keeper.id, { priority: "background", triggerMessageId: r2.id });
     db.addMessage({ threadId: t.id, author: "user", parts: [{ type: "text", text: "status?" }] });
     const user = runTurn(t.id, keeper.id, { priority: "user" });
     gate.resolve();
 
     expect((await first)?.parts).toEqual([{ type: "text", text: "reply 1" }]);
     expect((await user)?.parts).toEqual([{ type: "text", text: "reply 2" }]);
-    expect(await background).toBeNull();
+    expect((await background)?.parts).toEqual([{ type: "text", text: "reply 3" }]);
+    expect(prompts[1]).toContain("status?");
+    expect(prompts[1]).not.toContain("routine two");
+    expect(prompts[2]).toContain("routine two");
   } finally {
     restore();
   }
