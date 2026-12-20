@@ -18,6 +18,7 @@ import { WebhookDialog } from "./Webhook";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { pcBridge } from "../pcBridge";
+import { SidebarToggle } from "./Sidebar";
 import { WindowControls } from "./WindowControls";
 import {
   DropdownMenu,
@@ -58,7 +59,7 @@ export function Chat({ thread, side = false }: { thread: Thread; side?: boolean 
 
   return (
     <section
-      className={cn("@container flex h-full min-w-0 flex-1 flex-col bg-background", side && "md:w-[360px] md:flex-none md:border-l")}
+      className={cn("@container flex h-full min-w-0 flex-1 flex-col bg-background", side && "md:hidden md:w-[360px] md:flex-none md:border-l md:@[40rem]:flex")}
       style={tint}
       role="region"
       aria-label={`Thread with ${title}`}
@@ -68,17 +69,19 @@ export function Chat({ thread, side = false }: { thread: Thread; side?: boolean 
       <header
         className={cn(
           "window-drag flex h-14 flex-none items-center gap-1.5 grid-cols-[minmax(var(--wing),1fr)_minmax(0,auto)_minmax(var(--wing),1fr)] @[18rem]:gap-2 @[18rem]:px-3",
-          hasDesk ? "justify-between px-2" : "justify-end px-1 @[8.5rem]:justify-between @[8.5rem]:px-2",
+          hasDesk ? "justify-between px-2 md:@max-[16rem]:gap-0 md:@max-[16rem]:px-1" : "justify-end px-1 @[8.5rem]:justify-between @[8.5rem]:px-2",
           "[--wing:2.25rem]",
           "max-md:[[data-title-bar=darwin]_&]:[--wing:6.5rem]",
           hasWindowControls && "max-md:[--wing:9rem]",
+          thread.kind === "backchannel" && !side && "md:[--wing:4.75rem]",
           !side && "md:@[24rem]:px-5",
           "md:@[16rem]:grid",
           hasWindowControls ? "@[26rem]:grid" : "@[22rem]:grid",
         )}
       >
-        <div className={cn("max-md:traffic-lights-space flex shrink-0 items-center gap-1", thread.kind !== "backchannel" && "md:@max-[16rem]:hidden")}>
+        <div className={cn("max-md:traffic-lights-space flex shrink-0 items-center gap-1", thread.kind !== "backchannel" && side && "md:@max-[16rem]:hidden")}>
           <WindowControls className="md:hidden" />
+          {!side && <SidebarToggle />}
           <Button variant="ghost" size="icon" className={cn("rounded-full", thread.kind !== "backchannel" && "md:hidden")} onClick={goBack} aria-label="Back">
             <ChevronLeft className="size-5" />
           </Button>

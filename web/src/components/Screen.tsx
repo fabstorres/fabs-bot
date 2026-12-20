@@ -19,6 +19,7 @@ import { BotAvatar, LiveAvatar } from "./BotAvatar";
 import { Modal } from "./Modal";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
+import { SidebarToggle } from "./Sidebar";
 import { WindowControls } from "./WindowControls";
 import { cn } from "@/lib/utils";
 
@@ -248,14 +249,14 @@ function StatusChip({ bot, state, controlling, now, className }: { bot: Bot; sta
   const text =
     state.controller === "user" ? (controlling ? "You" : "You, on another device") : using ? `${bot.name} is using it` : state.status === "closed" ? "Nothing open" : "Idle";
   return (
-    <span className={cn("flex flex-none items-center gap-1.5 rounded-full border px-2.5 py-1 text-[13px] whitespace-nowrap", className)} role="status">
+    <span className={cn("flex max-w-full flex-none items-center gap-1.5 rounded-full border px-2.5 py-1 text-[13px] whitespace-nowrap", className)} role="status">
       {state.status !== "closed" && (
         <span
-          className={cn("size-2 rounded-full", state.controller === "user" ? "bg-foreground" : !using && "bg-muted-foreground/50", using && "animate-pulse")}
+          className={cn("size-2 shrink-0 rounded-full", state.controller === "user" ? "bg-foreground" : !using && "bg-muted-foreground/50", using && "animate-pulse")}
           style={using ? { background: bot.color } : undefined}
         />
       )}
-      {text}
+      <span className="truncate">{text}</span>
     </span>
   );
 }
@@ -439,23 +440,24 @@ export function ScreenView({ bot, surface, thread, onBack }: { bot: Bot; surface
 
   return (
     <section
-      className="fixed inset-0 z-40 flex min-w-0 flex-col bg-background animate-in fade-in-0 md:static md:z-auto md:flex-1"
+      className="@container fixed inset-0 z-40 flex min-w-0 flex-col bg-background animate-in fade-in-0 md:static md:z-auto md:flex-1"
       role="region"
       aria-label={`${bot.name}'s ${noun(surface)}`}
     >
-      <header className="window-drag max-md:traffic-lights-space flex h-14 flex-none items-center gap-2 px-3 md:px-4">
+      <header className="window-drag max-md:traffic-lights-space flex h-14 flex-none items-center gap-2 overflow-hidden px-3 md:px-4">
         <WindowControls className="md:hidden" />
-        <Button variant="ghost" size="icon" className="rounded-full" onClick={onBack} aria-label="Back to desk">
+        <SidebarToggle />
+        <Button variant="ghost" size="icon" className="shrink-0 rounded-full" onClick={onBack} aria-label="Back to desk">
           <ChevronLeft className="size-5" />
         </Button>
         <LiveAvatar bot={bot} size={28} />
-        <h2 className="flex-none truncate text-[17px] font-semibold">
+        <h2 className="min-w-0 flex-1 truncate text-[17px] font-semibold md:@[42rem]:flex-initial">
           {bot.name}'s {noun(surface)}
         </h2>
         {controlling ? (
-          <p className="hidden min-w-0 flex-1 truncate text-sm md:block">You're in control. {bot.name} is waiting.</p>
+          <p className="hidden min-w-0 flex-1 truncate text-sm md:@[42rem]:block">You're in control. {bot.name} is waiting.</p>
         ) : (
-          <span className="hidden min-w-0 flex-1 md:flex">
+          <span className="hidden min-w-0 flex-1 overflow-hidden md:@[42rem]:flex">
             {open && surface === "browser" && (
               <span className="max-w-full truncate rounded-full bg-muted px-3 py-1 text-[13px] text-muted-foreground" title={state.url} aria-label="Address">
                 {displayUrl(state.url)}
@@ -463,18 +465,17 @@ export function ScreenView({ bot, surface, thread, onBack }: { bot: Bot; surface
             )}
           </span>
         )}
-        <span className="flex-1 md:hidden" />
-        <StatusChip bot={bot} state={state} controlling={controlling} now={now} className="hidden md:flex" />
+        <StatusChip bot={bot} state={state} controlling={controlling} now={now} className="hidden max-w-40 md:@[36rem]:flex" />
         {controlling ? (
-          <Button className="hidden rounded-full md:inline-flex" onClick={handBack}>
-            Hand back to {bot.name}
+          <Button className="hidden max-w-56 min-w-0 shrink rounded-full md:@[36rem]:inline-flex" onClick={handBack}>
+            <span className="truncate">Hand back to {bot.name}</span>
           </Button>
         ) : (
-          <Button className="hidden rounded-full md:inline-flex" disabled={!canTake} onClick={take}>
+          <Button className="hidden shrink-0 rounded-full md:@[36rem]:inline-flex" disabled={!canTake} onClick={take}>
             Take control
           </Button>
         )}
-        <Button variant="ghost" size="icon" className="rounded-full" onClick={closeScreen} aria-label={`Close ${noun(surface)}`}>
+        <Button variant="ghost" size="icon" className="shrink-0 rounded-full" onClick={closeScreen} aria-label={`Close ${noun(surface)}`}>
           <X className="size-5" />
         </Button>
       </header>
@@ -513,15 +514,15 @@ export function ScreenView({ bot, surface, thread, onBack }: { bot: Bot; surface
 
       {controlling && surface === "browser" && stream.chooser && <FilePicker key={stream.chooser.id} bot={bot} chooser={stream.chooser} onChoose={stream.choose} />}
 
-      <footer className="flex flex-none flex-col gap-3 p-4 md:hidden">
+      <footer className="flex flex-none flex-col gap-3 p-4 md:@[36rem]:hidden">
         <StatusChip bot={bot} state={state} controlling={controlling} now={now} className="self-start bg-muted" />
         {controlling ? (
           <div className="flex gap-2">
-            <Button variant="outline" size="icon-lg" className="flex-none rounded-full" onClick={() => keys.current?.focus()} aria-label="Show keyboard">
+            <Button variant="outline" size="icon-lg" className="flex-none rounded-full md:hidden" onClick={() => keys.current?.focus()} aria-label="Show keyboard">
               <Keyboard className="size-5" />
             </Button>
-            <Button size="lg" className="flex-1 rounded-full" onClick={handBack}>
-              Hand back to {bot.name}
+            <Button size="lg" className="min-w-0 flex-1 rounded-full" onClick={handBack}>
+              <span className="truncate">Hand back to {bot.name}</span>
             </Button>
           </div>
         ) : (
