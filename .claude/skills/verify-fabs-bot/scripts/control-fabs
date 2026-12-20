@@ -336,20 +336,21 @@ const commands: Record<string, () => Promise<void>> = {
     }
     const pct = (n: number) => `${(n * 100).toFixed(1)}%`;
     const cost = (n: number | null) => (n === null ? "-" : `$${n.toFixed(4)}`);
-    const rows = [["#", "provider", "resumed", "prefix", "break", "tools", "sysB", "in", "read", "write", "out", "hit%", "cost"]];
+    const rows = [["#", "provider", "resumed", "prefix", "break", "tools", "toolB", "sysB", "in", "read", "write", "out", "hit%", "cost"]];
     for (const [i, t] of (data.turns as any[]).entries()) {
       const total = t.inputTokens + t.cacheReadTokens + t.cacheWriteTokens;
       rows.push([
         String(i + 1), t.provider, t.resumed ? "yes" : "no", t.prefixHash.slice(0, 8), t.cacheBroken ? "BREAK" : "-", String(t.toolCount),
-        String(t.systemPromptBytes), String(t.inputTokens), String(t.cacheReadTokens), String(t.cacheWriteTokens), String(t.outputTokens),
+        String(t.toolSchemaBytes), String(t.systemPromptBytes), String(t.inputTokens), String(t.cacheReadTokens), String(t.cacheWriteTokens), String(t.outputTokens),
         pct(total > 0 ? t.cacheReadTokens / total : 0), cost(t.costUsd),
       ]);
     }
     const widths = rows[0]!.map((_, c) => Math.max(...rows.map((r) => r[c]!.length)));
     for (const r of rows) console.log(r.map((v, c) => v.padStart(widths[c]!)).join("  "));
     const m = data.summary;
+    const costLabel = m.costUsd === null ? "cost -" : m.costPartial ? `known cost ${cost(m.costUsd)}` : `cost ${cost(m.costUsd)}`;
     console.log(
-      `\n${m.turnCount} turns (${m.resumedTurns} resumed, ${m.cacheBreaks} cache breaks)  input ${m.totalInputTokens} = ${m.inputTokens} in + ${m.cacheReadTokens} read + ${m.cacheWriteTokens} write  out ${m.outputTokens}  hit ${pct(m.cacheHitRate)} (resumed ${pct(m.resumedCacheHitRate)})  cost ${cost(m.costUsd)}`,
+      `\n${m.turnCount} turns (${m.resumedTurns} resumed, ${m.cacheBreaks} cache breaks)  input ${m.totalInputTokens} = ${m.inputTokens} in + ${m.cacheReadTokens} read + ${m.cacheWriteTokens} write  out ${m.outputTokens}  hit ${pct(m.cacheHitRate)} (resumed ${pct(m.resumedCacheHitRate)})  ${costLabel}`,
     );
   },
 

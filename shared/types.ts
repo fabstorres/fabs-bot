@@ -395,5 +395,6 @@ export interface UsageSummary {
   totalInputTokens: number;
   cacheHitRate: number;
   resumedCacheHitRate: number;
-  costUsd: number;
+  costUsd: number | null;
+  costPartial: boolean;
 }

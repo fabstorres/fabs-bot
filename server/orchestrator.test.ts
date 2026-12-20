@@ -371,3 +371,92 @@ test("a cache break is flagged only when a resumed session's harness prefix chan
     providers.claude.run = run;
   }
 });
+
+test("cumulative Codex usage records per-turn deltas across resumes, missing usage and counter resets, and unknown costs stay null", async () => {
+  const codexBot = db.saveBot({
+    id: db.newId(),
+    name: "CodexDelta",
+    label: "",
+    role: "helper",
+    instructions: "",
+    shape: "blob",
+    color: "#111111",
+    provider: "codex",
+    model: "",
+    cwd: join(scratch, "work", "codex-delta"),
+    autonomy: "full",
+    connectorIds: [],
+    isTeamLead: false,
+  });
+  const claudeBot = bot("Costed");
+  const codexRun = providers.codex.run;
+  const claudeRun = providers.claude.run;
+  const scripted: Array<({ inputTokens: number; cacheReadTokens: number; cacheWriteTokens: number; outputTokens: number; costUsd: null } | undefined)> = [
+    { inputTokens: 6000, cacheReadTokens: 11200, cacheWriteTokens: 0, outputTokens: 5, costUsd: null },
+    { inputTokens: 6020, cacheReadTokens: 28430, cacheWriteTokens: 0, outputTokens: 10, costUsd: null },
+    undefined,
+    { inputTokens: 6031, cacheReadTokens: 45680, cacheWriteTokens: 0, outputTokens: 16, costUsd: null },
+    { inputTokens: 100, cacheReadTokens: 400, cacheWriteTokens: 0, outputTokens: 3, costUsd: null },
+    { inputTokens: 120, cacheReadTokens: 900, cacheWriteTokens: 0, outputTokens: 7, costUsd: null },
+  ];
+  let step = 0;
+  providers.codex.run = async (opts, emit) => {
+    if (opts.bot.id !== codexBot.id) return codexRun(opts, emit);
+    const next = scripted[step++];
+    emit({ type: "session", id: opts.sessionId ?? "c1" });
+    if (next === undefined) {
+      emit({ type: "error", message: "transient" });
+      emit({ type: "done", cumulative: true });
+      return;
+    }
+    emit({ type: "text", text: "ok" });
+    emit({ type: "done", usage: next, cumulative: true });
+  };
+  providers.claude.run = async (opts, emit) => {
+    if (opts.bot.id !== claudeBot.id) return claudeRun(opts, emit);
+    emit({ type: "session", id: "cl1" });
+    emit({ type: "text", text: "ok" });
+    emit({ type: "done", usage: { inputTokens: 10, cacheReadTokens: 90, cacheWriteTokens: 0, outputTokens: 4, costUsd: 0.025 } });
+  };
+  try {
+    const t = db.createThread("direct", [codexBot.id], "Codex Deltas");
+    const runOne = async (text: string) => {
+      const before = db.listTurnUsage({ threadId: t.id }).length;
+      await postUserMessage(t.id, [{ type: "text", text }]);
+      await until(() => db.listTurnUsage({ threadId: t.id }).length > before && !isBusy(t.id, codexBot.id));
+    };
+    for (const label of ["one", "two", "fail", "three", "reset", "after-reset"]) await runOne(label);
+
+    const rows = db.listTurnUsage({ threadId: t.id });
+    expect(rows.map((r) => [r.inputTokens, r.cacheReadTokens, r.outputTokens])).toEqual([
+      [6000, 11200, 5],
+      [20, 17230, 5],
+      [0, 0, 0],
+      [11, 17250, 6],
+      [100, 400, 3],
+      [20, 500, 4],
+    ]);
+
+    const codexOnly = db.usageSummary(rows.slice(0, 4));
+    expect(codexOnly.totalInputTokens).toBe(51711);
+    expect(codexOnly.outputTokens).toBe(16);
+    expect(codexOnly.costUsd).toBeNull();
+    expect(codexOnly.costPartial).toBe(false);
+
+    const ct = db.createThread("direct", [claudeBot.id], "Claude Cost");
+    await postUserMessage(ct.id, [{ type: "text", text: "hi" }]);
+    await until(() => db.listTurnUsage({ threadId: ct.id }).length === 1 && !isBusy(ct.id, claudeBot.id));
+    const claudeRows = db.listTurnUsage({ threadId: ct.id });
+
+    const claudeOnly = db.usageSummary(claudeRows);
+    expect(claudeOnly.costUsd).toBeCloseTo(0.025, 6);
+    expect(claudeOnly.costPartial).toBe(false);
+
+    const mixed = db.usageSummary([...rows.slice(0, 2), ...claudeRows]);
+    expect(mixed.costUsd).toBeCloseTo(0.025, 6);
+    expect(mixed.costPartial).toBe(true);
+  } finally {
+    providers.codex.run = codexRun;
+    providers.claude.run = claudeRun;
+  }
+});

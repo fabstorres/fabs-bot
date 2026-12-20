@@ -12,6 +12,7 @@ import type {
   Routine,
   Thread,
   ThreadKind,
+  TurnUsage,
   TurnUsageRecord,
   UsageSummary,
   WebhookEncoding,
@@ -152,6 +153,16 @@ CREATE TABLE IF NOT EXISTS turn_usage (
   error TEXT
 );
 CREATE INDEX IF NOT EXISTS turn_usage_thread_bot ON turn_usage(thread_id, bot_id, id);
+CREATE TABLE IF NOT EXISTS session_usage (
+  thread_id TEXT NOT NULL,
+  bot_id TEXT NOT NULL,
+  session_id TEXT NOT NULL,
+  input_tokens INTEGER NOT NULL,
+  cache_read_tokens INTEGER NOT NULL,
+  cache_write_tokens INTEGER NOT NULL,
+  output_tokens INTEGER NOT NULL,
+  PRIMARY KEY (thread_id, bot_id, session_id)
+);
 `);
 
 const botColumns = db.query("PRAGMA table_info(bots)").all() as { name: string }[];
@@ -695,6 +706,27 @@ export function lastTurnUsage(threadId: string, botId: string): TurnUsageRecord 
   return r ? toTurnUsage(r) : null;
 }
 
+export function getSessionUsage(threadId: string, botId: string, sessionId: string): TurnUsage | null {
+  const r = db
+    .query("SELECT input_tokens, cache_read_tokens, cache_write_tokens, output_tokens FROM session_usage WHERE thread_id = ? AND bot_id = ? AND session_id = ?")
+    .get(threadId, botId, sessionId) as { input_tokens: number; cache_read_tokens: number; cache_write_tokens: number; output_tokens: number } | null;
+  return r
+    ? { inputTokens: r.input_tokens, cacheReadTokens: r.cache_read_tokens, cacheWriteTokens: r.cache_write_tokens, outputTokens: r.output_tokens, costUsd: null }
+    : null;
+}
+
+export function saveSessionUsage(threadId: string, botId: string, sessionId: string, u: TurnUsage) {
+  db.query(
+    `INSERT INTO session_usage (thread_id, bot_id, session_id, input_tokens, cache_read_tokens, cache_write_tokens, output_tokens)
+     VALUES (?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(thread_id, bot_id, session_id) DO UPDATE SET
+       input_tokens = excluded.input_tokens,
+       cache_read_tokens = excluded.cache_read_tokens,
+       cache_write_tokens = excluded.cache_write_tokens,
+       output_tokens = excluded.output_tokens`,
+  ).run(threadId, botId, sessionId, u.inputTokens, u.cacheReadTokens, u.cacheWriteTokens, u.outputTokens);
+}
+
 export function listTurnUsage(where: { threadId?: string; botId?: string; limit?: number } = {}): TurnUsageRecord[] {
   const rows = db
     .query(
@@ -715,6 +747,7 @@ export function usageSummary(turns: TurnUsageRecord[]): UsageSummary {
     return total > 0 ? sum(list, (t) => t.cacheReadTokens) / total : 0;
   };
   const resumed = turns.filter((t) => t.resumed);
+  const knownCosts = turns.filter((t) => t.costUsd !== null);
   return {
     turnCount: turns.length,
     resumedTurns: resumed.length,
@@ -726,6 +759,7 @@ export function usageSummary(turns: TurnUsageRecord[]): UsageSummary {
     totalInputTokens: sum(turns, totalInput),
     cacheHitRate: hitRate(turns),
     resumedCacheHitRate: hitRate(resumed),
-    costUsd: sum(turns, (t) => t.costUsd ?? 0),
+    costUsd: knownCosts.length > 0 ? sum(knownCosts, (t) => t.costUsd!) : null,
+    costPartial: knownCosts.length > 0 && knownCosts.length < turns.length,
   };
 }

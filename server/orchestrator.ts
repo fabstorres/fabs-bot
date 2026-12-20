@@ -145,6 +145,38 @@ export function harnessPrefix(sysPrompt: string, connectorIds: string[]) {
 export const isCacheBroken = (resume: string | null, prev: Pick<TurnUsageRecord, "sessionId" | "prefixHash"> | null, prefixHash: string) =>
   resume !== null && prev !== null && prev.sessionId === resume && prev.prefixHash !== prefixHash;
 
+export function resolveCumulativeUsage(
+  reported: TurnUsage,
+  prev: TurnUsage | null,
+): { turn: TurnUsage; nextBaseline: TurnUsage | null } {
+  const reportedTotal = reported.inputTokens + reported.cacheReadTokens + reported.cacheWriteTokens;
+  if (reportedTotal === 0 && reported.outputTokens === 0) return { turn: reported, nextBaseline: prev };
+  if (!prev) return { turn: reported, nextBaseline: reported };
+  const prevTotal = prev.inputTokens + prev.cacheReadTokens + prev.cacheWriteTokens;
+  if (
+    reportedTotal < prevTotal ||
+    reported.cacheReadTokens < prev.cacheReadTokens ||
+    reported.cacheWriteTokens < prev.cacheWriteTokens ||
+    reported.outputTokens < prev.outputTokens
+  ) {
+    return { turn: reported, nextBaseline: reported };
+  }
+  const deltaTotal = reportedTotal - prevTotal;
+  const deltaRead = Math.min(deltaTotal, reported.cacheReadTokens - prev.cacheReadTokens);
+  const deltaWrite = Math.min(deltaTotal - deltaRead, reported.cacheWriteTokens - prev.cacheWriteTokens);
+  const deltaInput = Math.max(0, deltaTotal - deltaRead - deltaWrite);
+  return {
+    turn: {
+      inputTokens: deltaInput,
+      cacheReadTokens: deltaRead,
+      cacheWriteTokens: deltaWrite,
+      outputTokens: reported.outputTokens - prev.outputTokens,
+      costUsd: reported.costUsd,
+    },
+    nextBaseline: reported,
+  };
+}
+
 export function systemPrompt(bot: Bot, thread: Thread, unavailable: string[] = []): string {
   const team = db
     .listBots()
@@ -456,6 +488,7 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
 
   let sessionId = resume;
   let usage: TurnUsage | undefined;
+  let cumulativeUsage = false;
   let error: string | null = null;
   let breakNext = false;
   const toolIndex = new Map<string, number>();
@@ -504,7 +537,10 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
         error = e.message;
         break;
       case "done":
-        usage ??= e.usage;
+        if (!usage && e.usage) {
+          usage = e.usage;
+          cumulativeUsage = !!e.cumulative;
+        }
         break;
     }
   };
@@ -542,6 +578,12 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
   if (error) error = scrubSecrets(error, plugins?.connectors ?? [], [...Object.values(plugins?.env ?? {}), ...hidden]);
   if (harness) {
     const prev = db.lastTurnUsage(threadId, botId);
+    let turnUsage = usage;
+    if (turnUsage && cumulativeUsage && sessionId) {
+      const resolved = resolveCumulativeUsage(turnUsage, db.getSessionUsage(threadId, botId, sessionId));
+      turnUsage = resolved.turn;
+      if (resolved.nextBaseline) db.saveSessionUsage(threadId, botId, sessionId, resolved.nextBaseline);
+    }
     db.recordTurnUsage({
       turnId: ctx.turnId,
       threadId,
@@ -552,11 +594,11 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
       resumed: resume !== null,
       cacheBroken: isCacheBroken(resume, prev, harness.prefixHash),
       ...harness,
-      inputTokens: usage?.inputTokens ?? 0,
-      cacheReadTokens: usage?.cacheReadTokens ?? 0,
-      cacheWriteTokens: usage?.cacheWriteTokens ?? 0,
-      outputTokens: usage?.outputTokens ?? 0,
-      costUsd: usage?.costUsd ?? null,
+      inputTokens: turnUsage?.inputTokens ?? 0,
+      cacheReadTokens: turnUsage?.cacheReadTokens ?? 0,
+      cacheWriteTokens: turnUsage?.cacheWriteTokens ?? 0,
+      outputTokens: turnUsage?.outputTokens ?? 0,
+      costUsd: turnUsage?.costUsd ?? null,
       error: error ? clip(error, 200) : null,
     });
   }

@@ -96,7 +96,7 @@ export const codex: Provider = {
           }
           case "turn.completed":
             finished = true;
-            emit({ type: "done", usage: codexUsage(ev) });
+            emit({ type: "done", usage: ev.usage && typeof ev.usage === "object" ? codexUsage(ev) : undefined, cumulative: true });
             break;
           case "turn.failed":
             failed = true;
