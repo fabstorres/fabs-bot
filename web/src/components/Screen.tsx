@@ -451,7 +451,7 @@ export function ScreenView({ bot, surface, thread, onBack }: { bot: Bot; surface
           <ChevronLeft className="size-5" />
         </Button>
         <LiveAvatar bot={bot} size={28} />
-        <h2 className="min-w-0 flex-1 truncate text-[17px] font-semibold md:@[42rem]:flex-none">
+        <h2 className="min-w-0 flex-1 truncate text-[17px] font-semibold md:@[42rem]:flex-initial">
           {bot.name}'s {noun(surface)}
         </h2>
         {controlling ? (
