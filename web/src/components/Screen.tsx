@@ -19,6 +19,7 @@ import { BotAvatar, LiveAvatar } from "./BotAvatar";
 import { Modal } from "./Modal";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
+import { SidebarToggle } from "./Sidebar";
 import { WindowControls } from "./WindowControls";
 import { cn } from "@/lib/utils";
 
@@ -445,6 +446,7 @@ export function ScreenView({ bot, surface, thread, onBack }: { bot: Bot; surface
     >
       <header className="window-drag max-md:traffic-lights-space flex h-14 flex-none items-center gap-2 px-3 md:px-4">
         <WindowControls className="md:hidden" />
+        <SidebarToggle />
         <Button variant="ghost" size="icon" className="rounded-full" onClick={onBack} aria-label="Back to desk">
           <ChevronLeft className="size-5" />
         </Button>

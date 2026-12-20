@@ -60,18 +60,6 @@ export function Sidebar() {
     <aside aria-label="Bots" className="flex h-full w-full flex-col bg-sidebar md:w-80 md:border-r md:border-sidebar-border">
       <header className="window-drag traffic-lights-space flex items-center gap-1 px-4 pt-4 pb-2">
         <WindowControls />
-        <Button
-          id="sidebar-toggle"
-          variant="ghost"
-          size="icon"
-          className="hidden rounded-full md:inline-flex"
-          onClick={toggleSidebar}
-          aria-label="Collapse sidebar"
-          aria-expanded
-          title="Collapse sidebar"
-        >
-          <PanelLeft className="size-5" />
-        </Button>
         <h1 className="flex-1 text-lg font-semibold tracking-tight md:sr-only [[data-title-bar]_&]:sr-only">Fabs Bot</h1>
         <Button id="open-limits" variant="ghost" size="icon" className="ml-auto rounded-full" onClick={openLimits} aria-label="Limits" title="Limits">
           <Gauge className="size-5" />
@@ -135,6 +123,25 @@ export function Sidebar() {
         </Button>
       </footer>
     </aside>
+  );
+}
+
+export function SidebarToggle() {
+  const collapsed = useStore((s) => s.sidebarCollapsed);
+  const label = collapsed ? "Expand sidebar" : "Collapse sidebar";
+  return (
+    <Button
+      id="sidebar-toggle"
+      variant="ghost"
+      size="icon"
+      className="hidden rounded-full md:inline-flex"
+      onClick={toggleSidebar}
+      aria-label={label}
+      aria-expanded={!collapsed}
+      title={label}
+    >
+      <PanelLeft className="size-5" />
+    </Button>
   );
 }
 
@@ -307,11 +314,8 @@ function Rail({ rows, lead }: { rows: Row[]; lead?: BotRowData }) {
   return (
     <TooltipProvider delayDuration={150}>
       <aside aria-label="Bots" className="flex h-full w-[72px] flex-col items-center border-r border-sidebar-border bg-sidebar">
-        <header className="window-drag flex w-full flex-col items-center gap-1 pt-4 pb-2 [[data-title-bar=darwin]_&]:pt-12">
-          <WindowControls className="flex-col" />
-          <RailButton id="sidebar-toggle" label="Expand sidebar" aria-expanded={false} onClick={toggleSidebar}>
-            <PanelLeft className="size-5" />
-          </RailButton>
+        <header className="window-drag flex w-full justify-center pt-3 pb-2 [[data-title-bar=darwin]_&]:pt-12">
+          <WindowControls compact />
         </header>
         {lead && (
           <div role="group" aria-label="Team lead" className="border-b border-sidebar-border pb-2">

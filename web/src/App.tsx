@@ -10,7 +10,7 @@ import { LimitsDialog } from "./components/Limits";
 import { FileViewer } from "./components/Panels";
 import { ScreenView } from "./components/Screen";
 import { SettingsDialog } from "./components/Settings";
-import { Sidebar } from "./components/Sidebar";
+import { Sidebar, SidebarToggle } from "./components/Sidebar";
 import { VisualModal } from "./components/Visual";
 import { WindowControls } from "./components/WindowControls";
 import { Button } from "@/components/ui/button";
@@ -94,14 +94,19 @@ export function App() {
 function Empty() {
   const bots = useStore((s) => s.bots);
   return (
-    <div className="m-auto flex flex-col items-center gap-4 text-center">
-      <div className="flex -space-x-3">
-        {bots.slice(0, 4).map((b) => (
-          <BotAvatar key={b.id} shape={b.shape} color={b.color} size={56} />
-        ))}
+    <section className="flex h-full min-w-0 flex-1 flex-col bg-background">
+      <header className="window-drag flex h-14 flex-none items-center px-5">
+        <SidebarToggle />
+      </header>
+      <div className="m-auto flex flex-col items-center gap-4 pb-14 text-center">
+        <div className="flex -space-x-3">
+          {bots.slice(0, 4).map((b) => (
+            <BotAvatar key={b.id} shape={b.shape} color={b.color} size={56} />
+          ))}
+        </div>
+        <p className="text-muted-foreground">Pick a bot to chat with.</p>
       </div>
-      <p className="text-muted-foreground">Pick a bot to chat with.</p>
-    </div>
+    </section>
   );
 }
 
