@@ -3,13 +3,16 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Connector } from "../shared/types";
+import type { CheckResult } from "./providers/types";
 
 const scratch = mkdtempSync(join(tmpdir(), "fabs-connectors-test-"));
 process.env.FABS_DATA_DIR = join(scratch, "data");
 process.env.FABS_WORK_ROOT = join(scratch, "work");
 const { duplicateName, matchApp, sameDestination } = await import("../shared/connectors");
 const { CONNECTOR_PRESETS } = await import("../shared/templates");
-const { keepSaved, scrubSecrets, withoutValues } = await import("./connectors");
+const { connectorSaved, connectorStatus, keepSaved, scrubSecrets, withoutValues } = await import("./connectors");
+const { providers } = await import("./providers");
+const db = await import("./db");
 
 const connector = (patch: Partial<Connector>): Connector => ({
   id: "c1",
@@ -62,4 +65,61 @@ test("an app request prefers a plugin's own name over a preset, refuses two plug
   expect(matchApp("Gmail", [work, home], CONNECTOR_PRESETS)).toEqual({ ambiguous: ["Work mail", "Home mail"] });
   expect(matchApp(" GOOGLE CALENDAR ", [], CONNECTOR_PRESETS)).toEqual({ preset: CONNECTOR_PRESETS.find((p) => p.preset === "gcal") });
   expect(matchApp("custom", [], CONNECTOR_PRESETS)).toBeNull();
+});
+
+test("an edit during a bot check drops the old server's result, and each address is probed once", async () => {
+  const probes: string[] = [];
+  const server = Bun.serve({
+    port: 0,
+    hostname: "127.0.0.1",
+    fetch: async (req) => {
+      probes.push(new URL(req.url).pathname);
+      await Bun.sleep(50);
+      return Response.json({});
+    },
+  });
+  const real = providers.claude.checkConnectors;
+  const reports: ((result: CheckResult) => void)[] = [];
+  providers.claude.checkConnectors = () => new Promise((resolve) => reports.push((result) => resolve({ race: result })));
+  const reportOf = async (n: number) => {
+    while (!reports[n]) await Bun.sleep(5);
+    return reports[n]!;
+  };
+  const check = () => connectorStatus().checks.find((c) => c.connectorId === "race");
+  const auth = () => connectorStatus().access.find((a) => a.connectorId === "race")?.auth;
+  const save = (path: string) => db.saveConnector(connector({ id: "race", name: "Race", url: `${server.url}${path}` }));
+  db.saveBot({
+    id: "racer",
+    name: "Racer",
+    label: "",
+    role: "",
+    instructions: "",
+    shape: "blob",
+    color: "#888888",
+    provider: "claude",
+    model: "claude-haiku-5-5",
+    cwd: join(scratch, "racer"),
+    autonomy: "full",
+    connectorIds: ["race"],
+    isTeamLead: false,
+  });
+  try {
+    const first = connectorSaved(save("old"));
+    const reportOld = await reportOf(0);
+    const second = connectorSaved(save("new"));
+    while (auth() === "unknown") await Bun.sleep(5);
+    reportOld({ state: "ready", tools: ["old_tool"], detail: "" });
+    await first;
+    expect(check()?.state).toBe("checking");
+    expect(db.listChecks().filter((c) => c.connectorId === "race")).toEqual([]);
+    (await reportOf(1))({ state: "failed", tools: [], detail: "refused" });
+    await second;
+    expect(check()).toMatchObject({ state: "failed", tools: [], detail: "refused" });
+    expect(probes).toEqual(["/old", "/new"]);
+  } finally {
+    providers.claude.checkConnectors = real;
+    db.deleteConnector("race");
+    db.deleteBot("racer");
+    server.stop(true);
+  }
 });

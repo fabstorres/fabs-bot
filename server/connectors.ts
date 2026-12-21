@@ -51,7 +51,7 @@ export const scrubSecrets = (text: string, connectors: Connector[], extra: strin
     .reduce((t, s) => t.split(s).join("…"), text);
 
 const detecting = new Set<string>();
-const checking = new Set<string>();
+const checking = new Map<string, Connector[]>();
 const pair = (botId: string, connectorId: string) => `${botId}:${connectorId}`;
 let queue: Promise<unknown> = Promise.resolve();
 
@@ -124,6 +124,7 @@ export async function connectorsForRun(bot: Bot) {
 async function checkBot(bot: Bot, list: Connector[], retry = true): Promise<void> {
   const refused: Connector[] = [];
   try {
+    const checked = db.listConnectors();
     const plugins = await connectorsForRun({ ...bot, connectorIds: list.map((c) => c.id) });
     const reachable = plugins.connectors.filter((c) => c.kind === "http");
     if (!reachable.length) return;
@@ -145,6 +146,7 @@ async function checkBot(bot: Bot, list: Connector[], retry = true): Promise<void
     }
     const secrets = Object.values(plugins.env);
     for (const c of reachable) {
+      if (!Bun.deepEquals(findConnector(c.id), checked.find((x) => x.id === c.id))) continue;
       const r = results[c.id] ?? { state: "failed", tools: [], detail: failure || `${label} didn't report ${c.name} in time.` };
       try {
         db.saveCheck({ botId: bot.id, connectorId: c.id, state: r.state, tools: r.tools, detail: scrubSecrets(r.detail, list, secrets) });
@@ -154,7 +156,7 @@ async function checkBot(bot: Bot, list: Connector[], retry = true): Promise<void
   } catch (e) {
     console.error("plugin check failed:", (e as Error).message);
   } finally {
-    for (const c of list) checking.delete(pair(bot.id, c.id));
+    for (const c of list) if (checking.get(pair(bot.id, c.id)) === list) checking.delete(pair(bot.id, c.id));
     publish({ type: "connectors" });
   }
   const renewed: Connector[] = [];
@@ -169,7 +171,7 @@ export function checkBots(botIds: string[], connectorId?: string): Promise<void>
     if (!bot || !providers[bot.provider].checkConnectors) continue;
     const list = db.listConnectors().filter((c) => c.kind === "http" && bot.connectorIds.includes(c.id) && (!connectorId || c.id === connectorId));
     if (!list.length) continue;
-    for (const c of list) checking.add(pair(bot.id, c.id));
+    for (const c of list) checking.set(pair(bot.id, c.id), list);
     jobs.push([bot, list]);
   }
   if (!jobs.length) return Promise.resolve();
