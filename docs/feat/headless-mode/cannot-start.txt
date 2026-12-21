@@ -67,8 +67,14 @@ loginctl show-user <user> --property=Linger --value
 loginctl enable-linger <user>
 loginctl show-user <user> --property=Linger --value
 loginctl disable-linger <user>
--- refused
+-- refused (Fabs Bot 100% new.AppImage)
 This PC doesn't let your programs run while you're logged out, so nothing was changed.
-Access denied
-exit 1; unit written: no
+Could not enable linger: Access denied
+Run this, then --start-at-boot on again: sudo loginctl enable-linger <user>
+exit 1; unit written: no; port open: 0
+-- refused (fabs-bot)
+This PC doesn't let your programs run while you're logged out, so nothing was changed.
+Could not enable linger: Access denied
+Run this, then --start-at-boot on again: sudo loginctl enable-linger <user>
+exit 1; unit written: no; port open: 0
 real lingering: yes

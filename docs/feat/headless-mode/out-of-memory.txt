@@ -1,0 +1,40 @@
+One helper process inside the service grows past a memory cap that only this test service has. The helper lowers its own oom_score_adj to the 200 the server has, so the kernel picks it for its size alone. A drop-in that another run had left for this unit name was masked, so it had no effect.
+
+##### without OOMPolicy=continue
+on: exit 0; OOMPolicy in the unit: (not set), in effect: stop
+drop-ins in effect: 10-timeout-abort.conf 50-MemoryMax.conf 50-MemorySwapMax.conf
+cap 768 MB, swap 0; service uses 125 MB; server answers: yes
+oom_score_adj: server 200, helper starts at 300
+helper ended with 137 (137 is a kill)
+next 12+ s: /api/host failed 33 of 60 checks
+server pid same: no; service main pid same: no; same service run: no; systemd restarts: 1
+kernel kills counted in the cgroup of the current service run: 0
+journal:
+  fabs-bot 0.1.0-alpha.13
+  fabs-bot.service: The kernel OOM killer killed some processes in this unit.
+  fabs-bot.service: Failed with result 'oom-kill'.
+  fabs-bot.service: Consumed 1.368s CPU time over 3.126s wall clock time, 768M memory peak.
+  fabs-bot.service: Scheduled restart job, restart counter is at 1.
+  Started fabs-bot.service - Fabs Bot.
+  fabs-bot 0.1.0-alpha.13
+off: exit 0
+
+##### with OOMPolicy=continue
+on: exit 0; OOMPolicy in the unit: OOMPolicy=continue, in effect: continue
+drop-ins in effect: 10-timeout-abort.conf 50-MemoryMax.conf 50-MemorySwapMax.conf
+cap 768 MB, swap 0; service uses 124 MB; server answers: yes
+oom_score_adj: server 200, helper starts at 300
+helper ended with 137 (137 is a kill)
+next 12+ s: /api/host failed 0 of 60 checks
+server pid same: yes; service main pid same: yes; same service run: yes; systemd restarts: 0
+kernel kills counted in the cgroup of the current service run: 1
+journal:
+  fabs-bot 0.1.0-alpha.13
+  fabs-bot.service: The kernel OOM killer killed some processes in this unit.
+off: exit 0
+
+##### with OOMPolicy=continue, and the server made the kernel's first choice
+cap 256 MB, server oom_score_adj 1000, helper 200
+the kernel killed the server; answers: no
+answers again 5600 ms later; new server: yes; service main pid same: yes; systemd restarts: 0; kernel kills: 2
+off: exit 0

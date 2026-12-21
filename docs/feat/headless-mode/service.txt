@@ -16,6 +16,7 @@ unit: mode 600, lines with a secret from the calling shell: 0
   ExecStart="<folder>/Fabs Bot 100%% new.AppImage" --always-on
   ExecStopPost=sleep 1
   KillMode=mixed
+  OOMPolicy=continue
   Restart=always
   RestartSec=5
 
@@ -31,7 +32,7 @@ exit 0; new server: yes; servers: 1; AppImage mounts: 1
 == server killed (kill -9): answers no
 back after 4.5 s + 900 ms; new server: yes; servers: 1; mounts: 1; systemd restarts: 0
 == parent killed (kill -9): answers no, old server left: 0
-back after 5.5 s + 1400 ms; systemd restarts: 1; servers: 1
+back after 5.5 s + 1300 ms; systemd restarts: 1; servers: 1
 
 == on again from the unpacked folder (another install)
 exit 0
