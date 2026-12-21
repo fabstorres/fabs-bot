@@ -68,10 +68,12 @@ function applyServe(): Promise<void> {
   return serveQueue;
 }
 
+const listeners: Server<WsData>[] = [];
 let stopping = false;
 function shutdown() {
   if (stopping) return;
   stopping = true;
+  for (const listener of listeners) void listener.stop(true);
   const off = serveQueue.then(() => (serveEnabled() ? disableServe(SERVE_TARGET_PORT, TAILSCALE_SERVE_PORT) : null));
   Promise.race([Promise.all([off, killClis("SIGTERM"), closeAllScreens(), closeAllComputers()]), Bun.sleep(5_000)]).finally(() => {
     killRunningCommands();
@@ -785,6 +787,7 @@ const websocket = {
 
 function listen(hostname: string) {
   const s = Bun.serve<WsData>({ hostname, port: PORT, fetch: fetchHandler, websocket, idleTimeout: 255 });
+  listeners.push(s);
   console.log(`  ↳ listening on http://${hostname.includes(":") ? `[${hostname}]` : hostname}:${s.port}`);
   return s;
 }
