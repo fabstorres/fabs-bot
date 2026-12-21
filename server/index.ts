@@ -9,7 +9,7 @@ import { type AnswerInput, cardAnswer } from "../shared/questions";
 import { BOT_TEMPLATES, CONNECTOR_PRESETS } from "../shared/templates";
 import { FILES_DIR, LOCAL_BASE, PORT, SERVE_TARGET_PORT, SHARED_DIR, TAILSCALE_SERVE_PORT, VERSION, WEB_DIST, WORK_ROOT } from "./config";
 import * as db from "./db";
-import { authorized, deviceId, isLoopback, listDevices, pairedCount, localOwner, ownerOnly, newPairingCode, pairCookie, pairDevice, redeemPairingCode, removeDevice, sameOrigin } from "./auth";
+import { authorized, deviceId, isLoopback, listDevices, localOwner, ownerOnly, newPairingCode, pairCookie, pairDevice, redeemPairingCode, removeDevice, sameOrigin } from "./auth";
 import { botSaved, checkConnector, connectorSaved, connectorStatus, findConnector, finishConnectorSignIn, keepSaved, withoutValues } from "./connectors";
 import { getLinks, getStatuses, publish, subscribe } from "./bus";
 import { closeAllComputers, computerViewerMessage, forgetComputer, listComputers, releaseComputer, unwatchComputer, watchComputer } from "./computer";
@@ -797,7 +797,6 @@ void providerInfo();
 if (serveEnabled()) void applyServe();
 if (process.env.FABS_HOST) {
   listen(process.env.FABS_HOST);
-  if (pairedCount() === 0) console.log("  ↳ nothing is paired yet: pair a device from This PC, or run `bun run pair` here");
 } else {
   // Loopback for this PC (and `tailscale serve`), plus the tailnet IP for your other devices. Never the LAN.
   listen("127.0.0.1");
@@ -809,7 +808,7 @@ if (process.env.FABS_HOST) {
     try {
       listen(ts.ip);
       tailnetBound = true;
-      console.log(`  ↳ pair a device from This PC, or run \`bun run pair\` here${pairedCount() === 0 ? " (nothing is paired yet)" : ""}`);
+      console.log("  ↳ pair a device from This PC");
     } catch (e) {
       console.warn(`  could not bind ${ts.ip}:${PORT}`, (e as Error).message);
     }

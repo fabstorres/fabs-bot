@@ -1,4 +1,0 @@
-fabs-bot 0.1.0-alpha.12
-  ↳ listening on http://127.0.0.1:4870
-  ↳ listening on http://<tailnet-ip>:4870
-  ↳ pair a device from This PC, or run `bun run pair` here (nothing is paired yet)

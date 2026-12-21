@@ -134,8 +134,6 @@ export function pairDevice(userAgent: string): string {
   return token;
 }
 
-export const pairedCount = () => devices.length;
-
 export function listDevices(req: Request): Device[] {
   const current = deviceId(req);
   return devices.map(({ id, label, createdAt, lastSeenAt }) => ({ id, label, createdAt, lastSeenAt, current: id === current }));

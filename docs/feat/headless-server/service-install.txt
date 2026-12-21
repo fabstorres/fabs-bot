@@ -1,5 +1,0 @@
-$ bun scripts/service.ts install --name fabs-bot-verify --no-linger
-wrote ~/.config/systemd/user/fabs-bot-verify.service
-Created symlink '~/.config/systemd/user/default.target.wants/fabs-bot-verify.service' → '~/.config/systemd/user/fabs-bot-verify.service'.
-
-fabs-bot-verify.service is running. Next: `bun run pair` to pair your phone or laptop.
