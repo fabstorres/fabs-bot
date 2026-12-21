@@ -6,7 +6,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 
-/** What each app lets a bot do, in a few words. The preset blurb is setup help, too long for a tile. */
 const TAGLINES: Record<string, string> = {
   gmail: "Search, read and draft email",
   gdrive: "Find and read your files",
@@ -46,7 +45,6 @@ type Props = {
   onSignIn(connector: Connector): void;
 };
 
-/** Settings → Plugins → Apps: the built-in services as logo tiles, each showing whether it's connected. */
 export function AppsSection({ presets, rows, checks, accessOf, onConnect, onSignIn }: Props) {
   const apps = presets
     .filter((p) => p.preset !== "custom")
