@@ -1,0 +1,48 @@
+Each case ran on its own port, data and profile folders. <port> is that case's port.
+
+== AppImage ==
+two launches 0s apart: windows [none] [http://127.0.0.1:<port>/], server answers
+  processes left 0, port closed
+two launches 0.05s apart: windows [none] [http://127.0.0.1:<port>/], server answers
+  processes left 0, port closed
+two launches 0.3s apart: windows [none] [http://127.0.0.1:<port>/], server answers
+  processes left 0, port closed
+two launches 0.8s apart: windows [none] [http://127.0.0.1:<port>/], server answers
+  processes left 0, port closed
+reopened while the old server was stopping (frozen, so the full 6 s): http://127.0.0.1:<port>/, after 12s, server answers, new server: yes
+  processes left 0, port closed
+server frozen, reopened before the old window was gone: fabs-app://launcher/desktop.html (error shown) after 23s
+  processes left 0, port closed
+  quit and opened again: http://127.0.0.1:<port>/, server answers
+  processes left 0, port closed
+server killed while open: http://127.0.0.1:<port>/; relaunch adds a window: none
+  quit and reopened at once: http://127.0.0.1:<port>/, server answers
+  processes left 0, port closed
+SIGTERM to the launcher: processes left 0, port closed
+
+== unpacked tar.gz, in a folder with a space and an accent, opened through a symlink ==
+path with a space and an accent, through a symlink: http://127.0.0.1:<port>/, page HTTP 200
+state folder can't be created: http://127.0.0.1:<port>/, server answers
+  processes left 0, port closed
+unrelated service on the port: fabs-app://launcher/desktop.html (error shown); still running: yes
+server already running: http://127.0.0.1:<port>/, same server: yes
+  still runs after quit: yes
+  processes left 0, port closed
+two launches 0s apart: windows [none] [http://127.0.0.1:<port>/], server answers
+  processes left 0, port closed
+two launches 0.05s apart: windows [none] [http://127.0.0.1:<port>/], server answers
+  processes left 0, port closed
+two launches 0.3s apart: windows [none] [http://127.0.0.1:<port>/], server answers
+  processes left 0, port closed
+two launches 0.8s apart: windows [http://127.0.0.1:<port>/] [none], server answers
+  processes left 0, port closed
+reopened while the old server was stopping (frozen, so the full 6 s): http://127.0.0.1:<port>/, after 8s, server answers, new server: yes
+  processes left 0, port closed
+server frozen, reopened before the old window was gone: fabs-app://launcher/desktop.html (error shown) after 19s
+  processes left 0, port closed
+  quit and opened again: http://127.0.0.1:<port>/, server answers
+  processes left 0, port closed
+server killed while open: http://127.0.0.1:<port>/; relaunch adds a window: none
+  quit and reopened at once: http://127.0.0.1:<port>/, server answers
+  processes left 0, port closed
+SIGTERM to the launcher: processes left 0, port closed

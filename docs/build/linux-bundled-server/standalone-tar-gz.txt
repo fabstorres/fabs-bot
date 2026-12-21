@@ -1,13 +1,13 @@
-== tar-gz standalone smoke (2026-12-21T00:35:29Z) ==
+== tar-gz standalone smoke (2026-12-21T01:02:33Z) ==
 before launch: nothing listens on 4955
 launched: fabs-bot
-server pid 107233 runs: <app>/usr/bin/bun <app>/resources/app/server/index.ts 
+server pid 193243 runs: <app>/usr/bin/bun <app>/resources/app/server/index.ts 
 server parent: <app>/usr/bin/bun <app>/launch.mjs --ozone-platform=wayland --disable-gpu --remote-debugging-port=9355 
 /api/host: {"version":"0.1.0-alpha.13","port":4955}
 window URL: http://127.0.0.1:4955/
-second launch: exit 0 after 626 ms; packaged servers for port 4955: 1; server pid unchanged: yes; window URL: http://127.0.0.1:4955/
+second launch: exit 0 after 310 ms; packaged servers for port 4955: 1; server pid unchanged: yes; window URL: http://127.0.0.1:4955/
 clicked the window's Close button
-after Close: packaged servers for port 4955: 0; server gone in ~25 ms, port 4955 closed
+after Close: packaged servers for port 4955: 0; server gone in ~120 ms, port 4955 closed
 leftover processes from this package: 0; AppImage mounts left: 0
 -- server can't start (unwritable data dir) --
 window URL: fabs-app://launcher/desktop.html?error=...

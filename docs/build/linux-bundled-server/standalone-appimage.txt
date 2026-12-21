@@ -1,15 +1,15 @@
-== appimage standalone smoke (2026-12-21T00:35:11Z) ==
+== appimage standalone smoke (2026-12-21T00:56:01Z) ==
 before launch: nothing listens on 4955
 launched: fabs-bot-0.1.0-alpha.13-x86_64.AppImage
-server pid 105920 runs: <app>/usr/bin/bun <app>/resources/app/server/index.ts 
+server pid 176897 runs: <app>/usr/bin/bun <app>/resources/app/server/index.ts 
 server parent: <app>/usr/bin/bun <app>/launch.mjs --ozone-platform=wayland --disable-gpu --remote-debugging-port=9355 
 /api/host: {"version":"0.1.0-alpha.13","port":4955}
 window URL: http://127.0.0.1:4955/
 screenshot + aria: appimage-this-pc
 screenshot + aria: appimage-version-badge
-second launch: exit 0 after 1020 ms; packaged servers for port 4955: 1; server pid unchanged: yes; window URL: http://127.0.0.1:4955/
+second launch: exit 0 after 3305 ms; packaged servers for port 4955: 1; server pid unchanged: yes; window URL: http://127.0.0.1:4955/
 clicked the window's Close button
-after Close: packaged servers for port 4955: 0; server gone in ~131 ms, port 4955 closed
+after Close: packaged servers for port 4955: 0; server gone in ~204 ms, port 4955 closed
 leftover processes from this package: 0; AppImage mounts left: 0
 -- server can't start (unwritable data dir) --
 window URL: fabs-app://launcher/desktop.html?error=...

@@ -10,7 +10,7 @@
   - textbox "Search bots":
     - /placeholder: Search
   - navigation "Chats":
-    - button "Bot Chief of Staff": Chief of Staff 7:35 PM Hey, I'm Chief of Staff. What's the main thing you want me on?
+    - button "Bot Chief of Staff": Chief of Staff 7:56 PM Hey, I'm Chief of Staff. What's the main thing you want me on?
   - button "PC This PC": This PC
   - button "Settings"
 - main:
