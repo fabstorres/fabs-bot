@@ -59,7 +59,7 @@ async function askHost(origin: string): Promise<{ workRoot?: string } | null> {
     const res = await net.fetch(`${origin}/api/host`, { signal: AbortSignal.timeout(3000) });
     const host = await res.json();
     if (res.status === 401 && host.error === "unpaired") return {};
-    return res.ok && typeof host.version === "string" && typeof host.workRoot === "string" ? host : null;
+    return res.status === 200 && typeof host.version === "string" && typeof host.workRoot === "string" ? host : null;
   } catch {
     return null;
   }
