@@ -39,13 +39,14 @@ const SIGN_IN: Partial<Record<ConnectorAccess["auth"], { text: string; action: s
 type Props = {
   presets: ConnectorPreset[];
   rows: AppRow[];
+  loading: boolean;
   checks: ConnectorCheck[];
   accessOf(id: string): ConnectorAccess | undefined;
   onConnect(preset: ConnectorPreset): void;
   onSignIn(connector: Connector): void;
 };
 
-export function AppsSection({ presets, rows, checks, accessOf, onConnect, onSignIn }: Props) {
+export function AppsSection({ presets, rows, loading, checks, accessOf, onConnect, onSignIn }: Props) {
   const apps = presets
     .filter((p) => p.preset !== "custom")
     .sort((a, b) => rank(a.preset) - rank(b.preset));
@@ -72,6 +73,7 @@ export function AppsSection({ presets, rows, checks, accessOf, onConnect, onSign
                   <AppState
                     name={p.name}
                     row={row}
+                    loading={loading}
                     access={id ? accessOf(id) : undefined}
                     ready={checks.some((c) => c.connectorId === id && c.state === "ready")}
                     onConnect={() => onConnect(p)}
@@ -94,7 +96,8 @@ const serverKey = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, "")
 export const appRow = (preset: string, rows: AppRow[]) =>
   rows.find((r) => r.connector?.preset === preset) ?? rows.find((r) => r.source !== "fabs" && !!ALIASES[preset]?.includes(serverKey(r.name)));
 
-function AppState({ name, row, access, ready, onConnect, onSignIn }: { name: string; row?: AppRow; access?: ConnectorAccess; ready: boolean; onConnect(): void; onSignIn(c: Connector): void }) {
+function AppState({ name, row, loading, access, ready, onConnect, onSignIn }: { name: string; row?: AppRow; loading: boolean; access?: ConnectorAccess; ready: boolean; onConnect(): void; onSignIn(c: Connector): void }) {
+  if (!row && loading) return <span className="mt-1.5 text-sm text-muted-foreground">Checking…</span>;
   if (!row)
     return (
       <Button size="sm" className="mt-1.5 self-start rounded-full" aria-label={`Connect ${name}`} onClick={onConnect}>
