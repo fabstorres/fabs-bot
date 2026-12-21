@@ -1,8 +1,8 @@
-$ git clone … && git checkout 9c254fd      (caches empty, no node on PATH, bun 1.5.0)
-$ bun install --frozen-lockfile            3.5 s
-$ bun run package:linux                    8 min 11 s, exit 0, most of it gzip for the tar.gz
+$ git clone … && git checkout 59256fb      (caches empty, no node on PATH, bun 1.5.0)
+$ bun install --frozen-lockfile            4.2 s
+$ bun run package:linux                    7 min 32 s, exit 0, most of it gzip for the tar.gz
 downloaded  electron-v44.7.0-linux-x64.zip
 downloaded  appimage-tools-runtime-20251108.tar.gz   (static type-2 runtime, no libfuse2)
 downloaded  icons-bundle.tar.gz, 7zip-linux-x64.tar.gz
-building    dist/release/fabs-bot-0.1.0-alpha.13-x86_64.AppImage   242943328 bytes
-building    dist/release/fabs-bot-0.1.0-alpha.13-x64.tar.gz        244259809 bytes
+building    dist/release/fabs-bot-0.1.0-alpha.13-x86_64.AppImage   242943313 bytes
+building    dist/release/fabs-bot-0.1.0-alpha.13-x64.tar.gz        244260025 bytes

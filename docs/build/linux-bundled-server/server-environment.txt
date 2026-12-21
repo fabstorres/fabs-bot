@@ -1,0 +1,90 @@
+Read from the running AppImage: the server through /proc/<pid>/environ, Electron through its inspector.
+<app> is the AppImage's mount, or the unpacked tar.gz folder. <own folders> are folders in the user's home.
+
+== before (9c254fd) ==
+-- server
+APPDIR=<app>
+APPIMAGE=<folder>/fabs-bot-0.1.0-alpha.13-x86_64.AppImage
+ARGV0=<folder>/fabs-bot-0.1.0-alpha.13-x86_64.AppImage
+GSETTINGS_SCHEMA_DIR=<app>/usr/share/glib-2.0/schemas
+LD_LIBRARY_PATH=<app>/usr/lib
+OWD=<folder>
+PATH=<app>/usr/bin:<app>:<app>/usr/sbin:<own folders>:/usr/local/bin:/usr/bin
+XDG_DATA_DIRS=<app>/usr/share/:<own folders>:/var/lib/flatpak/exports/share:/usr/local/share:/usr/share:/usr/share/gnome:/usr/local/share/:/usr/share/
+values pointing into the package: GSETTINGS_SCHEMA_DIR APPDIR LD_LIBRARY_PATH XDG_DATA_DIRS PATH 
+-- Electron
+APPDIR=<app>
+APPIMAGE=<folder>/fabs-bot-0.1.0-alpha.13-x86_64.AppImage
+ARGV0=<folder>/fabs-bot-0.1.0-alpha.13-x86_64.AppImage
+GSETTINGS_SCHEMA_DIR=<app>/usr/share/glib-2.0/schemas
+LD_LIBRARY_PATH=<app>/usr/lib
+OWD=<folder>
+PATH=<app>/usr/bin:<app>:<app>/usr/sbin:<own folders>:/usr/local/bin:/usr/bin
+XDG_DATA_DIRS=<app>/usr/share/:<own folders>:/var/lib/flatpak/exports/share:/usr/local/share:/usr/share:/usr/share/gnome:/usr/local/share/:/usr/share/
+processes left 0, port closed
+
+== after (59256fb), nothing set by the user ==
+-- server
+APPIMAGE=<folder>/fabs-bot-0.1.0-alpha.13-x86_64.AppImage
+ARGV0=<folder>/fabs-bot-0.1.0-alpha.13-x86_64.AppImage
+OWD=<folder>
+PATH=<app>/usr/bin:<own folders>:/usr/local/bin:/usr/bin
+XDG_DATA_DIRS=<own folders>:/var/lib/flatpak/exports/share:/usr/local/share:/usr/share:/usr/share/gnome:/usr/local/share/:/usr/share/
+values pointing into the package: PATH 
+-- Electron
+APPDIR=<app>
+APPIMAGE=<folder>/fabs-bot-0.1.0-alpha.13-x86_64.AppImage
+ARGV0=<folder>/fabs-bot-0.1.0-alpha.13-x86_64.AppImage
+GSETTINGS_SCHEMA_DIR=<app>/usr/share/glib-2.0/schemas
+LD_LIBRARY_PATH=<app>/usr/lib
+OWD=<folder>
+PATH=<app>/usr/bin:<app>:<app>/usr/sbin:<own folders>:/usr/local/bin:/usr/bin
+XDG_DATA_DIRS=<app>/usr/share/:<own folders>:/var/lib/flatpak/exports/share:/usr/local/share:/usr/share:/usr/share/gnome:/usr/local/share/:/usr/share/
+processes left 0, port closed
+
+== after (59256fb), launched with LD_LIBRARY_PATH=/opt/mine/lib GSETTINGS_SCHEMA_DIR=/opt/mine/schemas ==
+-- server
+APPIMAGE=<folder>/fabs-bot-0.1.0-alpha.13-x86_64.AppImage
+ARGV0=<folder>/fabs-bot-0.1.0-alpha.13-x86_64.AppImage
+GSETTINGS_SCHEMA_DIR=/opt/mine/schemas
+LD_LIBRARY_PATH=/opt/mine/lib
+OWD=<folder>
+PATH=<app>/usr/bin:<own folders>:/usr/local/bin:/usr/bin
+XDG_DATA_DIRS=<own folders>:/var/lib/flatpak/exports/share:/usr/local/share:/usr/share:/usr/share/gnome:/usr/local/share/:/usr/share/
+values pointing into the package: PATH 
+-- Electron
+APPDIR=<app>
+APPIMAGE=<folder>/fabs-bot-0.1.0-alpha.13-x86_64.AppImage
+ARGV0=<folder>/fabs-bot-0.1.0-alpha.13-x86_64.AppImage
+GSETTINGS_SCHEMA_DIR=<app>/usr/share/glib-2.0/schemas:/opt/mine/schemas
+LD_LIBRARY_PATH=<app>/usr/lib:/opt/mine/lib
+OWD=<folder>
+PATH=<app>/usr/bin:<app>:<app>/usr/sbin:<own folders>:/usr/local/bin:/usr/bin
+XDG_DATA_DIRS=<app>/usr/share/:<own folders>:/var/lib/flatpak/exports/share:/usr/local/share:/usr/share:/usr/share/gnome:/usr/local/share/:/usr/share/
+processes left 0, port closed
+
+== after (59256fb), unpacked tar.gz, launched with LD_LIBRARY_PATH=/opt/mine/lib ==
+-- server
+LD_LIBRARY_PATH=/opt/mine/lib
+PATH=<app>/usr/bin:<own folders>:/usr/local/bin:/usr/bin
+XDG_DATA_DIRS=<own folders>:/var/lib/flatpak/exports/share:/usr/local/share:/usr/share
+values pointing into the package: PATH 
+-- Electron
+LD_LIBRARY_PATH=/opt/mine/lib
+PATH=<app>/usr/bin:<own folders>:/usr/local/bin:/usr/bin
+XDG_DATA_DIRS=<own folders>:/var/lib/flatpak/exports/share:/usr/local/share:/usr/share
+processes left 0, port closed
+
+== after (59256fb), what a Claude bot's own shell in the AppImage answers ==
+```
+LD_LIBRARY_PATH is not set
+GSETTINGS_SCHEMA_DIR is not set
+APPDIR is not set
+PATH
+<app>/usr/bin
+~/.bun/bin/bun
+git version 2.56.1
+Python 3.15.3
+curl 8.21.0 (x86_64-redhat-linux-gnu) libcurl/8.21.0 OpenSSL/4.0.4 zlib/1.3.1.zlib-ng brotli/1.2.1 zstd/1.6.0 libidn2/2.3.8 libpsl/0.23.1 libssh/0.12.2/openssl/zlib nghttp2/1.69.0 ngtcp2/1.22.1 nghttp3/1.19.0 mit-krb5/1.22.3 OpenLDAP/2.6.16
+```
+processes left 0, port closed

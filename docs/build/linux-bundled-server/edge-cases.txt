@@ -1,7 +1,7 @@
 Each case ran on its own port, data and profile folders. <port> is that case's port.
 
 == AppImage ==
-two launches 0s apart: windows [none] [http://127.0.0.1:<port>/], server answers
+two launches 0s apart: windows [http://127.0.0.1:<port>/] [none], server answers
   processes left 0, port closed
 two launches 0.05s apart: windows [none] [http://127.0.0.1:<port>/], server answers
   processes left 0, port closed
@@ -9,9 +9,9 @@ two launches 0.3s apart: windows [none] [http://127.0.0.1:<port>/], server answe
   processes left 0, port closed
 two launches 0.8s apart: windows [none] [http://127.0.0.1:<port>/], server answers
   processes left 0, port closed
-reopened while the old server was stopping (frozen, so the full 6 s): http://127.0.0.1:<port>/, after 12s, server answers, new server: yes
+reopened while the old server was stopping (frozen, so the full 6 s): http://127.0.0.1:<port>/, after 11s, server answers, new server: yes
   processes left 0, port closed
-server frozen, reopened before the old window was gone: fabs-app://launcher/desktop.html (error shown) after 23s
+server frozen, reopened before the old window was gone: fabs-app://launcher/desktop.html (error shown) after 22s
   processes left 0, port closed
   quit and opened again: http://127.0.0.1:<port>/, server answers
   processes left 0, port closed
@@ -28,7 +28,7 @@ unrelated service on the port: fabs-app://launcher/desktop.html (error shown); s
 server already running: http://127.0.0.1:<port>/, same server: yes
   still runs after quit: yes
   processes left 0, port closed
-two launches 0s apart: windows [none] [http://127.0.0.1:<port>/], server answers
+two launches 0s apart: windows [http://127.0.0.1:<port>/] [none], server answers
   processes left 0, port closed
 two launches 0.05s apart: windows [none] [http://127.0.0.1:<port>/], server answers
   processes left 0, port closed
@@ -36,7 +36,7 @@ two launches 0.3s apart: windows [none] [http://127.0.0.1:<port>/], server answe
   processes left 0, port closed
 two launches 0.8s apart: windows [http://127.0.0.1:<port>/] [none], server answers
   processes left 0, port closed
-reopened while the old server was stopping (frozen, so the full 6 s): http://127.0.0.1:<port>/, after 8s, server answers, new server: yes
+reopened while the old server was stopping (frozen, so the full 6 s): http://127.0.0.1:<port>/, after 10s, server answers, new server: yes
   processes left 0, port closed
 server frozen, reopened before the old window was gone: fabs-app://launcher/desktop.html (error shown) after 19s
   processes left 0, port closed
