@@ -1,2 +1,0 @@
-$ bun scripts/pair.ts --link
-<tailnet-url>/pair?code=<one-time-code>

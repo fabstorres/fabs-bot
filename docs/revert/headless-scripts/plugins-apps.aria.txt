@@ -1,0 +1,23 @@
+# http://127.0.0.1:4940/  viewport=1440x900
+- region "Apps":
+  - heading "Apps" [level=3]
+  - paragraph: Connect an app once here, then turn it on in each bot's settings.
+  - list "Apps":
+    - group "App Gmail":
+      - text: Gmail Search, read and draft email
+      - button "Connect Gmail": Connect
+    - group "App Google Drive":
+      - text: Google Drive Find and read your files
+      - button "Connect Google Drive": Connect
+    - group "App Google Calendar":
+      - text: Google Calendar Check and schedule events
+      - button "Connect Google Calendar": Connect
+    - group "App Notion":
+      - text: Notion Pages, databases and notes
+      - button "Connect Notion": Connect
+    - group "App GitHub":
+      - text: GitHub Repos, issues and pull requests
+      - button "Connect GitHub": Connect
+    - group "App Browser":
+      - text: Browser Browse the web on this PC
+      - button "Connect Browser": Connect

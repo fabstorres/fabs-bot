@@ -1,3 +1,0 @@
-$ bun scripts/pair.ts
-Fabs Bot isn't answering on 127.0.0.1:4999. Start it first (`bun run start`, or `bun run service install` to keep it running).
-error: script "pair" exited with code 1

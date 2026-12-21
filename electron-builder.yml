@@ -16,13 +16,3 @@ mac:
   hardenedRuntime: false
 dmg:
   writeUpdateInfo: false
-linux:
-  target:
-    - target: AppImage
-      arch: x64
-    - target: tar.gz
-      arch: x64
-  icon: assets/icon.icns
-  category: Utility
-  executableName: fabs-bot
-  synopsis: Always-on agent team, on this PC or another PC on your tailnet

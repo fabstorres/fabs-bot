@@ -1,7 +1,0 @@
-$ bun scripts/pair.ts
-Scan with a phone on your tailnet, or open this link on a laptop.
-In the desktop app: PC menu → Manage PCs… → Add a PC, and paste it.
-
-  <tailnet-url>/pair?code=<one-time-code>
-
-Works once, until 5:35 PM. Run `bun run pair` again for a new one.
