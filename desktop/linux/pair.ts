@@ -1,6 +1,8 @@
 import QRCode from "qrcode";
 import type { HostInfo, PairingLink } from "../../shared/types";
-import { port, ready } from "./ready";
+import { portIn, ready } from "./ready";
+
+const port = portIn(process.env);
 
 async function ask<T>(path: string, method = "GET"): Promise<T | null> {
   try {
@@ -17,9 +19,9 @@ function fail(message: string): never {
 }
 
 async function reachableFromOtherPcs({ tailscale, serve }: HostInfo) {
-  if (!tailscale.running) return false;
-  if (tailscale.serveUrl) return !serve.problem;
-  return ready(`http://${tailscale.ip}:${port}`);
+  if (!tailscale.running || !tailscale.ip) return false;
+  if (serve.enabled && !serve.problem && tailscale.serveUrl) return true;
+  return ready(process.env, tailscale.ip);
 }
 
 const host = await ask<HostInfo>("/api/host");
