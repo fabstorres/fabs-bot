@@ -50,7 +50,14 @@ export function ConnectorCard({ part, index, message }: CardProps) {
             Let {botName} use {part.name}
           </div>
         </div>
-        {attached && pending ? (
+        {attached && status.error ? (
+          <span className="flex items-center gap-2 text-sm text-muted-foreground">
+            Couldn't check
+            <Button size="sm" variant="outline" className="rounded-full" disabled={!online} onClick={status.reload}>
+              Try again
+            </Button>
+          </span>
+        ) : attached && pending ? (
           <span className="text-sm text-muted-foreground">Checking…</span>
         ) : attached ? (
           <span role="status" className="flex items-center gap-1.5 text-sm font-medium">
