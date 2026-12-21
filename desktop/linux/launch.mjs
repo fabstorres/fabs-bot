@@ -5,6 +5,8 @@ import { join } from "node:path";
 
 const root = import.meta.dir;
 const app = join(root, "resources/app");
+const bunFolder = join(root, "usr/bin");
+const appImage = process.env.APPDIR ?? root;
 const origin = `http://127.0.0.1:${Number(process.env.FABS_PORT ?? 4800)}`;
 const state = join(process.env.XDG_STATE_HOME ?? join(homedir(), ".local/state"), "fabs-bot");
 const log = join(state, "server.log");
@@ -40,9 +42,20 @@ function openLog() {
   }
 }
 
+function serverEnv() {
+  const env = { ...process.env };
+  const addedByAppImage = (entry) => entry !== bunFolder && `${entry}/`.startsWith(`${appImage}/`);
+  for (const name of ["APPDIR", "PATH", "LD_LIBRARY_PATH", "XDG_DATA_DIRS", "GSETTINGS_SCHEMA_DIR"]) {
+    const kept = env[name]?.split(":").filter((entry) => !addedByAppImage(entry));
+    if (kept?.length) env[name] = kept.join(":");
+    else delete env[name];
+  }
+  return env;
+}
+
 function startServer() {
   const out = openLog();
-  server = spawn(join(root, "usr/bin/bun"), [join(app, "server/index.ts")], { cwd: app, detached: true, stdio: ["ignore", out, out] });
+  server = spawn(join(bunFolder, "bun"), [join(app, "server/index.ts")], { cwd: app, env: serverEnv(), detached: true, stdio: ["ignore", out, out] });
   serverRunning = true;
   serverExited = new Promise((resolve) => server.once("exit", resolve)).then(() => (serverRunning = false));
 }
