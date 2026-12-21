@@ -73,7 +73,7 @@ let stopping = false;
 function shutdown() {
   if (stopping) return;
   stopping = true;
-  for (const listener of listeners) void listener.stop(true);
+  for (const listener of [...listeners, serveListener]) void listener?.stop(true);
   const off = serveQueue.then(() => (serveEnabled() ? disableServe(SERVE_TARGET_PORT, TAILSCALE_SERVE_PORT) : null));
   Promise.race([Promise.all([off, killClis("SIGTERM"), closeAllScreens(), closeAllComputers()]), Bun.sleep(5_000)]).finally(() => {
     killRunningCommands();
@@ -810,7 +810,7 @@ if (process.env.FABS_HOST) {
   const bindTailnet = async () => {
     if (tailnetBound) return;
     const ts = await refreshTailscale();
-    if (!ts.ip) return;
+    if (!ts.ip || stopping) return;
     try {
       listen(ts.ip);
       tailnetBound = true;
