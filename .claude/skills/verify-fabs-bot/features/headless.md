@@ -1,0 +1,47 @@
+# Always-on PC
+
+On Linux, the installed Fabs Bot can run without a window. `fabs-bot --headless` runs it in the terminal until `Ctrl+C`. `fabs-bot --start-at-boot on` keeps it running as a systemd user service, also after a restart, a logout or a crash, and `off` undoes that. `fabs-bot --pair` prints a QR code and a one-time link, so another PC or a phone can use this PC's bots. The app and the always-on server share one server on the same PC.
+
+## Sub-features
+
+- `headless-run` runs the package's own server with no display and no Electron, logs to the terminal, and stops cleanly on `Ctrl+C`, SIGTERM or a closed terminal.
+- `headless-boot-on` writes `~/.config/systemd/user/fabs-bot.service` (mode 0600), turns on lingering if it was off, and says it's running only once `/api/host` answers. Running it again moves the service to the program you ran it from.
+- `headless-boot-fail` shows the end of the log, removes the service again and exits 1 when the server can't start.
+- `headless-boot-off` stops the server and removes only what `on` made. Lingering that was already on stays on.
+- `headless-foreign-unit` leaves a `fabs-bot.service` that Fabs Bot didn't make untouched, for `on` and `off`.
+- `headless-recover` starts the server again about 5 seconds after it dies.
+- `headless-pair` prints a link that works once, and refuses with a next step when no server runs, Tailscale isn't running, or the server only listens on this PC.
+- `headless-with-app` keeps one server: the app uses the always-on one and leaves it running; when the app was first, the always-on one waits and takes over once the app quits.
+- `headless-no-display` prints the options instead of opening a window when there's no display.
+
+## How to get to it (user POV)
+
+- In a terminal or over SSH, run the AppImage, or `fabs-bot` in the unpacked `.tar.gz`, with `--headless`, `--start-at-boot on`, `--start-at-boot off` or `--pair`.
+- On another PC, choose `Manage PCs…` and paste the link under `Add a PC`. On a phone, scan the QR code.
+
+## Driving it with control-fabs
+
+Preconditions:
+
+- `control-fabs` doesn't drive this. It starts its own server from source, which would hide a package that has none. Build with `bun run package:linux` and copy both packages to a scratch folder whose path has a space and a `%`.
+- Set `FABS_PORT` (check that it and the next port are free), `FABS_DATA_DIR`, `FABS_WORK_ROOT` and `XDG_STATE_HOME` to scratch values for every command, and start from `env -i` with only `HOME`, `USER`, `PATH`, `XDG_RUNTIME_DIR` and `DBUS_SESSION_BUS_ADDRESS`, like an SSH login. `P` below is one of the two programs, run that way.
+- `systemctl --user cat fabs-bot.service` finds nothing. The unit name is fixed, so if the user has it turned on, stop: only run the recipes that don't use `--start-at-boot`.
+- Note `loginctl show-user $USER -p Linger` first. It must be the same at the end.
+
+- **Run.** `P --headless`: `/api/host` answers, `pgrep -af server/index.ts` shows the package's own `usr/bin/bun`, and there's no `fabs-bot-app` process. Send SIGINT, and SIGTERM in a second run: exit 0, the port is closed, and `mount | grep .mount_` lists nothing new.
+- **Turn on.** With fake `ANTHROPIC_API_KEY` and `ANTHROPIC_CUSTOM_HEADERS` in the calling shell, `P --start-at-boot on` exits 0 and `/api/host` answers right after. The unit has mode 600, none of the fake values, and an `ExecStart` that names the AppImage file, never `/tmp/.mount_…`. Run it again from the other package: the server's pid and `ExecStart` change.
+- **Recover.** `kill -9` the server: a new one answers within about 7 seconds. `kill -9` the unit's main process: the same, through systemd.
+- **Bots.** To match a boot with nobody logged in, add a drop-in under `$XDG_RUNTIME_DIR/systemd/user/fabs-bot.service.d/` with `UnsetEnvironment=DISPLAY SHELL XDG_CURRENT_DESKTOP` and `Environment=PATH=/usr/local/bin:/usr/bin`, then restart the unit. `/api/providers` still lists the CLIs from `~/.local/bin`. Set every Claude bot to `claude-haiku-5-5`, then run a turn that prints `/proc/self/cgroup` and shares a file: it names `fabs-bot.service`.
+- **Pair.** `P --pair > link.txt`. From the link's own address: `/api/bots` is 401, opening the link is 302 with a cookie, `/api/bots` with that cookie is 200, and the link again is 403. Then paste a fresh one into a second Fabs Bot app with its own port and profile. Refusals: run it with no server, with a server started with `FABS_HOST=127.0.0.1`, and with a server whose `tailscale` on `PATH` is a script that reports `"BackendState": "Stopped"`. Each exits 1 with a next step and no link.
+- **With the app.** Launch the app as in [Desktop app](./desktop-app.md), with the same `FABS_PORT`. Headless first: the app opens, there's one server, and it survives the app's `Close`. App first: `P --headless` says it's waiting, there's still one server, and a new one answers a few seconds after `Close`.
+- **Refuse.** Put a unit of your own at `~/.config/systemd/user/fabs-bot.service`: `on` and `off` exit 1 and its checksum doesn't change. Remove it. Hold the port with `python3 -m http.server`: `on` exits 1, shows `Is port … in use?` and leaves no unit behind.
+- **Turn off.** `P --start-at-boot off` exits 0. No unit, no link in `default.target.wants`, no process, no mount and no listener are left.
+- **Proof.** The terminal output of each step, a screenshot of the second app on the paired PC, and `$C privacy-check`. Hide the QR code, not only the link: it holds the same code.
+
+## Gotchas
+
+- Never turn lingering off to test it: it can stop everything else the user runs. Put a stand-in `loginctl` first on `PATH` that only records its calls.
+- Kill the launcher you started by its own pid. Started through a shell function, `$!` is a wrapper, and the server stays up and answers the next test.
+- `kill -9` on the main process of an AppImage service leaves one dead `/tmp/.mount_…`, because systemd kills the mount's helper too. Remove it with `fusermount3 -uz`. A normal stop, a server crash and a failed start must not leave any.
+- `systemctl --user` needs `XDG_RUNTIME_DIR` and `DBUS_SESSION_BUS_ADDRESS`. A shell from `su` or `sudo` has neither.
+- `--pair` checks this PC's own Tailscale address. It can't see a firewall that blocks the other PC.
