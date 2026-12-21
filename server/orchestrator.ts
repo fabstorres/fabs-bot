@@ -148,11 +148,17 @@ export function runTurn(threadId: string, botId: string, opts: TurnOptions = {})
   return turn.done.promise;
 }
 
+let startsTurns = true;
+
+export function stopStartingTurns() {
+  startsTurns = false;
+}
+
 async function drain(threadId: string, botId: string) {
   const k = key(threadId, botId);
   for (let turn = queues.get(k)?.shift(); turn; turn = queues.get(k)?.shift()) {
     try {
-      turn.done.resolve(stopCount(threadId) === turn.stopAt ? await executeTurn(threadId, botId, turn.opts) : null);
+      turn.done.resolve(startsTurns && stopCount(threadId) === turn.stopAt ? await executeTurn(threadId, botId, turn.opts) : null);
     } catch (err) {
       turn.done.reject(err);
     }

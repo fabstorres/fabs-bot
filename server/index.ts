@@ -18,13 +18,13 @@ import { handleMcp, decideApproval } from "./mcp";
 import { ensureBotMemory, ensureSharedUserMemory } from "./memory";
 import { SignInError, access, configureClient, forget, signOut, startSignIn, usesConfiguredClient } from "./oauth";
 import { realPathWithin, within } from "./paths";
-import { bringInBot, directThread, editMessageParts, greet, isPendingSecret, noteRename, postUserMessage, replyToCard, stopTurns } from "./orchestrator";
+import { bringInBot, directThread, editMessageParts, greet, isPendingSecret, noteRename, postUserMessage, replyToCard, stopStartingTurns, stopTurns } from "./orchestrator";
 import { isProviderId, launchFor, providerInfo, providerSettings, updateProvider } from "./providers";
 import { scanClaudeInventory } from "./providers/claude";
 import { scanCodexInventory } from "./providers/codex";
 import { isLimitsProviderId, providerLimits } from "./providers/limits";
 import { killClis } from "./providers/spawn";
-import { fireRoutine, reschedule, withNextRun } from "./scheduler";
+import { fireRoutine, reschedule, stopRoutines, withNextRun } from "./scheduler";
 import { deleteSecret, forgetSecrets, listSecrets, saveSecret, SECRET_MAX, SECRET_MIN } from "./secrets";
 import { closeAllScreens, findChromium, forgetScreen, listScreens, releaseScreen, unwatchScreen, viewerMessage, watchScreen, type Viewer } from "./screen";
 import { disableServe, enableServe, killRunningCommands, tailscaleState, type ServeProblem } from "./tailscale";
@@ -74,6 +74,8 @@ function shutdown() {
   if (stopping) return;
   stopping = true;
   for (const listener of [...listeners, serveListener]) void listener?.stop(true);
+  stopRoutines();
+  stopStartingTurns();
   const off = serveQueue.then(() => (serveEnabled() ? disableServe(SERVE_TARGET_PORT, TAILSCALE_SERVE_PORT) : null));
   Promise.race([Promise.all([off, killClis("SIGTERM"), closeAllScreens(), closeAllComputers()]), Bun.sleep(5_000)]).finally(() => {
     killRunningCommands();

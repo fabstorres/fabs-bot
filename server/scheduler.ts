@@ -4,10 +4,14 @@ import * as db from "./db";
 
 const jobs = new Map<string, Cron>();
 
-/** Rebuild cron jobs from the database. Cheap; call after any routine change. */
-export function reschedule() {
+export function stopRoutines() {
   for (const j of jobs.values()) j.stop();
   jobs.clear();
+}
+
+/** Rebuild cron jobs from the database. Cheap; call after any routine change. */
+export function reschedule() {
+  stopRoutines();
   for (const r of db.listRoutines()) {
     if (!r.enabled) continue;
     try {
