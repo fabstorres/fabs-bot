@@ -20,9 +20,7 @@
       - listitem:
         - group "App Notion": Notion Pages, databases and notes Enabled Codex
       - listitem:
-        - group "App GitHub":
-          - text: GitHub Repos, issues and pull requests
-          - button "Connect GitHub": Connect
+        - group "App GitHub": GitHub Repos, issues and pull requests Added
       - listitem:
         - group "App Browser":
           - text: Browser Browse the web on this PC
@@ -43,6 +41,12 @@
           - columnheader "Status"
           - columnheader "Actions"
       - rowgroup:
+        - row "Gmail分析 Local Codex Enabled":
+          - cell "Gmail分析"
+          - cell "Local Codex"
+          - cell "Enabled":
+            - img "Enabled"
+          - cell
         - row "githubmetrics Local Codex Enabled":
           - cell "githubmetrics"
           - cell "Local Codex"
@@ -55,9 +59,16 @@
           - cell "Enabled":
             - img "Enabled"
           - cell
+        - row "GitHub Web Added GitHub options":
+          - cell "GitHub"
+          - cell "Web"
+          - cell "Added":
+            - img "Added"
+          - cell "GitHub options":
+            - button "GitHub options"
     - paragraph:
       - text: Claude Codex Already set up in each CLI, used automatically by bots on that CLI ·
       - button "Rescan"
-      - text: scanned 7:06 PM
+      - text: scanned 7:22 PM
     - paragraph: Turn plugins on in each bot's settings.
     - paragraph: Sign-ins for plugins added in Fabs Bot are held by Fabs Bot on this PC and shared by every bot they're turned on for, on any provider. Claude and Codex rows are signed in inside that CLI.
