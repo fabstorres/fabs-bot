@@ -32,14 +32,14 @@ export function ConnectorCard({ part, index, message }: CardProps) {
   const connectorsVersion = useStore((s) => s.connectorsVersion);
   const [open, setOpen] = useState(false);
   const checkLive = !!part.connected && !!part.connectorId;
-  const connectors = useLoad<Connector[] | null>(() => (checkLive ? api.get<Connector[]>("/api/connectors") : Promise.resolve(null)), [checkLive, connectorsVersion]);
   const status = useLoad<ConnectorStatus | null>(() => (checkLive ? api.get<ConnectorStatus>("/api/connectors/status") : Promise.resolve(null)), [checkLive, connectorsVersion]);
   const botName = bot?.name ?? "A former teammate";
-  const liveConnector = part.connectorId ? connectors.data?.find((c) => c.id === part.connectorId) : undefined;
-  const auth = part.connectorId ? status.data?.access.find((a) => a.connectorId === part.connectorId)?.auth : undefined;
-  const removed = !!connectors.data && !liveConnector;
+  const live = status.error ? undefined : status.data;
+  const auth = live?.access.find((a) => a.connectorId === part.connectorId)?.auth;
+  const removed = !!live && !auth;
   const needsAuth = !!auth && (NEEDS_SIGN_IN.has(auth) || auth === "error");
-  const connected = checkLive && !!bot?.connectorIds.includes(part.connectorId!) && !removed && !needsAuth;
+  const attached = checkLive && !!bot?.connectorIds.includes(part.connectorId!) && !removed && !needsAuth;
+  const pending = !auth || auth === "unknown";
   return (
     <div className="flex w-full max-w-md flex-col gap-2">
       <div role="group" aria-label={`App: ${part.name}`} className="flex items-center gap-3 rounded-3xl border bg-background p-4">
@@ -50,7 +50,9 @@ export function ConnectorCard({ part, index, message }: CardProps) {
             Let {botName} use {part.name}
           </div>
         </div>
-        {connected ? (
+        {attached && pending ? (
+          <span className="text-sm text-muted-foreground">Checking…</span>
+        ) : attached ? (
           <span role="status" className="flex items-center gap-1.5 text-sm font-medium">
             <Check className="size-4" aria-hidden /> Connected
           </span>
