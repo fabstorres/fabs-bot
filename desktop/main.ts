@@ -54,7 +54,8 @@ function openExternal(url: string) {
 async function reachable(origin: string) {
   try {
     const res = await net.fetch(`${origin}/api/host`, { signal: AbortSignal.timeout(3000) });
-    return res.status === 200 || res.status === 401;
+    const host = await res.json();
+    return typeof host.workRoot === "string" || host.error === "unpaired";
   } catch {
     return false;
   }
