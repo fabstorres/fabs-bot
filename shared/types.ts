@@ -198,6 +198,8 @@ export interface ConnectorStatus {
   callbackUrl: string;
 }
 
+export const EXIT_ALREADY_RUNNING = 75;
+
 export const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
 export interface ProviderSettings {
