@@ -22,6 +22,7 @@ Description=Fabs Bot
 ${settings.map((line) => `${line}\n`).join("")}ExecStart=${quote(program)} --always-on
 ExecStopPost=sleep 1
 KillMode=mixed
+OOMPolicy=continue
 Restart=always
 RestartSec=5
 
@@ -79,7 +80,13 @@ async function turnOn() {
 
   const lingering = run("loginctl", "show-user", user, "--property=Linger", "--value").output === "yes";
   const linger = lingering ? null : run("loginctl", "enable-linger", user);
-  if (linger?.ok === false) fail("This PC doesn't let your programs run while you're logged out, so nothing was changed.", linger.problem);
+  if (linger?.ok === false) {
+    fail(
+      "This PC doesn't let your programs run while you're logged out, so nothing was changed.",
+      linger.problem,
+      `Run this, then --start-at-boot on again: sudo loginctl enable-linger ${user}`,
+    );
+  }
 
   const alreadyOpen = previous === null && (await ready());
   mkdirSync(dirname(unitPath), { recursive: true });
