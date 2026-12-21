@@ -88,13 +88,10 @@ function ConnectFlow({ part, index, message, bot, onClose }: CardProps & { bot: 
   const connectorsVersion = useStore((s) => s.connectorsVersion);
   const presets = useLoad(() => api.get<ConnectorPreset[]>("/api/connectors/presets"), []);
   const status = useLoad(() => api.get<ConnectorStatus>("/api/connectors/status"), [connectorsVersion]);
-  const connectors = status.error ? undefined : status.data?.connectors;
   const [step, setStep] = useState<"confirm" | "form" | "sign-in">("confirm");
   const [signIn, setSignIn] = useState<SignInFlow | null>(null);
   const [busy, setBusy] = useState(false);
   const accessOf = (id: string) => status.data?.access.find((a) => a.connectorId === id);
-  const found = connectors && matchApp(part.name, connectors, presets.data ?? []);
-  const existing = connectors?.find((c) => c.id === part.connectorId) ?? (found && "connector" in found ? found.connector : undefined);
   const preset = presets.data?.find((p) => p.preset === part.preset) ?? presets.data?.find((p) => p.preset === "custom");
 
   const attach = async (c: Connector) => {
@@ -135,6 +132,20 @@ function ConnectFlow({ part, index, message, bot, onClose }: CardProps & { bot: 
     }
   };
 
+  const start = async () => {
+    setBusy(true);
+    try {
+      const { connectors } = await api.get<ConnectorStatus>("/api/connectors/status");
+      const found = matchApp(part.name, connectors, presets.data ?? []);
+      const existing = connectors.find((c) => c.id === part.connectorId) ?? (found && "connector" in found ? found.connector : undefined);
+      if (existing) return await proceed(existing);
+      setStep("form");
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+    setBusy(false);
+  };
+
   if (step === "form" && preset)
     return (
       <ConnectorForm
@@ -142,7 +153,6 @@ function ConnectFlow({ part, index, message, bot, onClose }: CardProps & { bot: 
         callbackUrl={status.data?.callbackUrl ?? ""}
         onDone={onClose}
         onSaved={(c) => {
-          status.reload();
           setStep("confirm");
           void proceed(c);
         }}
@@ -190,11 +200,7 @@ function ConnectFlow({ part, index, message, bot, onClose }: CardProps & { bot: 
             Settings → Plugins
           </button>
         </p>
-        <Button
-          className="mt-4 w-full rounded-full"
-          disabled={busy || !connectors || !presets.data}
-          onClick={() => (existing ? proceed(existing) : setStep("form"))}
-        >
+        <Button className="mt-4 w-full rounded-full" disabled={busy || !presets.data} onClick={start}>
           Continue
         </Button>
       </DialogContent>
