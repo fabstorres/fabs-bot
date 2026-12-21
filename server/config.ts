@@ -16,7 +16,7 @@ export const DATA_DIR = process.env.FABS_DATA_DIR ?? join(home, ".fabs-bot");
 export const WORK_ROOT = process.env.FABS_WORK_ROOT ?? join(home, "FabsBot");
 export const SHARED_DIR = join(WORK_ROOT, "shared");
 export const FILES_DIR = join(DATA_DIR, "files");
-export const WEB_DIST = new URL("../dist/web/", import.meta.url).pathname;
+export const WEB_DIST = join(import.meta.dir, "../dist/web/");
 
 /** How many bot-to-bot hops a single user message may cause in group threads. */
 export const MAX_HOPS = 6;
