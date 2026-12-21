@@ -255,7 +255,7 @@ export type SignInFlow = { connector: Connector; before: number | null; url?: st
 export function PluginsSettings() {
   const connectorsVersion = useStore((s) => s.connectorsVersion);
   const bots = useStore((s) => s.bots);
-  const connectors = useLoad(() => api.get<Connector[]>("/api/connectors"), []);
+  const connectors = useLoad(() => api.get<Connector[]>("/api/connectors"), [connectorsVersion]);
   const status = useLoad(() => api.get<ConnectorStatus>("/api/connectors/status"), [connectorsVersion]);
   const providers = useLoad(() => api.get<ProviderInfo[]>("/api/providers"), []).data ?? [];
   const [signIn, setSignIn] = useState<SignInFlow | null>(null);
