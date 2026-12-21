@@ -161,7 +161,7 @@ function ConnectFlow({ part, index, message, bot, onClose }: CardProps & { bot: 
           <Reassurance icon={ShieldCheck} title="You're in control of your connected apps" text={`Remove the connection to ${part.name} at any time`} />
         </ul>
         <p className="mt-4 text-center text-xs text-muted-foreground">
-          Edit, revoke or remove app connections anytime from each server's menu in{" "}
+          Manage app connections anytime from the server's menu in{" "}
           <button
             className="underline underline-offset-2 hover:text-foreground"
             onClick={() => {
