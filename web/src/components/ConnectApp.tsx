@@ -3,7 +3,7 @@ import { Check, Ellipsis, LockKeyhole, ShieldCheck, SlidersHorizontal } from "lu
 import { toast } from "sonner";
 import { matchApp } from "../../../shared/connectors";
 import type { ConnectorPreset } from "../../../shared/templates";
-import type { Bot, Connector, ConnectorStatus, Message, MessagePart } from "../../../shared/types";
+import type { Bot, Connector, ConnectorAccess, ConnectorCheck, ConnectorStatus, Message, MessagePart } from "../../../shared/types";
 import { api } from "../api";
 import { useLoad } from "../hooks";
 import { isConnected, openSettings, useStore } from "../store";
@@ -26,6 +26,13 @@ function accessCaption(bot: Bot | undefined, botName: string) {
   return `${botName} can use connected apps without asking first. Disconnect at any time.`;
 }
 
+function unconfirmedText(access?: ConnectorAccess, check?: ConnectorCheck["state"]) {
+  if (!access || access.auth === "unknown") return "Checking…";
+  if (access.problem || check === "auth") return "Can't connect";
+  if (access.auth === "static" && check !== "ready") return "Added";
+  return "";
+}
+
 export function ConnectorCard({ part, index, message }: CardProps) {
   const bot = useStore((s) => s.bots.find((b) => b.id === part.botId));
   const online = useStore(isConnected);
@@ -35,11 +42,12 @@ export function ConnectorCard({ part, index, message }: CardProps) {
   const status = useLoad<ConnectorStatus | null>(() => (checkLive ? api.get<ConnectorStatus>("/api/connectors/status") : Promise.resolve(null)), [checkLive, connectorsVersion]);
   const botName = bot?.name ?? "A former teammate";
   const live = status.error ? undefined : status.data;
-  const auth = live?.access.find((a) => a.connectorId === part.connectorId)?.auth;
+  const access = live?.access.find((a) => a.connectorId === part.connectorId);
+  const auth = access?.auth;
   const removed = !!live && !auth;
   const needsAuth = !!auth && (NEEDS_SIGN_IN.has(auth) || auth === "error");
   const attached = checkLive && !!bot?.connectorIds.includes(part.connectorId!) && !removed && !needsAuth;
-  const pending = !auth || auth === "unknown";
+  const unconfirmed = unconfirmedText(access, live?.checks.find((c) => c.connectorId === part.connectorId && c.botId === part.botId)?.state);
   return (
     <div className="flex w-full max-w-md flex-col gap-2">
       <div role="group" aria-label={`App: ${part.name}`} className="flex items-center gap-3 rounded-3xl border bg-background p-4">
@@ -57,8 +65,8 @@ export function ConnectorCard({ part, index, message }: CardProps) {
               Try again
             </Button>
           </span>
-        ) : attached && pending ? (
-          <span className="text-sm text-muted-foreground">Checking…</span>
+        ) : attached && unconfirmed ? (
+          <span className="text-sm text-muted-foreground">{unconfirmed}</span>
         ) : attached ? (
           <span role="status" className="flex items-center gap-1.5 text-sm font-medium">
             <Check className="size-4" aria-hidden /> Connected
