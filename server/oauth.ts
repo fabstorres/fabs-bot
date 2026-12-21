@@ -29,6 +29,7 @@ type Entry = {
   refused?: boolean;
   problem?: string;
   renewProblem?: string;
+  signInProblem?: string;
 };
 type Pending = { connectorId: string; verifier: string; redirectUri: string; client: Client; expiresAt: number };
 
@@ -342,10 +343,11 @@ export async function startSignIn(c: Connector, redirectUri: string): Promise<st
     url.searchParams.set("resource", e.meta.resource);
     if (e.meta.scope) url.searchParams.set("scope", e.meta.scope);
     e.problem = "";
+    delete e.signInProblem;
     save();
     return url.toString();
   } catch (err) {
-    if (err instanceof SignInError) {
+    if (err instanceof SignInError && !e.tokens) {
       e.problem = err.message;
       save();
     }
@@ -364,7 +366,8 @@ export async function finishSignIn(query: URLSearchParams, find: (id: string) =>
     );
   const e = entryFor(c);
   const fail = (message: string): never => {
-    e.problem = message;
+    e.signInProblem = message;
+    if (!e.tokens) e.problem = message;
     save();
     changed(c.id);
     throw new SignInError(message);
@@ -521,5 +524,6 @@ export function access(c: Connector): ConnectorAccess {
     signedInAt: e?.tokens ? (e.signedInAt ?? null) : null,
     expiresAt: e?.tokens?.expiresAt ?? null,
     problem: e?.problem || (e?.tokens && e.renewProblem) || "",
+    signInProblem: e?.signInProblem ?? "",
   };
 }

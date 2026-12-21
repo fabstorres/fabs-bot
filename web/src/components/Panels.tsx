@@ -618,7 +618,7 @@ export function SignInDialog({ flow, access, onRetry, onClose }: { flow: SignInF
   const [finishError, setFinishError] = useState("");
   const name = flow.connector.name;
   const done = access?.auth === "signed-in" && access.signedInAt !== flow.before;
-  const failed = flow.error || (flow.url ? (access?.problem ?? "") : "");
+  const failed = flow.error || (flow.url ? (access?.signInProblem ?? "") : "");
   const problem = failed || finishError;
   const finish = async () => {
     setFinishing(true);
