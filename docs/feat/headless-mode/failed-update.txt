@@ -1,0 +1,36 @@
+== a working always-on Fabs Bot
+Starting Fabs Bot…
+Fabs Bot is running, and starts by itself when this PC does.
+To use it from another PC, run it with --pair.
+Log: journalctl --user -u fabs-bot -f
+exit 0; answers: yes; enabled: enabled, running: active
+
+== an update to a version that can't start
+Starting Fabs Bot…
+Fabs Bot couldn't start. This is the end of its log:
+at <folder>/broken/resources/app/server/index.ts:1:11
+Bun v1.5.0 (Linux x64)
+Fabs Bot's server stopped. Starting it again in 5 seconds.
+error: This version is broken on purpose.
+Bun v1.5.0 (Linux x64)
+Fabs Bot's server stopped. Starting it again in 5 seconds.
+error: This version is broken on purpose.
+Bun v1.5.0 (Linux x64)
+Fabs Bot's server stopped. Starting it again in 5 seconds.
+Full log: journalctl --user -u fabs-bot
+The always-on Fabs Bot you had before is running again.
+exit 1; answers: yes; enabled: enabled, running: active; unit unchanged: yes
+
+== on again with a port that something else holds, which answers 500 and "unpaired"
+Starting Fabs Bot…
+Fabs Bot couldn't start. This is the end of its log:
+error: Failed to start server. Is port 4952 in use?
+Bun v1.5.0 (Linux x64)
+Fabs Bot's server stopped. Starting it again in 5 seconds.
+Full log: journalctl --user -u fabs-bot
+The always-on Fabs Bot you had before is running again.
+exit 1; old one answers: yes; enabled: enabled, running: active; unit unchanged: yes
+
+== off
+The always-on Fabs Bot stopped, and no longer starts by itself. Your bots, chats and files are still here.
+exit 0; files left: 0, running: inactive, real lingering: yes

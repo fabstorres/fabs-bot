@@ -1,58 +1,105 @@
-== another program holds the port
+== a first on that can't start: another program holds the port, and answers 500 and "unpaired" (lingering off, stand-in loginctl)
 Starting Fabs Bot…
-Fabs Bot couldn't start, so it won't start at boot either. This is the end of its log:
-786 | };
-787 |
-788 | function listen(hostname: string) {
-789 |   const s = Bun.serve<WsData>({ hostname, port: PORT, fetch: fetchHandler, websocket, idleTimeout: 255 });
-                      ^
-error: Failed to start server. Is port 5152 in use?
+Fabs Bot couldn't start. This is the end of its log:
+17 |   dataLock.exec(`PRAGMA busy_timeout = ${2 ** 31 - 1}`);
+18 |   dataLock.exec("BEGIN IMMEDIATE");
+19 | }
+20 |
+21 | Bun.serve({ hostname: process.env.FABS_HOST || "127.0.0.1", port: PORT, fetch: () => new Response() }).stop(true);
+         ^
+error: Failed to start server. Is port 4950 in use?
  syscall: "listen",
    errno: -98,
  address: "127.0.0.1",
-    port: 5152,
+    port: 4950,
     code: "EADDRINUSE"
-      at listen (<folder>/unpacked 50% off/resources/app/server/index.ts:789:17)
-      at <folder>/unpacked 50% off/resources/app/server/index.ts:808:3
+      at /tmp/.mount_Fabs BaEBGEM/resources/app/server/data-lock.ts:21:5
 Bun v1.5.0 (Linux x64)
 Fabs Bot's server stopped. Starting it again in 5 seconds.
 Full log: journalctl --user -u fabs-bot
-exit 1 after 21 s
---pair here:
-Fabs Bot isn't running on this PC (port 5152). Run it with --start-at-boot on, then try again.
-exit 1
-unit files left: 0; LoadState=not-found ActiveState=inactive
-
-== another Fabs Bot profile holds the port
-Starting Fabs Bot…
-Fabs Bot couldn't start, so it won't start at boot either. This is the end of its log:
-error: Failed to start server. Is port 5152 in use?
-Fabs Bot's server stopped. Starting it again in 5 seconds.
-Full log: journalctl --user -u fabs-bot
-exit 1
-the other one still answers: yes
-unit files left: 0
-
-== someone else's fabs-bot.service
-Fabs Bot didn't make the fabs-bot.service that's already on this PC, so nothing was changed.
-Move it away and try again: ~/.config/systemd/user/fabs-bot.service
-exit 1
-Fabs Bot didn't make the fabs-bot.service that's already on this PC, so nothing was changed.
-Move it away and try again: ~/.config/systemd/user/fabs-bot.service
-exit 1
-file unchanged: yes
+Fabs Bot won't start at boot. Everything is as it was before.
+exit 1; lingering: no; files left: 0, running: inactive, real lingering: yes
 
 == masked (a link to /dev/null)
 Fabs Bot didn't make the fabs-bot.service that's already on this PC, so nothing was changed.
 Move it away and try again: ~/.config/systemd/user/fabs-bot.service
 exit 1
-/dev/null
+Fabs Bot didn't make the fabs-bot.service that's already on this PC, so nothing was changed.
+Move it away and try again: ~/.config/systemd/user/fabs-bot.service
+exit 1
+link: /dev/null
 
 == someone else's unit in another systemd folder
 Fabs Bot didn't make the fabs-bot.service that's already on this PC, so nothing was changed.
 Move it away and try again: /run/user/1000/systemd/user/fabs-bot.service
 exit 1
-unit written: no
+Fabs Bot didn't make the fabs-bot.service that's already on this PC, so nothing was changed.
+Move it away and try again: /run/user/1000/systemd/user/fabs-bot.service
+exit 1
+files left: 0, running: inactive, real lingering: yes
+
+== someone else's running service, with [X-Fabs-Bot] in a comment
+$ fabs-bot --start-at-boot on
+Fabs Bot didn't make the fabs-bot.service that's already on this PC, so nothing was changed.
+Move it away and try again: ~/.config/systemd/user/fabs-bot.service
+exit 1
+$ fabs-bot --start-at-boot off
+Fabs Bot didn't make the fabs-bot.service that's already on this PC, so nothing was changed.
+Move it away and try again: ~/.config/systemd/user/fabs-bot.service
+exit 1
+bytes unchanged: yes; still running with the same pid: yes
+
+== the same service, seen from a config folder that holds an old Fabs Bot unit
+$ fabs-bot --start-at-boot on
+Fabs Bot didn't make the fabs-bot.service that's already on this PC, so nothing was changed.
+Move it away and try again: ~/.config/systemd/user/fabs-bot.service
+exit 1
+$ fabs-bot --start-at-boot off
+Fabs Bot didn't make the fabs-bot.service that's already on this PC, so nothing was changed.
+Move it away and try again: ~/.config/systemd/user/fabs-bot.service
+exit 1
+still running with the same pid: yes; old unit still there: yes
+
+== a symlink to a file that looks like ours
+$ fabs-bot --start-at-boot on
+Fabs Bot didn't make the fabs-bot.service that's already on this PC, so nothing was changed.
+Move it away and try again: ~/.config/systemd/user/fabs-bot.service
+exit 1
+$ fabs-bot --start-at-boot off
+Fabs Bot didn't make the fabs-bot.service that's already on this PC, so nothing was changed.
+Move it away and try again: ~/.config/systemd/user/fabs-bot.service
+exit 1
+link kept: yes; target unchanged: yes
+
+== lingering can't be read (stand-in loginctl)
+Fabs Bot couldn't tell whether this PC lets your programs run while you're logged out, so nothing was changed.
+Failed to look up user: Connection timed out
+exit 1
+loginctl show-user <user> --property=Linger --value
+files left: 0, running: inactive, real lingering: yes
+
+== the config folder can't be written (lingering off, stand-in loginctl)
+Fabs Bot can't write to <folder>/conf-ro/systemd/user, so nothing was changed.
+EACCES: permission denied, mkdir '<folder>/conf-ro/systemd'
+exit 1; lingering: no
+loginctl show-user <user> --property=Linger --value
+
+== systemd doesn't look in the config folder (lingering off, stand-in loginctl)
+Starting Fabs Bot…
+systemd doesn't look for services in <folder>/conf-new/systemd/user.
+Fabs Bot won't start at boot. Everything is as it was before.
+exit 1; lingering: no; files there: 0
+loginctl show-user <user> --property=Linger --value
+loginctl enable-linger <user>
+loginctl disable-linger <user>
+
+== enabling fails: a file is in the way (lingering off, stand-in loginctl)
+Starting Fabs Bot…
+systemd couldn't make it start at boot.
+Failed to enable unit: File '~/.config/systemd/user/default.target.wants/fabs-bot.service' already exists
+Fabs Bot won't start at boot. Everything is as it was before.
+exit 1; lingering: no; the file in the way: mine; enabled: not-found, running: inactive
+files left: 0, running: inactive, real lingering: yes
 
 == lingering was off (stand-in loginctl that only records calls)
 Starting Fabs Bot…

@@ -10,10 +10,11 @@ Fabs Bot running without a window on a Fedora 45 PC, from the packages `bun run 
 | `3-from-another-pc.png` | That app on the always-on PC: the bot says it runs in `fabs-bot.service` |
 | `pairing.gif` | The four steps in order |
 | `service.txt` | On, on again, two crashes, an update to another install, off |
-| `cannot-start.txt` | A port held by another program or another Fabs Bot, a service someone else made, lingering refused |
+| `cannot-start.txt` | A first `on` that fails, a service someone else made, a symlink, a config folder that can't be used, lingering that's refused or can't be read |
+| `failed-update.txt` | An update that can't start, and a port that's taken: the old version runs again |
 | `out-of-memory.txt` | One process in the service runs out of memory, before and after `OOMPolicy=continue` |
 | `with-the-app.txt` | The app and the server on one PC, in both orders |
-| `pair.txt` | A link that works once, and the cases where `--pair` refuses |
+| `pair.txt` | A link that works once, the cases where `--pair` refuses, and an old HTTPS address that isn't offered |
 | `bots.txt` | Claude and Codex turns under the service |
 | `archive.txt` | The tar.gz, unpacked and run as a download |
 
