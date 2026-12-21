@@ -8,9 +8,16 @@ const app = join(root, "resources/app");
 const origin = `http://127.0.0.1:${Number(process.env.FABS_PORT ?? 4800)}`;
 const state = join(process.env.XDG_STATE_HOME ?? join(homedir(), ".local/state"), "fabs-bot");
 const log = join(state, "server.log");
+const serverLock = 8;
+const windowLock = 9;
 let server;
 let serverExited;
 let desktop;
+
+function flock(mode, lock) {
+  const child = spawn("flock", [mode, "3"], { stdio: ["ignore", "ignore", "inherit", lock] });
+  return new Promise((resolve) => child.once("exit", (code) => resolve(code === 0)));
+}
 
 async function ready() {
   try {
@@ -22,13 +29,16 @@ async function ready() {
   }
 }
 
-async function startServer() {
+function startServer() {
   mkdirSync(state, { recursive: true });
   const out = openSync(log, "a", 0o600);
   server = spawn(join(root, "usr/bin/bun"), [join(app, "server/index.ts")], { cwd: app, detached: true, stdio: ["ignore", out, out] });
   serverExited = new Promise((resolve) => server.once("exit", resolve));
   closeSync(out);
-  for (let attempt = 0; attempt < 100 && server.exitCode === null; attempt++) {
+}
+
+async function waitForServer() {
+  for (let attempt = 0; attempt < 100 && (!server || server.exitCode === null); attempt++) {
     if (await ready()) return;
     await Bun.sleep(100);
   }
@@ -56,11 +66,14 @@ for (const signal of ["SIGINT", "SIGTERM"]) {
   });
 }
 
-if (!(await ready())) await startServer();
+const ownsServer = await flock("--nonblock", serverLock);
+if (ownsServer && !(await ready())) startServer();
+await waitForServer();
 desktop = spawn(join(root, "fabs-bot-app"), process.argv.slice(2), { stdio: "inherit" });
 const code = await new Promise((resolve) => {
   desktop.once("exit", resolve);
   desktop.once("error", () => resolve(1));
 });
+if (server) await flock("--exclusive", windowLock);
 await stopServer();
 process.exit(code ?? 1);

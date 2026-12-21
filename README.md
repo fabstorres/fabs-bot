@@ -54,7 +54,7 @@ bun run package:mac    # on a Mac: the Apple silicon DMG in dist/release
 
 The Vite dev server is loopback-only; use `bun run start` to reach the app from other devices.
 
-`package:linux` needs no earlier build. electron-builder downloads Electron and a static AppImage runtime, and `scripts/linux-after-pack.mjs` adds the Bun that ran the build, the server and its production packages. Inside, `fabs-bot` takes a lock so only one launch starts the server, and `launch.mjs` starts the server, waits until it answers, opens the app, and stops the server when the app quits. The server logs to `~/.local/state/fabs-bot/server.log`.
+`package:linux` needs no earlier build. electron-builder downloads Electron and a static AppImage runtime, and `scripts/linux-after-pack.mjs` adds the Bun that ran the build, the server and its production packages. Inside, `fabs-bot` runs `launch.mjs`, which starts the server, waits until it answers, opens the app, and stops the server once no launch still has the app open. File locks make sure only one launch starts and stops it. The server logs to `~/.local/state/fabs-bot/server.log`.
 
 The macOS app icon is `assets/icon.icns`. It is made from `assets/icon.svg` with `bun scripts/mac-icon.ts`; run that again after changing the SVG. The Linux package renders its icons from the same files.
 
