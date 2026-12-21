@@ -22,6 +22,7 @@ A PC window has no system title bar. On Windows and Linux shadcn buttons draw mi
 - `desktop-removed` shows `Not paired yet` in the app once the PC removes it under `Paired devices`.
 - `desktop-unreachable` refuses a link that doesn't answer, without saving it.
 - `desktop-isolation` keeps the launcher's controls out of PC pages, and refuses navigation from a PC page into the launcher or a popup.
+- `desktop-packaged` is the Linux package (AppImage or `.tar.gz`): launching it starts This PC's own server and opens it, a second launch doesn't start a second server, and quitting stops the server it started.
 
 ## How to get to it (user POV)
 
@@ -54,6 +55,7 @@ Preconditions:
 - **Removed by the PC.** From a script on the PC, `DELETE /api/devices/<id>` for the app's device (or click `Remove Desktop app on Linux` in a loopback browser). The app window shows `--role heading --name "Not paired yet"` without a restart.
 - **Forget.** Run `$C desktop menu "Switch PC…"` and `$C browser click --role button --name "Forget Fedora"`. Then add it back with `--value @tailnet-url`, which has no code. Wait for `--role heading --name "Not paired yet"`. Adding it with a fresh `@pair-link` signs it in again.
 - **Unreachable.** Fill `http://127.0.0.1:1` and click `Connect`. A `--role alert` says `Couldn't reach that PC`, and no new PC row appears.
+- **Packaged app (Linux).** Run `bun run package:linux`, then launch `dist/release/fabs-bot-<version>-x86_64.AppImage` alone: no `control-fabs` server, nothing on its port. A server from source on that port would hide a package that ships without one. Point `FABS_PORT`, `FABS_DATA_DIR`, `FABS_WORK_ROOT`, `FABS_DESKTOP_DATA` and `XDG_STATE_HOME` at a scratch dir, unset `ELECTRON_RUN_AS_NODE` and `DISPLAY`, set `WAYLAND_DISPLAY` to an off-screen compositor (`weston --backend=headless --socket=<name> --idle-time=0` when `kwin_wayland` is missing), and pass `--ozone-platform=wayland --remote-debugging-port=<n>`. Prove: the process that owns the port is the package's own `usr/bin/bun`, `/api/host` answers with the package's version, the window's CDP address is `http://127.0.0.1:<port>/` and not `desktop.html?error=…`, a second launch exits right away with the same server pid, and the window's `Close` frees the port. Repeat with `fabs-bot` from the unpacked `.tar.gz`. Then launch once with `FABS_DATA_DIR` set to an unwritable path: the launcher opens with a `--role alert` that never mentions `bun run`.
 - **Proof.** The snapshot and screenshot pairs above, plus `$C privacy-check`.
 
 ## Gotchas
@@ -67,4 +69,5 @@ Preconditions:
 - Menu accelerators don't fire from synthesized key presses. Use `$C desktop menu "<label>"`, which clicks the real menu item.
 - `desktop start` rebuilds the Electron bundle, not the web app. After editing `web/`, run `bun run build` first, or relaunch.
 - Saved PC addresses show in the launcher. Screenshots mask them, and snapshots redact tailnet IPs. Use `@pair-link` / `@tailnet-url` so the link never appears in commands or output.
+- Weston blanks its output after 5 idle minutes. The page then stops painting and clicks time out; start it with `--idle-time=0`.
 - The remote PC here is this machine's own tailnet address. It proves pairing, cookies, and isolation, not reachability from a second machine.
