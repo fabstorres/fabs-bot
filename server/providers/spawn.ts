@@ -24,6 +24,23 @@ export function which(bin: string): string | null {
   return Bun.which(bin, { PATH: childEnv.PATH });
 }
 
+const running = new Set<Bun.Subprocess>();
+
+function track<T extends Bun.Subprocess>(proc: T): T {
+  running.add(proc);
+  void proc.exited.then(() => running.delete(proc));
+  return proc;
+}
+
+export function killClis(signal: NodeJS.Signals) {
+  return Promise.all(
+    [...running].map((proc) => {
+      proc.kill(signal);
+      return proc.exited;
+    }),
+  );
+}
+
 export interface SpawnLinesOptions {
   cmd: string[];
   cwd: string;
@@ -37,13 +54,15 @@ export interface SpawnLinesOptions {
 export async function spawnLines(o: SpawnLinesOptions): Promise<{ code: number; stderr: string }> {
   const bin = which(o.cmd[0]!);
   if (!bin) throw new Error(`${o.cmd[0]} is not installed or not on PATH`);
-  const proc = Bun.spawn([bin, ...o.cmd.slice(1)], {
-    cwd: o.cwd,
-    env: { ...childEnv, ...o.env },
-    stdin: o.stdin !== undefined ? "pipe" : "ignore",
-    stdout: "pipe",
-    stderr: "pipe",
-  });
+  const proc = track(
+    Bun.spawn([bin, ...o.cmd.slice(1)], {
+      cwd: o.cwd,
+      env: { ...childEnv, ...o.env },
+      stdin: o.stdin !== undefined ? "pipe" : "ignore",
+      stdout: "pipe",
+      stderr: "pipe",
+    }),
+  );
   let force: ReturnType<typeof setTimeout> | undefined;
   const kill = () => {
     proc.kill("SIGTERM");
@@ -95,7 +114,7 @@ export interface JsonSessionOptions {
 export async function jsonSession(o: JsonSessionOptions): Promise<{ code: number; stderr: string }> {
   const bin = which(o.cmd[0]!);
   if (!bin) throw new Error(`${o.cmd[0]} is not installed or not on PATH`);
-  const proc = Bun.spawn([bin, ...o.cmd.slice(1)], { cwd: o.cwd, env: { ...childEnv, ...o.env }, stdin: "pipe", stdout: "pipe", stderr: "pipe" });
+  const proc = track(Bun.spawn([bin, ...o.cmd.slice(1)], { cwd: o.cwd, env: { ...childEnv, ...o.env }, stdin: "pipe", stdout: "pipe", stderr: "pipe" }));
   let open = true;
   const send = (msg: unknown) => {
     if (!open) return;

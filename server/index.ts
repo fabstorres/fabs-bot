@@ -23,6 +23,7 @@ import { isProviderId, launchFor, providerInfo, providerSettings, updateProvider
 import { scanClaudeInventory } from "./providers/claude";
 import { scanCodexInventory } from "./providers/codex";
 import { isLimitsProviderId, providerLimits } from "./providers/limits";
+import { killClis } from "./providers/spawn";
 import { fireRoutine, reschedule, withNextRun } from "./scheduler";
 import { deleteSecret, forgetSecrets, listSecrets, saveSecret, SECRET_MAX, SECRET_MIN } from "./secrets";
 import { closeAllScreens, findChromium, forgetScreen, listScreens, releaseScreen, unwatchScreen, viewerMessage, watchScreen, type Viewer } from "./screen";
@@ -72,8 +73,9 @@ function shutdown() {
   if (stopping) return;
   stopping = true;
   const off = serveQueue.then(() => (serveEnabled() ? disableServe(SERVE_TARGET_PORT, TAILSCALE_SERVE_PORT) : null));
-  Promise.race([Promise.all([off, closeAllScreens(), closeAllComputers()]), Bun.sleep(5_000)]).finally(() => {
+  Promise.race([Promise.all([off, killClis("SIGTERM"), closeAllScreens(), closeAllComputers()]), Bun.sleep(5_000)]).finally(() => {
     killRunningCommands();
+    void killClis("SIGKILL");
     process.exit(0);
   });
 }
@@ -789,8 +791,7 @@ function listen(hostname: string) {
 
 ensureSharedUserMemory();
 onboard();
-process.on("SIGINT", shutdown);
-process.on("SIGTERM", shutdown);
+for (const signal of ["SIGHUP", "SIGINT", "SIGTERM"]) process.on(signal, shutdown);
 setInterval(() => publish(heartbeat), HEARTBEAT_MS);
 setInterval(db.pruneEvents, 60 * 60_000);
 console.log(`fabs-bot ${VERSION}`);
