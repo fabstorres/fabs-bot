@@ -662,7 +662,7 @@ const sockets = new Set<ServerWebSocket<WsData>>();
 
 function serveStatic(url: URL): Response {
   if (!existsSync(WEB_DIST)) {
-    return new Response("Web app not built yet. Run `bun run build` (or `bun run dev` and open :5173).", { status: 503 });
+    return new Response("This Fabs Bot install is missing its web app. Reinstall Fabs Bot, then open it again.", { status: 503 });
   }
   const p = within(WEB_DIST, decodeURIComponent(url.pathname.slice(1)));
   if (p && existsSync(p) && statSync(p).isFile()) {

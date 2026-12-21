@@ -99,7 +99,7 @@ async function openPc(id: string, url?: string): Promise<string | null> {
   if (!origin) return "That PC isn't saved anymore.";
   if (!(await reachable(origin))) {
     return id === "local"
-      ? "Fabs Bot isn't running on this PC. Start it with `bun run start`, then try again."
+      ? "Fabs Bot isn't running on this PC. Quit the app and open it again, or open one of your other PCs."
       : "Couldn't reach that PC. Check that it's on, running Fabs Bot, and on your tailnet.";
   }
   writeStore({ ...store, last: id });
