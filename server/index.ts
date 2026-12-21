@@ -62,7 +62,7 @@ function listenForServe(): boolean {
 function applyServe(): Promise<void> {
   serveQueue = serveQueue.then(async () => {
     if (!serveEnabled()) serveProblem = await disableServe(SERVE_TARGET_PORT, TAILSCALE_SERVE_PORT);
-    else serveProblem = listenForServe() ? await enableServe(SERVE_TARGET_PORT, TAILSCALE_SERVE_PORT) : "target-busy";
+    else if (!stopping) serveProblem = listenForServe() ? await enableServe(SERVE_TARGET_PORT, TAILSCALE_SERVE_PORT) : "target-busy";
     await refreshTailscale();
   });
   return serveQueue;
