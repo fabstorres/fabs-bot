@@ -48,7 +48,8 @@ function startServer() {
 }
 
 async function waitForServer() {
-  for (let attempt = 0; attempt < 100; attempt++) {
+  const deadline = Date.now() + 15_000;
+  while (Date.now() < deadline) {
     if (await ready()) return;
     if (!server && (await flock("--nonblock", serverLock))) startServer();
     if (server && !serverRunning) break;
