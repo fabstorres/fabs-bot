@@ -161,7 +161,7 @@ function ConnectFlow({ part, index, message, bot, onClose }: CardProps & { bot: 
           <Reassurance icon={ShieldCheck} title="You're in control of your connected apps" text={`Remove the connection to ${part.name} at any time`} />
         </ul>
         <p className="mt-4 text-center text-xs text-muted-foreground">
-          You can manage your app connections anytime from{" "}
+          Edit, revoke or remove app connections anytime from each server's menu in{" "}
           <button
             className="underline underline-offset-2 hover:text-foreground"
             onClick={() => {
@@ -169,9 +169,8 @@ function ConnectFlow({ part, index, message, bot, onClose }: CardProps & { bot: 
               openSettings("plugins");
             }}
           >
-            Apps
-          </button>{" "}
-          in Settings → Plugins
+            Settings → Plugins
+          </button>
         </p>
         <Button
           className="mt-4 w-full rounded-full"
