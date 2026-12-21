@@ -70,15 +70,15 @@ export function ConnectorCard({ part, index, message }: CardProps) {
 
 function ConnectFlow({ part, index, message, bot, onClose }: CardProps & { bot: Bot; onClose(): void }) {
   const connectorsVersion = useStore((s) => s.connectorsVersion);
-  const connectors = useLoad(() => api.get<Connector[]>("/api/connectors"), []);
   const presets = useLoad(() => api.get<ConnectorPreset[]>("/api/connectors/presets"), []);
   const status = useLoad(() => api.get<ConnectorStatus>("/api/connectors/status"), [connectorsVersion]);
+  const connectors = status.error ? undefined : status.data?.connectors;
   const [step, setStep] = useState<"confirm" | "form" | "sign-in">("confirm");
   const [signIn, setSignIn] = useState<SignInFlow | null>(null);
   const [busy, setBusy] = useState(false);
   const accessOf = (id: string) => status.data?.access.find((a) => a.connectorId === id);
-  const found = connectors.data && matchApp(part.name, connectors.data, presets.data ?? []);
-  const existing = connectors.data?.find((c) => c.id === part.connectorId) ?? (found && "connector" in found ? found.connector : undefined);
+  const found = connectors && matchApp(part.name, connectors, presets.data ?? []);
+  const existing = connectors?.find((c) => c.id === part.connectorId) ?? (found && "connector" in found ? found.connector : undefined);
   const preset = presets.data?.find((p) => p.preset === part.preset) ?? presets.data?.find((p) => p.preset === "custom");
 
   const attach = async (c: Connector) => {
@@ -126,7 +126,7 @@ function ConnectFlow({ part, index, message, bot, onClose }: CardProps & { bot: 
         callbackUrl={status.data?.callbackUrl ?? ""}
         onDone={onClose}
         onSaved={(c) => {
-          connectors.reload();
+          status.reload();
           setStep("confirm");
           void proceed(c);
         }}
@@ -176,7 +176,7 @@ function ConnectFlow({ part, index, message, bot, onClose }: CardProps & { bot: 
         </p>
         <Button
           className="mt-4 w-full rounded-full"
-          disabled={busy || !connectors.data || !presets.data}
+          disabled={busy || !connectors || !presets.data}
           onClick={() => (existing ? proceed(existing) : setStep("form"))}
         >
           Continue
