@@ -324,7 +324,7 @@ export function PluginsSettings() {
 
   return (
     <div className="flex flex-col gap-6">
-      <AppsSection presets={presets} rows={rows} accessOf={accessOf} onConnect={setForm} onSignIn={beginSignIn} />
+      <AppsSection presets={presets} rows={rows} checks={status.data?.checks ?? []} accessOf={accessOf} onConnect={setForm} onSignIn={beginSignIn} />
 
       <section aria-labelledby="servers-title" className="flex flex-col gap-4">
         <div>
