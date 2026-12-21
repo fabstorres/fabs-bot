@@ -58,6 +58,7 @@ function load(): Record<string, Entry> {
 const entries = load();
 const pending = new Map<string, Pending>();
 const refreshing = new Map<string, Promise<void>>();
+const probing = new Map<string, Promise<void>>();
 let changed: (connectorId: string) => void = () => {};
 
 function save() {
@@ -156,7 +157,17 @@ async function probe(c: Connector) {
   return res;
 }
 
-export async function detect(c: Connector): Promise<void> {
+export function detect(c: Connector): Promise<void> {
+  const key = JSON.stringify([c.id, c.url, c.headers]);
+  let job = probing.get(key);
+  if (!job) {
+    job = detectNow(c).finally(() => probing.delete(key));
+    probing.set(key, job);
+  }
+  return job;
+}
+
+async function detectNow(c: Connector): Promise<void> {
   if (c.kind !== "http") return;
   const e = entryFor(c);
   try {
