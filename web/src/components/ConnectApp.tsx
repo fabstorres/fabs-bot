@@ -27,9 +27,10 @@ function accessCaption(bot: Bot | undefined, botName: string) {
 }
 
 function unconfirmedText(access?: ConnectorAccess, check?: ConnectorCheck["state"]) {
+  if (check === "ready") return "";
   if (!access || access.auth === "unknown") return "Checking…";
-  if (access.problem || check === "auth") return "Can't connect";
-  if (access.auth === "static" && check !== "ready") return "Added";
+  if (access.problem || check === "auth" || check === "failed") return "Can't connect";
+  if (access.auth === "static" || check === "unsupported") return "Added";
   return "";
 }
 

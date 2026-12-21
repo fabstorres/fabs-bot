@@ -80,7 +80,8 @@ function checkFor(bot: Bot, a: ConnectorAccess, saved: ConnectorCheck | undefine
   if (!providers[bot.provider].checkConnectors) return { ...base, state: "unsupported" };
   if (checking.has(pair(bot.id, a.connectorId))) return { ...base, state: "checking" };
   if (NO_TOKEN.has(a.auth)) return { ...base, state: "auth" };
-  if (a.auth === "error") return { ...base, state: "failed", detail: a.problem };
+  const expired = a.expiresAt !== null && a.expiresAt < Date.now();
+  if (a.auth === "error" || (a.problem && expired)) return { ...base, state: "failed", detail: a.problem };
   return saved ?? base;
 }
 

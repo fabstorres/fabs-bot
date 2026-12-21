@@ -124,7 +124,7 @@ function AppState({ name, row, loading, access, ready, onConnect, onSignIn }: { 
         </Button>
       </span>
     );
-  if (access.auth === "error" || access.problem) return <span className="mt-1.5 text-sm text-muted-foreground">Can't connect</span>;
+  if (!ready && (access.auth === "error" || access.problem)) return <span className="mt-1.5 text-sm text-muted-foreground">Can't connect</span>;
   if (access.auth !== "signed-in" && !ready) return <span className="mt-1.5 text-sm text-muted-foreground">Added</span>;
   return (
     <span className="mt-1.5 text-sm">
