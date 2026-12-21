@@ -334,7 +334,7 @@ export function PluginsSettings() {
         presets={presets}
         rows={rows}
         loading={!plugins.data}
-        checks={status?.checks ?? []}
+        checks={access.map((a) => a.check)}
         accessOf={accessOf}
         onConnect={setForm}
         onSignIn={beginSignIn}
