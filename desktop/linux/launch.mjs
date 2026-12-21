@@ -12,6 +12,7 @@ const serverLock = 8;
 const windowLock = 9;
 let server;
 let serverExited;
+let serverRunning = false;
 let desktop;
 
 function flock(mode, lock) {
@@ -42,12 +43,15 @@ function openLog() {
 function startServer() {
   const out = openLog();
   server = spawn(join(root, "usr/bin/bun"), [join(app, "server/index.ts")], { cwd: app, detached: true, stdio: ["ignore", out, out] });
-  serverExited = new Promise((resolve) => server.once("exit", resolve));
+  serverRunning = true;
+  serverExited = new Promise((resolve) => server.once("exit", resolve)).then(() => (serverRunning = false));
 }
 
 async function waitForServer() {
-  for (let attempt = 0; attempt < 100 && (!server || server.exitCode === null); attempt++) {
+  for (let attempt = 0; attempt < 100; attempt++) {
     if (await ready()) return;
+    if (!server && (await flock("--nonblock", serverLock))) startServer();
+    if (server && !serverRunning) break;
     await Bun.sleep(100);
   }
   console.error(`Fabs Bot could not start its server. See ${log}`);
@@ -74,14 +78,12 @@ for (const signal of ["SIGINT", "SIGTERM"]) {
   });
 }
 
-const ownsServer = await flock("--nonblock", serverLock);
-if (ownsServer && !(await ready())) startServer();
 await waitForServer();
 desktop = spawn(join(root, "fabs-bot-app"), process.argv.slice(2), { stdio: "inherit" });
 const code = await new Promise((resolve) => {
   desktop.once("exit", resolve);
   desktop.once("error", () => resolve(1));
 });
-if (server) await flock("--exclusive", windowLock);
+if (serverRunning) await flock("--exclusive", windowLock);
 await stopServer();
 process.exit(code ?? 1);
