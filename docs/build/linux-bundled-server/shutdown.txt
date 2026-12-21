@@ -83,3 +83,41 @@ ok    bot MCP endpoint refuses Tailscale HTTPS (HTTP 403)
 ok    this PC's own loopback stays trusted (HTTP 200)
 listening while on: loopback:4950 loopback:4951 private-network address:4950
 idle server stopped in 68 ms: no :8443 mapping
+
+== 3e0449e, a turn and a plugin check that wait for a slow plugin when the stop begins ==
+  plugin answers 300 ms after SIGTERM, server gone at 5017 ms
+  CLIs started after SIGTERM: plugin check CLI for talker at 311 ms, turn CLI for talker at 314 ms, plugin check CLI for talker at 317 ms
+  chat after the stop: user done "first question", bot done "Reply from the fake CLI", user done "second question", bot done "Reply from the fake CLI"
+  saved plugin checks: failed (Claude Code didn't report Slow plugin in time.); turns counted for the bot: 2
+  after a restart, "third question" sends the bot: "third question"
+
+== now, the same ==
+  plugin answers 300 ms after SIGTERM, server gone at 5014 ms
+  CLIs started after SIGTERM: none
+  chat after the stop: user done "first question", bot done "Reply from the fake CLI", user done "second question"
+  saved plugin checks: none; turns counted for the bot: 1
+  after a restart, "third question" sends the bot: "second question\n\nthird question"
+
+== 3e0449e, Tailscale HTTPS off, then switched off and on again while Tailscale is slow, stopped at once ==
+  before: Tailscale HTTPS mapping off
+  server gone at 5029 ms; HTTPS listener after SIGTERM: opened at 749 ms, last answered at 5004 ms
+  after: Tailscale HTTPS mapping on; saved setting on
+  changes to the simulated Tailscale: on
+
+== now, Tailscale HTTPS off, then switched off and on again while Tailscale is slow, stopped at once ==
+  before: Tailscale HTTPS mapping off
+  server gone at 5036 ms; HTTPS listener after SIGTERM: never answered
+  after: Tailscale HTTPS mapping off; saved setting on
+  changes to the simulated Tailscale: none
+
+== 3e0449e, Tailscale HTTPS on, the same ==
+  before: Tailscale HTTPS mapping on
+  server gone at 5026 ms; HTTPS listener after SIGTERM: never answered
+  after: Tailscale HTTPS mapping on; saved setting on
+  changes to the simulated Tailscale: on, off, on
+
+== now, Tailscale HTTPS on, the same ==
+  before: Tailscale HTTPS mapping on
+  server gone at 5028 ms; HTTPS listener after SIGTERM: never answered
+  after: Tailscale HTTPS mapping off; saved setting on
+  changes to the simulated Tailscale: on, off

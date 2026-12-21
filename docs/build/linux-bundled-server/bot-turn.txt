@@ -1,8 +1,9 @@
 == AppImage, app ==
 app: http://127.0.0.1:<port>/
 tools: tool_search done, screen_open done, screen_read done, share_file done
-**Heading:** Blue kettle, 42 crowns
+**Page heading:** Blue kettle, 42 crowns
 
+**Raw shell output:**
 ```
 LD_LIBRARY_PATH is not set
 GSETTINGS_SCHEMA_DIR is not set
@@ -14,7 +15,7 @@ EGL_PLATFORM is not set
 git version 2.56.1
 shell-done
 ```
-shared page carries Figtree: true bytes: 63635
+shared page carries Figtree: true bytes: 63636
 routine, next run: set
 left behind: 0 app, 0 server, port closed, browser left: 0
 
@@ -34,15 +35,16 @@ EGL_PLATFORM is not set
 git version 2.56.1
 shell-done
 ```
-shared page carries Figtree: true bytes: 63636
+shared page carries Figtree: true bytes: 63635
 routine, next run: set
 left behind: 0 app, 0 server, port closed, browser left: 0
 
-== unpacked tar.gz, app ==
+== unpacked folder, app ==
 app: http://127.0.0.1:<port>/
-tools: tool_search done, screen_open done, screen_read done, share_file done
-Blue kettle, 42 crowns
+tools: tool_search done, screen_open done, share_file done, screen_read done
+**Page heading:** Blue kettle, 42 crowns
 
+**Raw shell output:**
 ```
 LD_LIBRARY_PATH is not set
 GSETTINGS_SCHEMA_DIR is not set
@@ -56,3 +58,24 @@ shell-done
 shared page carries Figtree: true bytes: 63636
 routine, next run: set
 left behind: 0 app, 0 server, port closed, browser left: 0
+
+== icons in a visual, in the packaged app's window ==
+AppImage from before these fixes (84196cd)
+  icon data in the page: no
+    drawn: none
+    not drawn: heart, send, calendar-check, no-such-icon
+    Figtree: true
+AppImage now
+  icon data in the page: yes
+    drawn: heart (1 shapes, 16 px), send (2 shapes, 16 px), calendar-check (5 shapes, 16 px)
+    not drawn: no-such-icon
+    Figtree: true
+unpacked folder now
+  icon data in the page: yes
+    drawn: heart (1 shapes, 16 px), send (2 shapes, 16 px), calendar-check (5 shapes, 16 px)
+    not drawn: no-such-icon
+    Figtree: true
+
+== every import in server/, shared/ and desktop/linux/, resolved by the packaged Bun with no node_modules above the package ==
+packages: @fontsource-variable/figtree/wght.css, croner, playwright-core, remark-gfm, remark-parse, unified
+missing: 0; icon files that load: 2129, that don't: 0

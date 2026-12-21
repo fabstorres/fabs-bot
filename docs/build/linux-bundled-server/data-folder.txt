@@ -25,3 +25,34 @@ fake CLI that ignores SIGTERM runs: yes
 == bun --watch (bun run dev) ==
 bun --watch: before [This Fabs Bot install is missing its web app.] after [This Fabs Bot install RELOADED. Reinstall Fab], refused: 0
   still guarded after the reload: exit 75
+
+== an older server hangs (SIGSTOP) on the port, then the AppImage opens on the same port and data ==
+tables and rows are short hashes of the schema and of every row
+AppImage from before these fixes (84196cd)
+  an alpha.13 server runs on the port, its answer is 0.1.0-alpha.13
+    paused:              message streaming, tables n9jblc, rows 24u5ub
+    opened the AppImage: message error, tables n9jblc, rows nmh36k
+    the app says after 10909 ms: fabs-app://launcher/desktop.html ("Fabs Bot isn't running on this PC.")
+    older server continues: server answers, message error, tables n9jblc, rows nmh36k
+  an alpha.12 server runs on the port, its answer is 0.1.0-alpha.12
+    paused:              message streaming, tables 3vz93l, rows xwkg6m
+    opened the AppImage: message error, tables 1ehqnu, rows kmbr7u
+    the app says after 11364 ms: fabs-app://launcher/desktop.html ("Fabs Bot isn't running on this PC.")
+    older server continues: server answers, message error, tables 1ehqnu, rows kmbr7u
+now
+  an alpha.13 server runs on the port, its answer is 0.1.0-alpha.13
+    paused:              message streaming, tables n9jblc, rows 12jdvs
+    opened the AppImage: message streaming, tables n9jblc, rows 12jdvs
+    the app says after 10886 ms: fabs-app://launcher/desktop.html ("Fabs Bot isn't answering on this PC.")
+    older server continues: server answers, message streaming, tables n9jblc, rows 12jdvs
+  an alpha.12 server runs on the port, its answer is 0.1.0-alpha.12
+    paused:              message streaming, tables 3vz93l, rows k1rzc9
+    opened the AppImage: message streaming, tables 3vz93l, rows k1rzc9
+    the app says after 11195 ms: fabs-app://launcher/desktop.html ("Fabs Bot isn't answering on this PC.")
+    older server continues: server answers, message streaming, tables 3vz93l, rows k1rzc9
+
+== recovery before the first answer, with a message seeded as streaming before each start ==
+FABS_HOST=127.0.0.1: 12 starts with 4 clients asking non-stop; first answer to each: {"error":48}
+FABS_HOST=0.0.0.0: 12 starts with 4 clients asking non-stop; first answer to each: {"error":48}
+FABS_HOST=(not set): 8 starts with 4 clients asking non-stop; first answer to each: {"error":32}
+FABS_HOST=::1: 8 starts with 4 clients asking non-stop; first answer to each: {"error":32}
