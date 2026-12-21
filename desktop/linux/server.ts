@@ -1,6 +1,6 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdirSync, openSync } from "node:fs";
+import { closeSync, mkdirSync, openSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -44,6 +44,7 @@ export async function startServer(answers: () => Promise<boolean>) {
     if (!server) spawnServer(log);
     await sleep(100);
   }
+  if (log !== "ignore") closeSync(log);
 }
 
 export const ownsServer = () => server !== null;
