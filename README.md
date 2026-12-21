@@ -43,10 +43,10 @@ On Linux, a PC that stays on can run Fabs Bot without a window, and your other P
 | Turn it off | `fabs-bot --start-at-boot off` |
 | Run it only until you press `Ctrl+C` | `fabs-bot --headless` |
 
-Turning it on starts Fabs Bot right away and again each time the PC starts, even when nobody logs in. It keeps running after you log out and comes back after a crash. It needs systemd, which most Linux PCs have, and no `sudo`.
+Turning it on starts Fabs Bot right away and again each time the PC starts, even when nobody logs in. It keeps running after you log out and comes back after a crash. It needs systemd, which most Linux PCs have. It doesn't need `sudo`, unless this PC only lets an administrator allow programs to run while nobody is logged in. Then it prints the one command to run first.
 
 - **Pairing.** `--pair` prints a QR code for a phone and a link for a PC. On the other PC, open Fabs Bot, choose *Manage PCs…*, and paste the link under *Add a PC*. Both need Tailscale. If the other PC can't connect, this PC's firewall may be blocking Fabs Bot: allow port 4800 for Tailscale.
-- **Updating.** Download the new version, then run it with `--start-at-boot on`. Your bots, chats and paired devices stay. Do the same after moving the file, since Fabs Bot starts from where the file was when you turned it on.
+- **Updating.** Download the new version, then run it with `--start-at-boot on`. Your bots, chats and paired devices stay. Keep the old file until the new version runs: if it can't start, Fabs Bot goes back to the old one and says so. Turn it on again after moving the file too, since Fabs Bot starts from where the file was when you turned it on.
 - **The app on the same PC.** It uses the always-on Fabs Bot, and quitting the app leaves that running. If the app was open first, the always-on one takes over when you quit the app. `--headless` doesn't wait: if Fabs Bot is already running on this PC, it says so and exits.
 - **Settings.** `--start-at-boot on` remembers `FABS_PORT`, `FABS_HOST`, `FABS_DATA_DIR` and `FABS_WORK_ROOT` from the table below. Put them in front of the command each time you run it, for example `FABS_PORT=4900 fabs-bot --start-at-boot on`. `--pair` needs the same `FABS_PORT`.
 
