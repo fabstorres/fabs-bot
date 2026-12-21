@@ -1,5 +1,5 @@
 $ TMPDIR=/tmp bun test
- 151 pass
+ 152 pass
  5 skip
  0 fail
-Ran 156 tests across 28 files. [16.56s]
+Ran 157 tests across 29 files. [23.22s]

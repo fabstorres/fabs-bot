@@ -12,8 +12,9 @@ Each PNG has an ARIA snapshot with the same name.
 | `unverified-added.png` | Google Drive saved with both credential paths blank reads Added, not Connected |
 | `exact-match.png` | The Codex server `Gmail分析` leaves Gmail on Connect. Codex's `notion` reads Enabled with a Codex badge, not Connected. `unverified-added.png` shows `githubmetrics` leaving GitHub on Connect |
 | `stale-confirmation.txt` | What an open tab shows while a server is renamed, moved or fails to refresh |
-| `overlapping-changes.txt` | The second review's five findings, before and after: an edit during a bot check, a slow or failed refresh, the chat card, and duplicate probes |
+| `overlapping-changes.txt` | The second and third reviews' findings, before and after: an edit during a bot check, a slow or failed refresh, the chat card, refused headers and duplicate probes |
 | `failed-load.png` | When the saved plugins can't load, cards read Checking… instead of offering Connect, and an alert offers Try again |
+| `chat-check-failed.png` | When the chat's app card can't load its status, it reads Couldn't check and offers Try again. Gmail here is the harness's test server |
 | `retired-bot.aria.txt` | GitHub drops from Connected to Added once the only bot with a ready check is deleted |
 | `github-before-check.aria.txt`, `github-after-check.aria.txt` | GitHub on a test server with no sign-in reads Added, then Connected once a Haiku bot's check reported it ready |
 | `plugins-light.png`, `plugins-dark.png`, `plugins-phone.png` | All states together (Connect, Added, Needs sign-in, Enabled with Codex, Connected) in light, dark and at 430px |
