@@ -1,0 +1,59 @@
+##### AppImage
+== --headless first, then the app
+answers after 2700 ms
+app opens http://127.0.0.1:5160/
+servers: 1, same one: yes
+app closed with exit 0; server still answers: yes, same one: yes
+headless stopped, exit 0 after 33 ms; answers: no
+== the app first, then --headless
+app opens http://127.0.0.1:5160/
+Fabs Bot is already running with the data in <folder>/5160/data.
+exit 75
+servers: 1, same one: yes
+app closed with exit 0; servers left: 0
+
+##### unpacked folder
+== --headless first, then the app
+answers after 1100 ms
+app opens http://127.0.0.1:5164/
+servers: 1, same one: yes
+app closed with exit 0; server still answers: yes, same one: yes
+headless stopped, exit 0 after 18 ms; answers: no
+== the app first, then --headless
+app opens http://127.0.0.1:5164/
+Fabs Bot is already running with the data in <folder>/5164/data.
+exit 75
+servers: 1, same one: yes
+app closed with exit 0; servers left: 0
+
+##### always-on service and the app (AppImage)
+== app open first, then on
+http://127.0.0.1:5170/
+Starting Fabs Bot…
+Fabs Bot now starts by itself when this PC does. It's already open here, so the always-on one takes over when you quit it.
+To use it from another PC, run it with --pair.
+Log: journalctl --user -u fabs-bot -f
+exit 0; the app's server still answers: yes
+log lines from the waiting service after 6 s: 1
+Fabs Bot is already open on this PC. This one takes over when you quit it.
+app closed; took over after 100 ms, by the waiting server: yes; servers: 1
+== service first, then the app
+http://127.0.0.1:5170/
+servers: 1, same one: yes
+== the service's server is killed while the app is open
+8 s later: answers yes, servers: 1, app: connected
+== app closed and opened again inside the 5 s pause after a crash
+http://127.0.0.1:5170/
+servers answering: 1, the app's own: yes, service waits: yes
+app closed; service answers after 100 ms: yes
+The always-on Fabs Bot stopped, and no longer starts by itself. Your bots, chats and files are still here.
+servers left 0, mounts 0
+
+== off while the always-on one waits
+Starting Fabs Bot…
+Fabs Bot now starts by itself when this PC does. It's already open here, so the always-on one takes over when you quit it.
+To use it from another PC, run it with --pair.
+Log: journalctl --user -u fabs-bot -f
+exit 0
+The always-on Fabs Bot stopped, and no longer starts by itself. Your bots, chats and files are still here.
+exit 0 after 1617 ms; the open one still answers: yes; units left: 0; mounts: 0

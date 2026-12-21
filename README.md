@@ -31,6 +31,25 @@ The desktop app is a window onto a Fabs Bot server: this PC's, or another PC's o
 
 The app opens straight into a PC, with no picker: the last saved PC you opened, else the newest one you paired, else *This PC*. The PC menu at the bottom of the sidebar switches between *This PC* and your saved PCs in one click, and sets each PC's icon. *Manage PCs…* there, or `Ctrl/Cmd+Shift+O` (*Switch PC…*), goes back to the list. On Windows and Linux the app has no menu bar. On macOS the system menu bar only shows the *Fabs Bot* app menu. PC windows have no system title bar: the minimize, maximize and close buttons sit at the top right on Windows and Linux, the traffic lights sit at the top of the sidebar on macOS, and the sidebar's top row and the chat header move the window. A PC running an older Fabs Bot opens with the normal window frame. On Linux, opening the app starts *This PC*'s server if it isn't running yet; if it can't start, the app says so and you can still open your other PCs. Its data (saved PCs, sign-ins) lives in its own `Fabs Bot` app-data folder.
 
+### An always-on PC, with no screen
+
+On Linux, a PC that stays on can run Fabs Bot without a window, and your other PCs and phone use its bots. Put Fabs Bot on that PC, sign in to Claude Code or Codex there once, then run these in a terminal, also over SSH. `fabs-bot` stands for what you downloaded: the AppImage file, or `fabs-bot` in the unpacked folder.
+
+| To | Run |
+|---|---|
+| Turn it on | `fabs-bot --start-at-boot on` |
+| Pair another PC or a phone | `fabs-bot --pair` |
+| See the log | `journalctl --user -u fabs-bot -f` |
+| Turn it off | `fabs-bot --start-at-boot off` |
+| Run it only until you press `Ctrl+C` | `fabs-bot --headless` |
+
+Turning it on starts Fabs Bot right away and again each time the PC starts, even when nobody logs in. It keeps running after you log out and comes back after a crash. It needs systemd, which most Linux PCs have. It doesn't need `sudo`, unless this PC only lets an administrator allow programs to run while nobody is logged in. Then it prints the one command to run first.
+
+- **Pairing.** `--pair` prints a QR code for a phone and a link for a PC. On the other PC, open Fabs Bot, choose *Manage PCs…*, and paste the link under *Add a PC*. Both need Tailscale. If the other PC can't connect, this PC's firewall may be blocking Fabs Bot: allow port 4800 for Tailscale.
+- **Updating.** Download the new version, then run it with `--start-at-boot on`. Your bots, chats and paired devices stay. Keep the old file until the new version runs: if it can't start, Fabs Bot goes back to the old one and says so. Turn it on again after moving the file too, since Fabs Bot starts from where the file was when you turned it on.
+- **The app on the same PC.** It uses the always-on Fabs Bot, and quitting the app leaves that running. If the app was open first, the always-on one takes over when you quit the app. `--headless` doesn't wait: if Fabs Bot is already running on this PC, it says so and exits.
+- **Settings.** `--start-at-boot on` remembers `FABS_PORT`, `FABS_HOST`, `FABS_DATA_DIR` and `FABS_WORK_ROOT` from the table below. Put them in front of the command each time you run it, for example `FABS_PORT=4900 fabs-bot --start-at-boot on`. `--pair` needs the same `FABS_PORT`.
+
 | env | default | |
 |---|---|---|
 | `FABS_PORT` | `4800` | |

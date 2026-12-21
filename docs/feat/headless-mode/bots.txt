@@ -1,0 +1,21 @@
+The service started like a boot with nobody logged in: no DISPLAY, no SHELL, PATH=/usr/local/bin:/usr/bin
+
+Scout (claude claude-haiku-5-5), 7 s
+   done [tool Bash done] | [tool Bash done] | [tool fabsbot · share_file done] | [file hello.txt ] | Done. `hello.txt` is written in your Scout desk folder with the word "headless" and shared to you.
+
+The command printed:
+
+```
+display=[]
+~/.local/bin/claude
+~/.local/bin/codex
+0::/user.slice/user-1000.slice/user@1000.service/app.slice/fabs-bot.service
+```
+
+- **DISPLAY is empty**, so there's no X display here.
+- **Both `claude` and `codex` are installed** in `~/.local/bin`.
+- **The cgroup is a systemd user service** (`fabs-bot.service`), so this runs as a background service, not in a d
+
+Dex (codex default), 8 s
+   done Running it now. | [tool Shell done] | hi from codex
+0::/user.slice/user-1000.slice/user@1000.service/app.slice/fabs-bot.service

@@ -1,0 +1,15 @@
+== the tar.gz, unpacked to <folder>/from archive 25%/fabs-bot-0.1.0-alpha.13-x64/fabs-bot
+same files as the unpacked build: yes
+--headless answers after 500 ms
+<folder>/from archive 25%/fabs-bot-0.1.0-alpha.13-x64/usr/bin/bun
+Ctrl+C: exit 0, answers no
+Starting Fabs Bot…
+Fabs Bot is running, and starts by itself when this PC does.
+To use it from another PC, run it with --pair.
+Log: journalctl --user -u fabs-bot -f
+exit 0
+ExecStart="<folder>/from archive 25%%/fabs-bot-0.1.0-alpha.13-x64/fabs-bot" --always-on
+server killed: back after 5 s + 500 ms, new server: yes
+lasts 5 minutes
+The always-on Fabs Bot stopped, and no longer starts by itself. Your bots, chats and files are still here.
+exit 0; servers 0, unit files 0, lingering yes

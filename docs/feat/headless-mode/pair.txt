@@ -1,0 +1,24 @@
+
+
+== Tailscale still serves an old HTTPS address, but HTTPS is off in Fabs Bot (simulated)
+HTTPS on in Fabs Bot: False ; old address still served: True
+--pair: exit 0, http://<pc>.<tailnet>.ts.net:4950/pair?code=…
+This PC panel's link: http://<pc>.<tailnet>.ts.net:4950/pair?code=…
+opening the printed link: 302
+-- HTTPS turned on in Fabs Bot (simulated)
+https://<pc>.<tailnet>.ts.net:8443/pair?code=…
+stopped, answers: no
+
+== a normal on, --pair, off
+Starting Fabs Bot…
+Fabs Bot is running, and starts by itself when this PC does.
+To use it from another PC, run it with --pair.
+Log: journalctl --user -u fabs-bot -f
+exit 0; enabled: enabled, running: active
+--pair: exit 0
+http://<pc>.<tailnet>.ts.net:4950/pair?code=…
+The link works once and lasts 5 minutes. The other device needs Tailscale too.
+before pairing 401, opening the link 302, then 200, the link again 403
+The always-on Fabs Bot stopped, and no longer starts by itself. Your bots, chats and files are still here.
+exit 0; files left: 0, running: inactive, real lingering: yes
+real Tailscale HTTPS ports: 443

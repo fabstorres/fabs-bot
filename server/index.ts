@@ -199,7 +199,8 @@ async function hostInfo(): Promise<HostInfo> {
 
 async function pairingLink(): Promise<PairingLink | null> {
   const ts = await refreshTailscale();
-  const base = ts.serveUrl ?? (ts.dnsName ? `http://${ts.dnsName}:${PORT}` : ts.ip ? `http://${ts.ip}:${PORT}` : null);
+  const httpsUrl = serveEnabled() && !serveProblem ? ts.serveUrl : null;
+  const base = httpsUrl ?? (ts.dnsName ? `http://${ts.dnsName}:${PORT}` : ts.ip ? `http://${ts.ip}:${PORT}` : null);
   if (!base) return null;
   const { code, expiresAt } = newPairingCode();
   return { url: `${base}/pair?code=${code}`, expiresAt };
