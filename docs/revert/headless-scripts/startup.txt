@@ -2,4 +2,3 @@ fabs-bot 0.1.0-alpha.13
   ↳ listening on http://127.0.0.1:4940
   ↳ listening on http://<tailnet-ip>:4940
   ↳ pair a device from This PC
-
