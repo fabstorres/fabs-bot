@@ -14,7 +14,7 @@ import { includesApprove, offeredToolSchemas } from "./mcp";
 import { botMemoryDir, ensureBotMemory } from "./memory";
 import { launchFor, providers } from "./providers";
 import type { ProviderEvent } from "./providers/types";
-import { clip } from "./providers/spawn";
+import { clip, ServerStopping } from "./providers/spawn";
 import { listSecrets, scrubBotSecrets, scrubbable, secretEnv } from "./secrets";
 import { formatVisualPart, resolveVisualizeMarker } from "./visuals";
 
@@ -759,6 +759,10 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
       onEvent,
     );
   } catch (err) {
+    if (err instanceof ServerStopping) {
+      db.deleteMessage(msg.id);
+      return null;
+    }
     error = err instanceof Error ? err.message : String(err);
   } finally {
     clearInterval(timer);

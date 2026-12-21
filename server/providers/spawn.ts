@@ -32,7 +32,19 @@ function track<T extends Bun.Subprocess>(proc: T): T {
   return proc;
 }
 
+export class ServerStopping extends Error {}
+
+let stopping = false;
+
+function findCli(name: string): string {
+  if (stopping) throw new ServerStopping("Fabs Bot is stopping.");
+  const bin = which(name);
+  if (!bin) throw new Error(`${name} is not installed or not on PATH`);
+  return bin;
+}
+
 export function killClis(signal: NodeJS.Signals) {
+  stopping = true;
   return Promise.all(
     [...running].map((proc) => {
       proc.kill(signal);
@@ -52,8 +64,7 @@ export interface SpawnLinesOptions {
 
 /** Spawn a CLI, feed it stdin, and call onLine for each stdout line. Resolves with exit code + stderr tail. */
 export async function spawnLines(o: SpawnLinesOptions): Promise<{ code: number; stderr: string }> {
-  const bin = which(o.cmd[0]!);
-  if (!bin) throw new Error(`${o.cmd[0]} is not installed or not on PATH`);
+  const bin = findCli(o.cmd[0]!);
   const proc = track(
     Bun.spawn([bin, ...o.cmd.slice(1)], {
       cwd: o.cwd,
@@ -112,8 +123,7 @@ export interface JsonSessionOptions {
 }
 
 export async function jsonSession(o: JsonSessionOptions): Promise<{ code: number; stderr: string }> {
-  const bin = which(o.cmd[0]!);
-  if (!bin) throw new Error(`${o.cmd[0]} is not installed or not on PATH`);
+  const bin = findCli(o.cmd[0]!);
   const proc = track(Bun.spawn([bin, ...o.cmd.slice(1)], { cwd: o.cwd, env: { ...childEnv, ...o.env }, stdin: "pipe", stdout: "pipe", stderr: "pipe" }));
   let open = true;
   const send = (msg: unknown) => {

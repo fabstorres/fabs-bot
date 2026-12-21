@@ -5,6 +5,7 @@ import { LOCAL_BASE } from "./config";
 import * as db from "./db";
 import { access, bearer, detect, finishSignIn, hasStaticAuth, needsDetect, needsToken, onAuthChange, renew } from "./oauth";
 import { launchFor, providers } from "./providers";
+import { ServerStopping } from "./providers/spawn";
 import type { CheckResult, RunConnector } from "./providers/types";
 
 const CHECK_MS = 45_000;
@@ -141,6 +142,7 @@ async function checkBot(bot: Bot, list: Connector[], retry = true): Promise<void
         signal: AbortSignal.timeout(CHECK_MS),
       });
     } catch (e) {
+      if (e instanceof ServerStopping) throw e;
       failure = (e as Error).message;
     }
     const secrets = Object.values(plugins.env);
