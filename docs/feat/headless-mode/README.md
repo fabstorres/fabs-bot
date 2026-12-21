@@ -12,6 +12,7 @@ Fabs Bot running without a window on a Fedora 45 PC, from the packages `bun run 
 | `service.txt` | On, on again, two crashes, an update to another install, off |
 | `cannot-start.txt` | A first `on` that fails, a service someone else made, a symlink, a config folder that can't be used, lingering that's refused or can't be read |
 | `failed-update.txt` | An update that can't start, and a port that's taken: the old version runs again |
+| `leftovers.txt` | Leftover draft and backup files, and lingering that can't be turned off again |
 | `out-of-memory.txt` | One process in the service runs out of memory, before and after `OOMPolicy=continue` |
 | `with-the-app.txt` | The app and the server on one PC, in both orders |
 | `pair.txt` | A link that works once, the cases where `--pair` refuses, and an old HTTPS address that isn't offered |

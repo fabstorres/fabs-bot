@@ -10,6 +10,7 @@ const draftPath = `${unitPath}.new`;
 const keptPath = `${unitPath}.before`;
 const madeByFabsBot = "[X-Fabs-Bot]";
 const lingeringIsOurs = "TurnedOnLingering=yes";
+const stillLingers = "Your programs can still run while you're logged out.";
 const keptSettings = ["FABS_PORT", "FABS_HOST", "FABS_DATA_DIR", "FABS_WORK_ROOT"];
 const user = userInfo().username;
 
@@ -82,7 +83,8 @@ function lingers() {
 function writeDraft(unit: string) {
   try {
     mkdirSync(dirname(unitPath), { recursive: true });
-    writeFileSync(draftPath, unit, { mode: 0o600 });
+    rmSync(draftPath, { force: true });
+    writeFileSync(draftPath, unit, { mode: 0o600, flag: "wx" });
   } catch (error) {
     fail(`Fabs Bot can't write to ${dirname(unitPath)}, so nothing was changed.`, (error as Error).message);
   }
@@ -137,7 +139,7 @@ async function turnOn() {
   renameSync(draftPath, unitPath);
   const problem = await whatStopsIt();
   if (problem) fail(problem, await putBack(before));
-  rmSync(keptPath, { force: true });
+  if (before.unit !== null) rmSync(keptPath);
   console.log(
     alreadyOpen
       ? "Fabs Bot now starts by itself when this PC does. It's already open here, so the always-on one takes over when you quit it."
@@ -152,14 +154,14 @@ async function putBack(before: { unit: string | null; lingering: boolean; enable
   if (before.unit === null) rmSync(unitPath);
   else renameSync(keptPath, unitPath);
   systemctl("daemon-reload");
-  if (!before.lingering) run("loginctl", "disable-linger", user);
+  const stuck = before.lingering || run("loginctl", "disable-linger", user).ok ? "" : ` ${stillLingers}`;
 
-  if (before.unit === null) return "Fabs Bot won't start at boot. Everything is as it was before.";
-  if (!before.running) return "The always-on Fabs Bot you had before is back, and still stopped.";
+  if (before.unit === null) return `Fabs Bot won't start at boot.${stuck || " Everything is as it was before."}`;
+  if (!before.running) return `The always-on Fabs Bot you had before is back, and still stopped.${stuck}`;
   systemctl("restart", service);
   return (await serverAnswers(settingsIn(before.unit)))
-    ? "The always-on Fabs Bot you had before is running again."
-    : "The always-on Fabs Bot you had before is back, but it isn't answering either.";
+    ? `The always-on Fabs Bot you had before is running again.${stuck}`
+    : `The always-on Fabs Bot you had before is back, but it isn't answering either.${stuck}`;
 }
 
 function turnOff() {
@@ -170,7 +172,7 @@ function turnOff() {
   rmSync(unitPath);
   systemctl("daemon-reload");
   const linger = unit.split("\n").includes(lingeringIsOurs) ? run("loginctl", "disable-linger", user) : null;
-  if (linger?.ok === false) fail("Fabs Bot no longer starts at boot, but your programs can still run while you're logged out.", linger.problem);
+  if (linger?.ok === false) fail(`Fabs Bot no longer starts at boot. ${stillLingers}`, linger.problem);
   console.log("The always-on Fabs Bot stopped, and no longer starts by itself. Your bots, chats and files are still here.");
 }
 
