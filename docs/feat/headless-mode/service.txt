@@ -1,0 +1,44 @@
+$ fabs-bot --start-at-boot on      (AppImage, path with spaces and %)
+Starting Fabs Bot…
+Fabs Bot is running, and starts by itself when this PC does.
+To use it from another PC, run it with --pair.
+Log: journalctl --user -u fabs-bot -f
+exit 0
+
+unit: mode 600, lines with a secret from the calling shell: 0
+  [Unit]
+  Description=Fabs Bot
+
+  [Service]
+  Environment="FABS_PORT=5150"
+  Environment="FABS_DATA_DIR=<folder>/5150/data"
+  Environment="FABS_WORK_ROOT=<folder>/5150/desks"
+  ExecStart="<folder>/Fabs Bot 100%% new.AppImage" --always-on
+  ExecStopPost=sleep 1
+  KillMode=mixed
+  Restart=always
+  RestartSec=5
+
+  [Install]
+  WantedBy=default.target
+
+  [X-Fabs-Bot]
+  TurnedOnLingering=no
+
+== on again
+exit 0; new server: yes; servers: 1; AppImage mounts: 1
+
+== server killed (kill -9): answers no
+back after 4.5 s + 900 ms; new server: yes; servers: 1; mounts: 1; systemd restarts: 0
+== parent killed (kill -9): answers no, old server left: 0
+back after 5.5 s + 1400 ms; systemd restarts: 1; servers: 1
+
+== on again from the unpacked folder (another install)
+exit 0
+ExecStart="<folder>/unpacked 50%% off/fabs-bot" --always-on
+answers yes; servers: 1
+
+== off
+The always-on Fabs Bot stopped, and no longer starts by itself. Your bots, chats and files are still here.
+exit 0
+unit files left: 0; port open: 0; servers: 0; lingering: yes

@@ -1,0 +1,74 @@
+== another program holds the port
+Starting Fabs Bot…
+Fabs Bot couldn't start, so it won't start at boot either. This is the end of its log:
+786 | };
+787 |
+788 | function listen(hostname: string) {
+789 |   const s = Bun.serve<WsData>({ hostname, port: PORT, fetch: fetchHandler, websocket, idleTimeout: 255 });
+                      ^
+error: Failed to start server. Is port 5152 in use?
+ syscall: "listen",
+   errno: -98,
+ address: "127.0.0.1",
+    port: 5152,
+    code: "EADDRINUSE"
+      at listen (<folder>/unpacked 50% off/resources/app/server/index.ts:789:17)
+      at <folder>/unpacked 50% off/resources/app/server/index.ts:808:3
+Bun v1.5.0 (Linux x64)
+Fabs Bot's server stopped. Starting it again in 5 seconds.
+Full log: journalctl --user -u fabs-bot
+exit 1 after 21 s
+--pair here:
+Fabs Bot isn't running on this PC (port 5152). Run it with --start-at-boot on, then try again.
+exit 1
+unit files left: 0; LoadState=not-found ActiveState=inactive
+
+== another Fabs Bot profile holds the port
+Starting Fabs Bot…
+Fabs Bot couldn't start, so it won't start at boot either. This is the end of its log:
+error: Failed to start server. Is port 5152 in use?
+Fabs Bot's server stopped. Starting it again in 5 seconds.
+Full log: journalctl --user -u fabs-bot
+exit 1
+the other one still answers: yes
+unit files left: 0
+
+== someone else's fabs-bot.service
+Fabs Bot didn't make the fabs-bot.service that's already on this PC, so nothing was changed.
+Move it away and try again: ~/.config/systemd/user/fabs-bot.service
+exit 1
+Fabs Bot didn't make the fabs-bot.service that's already on this PC, so nothing was changed.
+Move it away and try again: ~/.config/systemd/user/fabs-bot.service
+exit 1
+file unchanged: yes
+
+== masked (a link to /dev/null)
+Fabs Bot didn't make the fabs-bot.service that's already on this PC, so nothing was changed.
+Move it away and try again: ~/.config/systemd/user/fabs-bot.service
+exit 1
+/dev/null
+
+== someone else's unit in another systemd folder
+Fabs Bot didn't make the fabs-bot.service that's already on this PC, so nothing was changed.
+Move it away and try again: /run/user/1000/systemd/user/fabs-bot.service
+exit 1
+unit written: no
+
+== lingering was off (stand-in loginctl that only records calls)
+Starting Fabs Bot…
+Fabs Bot is running, and starts by itself when this PC does.
+To use it from another PC, run it with --pair.
+Log: journalctl --user -u fabs-bot -f
+exit 0; TurnedOnLingering=yes
+on again: TurnedOnLingering=yes
+The always-on Fabs Bot stopped, and no longer starts by itself. Your bots, chats and files are still here.
+exit 0
+loginctl show-user <user> --property=Linger --value
+loginctl enable-linger <user>
+loginctl show-user <user> --property=Linger --value
+loginctl disable-linger <user>
+-- refused
+This PC doesn't let your programs run while you're logged out, so nothing was changed.
+Access denied
+exit 1; unit written: no
+real lingering: yes
