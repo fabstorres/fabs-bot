@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { closeSync, mkdirSync, openSync } from "node:fs";
+import { mkdirSync, openSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
@@ -29,12 +29,20 @@ async function ready() {
   }
 }
 
+function openLog() {
+  try {
+    mkdirSync(state, { recursive: true });
+    return openSync(log, "a", 0o600);
+  } catch (error) {
+    console.error(error);
+    return "ignore";
+  }
+}
+
 function startServer() {
-  mkdirSync(state, { recursive: true });
-  const out = openSync(log, "a", 0o600);
+  const out = openLog();
   server = spawn(join(root, "usr/bin/bun"), [join(app, "server/index.ts")], { cwd: app, detached: true, stdio: ["ignore", out, out] });
   serverExited = new Promise((resolve) => server.once("exit", resolve));
-  closeSync(out);
 }
 
 async function waitForServer() {
