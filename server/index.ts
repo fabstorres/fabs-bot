@@ -1,3 +1,4 @@
+import "./data-lock";
 import { isUtf8 } from "node:buffer";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { hostname } from "node:os";
@@ -17,12 +18,13 @@ import { handleMcp, decideApproval } from "./mcp";
 import { ensureBotMemory, ensureSharedUserMemory } from "./memory";
 import { SignInError, access, configureClient, forget, signOut, startSignIn, usesConfiguredClient } from "./oauth";
 import { realPathWithin, within } from "./paths";
-import { bringInBot, directThread, editMessageParts, greet, isPendingSecret, noteRename, postUserMessage, replyToCard, stopTurns } from "./orchestrator";
+import { bringInBot, directThread, editMessageParts, greet, isPendingSecret, noteRename, postUserMessage, replyToCard, stopStartingTurns, stopTurns } from "./orchestrator";
 import { isProviderId, launchFor, providerInfo, providerSettings, updateProvider } from "./providers";
 import { scanClaudeInventory } from "./providers/claude";
 import { scanCodexInventory } from "./providers/codex";
 import { isLimitsProviderId, providerLimits } from "./providers/limits";
-import { fireRoutine, reschedule, withNextRun } from "./scheduler";
+import { killClis } from "./providers/spawn";
+import { fireRoutine, reschedule, stopRoutines, withNextRun } from "./scheduler";
 import { deleteSecret, forgetSecrets, listSecrets, saveSecret, SECRET_MAX, SECRET_MIN } from "./secrets";
 import { closeAllScreens, findChromium, forgetScreen, listScreens, releaseScreen, unwatchScreen, viewerMessage, watchScreen, type Viewer } from "./screen";
 import { disableServe, enableServe, killRunningCommands, tailscaleState, type ServeProblem } from "./tailscale";
@@ -60,19 +62,24 @@ function listenForServe(): boolean {
 function applyServe(): Promise<void> {
   serveQueue = serveQueue.then(async () => {
     if (!serveEnabled()) serveProblem = await disableServe(SERVE_TARGET_PORT, TAILSCALE_SERVE_PORT);
-    else serveProblem = listenForServe() ? await enableServe(SERVE_TARGET_PORT, TAILSCALE_SERVE_PORT) : "target-busy";
+    else if (!stopping) serveProblem = listenForServe() ? await enableServe(SERVE_TARGET_PORT, TAILSCALE_SERVE_PORT) : "target-busy";
     await refreshTailscale();
   });
   return serveQueue;
 }
 
+const listeners: Server<WsData>[] = [];
 let stopping = false;
 function shutdown() {
   if (stopping) return;
   stopping = true;
+  for (const listener of [...listeners, serveListener]) void listener?.stop(true);
+  stopRoutines();
+  stopStartingTurns();
   const off = serveQueue.then(() => (serveEnabled() ? disableServe(SERVE_TARGET_PORT, TAILSCALE_SERVE_PORT) : null));
-  Promise.race([Promise.all([off, closeAllScreens(), closeAllComputers()]), Bun.sleep(5_000)]).finally(() => {
+  Promise.race([Promise.all([off, killClis("SIGTERM"), closeAllScreens(), closeAllComputers()]), Bun.sleep(5_000)]).finally(() => {
     killRunningCommands();
+    void killClis("SIGKILL");
     process.exit(0);
   });
 }
@@ -662,7 +669,7 @@ const sockets = new Set<ServerWebSocket<WsData>>();
 
 function serveStatic(url: URL): Response {
   if (!existsSync(WEB_DIST)) {
-    return new Response("Web app not built yet. Run `bun run build` (or `bun run dev` and open :5173).", { status: 503 });
+    return new Response("This Fabs Bot install is missing its web app. Reinstall Fabs Bot, then open it again.", { status: 503 });
   }
   const p = within(WEB_DIST, decodeURIComponent(url.pathname.slice(1)));
   if (p && existsSync(p) && statSync(p).isFile()) {
@@ -782,14 +789,15 @@ const websocket = {
 
 function listen(hostname: string) {
   const s = Bun.serve<WsData>({ hostname, port: PORT, fetch: fetchHandler, websocket, idleTimeout: 255 });
+  listeners.push(s);
   console.log(`  ↳ listening on http://${hostname.includes(":") ? `[${hostname}]` : hostname}:${s.port}`);
   return s;
 }
 
 ensureSharedUserMemory();
 onboard();
-process.on("SIGINT", shutdown);
-process.on("SIGTERM", shutdown);
+for (const signal of ["SIGHUP", "SIGINT", "SIGTERM"]) process.on(signal, shutdown);
+if (process.argv.includes("--stop-with-app")) process.stdin.on("end", shutdown).resume();
 setInterval(() => publish(heartbeat), HEARTBEAT_MS);
 setInterval(db.pruneEvents, 60 * 60_000);
 console.log(`fabs-bot ${VERSION}`);
@@ -804,7 +812,7 @@ if (process.env.FABS_HOST) {
   const bindTailnet = async () => {
     if (tailnetBound) return;
     const ts = await refreshTailscale();
-    if (!ts.ip) return;
+    if (!ts.ip || stopping) return;
     try {
       listen(ts.ip);
       tailnetBound = true;

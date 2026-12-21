@@ -1,0 +1,19 @@
+# fabs-app://launcher/desktop.html
+- main:
+  - heading "Fabs Bot" [level=1]
+  - paragraph: Pick the PC your bots live on.
+  - region "PCs":
+    - group "PC This PC":
+      - text: This PC Bots running on this computer
+      - button "Open"
+  - alert: Fabs Bot isn't answering on this PC. Quit the app and open it again, or open one of your other PCs.
+  - form "Add a PC":
+    - heading "Add a PC" [level=2]
+    - paragraph: On the other PC, open This PC, choose Pair a device, and copy the link. It works once, within 5 minutes. If that PC has Tailscale HTTPS on, the link uses its https address.
+    - text: Pairing link or address
+    - textbox "Pairing link or address":
+      - /placeholder: Paste the link from the other PC
+    - text: Name (optional)
+    - textbox "Name (optional)":
+      - /placeholder: Fedora
+    - button "Connect" [disabled]

@@ -14,7 +14,7 @@ import { includesApprove, offeredToolSchemas } from "./mcp";
 import { botMemoryDir, ensureBotMemory } from "./memory";
 import { launchFor, providers } from "./providers";
 import type { ProviderEvent } from "./providers/types";
-import { clip } from "./providers/spawn";
+import { clip, ServerStopping } from "./providers/spawn";
 import { listSecrets, scrubBotSecrets, scrubbable, secretEnv } from "./secrets";
 import { formatVisualPart, resolveVisualizeMarker } from "./visuals";
 
@@ -148,11 +148,17 @@ export function runTurn(threadId: string, botId: string, opts: TurnOptions = {})
   return turn.done.promise;
 }
 
+let startsTurns = true;
+
+export function stopStartingTurns() {
+  startsTurns = false;
+}
+
 async function drain(threadId: string, botId: string) {
   const k = key(threadId, botId);
   for (let turn = queues.get(k)?.shift(); turn; turn = queues.get(k)?.shift()) {
     try {
-      turn.done.resolve(stopCount(threadId) === turn.stopAt ? await executeTurn(threadId, botId, turn.opts) : null);
+      turn.done.resolve(startsTurns && stopCount(threadId) === turn.stopAt ? await executeTurn(threadId, botId, turn.opts) : null);
     } catch (err) {
       turn.done.reject(err);
     }
@@ -753,6 +759,10 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
       onEvent,
     );
   } catch (err) {
+    if (err instanceof ServerStopping) {
+      db.deleteMessage(msg.id);
+      return null;
+    }
     error = err instanceof Error ? err.message : String(err);
   } finally {
     clearInterval(timer);

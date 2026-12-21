@@ -1,0 +1,29 @@
+#!/bin/bash
+set -f
+
+here=$(dirname "$(readlink -f "$0")")
+unset ELECTRON_RUN_AS_NODE
+
+without_appimage() {
+  local entry kept= IFS=:
+  for entry in $1; do
+    [[ $entry/ == "${APPDIR:-$here}"/* ]] || kept+=:$entry
+  done
+  echo "${kept#:}"
+}
+
+run_server() {
+  local name
+  for name in PATH LD_LIBRARY_PATH XDG_DATA_DIRS GSETTINGS_SCHEMA_DIR; do
+    export "$name=$(without_appimage "${!name}")"
+    [ "${!name}" ] || unset "$name"
+  done
+  unset APPDIR ARGV0 CHROME_DESKTOP EGL_PLATFORM FC_FONTATIONS NO_AT_BRIDGE
+  export PATH="$here/usr/bin:$PATH"
+  exec "$here/usr/bin/bun" "$here/resources/app/server/index.ts" "$@"
+}
+
+case " $* " in
+  *" --headless "*) run_server "$@" ;;
+esac
+exec "$here/fabs-bot-app" "$@"

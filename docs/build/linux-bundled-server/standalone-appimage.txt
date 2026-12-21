@@ -1,0 +1,12 @@
+before launch: nothing listens on the port
+launched: fabs-bot-0.1.0-alpha.13-x86_64.AppImage
+server runs: <app>/usr/bin/bun <app>/resources/app/server/index.ts --headless --stop-with-app
+started by: <app>/fabs-bot-app
+/api/host version: 0.1.0-alpha.13
+window: http://127.0.0.1:<port>/
+screenshot + aria: appimage-this-pc
+screenshot + aria: appimage-version-badge
+second launch: exit 0, 1 server, same server: yes, window still http://127.0.0.1:<port>/
+clicked the window's Close button
+after Close: left behind: 0 app, 0 server, port closed
+mounts left: 0
