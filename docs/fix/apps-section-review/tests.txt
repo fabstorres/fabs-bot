@@ -1,10 +1,5 @@
-$ TMPDIR=/tmp bun test server
- 112 pass
+$ TMPDIR=/tmp bun test
+ 150 pass
  5 skip
  0 fail
-Ran 117 tests across 18 files. [21.99s]
-
-$ TMPDIR=/tmp bun test web shared desktop scripts
- 40 pass
- 0 fail
-Ran 40 tests across 11 files. [864.00ms]
+Ran 155 tests across 28 files. [17.10s]
