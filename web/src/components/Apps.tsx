@@ -17,7 +17,16 @@ const TAGLINES: Record<string, string> = {
 
 const ORDER = ["gmail", "gdrive", "gcal", "notion", "github", "playwright"];
 
-export type AppRow = { name: string; logo?: string; source: "fabs" | "claude" | "codex"; status: string; connector?: Connector };
+const ALIASES: Record<string, string[]> = {
+  gmail: ["gmail"],
+  gdrive: ["gdrive", "googledrive"],
+  gcal: ["gcal", "googlecalendar"],
+  notion: ["notion"],
+  github: ["github"],
+  playwright: ["playwright"],
+};
+
+export type AppRow = { name: string; source: "fabs" | "claude" | "codex"; status: string; connector?: Connector };
 
 const CLI_NAME = { claude: "Claude", codex: "Codex" } as const;
 const INHERITED_TEXT: Record<string, string> = { enabled: "Enabled", "needs-auth": "Needs sign-in", failed: "Failed", pending: "Starting", disabled: "Off" };
@@ -52,13 +61,11 @@ export function AppsSection({ presets, rows, checks, accessOf, onConnect, onSign
       </div>
       <ul aria-label="Apps" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {apps.map((p) => {
-          const logo = pluginLogo(p.preset);
-          const matches = rows.filter((r) => r.logo === logo);
-          const row = matches.find((r) => r.source === "fabs") ?? matches[0];
+          const row = appRow(p.preset, rows);
           const id = row?.connector?.id;
           return (
             <li key={p.preset} role="group" aria-label={`App ${p.name}`} className="flex items-center gap-3 rounded-2xl border bg-background p-4">
-              <PluginIcon logo={logo} className="size-12 rounded-xl [&>img]:size-7" />
+              <PluginIcon logo={pluginLogo(p.preset)} className="size-12 rounded-xl [&>img]:size-7" />
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="font-medium wrap-anywhere">{p.name}</span>
                 <span className="text-sm text-muted-foreground">{TAGLINES[p.preset] ?? p.blurb}</span>
@@ -80,6 +87,11 @@ export function AppsSection({ presets, rows, checks, accessOf, onConnect, onSign
 }
 
 const rank = (preset: string) => (ORDER.includes(preset) ? ORDER.indexOf(preset) : ORDER.length);
+
+const serverKey = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+export const appRow = (preset: string, rows: AppRow[]) =>
+  rows.find((r) => r.connector?.preset === preset) ?? rows.find((r) => r.source !== "fabs" && !!ALIASES[preset]?.includes(serverKey(r.name)));
 
 function AppState({ name, row, access, ready, onConnect, onSignIn }: { name: string; row?: AppRow; access?: ConnectorAccess; ready: boolean; onConnect(): void; onSignIn(c: Connector): void }) {
   if (!row)
