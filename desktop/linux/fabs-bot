@@ -1,0 +1,12 @@
+#!/bin/bash
+set -e
+
+here=$(dirname "$(readlink -f "$0")")
+unset ELECTRON_RUN_AS_NODE
+export PATH="$here/usr/bin:$PATH"
+
+exec 9>"${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/fabs-bot-$UID-${FABS_PORT:-4800}.lock"
+if flock -n 9; then
+  exec "$here/usr/bin/bun" "$here/launch.mjs" "$@"
+fi
+exec "$here/fabs-bot-app" "$@"

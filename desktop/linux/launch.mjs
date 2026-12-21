@@ -1,0 +1,66 @@
+import { spawn } from "node:child_process";
+import { closeSync, mkdirSync, openSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+
+const root = import.meta.dir;
+const app = join(root, "resources/app");
+const origin = `http://127.0.0.1:${Number(process.env.FABS_PORT ?? 4800)}`;
+const state = join(process.env.XDG_STATE_HOME ?? join(homedir(), ".local/state"), "fabs-bot");
+const log = join(state, "server.log");
+let server;
+let serverExited;
+let desktop;
+
+async function ready() {
+  try {
+    const response = await fetch(`${origin}/api/host`, { signal: AbortSignal.timeout(1000) });
+    const host = response.ok ? await response.json() : null;
+    return typeof host?.version === "string" && typeof host?.workRoot === "string";
+  } catch {
+    return false;
+  }
+}
+
+async function startServer() {
+  mkdirSync(state, { recursive: true });
+  const out = openSync(log, "a", 0o600);
+  server = spawn(join(root, "usr/bin/bun"), [join(app, "server/index.ts")], { cwd: app, detached: true, stdio: ["ignore", out, out] });
+  serverExited = new Promise((resolve) => server.once("exit", resolve));
+  closeSync(out);
+  for (let attempt = 0; attempt < 100 && server.exitCode === null; attempt++) {
+    if (await ready()) return;
+    await Bun.sleep(100);
+  }
+  console.error(`Fabs Bot could not start its server. See ${log}`);
+}
+
+function signalServer(signal) {
+  try {
+    process.kill(-server.pid, signal);
+  } catch {}
+}
+
+async function stopServer() {
+  if (!server) return;
+  signalServer("SIGTERM");
+  await Promise.race([serverExited, Bun.sleep(6000)]);
+  signalServer("SIGKILL");
+}
+
+for (const signal of ["SIGINT", "SIGTERM"]) {
+  process.once(signal, async () => {
+    desktop?.kill("SIGTERM");
+    await stopServer();
+    process.exit(0);
+  });
+}
+
+if (!(await ready())) await startServer();
+desktop = spawn(join(root, "fabs-bot-app"), process.argv.slice(2), { stdio: "inherit" });
+const code = await new Promise((resolve) => {
+  desktop.once("exit", resolve);
+  desktop.once("error", () => resolve(1));
+});
+await stopServer();
+process.exit(code ?? 1);
