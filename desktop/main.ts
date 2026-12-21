@@ -105,7 +105,7 @@ async function openPc(id: string, url?: string): Promise<string | null> {
   const host = await askHost(origin);
   if (!host) {
     return id === "local"
-      ? "Fabs Bot isn't running on this PC. Quit the app and open it again, or open one of your other PCs."
+      ? "Fabs Bot isn't answering on this PC. Quit the app and open it again, or open one of your other PCs."
       : "Couldn't reach that PC. Check that it's on, running Fabs Bot, and on your tailnet.";
   }
   if (HAS_SERVER && id === "local" && host.workRoot !== LOCAL_WORK_ROOT) {
