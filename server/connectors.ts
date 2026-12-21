@@ -189,6 +189,7 @@ export async function checkConnector(c: Connector, botId?: string) {
 
 export async function connectorSaved(c: Connector) {
   db.clearChecks({ connectorId: c.id });
+  publish({ type: "connectors" });
   await checkConnector(c);
 }
 
