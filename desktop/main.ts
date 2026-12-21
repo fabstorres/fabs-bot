@@ -4,11 +4,13 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { PC_ICONS, type DesktopState, type PcChoice, type PcIcon, type SavedPc } from "../shared/types";
+import { ownsServer, startServer, stopServer } from "./linux/server";
 import { imageMenuTemplate, menuTemplate } from "./menu";
 
 const LOCAL_ORIGIN = `http://127.0.0.1:${Number(process.env.FABS_PORT ?? 4800)}`;
 const LAUNCHER_ORIGIN = "fabs-app://launcher";
 const WEB_DIST = join(app.getAppPath(), "dist/web");
+const HAS_SERVER = process.platform === "linux" && app.isPackaged;
 const PERMISSIONS = ["media", "clipboard-sanitized-write", "notifications", "fullscreen"];
 
 app.setName("Fabs Bot");
@@ -244,13 +246,29 @@ app.on("web-contents-created", (_e, contents) => {
 const primary = app.requestSingleInstanceLock();
 if (!primary) app.quit();
 
+async function openStartupPc() {
+  if (HAS_SERVER) await startServer(() => reachable(LOCAL_ORIGIN));
+  const error = await openPc(startupPc());
+  if (error) showLauncher(error);
+}
+
+let reopen = false;
+
 app.on("second-instance", () => {
   const win = pcWindow ?? launcher;
+  reopen = !win;
   if (win?.isMinimized()) win.restore();
   win?.focus();
 });
 
 app.on("window-all-closed", () => app.quit());
+
+app.on("will-quit", (e) => {
+  if (!ownsServer()) return;
+  e.preventDefault();
+  reopen = false;
+  void stopServer().then(() => (reopen ? openStartupPc() : app.quit()));
+});
 
 app.whenReady().then(async () => {
   if (!primary) return;
@@ -270,6 +288,5 @@ app.whenReady().then(async () => {
   );
   Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate(process.platform, () => showLauncher())));
 
-  const error = await openPc(startupPc());
-  if (error) showLauncher(error);
+  await openStartupPc();
 });

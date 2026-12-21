@@ -11,20 +11,18 @@ export default function afterPack({ electronPlatformName, appOutDir, packager })
   const pkg = JSON.parse(read("package.json"));
   const bun = execFileSync("bun", ["--print", "process.execPath"], { encoding: "utf8" }).trim();
 
-  for (const dir of ["server", "shared"]) {
+  for (const dir of ["server", "shared", "desktop/linux"]) {
     cpSync(join(root, dir), join(app, dir), { recursive: true, filter: (path) => !path.endsWith(".test.ts") });
   }
-  writeFileSync(join(app, "package.json"), JSON.stringify({ ...pkg, main: "bootstrap.cjs" }, null, 2));
+  writeFileSync(join(app, "package.json"), JSON.stringify({ ...pkg, main: "desktop/linux/bootstrap.cjs" }, null, 2));
   copyFileSync(join(root, "bun.lock"), join(app, "bun.lock"));
   execFileSync(bun, ["install", "--production", "--frozen-lockfile"], { cwd: app, stdio: "inherit" });
-  copyFileSync(join(root, "desktop/linux/bootstrap.cjs"), join(app, "bootstrap.cjs"));
   writeFileSync(join(app, "icon.png"), new Resvg(read("assets/icon.svg"), { fitTo: { mode: "width", value: 512 } }).render().asPng());
 
   mkdirSync(join(appOutDir, "usr/bin"), { recursive: true });
   copyFileSync(bun, join(appOutDir, "usr/bin/bun"));
   renameSync(join(appOutDir, "fabs-bot"), join(appOutDir, "fabs-bot-app"));
   copyFileSync(join(root, "desktop/linux/fabs-bot"), join(appOutDir, "fabs-bot"));
-  copyFileSync(join(root, "desktop/linux/launch.mjs"), join(appOutDir, "launch.mjs"));
   const info = {
     version: pkg.version,
     commit: execFileSync("git", ["rev-parse", "--short", "HEAD"], { cwd: root, encoding: "utf8" }).trim(),

@@ -792,6 +792,7 @@ function listen(hostname: string) {
 ensureSharedUserMemory();
 onboard();
 for (const signal of ["SIGHUP", "SIGINT", "SIGTERM"]) process.on(signal, shutdown);
+if (process.argv.includes("--stop-with-app")) process.stdin.on("end", shutdown).resume();
 setInterval(() => publish(heartbeat), HEARTBEAT_MS);
 setInterval(db.pruneEvents, 60 * 60_000);
 console.log(`fabs-bot ${VERSION}`);
