@@ -54,3 +54,29 @@ Third review. "Before" is 059d211. "After" is this branch with its fixes.
 9. Gmail added in another tab while the chat's Connect dialog is open, then Continue
   before   Add Gmail
   after    Sign in to Gmail
+
+Fourth review. "Before" is f802d05. "After" is this branch with its fixes.
+
+10. Gmail signed in and Ready, then Reconnect → Deny. The old session still works
+  before   The chat card and the Apps card read Can't connect
+  after    Both read Connected. The dialog still says "Sign-in to Gmail was cancelled."
+
+    The same, with no bot using Gmail
+  before   The Apps card reads Can't connect
+  after    The Apps card reads Connected
+
+    The session expires while the service is down, so it can't be renewed
+  before   Both cards read Can't connect
+  after    Both cards read Can't connect
+
+11. Gmail saved in another tab, with status responses 5 s late, then Continue 0.5 s later in the open Connect dialog
+  before   Add Gmail. Saving there left 2 Gmail plugins
+  after    Sign in to Gmail, with 1 Gmail plugin
+
+12. The Connect dialog's first status request answers 503 with no body
+  before   Continue stays disabled after the service recovers
+  after    Continue says "Request failed (503)". Once the service recovers, it opens Add Gmail
+
+13. Chat card for a bot whose own check can't confirm the app
+  before   Connected when the check failed, and Connected after the bot moved to Gemini
+  after    Can't connect when the check failed, and Added after the bot moved to Gemini
