@@ -193,6 +193,7 @@ export interface ConnectorCheck {
 }
 
 export interface ConnectorStatus {
+  connectors: Connector[];
   access: ConnectorAccess[];
   checks: ConnectorCheck[];
   callbackUrl: string;

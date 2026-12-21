@@ -94,7 +94,7 @@ export function connectorStatus(): ConnectorStatus {
       .filter((c) => c.kind === "http" && bot.connectorIds.includes(c.id))
       .map((c) => checkFor(bot, accesses.find((a) => a.connectorId === c.id)!, saved.get(pair(bot.id, c.id)))),
   );
-  return { access: accesses, checks, callbackUrl: `${LOCAL_BASE}/oauth/callback` };
+  return { connectors: connectors.map(withoutValues), access: accesses, checks, callbackUrl: `${LOCAL_BASE}/oauth/callback` };
 }
 
 const withoutAuthorization = (headers: Record<string, string>) =>

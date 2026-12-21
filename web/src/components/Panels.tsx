@@ -255,14 +255,9 @@ export type SignInFlow = { connector: Connector; before: number | null; url?: st
 export function PluginsSettings() {
   const connectorsVersion = useStore((s) => s.connectorsVersion);
   const bots = useStore((s) => s.bots);
-  const plugins = useLoad(async () => {
-    const connectors = await api.get<Connector[]>("/api/connectors");
-    const status = await api.get<ConnectorStatus>("/api/connectors/status");
-    return { connectors, status };
-  }, [connectorsVersion]);
+  const plugins = useLoad(() => api.get<ConnectorStatus>("/api/connectors/status"), [connectorsVersion]);
   const connectors = plugins.data?.connectors ?? [];
-  const lastStatus = plugins.data?.status;
-  const status = plugins.error ? undefined : lastStatus;
+  const status = plugins.error ? undefined : plugins.data;
   const providers = useLoad(() => api.get<ProviderInfo[]>("/api/providers"), []).data ?? [];
   const [signIn, setSignIn] = useState<SignInFlow | null>(null);
   const presets = useLoad(() => api.get<ConnectorPreset[]>("/api/connectors/presets"), []).data ?? [];
@@ -275,6 +270,7 @@ export function PluginsSettings() {
   const inherited = rescanned ?? firstScan.data;
   const scanning = rescanning || (!inherited && !firstScan.error);
   const rescan = async () => {
+    plugins.reload();
     setRescanning(true);
     try {
       setRescanned(await api.get<Inherited>("/api/connectors/inherited?refresh"));
@@ -308,6 +304,16 @@ export function PluginsSettings() {
   const shown = rows.filter((r) => (source === "all" || source === r.source) && r.name.toLowerCase().includes(words));
   const custom = presets.find((p) => p.preset === "custom");
   const accessOf = (id: string) => status?.access.find((a) => a.connectorId === id);
+  const lastAccessOf = (id?: string) => plugins.data?.access.find((a) => a.connectorId === id);
+  const applyChange = (id: string, saved?: Connector) => {
+    plugins.update((d) => ({
+      ...d,
+      connectors: [...d.connectors.filter((c) => c.id !== id), ...(saved ? [saved] : [])].sort((a, b) => a.createdAt - b.createdAt),
+      access: d.access.filter((a) => a.connectorId !== id),
+      checks: d.checks.map((c) => (c.connectorId === id ? { ...c, state: "checking" } : c)),
+    }));
+    plugins.reload();
+  };
   const beginSignIn = async (c: Connector) => {
     setSignIn({ connector: c, before: accessOf(c.id)?.signedInAt ?? null });
     const update = (patch: Partial<SignInFlow>) => setSignIn((f) => (f?.connector.id === c.id ? { ...f, ...patch } : f));
@@ -330,10 +336,20 @@ export function PluginsSettings() {
 
   return (
     <div className="flex flex-col gap-6">
+      {plugins.error && (
+        <Alert>
+          <AlertDescription className="flex items-center justify-between gap-3">
+            Couldn't load the plugins added in Fabs Bot.
+            <Button size="sm" variant="outline" onClick={plugins.reload}>
+              Try again
+            </Button>
+          </AlertDescription>
+        </Alert>
+      )}
       <AppsSection
         presets={presets}
         rows={rows}
-        loading={!plugins.data}
+        loading={!status}
         checks={access.map((a) => a.check)}
         accessOf={accessOf}
         onConnect={setForm}
@@ -411,7 +427,9 @@ export function PluginsSettings() {
                   </div>
                 </TableCell>
                 <TableCell className="whitespace-normal">
-                  {r.connector?.kind === "http" && accessOf(r.connector.id) ? (
+                  {r.connector && !accessOf(r.connector.id) ? (
+                    <span className="text-muted-foreground">Checking…</span>
+                  ) : r.connector?.kind === "http" ? (
                     <AccessStatus name={r.name} access={accessOf(r.connector.id)!} onSignIn={() => beginSignIn(r.connector!)} />
                   ) : PLUGIN_READY[r.status] ? (
                     <Check className="size-4" aria-label={PLUGIN_READY[r.status]} />
@@ -424,8 +442,9 @@ export function PluginsSettings() {
                     <PluginRowMenu
                       connector={r.connector}
                       access={accessOf(r.connector.id)}
+                      disabled={!lastAccessOf(r.connector.id)}
                       onEdit={(c) => setForm({ ...c, blurb: "", secretKeys: [] })}
-                      onRemove={(c) => api.del(`/api/connectors/${c.id}`).then(plugins.reload)}
+                      onRemove={(c) => api.del(`/api/connectors/${c.id}`).then(() => applyChange(c.id))}
                       onSignIn={beginSignIn}
                       onRevoke={revoke}
                     />
@@ -436,7 +455,7 @@ export function PluginsSettings() {
             {shown.length === 0 && (
               <TableRow>
                 <TableCell colSpan={4} className="py-8 text-center text-muted-foreground">
-                  {rows.length === 0 ? "No plugins yet." : "No plugins match."}
+                  {rows.length > 0 ? "No plugins match." : status ? "No plugins yet." : "Checking…"}
                 </TableCell>
               </TableRow>
             )}
@@ -519,9 +538,10 @@ export function PluginsSettings() {
       {form && (
         <ConnectorForm
           initial={form}
-          access={lastStatus?.access.find((a) => a.connectorId === form.id)}
-          callbackUrl={lastStatus?.callbackUrl ?? ""}
-          onDone={() => (setForm(null), plugins.reload())}
+          access={lastAccessOf(form.id)}
+          callbackUrl={plugins.data?.callbackUrl ?? ""}
+          onDone={() => setForm(null)}
+          onSaved={(c) => (setForm(null), applyChange(c.id, c))}
         />
       )}
       {signIn && <SignInDialog flow={signIn} access={accessOf(signIn.connector.id)} onRetry={() => beginSignIn(signIn.connector)} onClose={() => setSignIn(null)} />}
@@ -678,6 +698,7 @@ export function SignInDialog({ flow, access, onRetry, onClose }: { flow: SignInF
 function PluginRowMenu({
   connector,
   access,
+  disabled,
   onEdit,
   onRemove,
   onSignIn,
@@ -685,6 +706,7 @@ function PluginRowMenu({
 }: {
   connector: Connector;
   access?: ConnectorAccess;
+  disabled: boolean;
   onEdit(c: Connector): void;
   onRemove(c: Connector): void;
   onSignIn(c: Connector): void;
@@ -694,7 +716,7 @@ function PluginRowMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon-sm" aria-label={`${connector.name} options`} title={`${connector.name} options`}>
+        <Button variant="ghost" size="icon-sm" disabled={disabled} aria-label={`${connector.name} options`} title={`${connector.name} options`}>
           <Ellipsis />
         </Button>
       </DropdownMenuTrigger>
