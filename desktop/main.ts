@@ -1,6 +1,7 @@
 import { app, BrowserWindow, ipcMain, Menu, net, protocol, session, shell, type BrowserWindowConstructorOptions, type IpcMainInvokeEvent, type WebContents } from "electron";
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { join, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { PC_ICONS, type DesktopState, type PcChoice, type PcIcon, type SavedPc } from "../shared/types";
@@ -11,6 +12,7 @@ const LOCAL_ORIGIN = `http://127.0.0.1:${Number(process.env.FABS_PORT ?? 4800)}`
 const LAUNCHER_ORIGIN = "fabs-app://launcher";
 const WEB_DIST = join(app.getAppPath(), "dist/web");
 const HAS_SERVER = process.platform === "linux" && app.isPackaged;
+const LOCAL_WORK_ROOT = process.env.FABS_WORK_ROOT ?? join(homedir(), "FabsBot");
 const PERMISSIONS = ["media", "clipboard-sanitized-write", "notifications", "fullscreen"];
 
 app.setName("Fabs Bot");
@@ -52,14 +54,14 @@ function openExternal(url: string) {
   if (/^https?:\/\//.test(url)) void shell.openExternal(url);
 }
 
-/** Is Fabs Bot answering at `origin`? 401 still counts: that's a PC this device hasn't paired with yet. */
-async function reachable(origin: string) {
+async function askHost(origin: string): Promise<{ workRoot?: string } | null> {
   try {
     const res = await net.fetch(`${origin}/api/host`, { signal: AbortSignal.timeout(3000) });
     const host = await res.json();
-    return typeof host.workRoot === "string" || host.error === "unpaired";
+    if (res.status === 401 && host.error === "unpaired") return {};
+    return res.ok && typeof host.version === "string" && typeof host.workRoot === "string" ? host : null;
   } catch {
-    return false;
+    return null;
   }
 }
 
@@ -100,10 +102,14 @@ async function openPc(id: string, url?: string): Promise<string | null> {
   const store = readStore();
   const origin = id === "local" ? LOCAL_ORIGIN : store.pcs.find((pc) => pc.id === id)?.origin;
   if (!origin) return "That PC isn't saved anymore.";
-  if (!(await reachable(origin))) {
+  const host = await askHost(origin);
+  if (!host) {
     return id === "local"
       ? "Fabs Bot isn't running on this PC. Quit the app and open it again, or open one of your other PCs."
       : "Couldn't reach that PC. Check that it's on, running Fabs Bot, and on your tailnet.";
+  }
+  if (HAS_SERVER && id === "local" && host.workRoot !== LOCAL_WORK_ROOT) {
+    return "Another user or profile is already running Fabs Bot on this PC. Quit it there, then open the app again.";
   }
   writeStore({ ...store, last: id });
   const ownTitleBar = await drawsOwnTitleBar(origin);
@@ -166,7 +172,7 @@ async function addPc(link: string, name: string): Promise<string | null> {
     return "Paste the pairing link from the other PC, or its address.";
   }
   if (url.protocol !== "http:" && url.protocol !== "https:") return "Only http and https links work here.";
-  if (!(await reachable(url.origin))) return "Couldn't reach that PC. Check that it's on, running Fabs Bot, and on your tailnet.";
+  if (!(await askHost(url.origin))) return "Couldn't reach that PC. Check that it's on, running Fabs Bot, and on your tailnet.";
   const store = readStore();
   const existing = store.pcs.find((pc) => pc.origin === url.origin);
   const pc: SavedPc = { id: existing?.id ?? randomUUID(), name: name.trim() || existing?.name || url.hostname.split(".")[0]!, origin: url.origin, icon: existing?.icon };
@@ -247,7 +253,7 @@ const primary = app.requestSingleInstanceLock();
 if (!primary) app.quit();
 
 async function openStartupPc() {
-  if (HAS_SERVER) await startServer(() => reachable(LOCAL_ORIGIN));
+  if (HAS_SERVER) await startServer(async () => !!(await askHost(LOCAL_ORIGIN)));
   const error = await openPc(startupPc());
   if (error) showLauncher(error);
 }
