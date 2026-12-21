@@ -91,7 +91,7 @@ export function AppsSection({ presets, rows, loading, checks, accessOf, onConnec
 
 const rank = (preset: string) => (ORDER.includes(preset) ? ORDER.indexOf(preset) : ORDER.length);
 
-const serverKey = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, "");
+const serverKey = (name: string) => name.toLowerCase().replace(/[\s._-]/g, "");
 
 export const appRow = (preset: string, rows: AppRow[]) =>
   rows.find((r) => r.connector?.preset === preset) ?? rows.find((r) => r.source !== "fabs" && !!ALIASES[preset]?.includes(serverKey(r.name)));
