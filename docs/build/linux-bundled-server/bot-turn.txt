@@ -1,0 +1,58 @@
+== AppImage, app ==
+app: http://127.0.0.1:<port>/
+tools: tool_search done, screen_open done, screen_read done, share_file done
+**Heading:** Blue kettle, 42 crowns
+
+```
+LD_LIBRARY_PATH is not set
+GSETTINGS_SCHEMA_DIR is not set
+APPDIR is not set
+ARGV0 is not set
+CHROME_DESKTOP is not set
+EGL_PLATFORM is not set
+<app>/usr/bin
+git version 2.56.1
+shell-done
+```
+shared page carries Figtree: true bytes: 63635
+routine, next run: set
+left behind: 0 app, 0 server, port closed, browser left: 0
+
+== AppImage, --headless without a display ==
+headless, no display: server answers
+tools: tool_search done, screen_open done, screen_read done, share_file done
+**Page heading:** Blue kettle, 42 crowns
+
+```
+LD_LIBRARY_PATH is not set
+GSETTINGS_SCHEMA_DIR is not set
+APPDIR is not set
+ARGV0 is not set
+CHROME_DESKTOP is not set
+EGL_PLATFORM is not set
+<app>/usr/bin
+git version 2.56.1
+shell-done
+```
+shared page carries Figtree: true bytes: 63636
+routine, next run: set
+left behind: 0 app, 0 server, port closed, browser left: 0
+
+== unpacked tar.gz, app ==
+app: http://127.0.0.1:<port>/
+tools: tool_search done, screen_open done, screen_read done, share_file done
+Blue kettle, 42 crowns
+
+```
+LD_LIBRARY_PATH is not set
+GSETTINGS_SCHEMA_DIR is not set
+APPDIR is not set
+ARGV0 is not set
+CHROME_DESKTOP is not set
+EGL_PLATFORM is not set
+git version 2.56.1
+shell-done
+```
+shared page carries Figtree: true bytes: 63636
+routine, next run: set
+left behind: 0 app, 0 server, port closed, browser left: 0

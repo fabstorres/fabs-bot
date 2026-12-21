@@ -1,0 +1,27 @@
+Run from source on the packaged commit. Each data folder is a scratch folder.
+
+== same data folder, second server ==
+seeded streaming
+second server, port 5975, first one running: exit 75, data unchanged; Fabs Bot is already running with the data in <scratch>/seed.
+second server, port 5975, first one paused: exit 75, data unchanged; Fabs Bot is already running with the data in <scratch>/seed.
+second server, port 5977, first one running: exit 75, data unchanged; Fabs Bot is already running with the data in <scratch>/seed.
+second server, port 5977, first one paused: exit 75, data unchanged; Fabs Bot is already running with the data in <scratch>/seed.
+after SIGKILL of the first: starts again, message error
+
+== servers started at the same moment, a fresh folder each round, winners counted by what each one printed ==
+the guard alone: 60 rounds of 8, slowest decision 120 ms: 1 won in all 60, the others exit 75
+whole servers: 10 rounds of 6, slowest decision 1377 ms: 1 won in all 10, the others exit 75
+the guard alone, CPU fully loaded: 100 rounds of 10, slowest decision 688 ms: 1 won in all 100, the others exit 75
+whole servers, CPU fully loaded: 8 rounds of 6, slowest decision 4239 ms: 1 won in all 8, the others exit 75
+after 312 forced garbage collections in the first process: the second still exits 75
+
+== stopping ==
+SIGHUP: exit 0
+SIGINT: exit 0
+SIGTERM: exit 0
+fake CLI that ignores SIGTERM runs: yes
+  server exit 0 after 5030 ms, CLI gone
+
+== bun --watch (bun run dev) ==
+bun --watch: before [This Fabs Bot install is missing its web app.] after [This Fabs Bot install RELOADED. Reinstall Fab], refused: 0
+  still guarded after the reload: exit 75

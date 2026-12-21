@@ -1,4 +1,4 @@
-# http://127.0.0.1:4955/
+# http://127.0.0.1:5955/
 - complementary "Bots":
   - group "Window controls":
     - button "Minimize"
@@ -10,7 +10,7 @@
   - textbox "Search bots":
     - /placeholder: Search
   - navigation "Chats":
-    - button "Bot Chief of Staff": Chief of Staff 8:16 PM Hey, I'm Chief of Staff. What's the main thing you want me on?
+    - button "Bot Chief of Staff": Chief of Staff 12:40 AM Hey, I'm Chief of Staff. What's the main thing you want me on?
   - button "PC This PC": This PC
   - button "Settings"
 - main:

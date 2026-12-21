@@ -1,19 +1,12 @@
-== appimage standalone smoke (2026-12-21T01:16:17Z) ==
-before launch: nothing listens on 4955
+before launch: nothing listens on the port
 launched: fabs-bot-0.1.0-alpha.13-x86_64.AppImage
-server pid 221610 runs: <app>/usr/bin/bun <app>/resources/app/server/index.ts 
-server parent: <app>/usr/bin/bun <app>/launch.mjs --ozone-platform=wayland --disable-gpu --remote-debugging-port=9355 
-/api/host: {"version":"0.1.0-alpha.13","port":4955}
-window URL: http://127.0.0.1:4955/
+server runs: <app>/usr/bin/bun <app>/resources/app/server/index.ts --headless --stop-with-app
+started by: <app>/fabs-bot-app
+/api/host version: 0.1.0-alpha.13
+window: http://127.0.0.1:<port>/
 screenshot + aria: appimage-this-pc
 screenshot + aria: appimage-version-badge
-second launch: exit 0 after 885 ms; packaged servers for port 4955: 1; server pid unchanged: yes; window URL: http://127.0.0.1:4955/
+second launch: exit 0, 1 server, same server: yes, window still http://127.0.0.1:<port>/
 clicked the window's Close button
-after Close: packaged servers for port 4955: 0; server gone in ~117 ms, port 4955 closed
-leftover processes from this package: 0; AppImage mounts left: 0
--- server can't start (unwritable data dir) --
-window URL: fabs-app://launcher/desktop.html?error=...
-alert: Fabs Bot isn't running on this PC. Quit the app and open it again, or open one of your other PCs.
-launcher output: Fabs Bot could not start its server. See <scratch>/state/fabs-bot/server.log
-closed the launcher window
-after closing the launcher: port 4955 closed
+after Close: left behind: 0 app, 0 server, port closed
+mounts left: 0

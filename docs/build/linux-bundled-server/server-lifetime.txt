@@ -1,0 +1,170 @@
+Each case ran on its own port, data, work and profile folders. <port> is that case's port.
+[none] is a launch that opened no window of its own, because the other one has it.
+
+== AppImage ==
+
+-- the app is killed or told to stop
+SIGKILL to the app (window http://127.0.0.1:<port>/): server gone after 102 ms
+  left behind: 0 app, 0 server, port closed
+SIGTERM to the app (window http://127.0.0.1:<port>/): server gone after 660 ms
+  left behind: 0 app, 0 server, port closed
+
+-- two launches close together
+two launches 0s apart: windows [none] [http://127.0.0.1:<port>/], 1 server, server answers
+  left behind: 0 app, 0 server, port closed
+two launches 0.05s apart: windows [http://127.0.0.1:<port>/] [none], 1 server, server answers
+  left behind: 0 app, 0 server, port closed
+two launches 0.3s apart: windows [none] [http://127.0.0.1:<port>/], 1 server, server answers
+  left behind: 0 app, 0 server, port closed
+two launches 0.8s apart: windows [http://127.0.0.1:<port>/] [none], 1 server, server answers
+  left behind: 0 app, 0 server, port closed
+
+-- closed and reopened at once
+closed and reopened after 0s: windows [none] [http://127.0.0.1:<port>/], new server: yes, server answers
+  left behind: 0 app, 0 server, port closed
+closed and reopened after 0.02s: windows [none] [http://127.0.0.1:<port>/], new server: yes, server answers
+  left behind: 0 app, 0 server, port closed
+closed and reopened after 0.05s: windows [none] [http://127.0.0.1:<port>/], new server: yes, server answers
+  left behind: 0 app, 0 server, port closed
+closed and reopened after 0.1s: windows [none] [http://127.0.0.1:<port>/], new server: yes, server answers
+  left behind: 0 app, 0 server, port closed
+closed and reopened after 0.3s: windows [none] [http://127.0.0.1:<port>/], new server: yes, server answers
+  left behind: 0 app, 0 server, port closed
+
+-- killed and reopened at once
+app killed and reopened after 0s: http://127.0.0.1:<port>/, new server: yes, server answers
+  left behind: 0 app, 0 server, port closed
+app killed and reopened after 0.05s: http://127.0.0.1:<port>/, new server: yes, server answers
+  left behind: 0 app, 0 server, port closed
+app killed and reopened after 0.2s: http://127.0.0.1:<port>/, new server: yes, server answers
+  left behind: 0 app, 0 server, port closed
+
+-- a bot that ignores SIGTERM
+SIGKILL to the app while a bot ignores SIGTERM, reopened at once: window after 10490 ms, 6 s later [none] [http://127.0.0.1:<port>/] server answers, new server: yes, old bot process: gone
+  left behind: 0 app, 0 server, port closed
+SIGTERM to the app while a bot ignores SIGTERM, reopened at once: window after 8284 ms, 6 s later [http://127.0.0.1:<port>/] [none] server answers, new server: yes, old bot process: gone
+  left behind: 0 app, 0 server, port closed
+
+-- the server hangs (SIGSTOP)
+server hung, app quit: server stopped by force after 6494 ms
+  left behind: 0 app, 0 server, port closed
+server hung, app quit and reopened during the wait: windows [http://127.0.0.1:<port>/] [none] after 11214 ms, new server: yes, server answers
+  left behind: 0 app, 0 server, port closed
+
+-- the server crashes
+server crashed with the window open (http://127.0.0.1:<port>/): second launch opens [none], first window [http://127.0.0.1:<port>/]
+  app quit in 248 ms
+  opened again: http://127.0.0.1:<port>/, server answers
+  left behind: 0 app, 0 server, port closed
+SIGTERM while the server is still starting: left behind: 0 app, 0 server, port closed
+
+-- broken setups and other programs on the port
+unwritable data folder: fabs-app://launcher/desktop.html ("Fabs Bot isn't running on this PC.")
+  left behind: 0 app, 0 server, port closed
+log folder can't be made: http://127.0.0.1:<port>/, server answers
+  left behind: 0 app, 0 server, port closed
+other program answering 200 {"workRoot":"other"}: fabs-app://launcher/desktop.html ("Fabs Bot isn't running on this PC."); still running: yes
+other program answering 500 {"error":"unpaired"}: fabs-app://launcher/desktop.html ("Fabs Bot isn't running on this PC."); still running: yes
+other program answering 200 <h1>hi</h1>: fabs-app://launcher/desktop.html ("Fabs Bot isn't running on this PC."); still running: yes
+  left behind: 0 app, 0 server, port closed
+
+-- a server that was already running, seeded with a message in status streaming
+server already running: http://127.0.0.1:<port>/; same server after Close: yes, server answers
+another profile on the same port: fabs-app://launcher/desktop.html ("Another user or profile is already running Fabs Bot on this PC.")
+  first profile's server: server answers
+same data, server paused: fabs-app://launcher/desktop.html ("Fabs Bot isn't running on this PC."), message streaming
+same data, other port: fabs-app://launcher/desktop.html ("Fabs Bot isn't running on this PC."), message streaming
+  first server: server answers
+Fabs Bot is already running with the data in <scratch>/data.
+  left behind: 0 app, 0 server, port closed
+
+-- fabs-bot --headless
+headless after --no-sandbox, no display: server answers, stdout: fabs-bot 0.1.0-alpha.13, Electron processes: 0
+  second one: exit 75, Fabs Bot is already running with the data in <scratch>/data.
+  SIGHUP: exit 0, left behind: 0 app, 0 server, port closed
+  SIGINT: exit 0, left behind: 0 app, 0 server, port closed
+  SIGTERM: exit 0, left behind: 0 app, 0 server, port closed
+
+== unpacked tar.gz, in a folder with a space and an accent, opened through a symlink ==
+
+-- the app is killed or told to stop
+SIGKILL to the app (window http://127.0.0.1:<port>/): server gone after 49 ms
+  left behind: 0 app, 0 server, port closed
+SIGTERM to the app (window http://127.0.0.1:<port>/): server gone after 36 ms
+  left behind: 0 app, 0 server, port closed
+
+-- two launches close together
+two launches 0s apart: windows [http://127.0.0.1:<port>/] [none], 1 server, server answers
+  left behind: 0 app, 0 server, port closed
+two launches 0.05s apart: windows [none] [http://127.0.0.1:<port>/], 1 server, server answers
+  left behind: 0 app, 0 server, port closed
+two launches 0.3s apart: windows [http://127.0.0.1:<port>/] [none], 1 server, server answers
+  left behind: 0 app, 0 server, port closed
+two launches 0.8s apart: windows [http://127.0.0.1:<port>/] [none], 1 server, server answers
+  left behind: 0 app, 0 server, port closed
+
+-- closed and reopened at once
+closed and reopened after 0s: windows [none] [http://127.0.0.1:<port>/], new server: yes, server answers
+  left behind: 0 app, 0 server, port closed
+closed and reopened after 0.02s: windows [none] [http://127.0.0.1:<port>/], new server: yes, server answers
+  left behind: 0 app, 0 server, port closed
+closed and reopened after 0.05s: windows [none] [http://127.0.0.1:<port>/], new server: yes, server answers
+  left behind: 0 app, 0 server, port closed
+closed and reopened after 0.1s: windows [none] [http://127.0.0.1:<port>/], new server: yes, server answers
+  left behind: 0 app, 0 server, port closed
+closed and reopened after 0.3s: windows [none] [http://127.0.0.1:<port>/], new server: yes, server answers
+  left behind: 0 app, 0 server, port closed
+
+-- killed and reopened at once
+app killed and reopened after 0s: http://127.0.0.1:<port>/, new server: yes, server answers
+  left behind: 0 app, 0 server, port closed
+app killed and reopened after 0.05s: http://127.0.0.1:<port>/, new server: yes, server answers
+  left behind: 0 app, 0 server, port closed
+app killed and reopened after 0.2s: http://127.0.0.1:<port>/, new server: yes, server answers
+  left behind: 0 app, 0 server, port closed
+
+-- a bot that ignores SIGTERM
+SIGKILL to the app while a bot ignores SIGTERM, reopened at once: window after 6071 ms, 6 s later [none] [http://127.0.0.1:<port>/] server answers, new server: yes, old bot process: gone
+  left behind: 0 app, 0 server, port closed
+SIGTERM to the app while a bot ignores SIGTERM, reopened at once: window after 5953 ms, 6 s later [http://127.0.0.1:<port>/] [none] server answers, new server: yes, old bot process: gone
+  left behind: 0 app, 0 server, port closed
+
+-- the server hangs (SIGSTOP)
+server hung, app quit: server stopped by force after 6166 ms
+  left behind: 0 app, 0 server, port closed
+server hung, app quit and reopened during the wait: windows [http://127.0.0.1:<port>/] [none] after 7505 ms, new server: yes, server answers
+  left behind: 0 app, 0 server, port closed
+
+-- the server crashes
+server crashed with the window open (http://127.0.0.1:<port>/): second launch opens [none], first window [http://127.0.0.1:<port>/]
+  app quit in 149 ms
+  opened again: http://127.0.0.1:<port>/, server answers
+  left behind: 0 app, 0 server, port closed
+SIGTERM while the server is still starting: left behind: 0 app, 0 server, port closed
+
+-- broken setups and other programs on the port
+unwritable data folder: fabs-app://launcher/desktop.html ("Fabs Bot isn't running on this PC.")
+  left behind: 0 app, 0 server, port closed
+log folder can't be made: http://127.0.0.1:<port>/, server answers
+  left behind: 0 app, 0 server, port closed
+other program answering 200 {"workRoot":"other"}: fabs-app://launcher/desktop.html ("Fabs Bot isn't running on this PC."); still running: yes
+other program answering 500 {"error":"unpaired"}: fabs-app://launcher/desktop.html ("Fabs Bot isn't running on this PC."); still running: yes
+other program answering 200 <h1>hi</h1>: fabs-app://launcher/desktop.html ("Fabs Bot isn't running on this PC."); still running: yes
+  left behind: 0 app, 0 server, port closed
+
+-- a server that was already running, seeded with a message in status streaming
+server already running: http://127.0.0.1:<port>/; same server after Close: yes, server answers
+another profile on the same port: fabs-app://launcher/desktop.html ("Another user or profile is already running Fabs Bot on this PC.")
+  first profile's server: server answers
+same data, server paused: fabs-app://launcher/desktop.html ("Fabs Bot isn't running on this PC."), message streaming
+same data, other port: fabs-app://launcher/desktop.html ("Fabs Bot isn't running on this PC."), message streaming
+  first server: server answers
+Fabs Bot is already running with the data in <scratch>/data.
+  left behind: 0 app, 0 server, port closed
+
+-- fabs-bot --headless
+headless after --no-sandbox, no display: server answers, stdout: fabs-bot 0.1.0-alpha.13, Electron processes: 0
+  second one: exit 75, Fabs Bot is already running with the data in <scratch>/data.
+  SIGHUP: exit 0, left behind: 0 app, 0 server, port closed
+  SIGINT: exit 0, left behind: 0 app, 0 server, port closed
+  SIGTERM: exit 0, left behind: 0 app, 0 server, port closed

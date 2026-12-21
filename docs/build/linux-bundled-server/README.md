@@ -1,21 +1,28 @@
 # Linux package with its own server
 
-Built from a clean clone with empty Bun, Electron and electron-builder caches and no `node` on `PATH`, then launched alone on a Fedora 45 PC that has FUSE 3 and no libfuse2. Every launch used its own port, data, desks, profile and state folders, and ran off-screen in `weston --backend=headless`, because this PC has no `kwin_wayland` for the harness's `desktop start`. No other Fabs Bot server ran on that port.
+Both packages come from a clean clone with empty Bun, Electron and electron-builder caches and no `node` on `PATH`. They ran on a Fedora 45 PC that has FUSE 3 and no libfuse2. Every launch used its own port, data, desks, profile and state folders, off-screen in `weston --backend=headless`, because this PC has no `kwin_wayland` for the harness's `desktop start`.
 
 | file | what it proves |
 |---|---|
-| `clean-build.txt` | `bun run package:linux` makes the AppImage and the tar.gz from a clean clone; no earlier build or package involved |
-| `standalone-appimage.txt` | the AppImage alone starts its own server (the bundled `usr/bin/bun`), which answers `/api/host` with 0.1.0-alpha.13; the window opens This PC; a second launch exits and leaves one server; `Close` stops the server and unmounts the AppImage; with an unwritable data dir the app still opens and says so |
+| `clean-build.txt` | `bun run package:linux` makes the AppImage and the tar.gz from a clean clone |
+| `standalone-appimage.txt` | the AppImage alone: the app starts the bundled server and opens This PC, a second launch adds nothing, `Close` stops the server and unmounts the AppImage |
 | `standalone-tar-gz.txt` | the same for `fabs-bot` from the unpacked tar.gz |
-| `server-environment.txt` | the server and its bots inherit nothing that points into the AppImage except the bundled Bun folder on `PATH`; values the user set stay; Electron's environment is unchanged |
-| `edge-cases.txt` | launches that overlap, a server that dies or hangs, an install path with a space and an accent, another program on the port, and more |
+| `server-lifetime.txt` | kills, crashes, hangs, overlapping launches, other programs on the port, servers that were already running, and `--headless`, on both packages |
+| `data-folder.txt` | one server per data folder, also when several start at the same moment; stopping ends the bots' processes; `bun run dev` still reloads |
+| `bot-turn.txt` | a real Haiku 5.5 turn on the trimmed package: browser screen, shared page, shell and a routine |
 | `appimage-this-pc.png` / `.aria.txt` | the packaged window on This PC (PC name masked) |
 | `appimage-version-badge.png` / `.aria.txt` | the version badge in Settings → This PC |
-| `server-cannot-start.png` / `.aria.txt` | what an installed user sees when the server can't start (pairing field masked) |
+| `server-cannot-start.png` / `.aria.txt` | the message when the server can't start (pairing field masked) |
+| `another-profile.png` / `.aria.txt` | the message when another user or profile already runs Fabs Bot on this PC (pairing field masked) |
 
-With `dist/web` removed from the unpacked tar.gz, its server answers `/` with 503 and "This Fabs Bot install is missing its web app. Reinstall Fabs Bot, then open it again."
+What the review of `59256fb` found, and the same case now:
 
-Also checked on earlier builds from this branch, in code that hasn't changed since:
+| | `59256fb` | now |
+|---|---|---|
+| A second server on the same data, first one paused or on another port | changed a `streaming` message to `error` | exits 75, data unchanged |
+| The launcher or app is killed | the server kept running, and `/` went from 200 to 503 | the server is gone in under a second |
+| Two launches, then one is stopped | the other window lost its server | one app has the window and the server |
+| Another program answers 200 `{"workRoot":"other"}` or 500 `{"error":"unpaired"}` | its page opened as This PC | "Fabs Bot isn't running on this PC" |
+| Another profile's server on the port | its bots opened as This PC | "Another user or profile is already running Fabs Bot on this PC" |
 
-- Under Xwayland the window's `WM_CLASS` is `fabs-bot, fabs-bot` with a 512×512 icon, matching `StartupWMClass` in the desktop file.
-- From the packaged app, a PC on the private network opens both ways: its bare address shows "Not paired yet", and a pairing link opens its bots and still does after a restart. The other PC was a second server on this machine, not a second computer.
+From the packaged app, a PC on the private network opens both ways: its bare address shows "Not paired yet", and a pairing link opens its bots and still does after a restart. The other PC was a second server on this machine, not a second computer.
