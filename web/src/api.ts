@@ -10,7 +10,7 @@ async function call<T>(method: string, path: string, body?: unknown, signal?: Ab
   });
   if (res.status === 401) throw new Unpaired("This device isn't paired yet.");
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error((data as { error?: string }).error ?? res.statusText);
+  if (!res.ok) throw new Error((data as { error?: string }).error || res.statusText || `Request failed (${res.status})`);
   return data as T;
 }
 

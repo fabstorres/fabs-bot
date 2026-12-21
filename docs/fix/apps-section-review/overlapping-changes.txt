@@ -1,0 +1,82 @@
+What the page showed when a change overlapped a check, a slow refresh or a failed request. Sampled every 40 ms.
+"Before" is 4d09e64. "After" is this branch with the second review's fixes.
+
+1. GitHub renamed and moved while the old server was still listing its tools to a Haiku bot. The new server rejects bots.
+  before   6.1 s  Work GitHub   Ready, 1 tool    card Connected, for 0.7 s
+  after    0.2 s  Work GitHub   Checking…        card Added
+           6.0 s  Work GitHub   Can't connect    card Added
+
+2. Edit reopened after a local save, with status responses 5 s late
+  before   Edit offered the old URL, /plain/mcp. The card still read Connected
+  after    The row's menu is disabled and the card reads Checking… until the refresh. Edit then offers the saved URL, /other/mcp
+
+   Remove, with status responses 5 s late
+  after    The row is gone and the card offers Connect 0.3 s later
+
+3. Status request fails right after saving Google Drive
+  before   The card offered Connect again and the table had no Drive row, with 1 Drive saved
+  after    The card reads Checking…, Connect isn't offered and the Drive row is there, with 1 Drive saved
+
+   Status request fails on first load
+  before   Cards stayed on Checking… and no Drive row appeared, even after Rescan
+  after    An alert says the plugins couldn't load and offers Try again (failed-load.png). Rescan brings back the Drive row, and the card reads Added
+
+4. Chat card for Gmail: access revoked, then the server moved to one that answers 401 after 3.5 s
+  before   Connect, Connected at 0.1 s, Connect at 3.6 s
+  after    Connect, Checking… at 0.1 s, Connect at 3.6 s
+
+5. GitHub saved on a server that rate-limits a second probe
+  before   2 probes. Connected at 1.5 s, then Can't connect (HTTP 429) at 3.6 s
+  after    1 probe. Connected at 1.9 s, and it stays Connected
+
+Third review. "Before" is 059d211. "After" is this branch with its fixes.
+
+6. Status requests answer 503 with no body, while Google Drive is saved in another tab
+  before   The card offered Connect with no alert. Saving there left 2 Drives
+  after    The card reads Checking…, the alert offers Try again, and 1 Drive is saved
+
+   The same, while Gmail's access is revoked
+  before   The chat card stayed on Connected
+  after    The chat card reads Couldn't check, with Try again
+
+7. Chat card after a failed status request, once requests work again
+  before   Checking… with nothing to click
+  after    Couldn't check. Try again brings it to Connect
+
+8. Chat card for a server with a new Authorization header, refused after 3.5 s
+  before   Connected throughout, with the bot's check reading Authentication required
+  after    Added at 0.1 s, Can't connect at 3.6 s
+
+   The same, when an older header's late success clears the stored refusal
+  before   Connected throughout
+  after    Can't connect once the bot's check finishes
+
+9. Gmail added in another tab while the chat's Connect dialog is open, then Continue
+  before   Add Gmail
+  after    Sign in to Gmail
+
+Fourth review. "Before" is f802d05. "After" is this branch with its fixes.
+
+10. Gmail signed in and Ready, then Reconnect → Deny. The old session still works
+  before   The chat card and the Apps card read Can't connect
+  after    Both read Connected. The dialog still says "Sign-in to Gmail was cancelled."
+
+    The same, with no bot using Gmail
+  before   The Apps card reads Can't connect
+  after    The Apps card reads Connected
+
+    The session expires while the service is down, so it can't be renewed
+  before   Both cards read Can't connect
+  after    Both cards read Can't connect
+
+11. Gmail saved in another tab, with status responses 5 s late, then Continue 0.5 s later in the open Connect dialog
+  before   Add Gmail. Saving there left 2 Gmail plugins
+  after    Sign in to Gmail, with 1 Gmail plugin
+
+12. The Connect dialog's first status request answers 503 with no body
+  before   Continue stays disabled after the service recovers
+  after    Continue says "Request failed (503)". Once the service recovers, it opens Add Gmail
+
+13. Chat card for a bot whose own check can't confirm the app
+  before   Connected when the check failed, and Connected after the bot moved to Gemini
+  after    Can't connect when the check failed, and Added after the bot moved to Gemini

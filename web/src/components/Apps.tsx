@@ -1,11 +1,11 @@
 import { Check } from "lucide-react";
-import type { Connector, ConnectorAccess } from "../../../shared/types";
+import type { Connector, ConnectorAccess, ConnectorCheck } from "../../../shared/types";
 import type { ConnectorPreset } from "../../../shared/templates";
 import { PluginIcon, pluginLogo } from "./PluginIcon";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 
-/** What each app lets a bot do, in a few words. The preset blurb is setup help, too long for a tile. */
 const TAGLINES: Record<string, string> = {
   gmail: "Search, read and draft email",
   gdrive: "Find and read your files",
@@ -17,11 +17,19 @@ const TAGLINES: Record<string, string> = {
 
 const ORDER = ["gmail", "gdrive", "gcal", "notion", "github", "playwright"];
 
-export type AppRow = { name: string; logo?: string; source: "fabs" | "claude" | "codex"; status: string; connector?: Connector };
+const ALIASES: Record<string, string[]> = {
+  gmail: ["gmail"],
+  gdrive: ["gdrive", "googledrive"],
+  gcal: ["gcal", "googlecalendar"],
+  notion: ["notion"],
+  github: ["github"],
+  playwright: ["playwright"],
+};
+
+export type AppRow = { name: string; source: "fabs" | "claude" | "codex"; status: string; connector?: Connector };
 
 const CLI_NAME = { claude: "Claude", codex: "Codex" } as const;
-const INHERITED_READY = new Set(["connected", "enabled"]);
-const INHERITED_TEXT: Record<string, string> = { "needs-auth": "Needs sign-in", failed: "Failed", pending: "Starting", disabled: "Off" };
+const INHERITED_TEXT: Record<string, string> = { enabled: "Enabled", "needs-auth": "Needs sign-in", failed: "Failed", pending: "Starting", disabled: "Off" };
 const SIGN_IN: Partial<Record<ConnectorAccess["auth"], { text: string; action: string }>> = {
   needed: { text: "Needs sign-in", action: "Sign in" },
   failed: { text: "Sign-in failed", action: "Sign in" },
@@ -31,13 +39,14 @@ const SIGN_IN: Partial<Record<ConnectorAccess["auth"], { text: string; action: s
 type Props = {
   presets: ConnectorPreset[];
   rows: AppRow[];
+  loading: boolean;
+  checks: ConnectorCheck[];
   accessOf(id: string): ConnectorAccess | undefined;
   onConnect(preset: ConnectorPreset): void;
   onSignIn(connector: Connector): void;
 };
 
-/** Settings → Plugins → Apps: the built-in services as logo tiles, each showing whether it's connected. */
-export function AppsSection({ presets, rows, accessOf, onConnect, onSignIn }: Props) {
+export function AppsSection({ presets, rows, loading, checks, accessOf, onConnect, onSignIn }: Props) {
   const apps = presets
     .filter((p) => p.preset !== "custom")
     .sort((a, b) => rank(a.preset) - rank(b.preset));
@@ -52,17 +61,26 @@ export function AppsSection({ presets, rows, accessOf, onConnect, onSignIn }: Pr
       </div>
       <ul aria-label="Apps" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {apps.map((p) => {
-          const logo = pluginLogo(p.preset);
-          const matches = rows.filter((r) => r.logo === logo);
-          const row = matches.find((r) => r.source === "fabs") ?? matches[0];
+          const row = appRow(p.preset, rows);
+          const id = row?.connector?.id;
           return (
-            <li key={p.preset} role="group" aria-label={`App ${p.name}`} className="flex items-center gap-3 rounded-2xl border bg-background p-4">
-              <PluginIcon logo={logo} className="size-12 rounded-xl [&>img]:size-7" />
-              <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span className="font-medium wrap-anywhere">{p.name}</span>
-                <span className="text-sm text-muted-foreground">{TAGLINES[p.preset] ?? p.blurb}</span>
-                <AppState name={p.name} row={row} access={row?.connector && accessOf(row.connector.id)} onConnect={() => onConnect(p)} onSignIn={onSignIn} />
-              </div>
+            <li key={p.preset}>
+              <Card role="group" aria-label={`App ${p.name}`} className="h-full flex-row items-center gap-3 rounded-2xl p-4 shadow-none">
+                <PluginIcon logo={pluginLogo(p.preset)} className="size-12 rounded-xl [&>img]:size-7" />
+                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span className="font-medium wrap-anywhere">{p.name}</span>
+                  <span className="text-sm text-muted-foreground">{TAGLINES[p.preset] ?? p.blurb}</span>
+                  <AppState
+                    name={p.name}
+                    row={row}
+                    loading={loading}
+                    access={id ? accessOf(id) : undefined}
+                    ready={checks.some((c) => c.connectorId === id && c.state === "ready")}
+                    onConnect={() => onConnect(p)}
+                    onSignIn={onSignIn}
+                  />
+                </div>
+              </Card>
             </li>
           );
         })}
@@ -73,7 +91,13 @@ export function AppsSection({ presets, rows, accessOf, onConnect, onSignIn }: Pr
 
 const rank = (preset: string) => (ORDER.includes(preset) ? ORDER.indexOf(preset) : ORDER.length);
 
-function AppState({ name, row, access, onConnect, onSignIn }: { name: string; row?: AppRow; access?: ConnectorAccess; onConnect(): void; onSignIn(c: Connector): void }) {
+const serverKey = (name: string) => name.toLowerCase().replace(/[\s._-]/g, "");
+
+export const appRow = (preset: string, rows: AppRow[]) =>
+  rows.find((r) => r.connector?.preset === preset) ?? rows.find((r) => r.source !== "fabs" && !!ALIASES[preset]?.includes(serverKey(r.name)));
+
+function AppState({ name, row, loading, access, ready, onConnect, onSignIn }: { name: string; row?: AppRow; loading: boolean; access?: ConnectorAccess; ready: boolean; onConnect(): void; onSignIn(c: Connector): void }) {
+  if (!row && loading) return <span className="mt-1.5 text-sm text-muted-foreground">Checking…</span>;
   if (!row)
     return (
       <Button size="sm" className="mt-1.5 self-start rounded-full" aria-label={`Connect ${name}`} onClick={onConnect}>
@@ -84,12 +108,13 @@ function AppState({ name, row, access, onConnect, onSignIn }: { name: string; ro
   if (row.source !== "fabs")
     return (
       <span className="mt-1.5 flex flex-wrap items-center gap-2 text-sm">
-        {INHERITED_READY.has(row.status) ? <Connected /> : <span className="text-muted-foreground">{INHERITED_TEXT[row.status] ?? row.status}</span>}
+        {row.status === "connected" ? <Connected /> : <span className="text-muted-foreground">{INHERITED_TEXT[row.status] ?? row.status}</span>}
         <Badge variant="outline">{CLI_NAME[row.source]}</Badge>
       </span>
     );
 
-  const signIn = access && SIGN_IN[access.auth];
+  if (!access || access.auth === "unknown") return <span className="mt-1.5 text-sm text-muted-foreground">Checking…</span>;
+  const signIn = SIGN_IN[access.auth];
   if (signIn && row.connector)
     return (
       <span className="mt-1.5 flex flex-wrap items-center gap-2 text-sm">
@@ -99,8 +124,8 @@ function AppState({ name, row, access, onConnect, onSignIn }: { name: string; ro
         </Button>
       </span>
     );
-  if (access?.auth === "unknown") return <span className="mt-1.5 text-sm text-muted-foreground">Checking…</span>;
-  if (access?.auth === "error" || access?.problem) return <span className="mt-1.5 text-sm text-muted-foreground">Can't connect</span>;
+  if (!ready && (access.auth === "error" || access.problem)) return <span className="mt-1.5 text-sm text-muted-foreground">Can't connect</span>;
+  if (access.auth !== "signed-in" && !ready) return <span className="mt-1.5 text-sm text-muted-foreground">Added</span>;
   return (
     <span className="mt-1.5 text-sm">
       <Connected />

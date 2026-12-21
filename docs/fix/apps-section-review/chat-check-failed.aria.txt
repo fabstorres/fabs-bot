@@ -1,0 +1,20 @@
+# http://127.0.0.1:4960/  viewport=1440x900
+- log "Conversation":
+  - paragraph: Hey, I'm Design. What's the main thing you want me on?
+  - 'group "Question: What should I own for you?"':
+    - text: What should I own for you?
+    - list "Your answer":
+      - listitem: D Call request_connector with app gmail so I can connect it. Use the tool, do not just reply.
+  - 'group "App: Gmail"':
+    - text: Gmail Let Design use Gmail Couldn't check
+    - button "Try again"
+  - paragraph: Design can use connected apps without asking first. Disconnect at any time.
+  - paragraph: Gmail connect card is posted in this chat. Tap Connect to sign in, and I'll get a message once it's linked.
+  - paragraph: I connected Gmail for you. Its tools are yours now, so carry on.
+  - paragraph:
+    - text: Gmail is connected, but the only Gmail tool available to me right now is
+    - code: secret_word
+    - text: ". It returned today's secret word:"
+    - strong: marmalade
+    - text: .
+  - paragraph: I don't see any tools for reading or sending mail yet. If you expected more, the connection may not have fully loaded, so tell me and I'll check again.

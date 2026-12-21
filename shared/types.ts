@@ -179,6 +179,7 @@ export interface ConnectorAccess {
   signedInAt: number | null;
   expiresAt: number | null;
   problem: string;
+  signInProblem: string;
 }
 
 export type ConnectorCheckState = "ready" | "auth" | "failed" | "checking" | "unchecked" | "unsupported";
@@ -193,6 +194,7 @@ export interface ConnectorCheck {
 }
 
 export interface ConnectorStatus {
+  connectors: Connector[];
   access: ConnectorAccess[];
   checks: ConnectorCheck[];
   callbackUrl: string;

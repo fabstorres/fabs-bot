@@ -3,7 +3,7 @@ import { Check, Ellipsis, LockKeyhole, ShieldCheck, SlidersHorizontal } from "lu
 import { toast } from "sonner";
 import { matchApp } from "../../../shared/connectors";
 import type { ConnectorPreset } from "../../../shared/templates";
-import type { Bot, Connector, ConnectorStatus, Message, MessagePart } from "../../../shared/types";
+import type { Bot, Connector, ConnectorAccess, ConnectorCheck, ConnectorStatus, Message, MessagePart } from "../../../shared/types";
 import { api } from "../api";
 import { useLoad } from "../hooks";
 import { isConnected, openSettings, useStore } from "../store";
@@ -26,20 +26,29 @@ function accessCaption(bot: Bot | undefined, botName: string) {
   return `${botName} can use connected apps without asking first. Disconnect at any time.`;
 }
 
+function unconfirmedText(access?: ConnectorAccess, check?: ConnectorCheck["state"]) {
+  if (check === "ready") return "";
+  if (!access || access.auth === "unknown") return "Checking…";
+  if (access.problem || check === "auth" || check === "failed") return "Can't connect";
+  if (access.auth === "static" || check === "unsupported") return "Added";
+  return "";
+}
+
 export function ConnectorCard({ part, index, message }: CardProps) {
   const bot = useStore((s) => s.bots.find((b) => b.id === part.botId));
   const online = useStore(isConnected);
   const connectorsVersion = useStore((s) => s.connectorsVersion);
   const [open, setOpen] = useState(false);
   const checkLive = !!part.connected && !!part.connectorId;
-  const connectors = useLoad<Connector[] | null>(() => (checkLive ? api.get<Connector[]>("/api/connectors") : Promise.resolve(null)), [checkLive, connectorsVersion]);
   const status = useLoad<ConnectorStatus | null>(() => (checkLive ? api.get<ConnectorStatus>("/api/connectors/status") : Promise.resolve(null)), [checkLive, connectorsVersion]);
   const botName = bot?.name ?? "A former teammate";
-  const liveConnector = part.connectorId ? connectors.data?.find((c) => c.id === part.connectorId) : undefined;
-  const auth = part.connectorId ? status.data?.access.find((a) => a.connectorId === part.connectorId)?.auth : undefined;
-  const removed = !!connectors.data && !liveConnector;
+  const live = status.error ? undefined : status.data;
+  const access = live?.access.find((a) => a.connectorId === part.connectorId);
+  const auth = access?.auth;
+  const removed = !!live && !auth;
   const needsAuth = !!auth && (NEEDS_SIGN_IN.has(auth) || auth === "error");
-  const connected = checkLive && !!bot?.connectorIds.includes(part.connectorId!) && !removed && !needsAuth;
+  const attached = checkLive && !!bot?.connectorIds.includes(part.connectorId!) && !removed && !needsAuth;
+  const unconfirmed = unconfirmedText(access, live?.checks.find((c) => c.connectorId === part.connectorId && c.botId === part.botId)?.state);
   return (
     <div className="flex w-full max-w-md flex-col gap-2">
       <div role="group" aria-label={`App: ${part.name}`} className="flex items-center gap-3 rounded-3xl border bg-background p-4">
@@ -50,7 +59,16 @@ export function ConnectorCard({ part, index, message }: CardProps) {
             Let {botName} use {part.name}
           </div>
         </div>
-        {connected ? (
+        {attached && status.error ? (
+          <span className="flex items-center gap-2 text-sm text-muted-foreground">
+            Couldn't check
+            <Button size="sm" variant="outline" className="rounded-full" disabled={!online} onClick={status.reload}>
+              Try again
+            </Button>
+          </span>
+        ) : attached && unconfirmed ? (
+          <span className="text-sm text-muted-foreground">{unconfirmed}</span>
+        ) : attached ? (
           <span role="status" className="flex items-center gap-1.5 text-sm font-medium">
             <Check className="size-4" aria-hidden /> Connected
           </span>
@@ -68,15 +86,12 @@ export function ConnectorCard({ part, index, message }: CardProps) {
 
 function ConnectFlow({ part, index, message, bot, onClose }: CardProps & { bot: Bot; onClose(): void }) {
   const connectorsVersion = useStore((s) => s.connectorsVersion);
-  const connectors = useLoad(() => api.get<Connector[]>("/api/connectors"), []);
   const presets = useLoad(() => api.get<ConnectorPreset[]>("/api/connectors/presets"), []);
   const status = useLoad(() => api.get<ConnectorStatus>("/api/connectors/status"), [connectorsVersion]);
   const [step, setStep] = useState<"confirm" | "form" | "sign-in">("confirm");
   const [signIn, setSignIn] = useState<SignInFlow | null>(null);
   const [busy, setBusy] = useState(false);
   const accessOf = (id: string) => status.data?.access.find((a) => a.connectorId === id);
-  const found = connectors.data && matchApp(part.name, connectors.data, presets.data ?? []);
-  const existing = connectors.data?.find((c) => c.id === part.connectorId) ?? (found && "connector" in found ? found.connector : undefined);
   const preset = presets.data?.find((p) => p.preset === part.preset) ?? presets.data?.find((p) => p.preset === "custom");
 
   const attach = async (c: Connector) => {
@@ -117,6 +132,20 @@ function ConnectFlow({ part, index, message, bot, onClose }: CardProps & { bot: 
     }
   };
 
+  const start = async () => {
+    setBusy(true);
+    try {
+      const { connectors } = await api.get<ConnectorStatus>("/api/connectors/status");
+      const found = matchApp(part.name, connectors, presets.data ?? []);
+      const existing = connectors.find((c) => c.id === part.connectorId) ?? (found && "connector" in found ? found.connector : undefined);
+      if (existing) return await proceed(existing);
+      setStep("form");
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+    setBusy(false);
+  };
+
   if (step === "form" && preset)
     return (
       <ConnectorForm
@@ -124,7 +153,6 @@ function ConnectFlow({ part, index, message, bot, onClose }: CardProps & { bot: 
         callbackUrl={status.data?.callbackUrl ?? ""}
         onDone={onClose}
         onSaved={(c) => {
-          connectors.reload();
           setStep("confirm");
           void proceed(c);
         }}
@@ -161,7 +189,7 @@ function ConnectFlow({ part, index, message, bot, onClose }: CardProps & { bot: 
           <Reassurance icon={ShieldCheck} title="You're in control of your connected apps" text={`Remove the connection to ${part.name} at any time`} />
         </ul>
         <p className="mt-4 text-center text-xs text-muted-foreground">
-          You can manage your app connections anytime from{" "}
+          Manage app connections anytime from the server's menu in{" "}
           <button
             className="underline underline-offset-2 hover:text-foreground"
             onClick={() => {
@@ -169,15 +197,10 @@ function ConnectFlow({ part, index, message, bot, onClose }: CardProps & { bot: 
               openSettings("plugins");
             }}
           >
-            Apps
-          </button>{" "}
-          in Settings → Plugins
+            Settings → Plugins
+          </button>
         </p>
-        <Button
-          className="mt-4 w-full rounded-full"
-          disabled={busy || !connectors.data || !presets.data}
-          onClick={() => (existing ? proceed(existing) : setStep("form"))}
-        >
+        <Button className="mt-4 w-full rounded-full" disabled={busy || !presets.data} onClick={start}>
           Continue
         </Button>
       </DialogContent>

@@ -15,7 +15,11 @@ export function useLoad<T>(load: () => Promise<T>, deps: DependencyList) {
       live = false;
     };
   }, [...deps, version]);
-  return { ...state, reload: () => setVersion((v) => v + 1) };
+  return {
+    ...state,
+    reload: () => setVersion((v) => v + 1),
+    update: (change: (data: T) => T) => setState((s) => ({ ...s, data: s.data && change(s.data) })),
+  };
 }
 
 /** Listen to a window event while the component is mounted, always calling the latest handler. */

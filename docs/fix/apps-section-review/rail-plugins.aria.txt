@@ -1,0 +1,17 @@
+# http://127.0.0.1:4960/  viewport=1440x900
+- complementary "Bots":
+  - navigation "Chats":
+    - button "Bot Engineer"
+    - button "Bot Careful":
+      - img "Unread"
+    - button "Bot Design":
+      - img "Unread"
+    - button "Bot Chief":
+      - img "Unread"
+    - button "Bot Chief of Staff":
+      - img "Unread"
+  - button "New bot"
+  - button "Plugins"
+  - button "Limits"
+  - button "PC <pc>"
+  - button "Settings"
