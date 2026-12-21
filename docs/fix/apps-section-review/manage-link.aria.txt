@@ -1,0 +1,13 @@
+# http://127.0.0.1:4960/  viewport=1440x900
+- dialog "Connect to Gmail":
+  - heading "Connect to Gmail" [level=2]
+  - paragraph: Let Design access and use this app on your behalf
+  - list:
+    - listitem: Sign in securely to your Gmail account Design never sees your password
+    - listitem: You decide what Design can do Design only gets the access you approve
+    - listitem: You're in control of your connected apps Remove the connection to Gmail at any time
+  - paragraph:
+    - text: Edit, revoke or remove app connections anytime from each server's menu in
+    - button "Settings → Plugins"
+  - button "Continue"
+  - button "Close"

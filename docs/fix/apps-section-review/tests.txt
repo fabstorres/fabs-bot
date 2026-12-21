@@ -1,0 +1,9 @@
+$ TMPDIR=/tmp bun test
+ 150 pass
+ 5 skip
+ 0 fail
+Ran 155 tests across 28 files. [16.90s]
+
+$ TMPDIR=/tmp bun test web/src/components/Apps.test.ts
+ 1 pass
+ 0 fail

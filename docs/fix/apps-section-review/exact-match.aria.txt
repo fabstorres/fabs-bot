@@ -1,0 +1,63 @@
+# http://127.0.0.1:4960/  viewport=1440x900
+- region "Plugins":
+  - heading "Plugins" [level=2]
+  - region "Apps":
+    - heading "Apps" [level=3]
+    - paragraph: Connect an app once here, then turn it on in each bot's settings.
+    - list "Apps":
+      - listitem:
+        - group "App Gmail":
+          - text: Gmail Search, read and draft email
+          - button "Connect Gmail": Connect
+      - listitem:
+        - group "App Google Drive":
+          - text: Google Drive Find and read your files
+          - button "Connect Google Drive": Connect
+      - listitem:
+        - group "App Google Calendar":
+          - text: Google Calendar Check and schedule events
+          - button "Connect Google Calendar": Connect
+      - listitem:
+        - group "App Notion": Notion Pages, databases and notes Enabled Codex
+      - listitem:
+        - group "App GitHub":
+          - text: GitHub Repos, issues and pull requests
+          - button "Connect GitHub": Connect
+      - listitem:
+        - group "App Browser":
+          - text: Browser Browse the web on this PC
+          - button "Connect Browser": Connect
+  - region "MCP servers":
+    - heading "MCP servers" [level=3]
+    - paragraph: "Every server a bot can use: the apps above, your own servers, and the ones already set up in each CLI."
+    - group:
+      - group
+      - textbox "Search plugins"
+    - button "Filter plugins"
+    - button "Add server"
+    - table:
+      - rowgroup:
+        - row "Plugin Type Status Actions":
+          - columnheader "Plugin"
+          - columnheader "Type"
+          - columnheader "Status"
+          - columnheader "Actions"
+      - rowgroup:
+        - row "githubmetrics Local Codex Enabled":
+          - cell "githubmetrics"
+          - cell "Local Codex"
+          - cell "Enabled":
+            - img "Enabled"
+          - cell
+        - row "notion Local Codex Enabled":
+          - cell "notion"
+          - cell "Local Codex"
+          - cell "Enabled":
+            - img "Enabled"
+          - cell
+    - paragraph:
+      - text: Claude Codex Already set up in each CLI, used automatically by bots on that CLI ·
+      - button "Rescan"
+      - text: scanned 7:06 PM
+    - paragraph: Turn plugins on in each bot's settings.
+    - paragraph: Sign-ins for plugins added in Fabs Bot are held by Fabs Bot on this PC and shared by every bot they're turned on for, on any provider. Claude and Codex rows are signed in inside that CLI.
