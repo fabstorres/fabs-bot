@@ -4,6 +4,7 @@ import type { ConnectorPreset } from "../../../shared/templates";
 import { PluginIcon, pluginLogo } from "./PluginIcon";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 
 /** What each app lets a bot do, in a few words. The preset blurb is setup help, too long for a tile. */
 const TAGLINES: Record<string, string> = {
@@ -64,20 +65,22 @@ export function AppsSection({ presets, rows, checks, accessOf, onConnect, onSign
           const row = appRow(p.preset, rows);
           const id = row?.connector?.id;
           return (
-            <li key={p.preset} role="group" aria-label={`App ${p.name}`} className="flex items-center gap-3 rounded-2xl border bg-background p-4">
-              <PluginIcon logo={pluginLogo(p.preset)} className="size-12 rounded-xl [&>img]:size-7" />
-              <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span className="font-medium wrap-anywhere">{p.name}</span>
-                <span className="text-sm text-muted-foreground">{TAGLINES[p.preset] ?? p.blurb}</span>
-                <AppState
-                  name={p.name}
-                  row={row}
-                  access={id ? accessOf(id) : undefined}
-                  ready={checks.some((c) => c.connectorId === id && c.state === "ready")}
-                  onConnect={() => onConnect(p)}
-                  onSignIn={onSignIn}
-                />
-              </div>
+            <li key={p.preset}>
+              <Card role="group" aria-label={`App ${p.name}`} className="h-full flex-row items-center gap-3 rounded-2xl p-4 shadow-none">
+                <PluginIcon logo={pluginLogo(p.preset)} className="size-12 rounded-xl [&>img]:size-7" />
+                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span className="font-medium wrap-anywhere">{p.name}</span>
+                  <span className="text-sm text-muted-foreground">{TAGLINES[p.preset] ?? p.blurb}</span>
+                  <AppState
+                    name={p.name}
+                    row={row}
+                    access={id ? accessOf(id) : undefined}
+                    ready={checks.some((c) => c.connectorId === id && c.state === "ready")}
+                    onConnect={() => onConnect(p)}
+                    onSignIn={onSignIn}
+                  />
+                </div>
+              </Card>
             </li>
           );
         })}
