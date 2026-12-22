@@ -5,6 +5,7 @@ import { clip, parseJson, signalCli, spawnGroup, spawnLines, summarizeToolInput,
 import { serverKey, type Launch, type Provider, type RunConnector, type RunOptions } from "./types";
 
 const AUTH_REQUIRED = -32000;
+const RESOURCE_NOT_FOUND = -32002;
 const STOP_GRACE_MS = 3000;
 const MODELS_DEADLINE_MS = 30_000;
 const KIND_NAMES: Record<string, string> = { execute: "Shell", read: "Read", edit: "Edit", delete: "Edit", move: "Edit", search: "Grep", fetch: "WebFetch", think: "Plan" };
@@ -162,6 +163,8 @@ export function agyUsage(u: any): TurnUsage | undefined {
   };
 }
 
+const lostSession = (e: unknown) => e instanceof AcpError && (e.code === RESOURCE_NOT_FOUND || /failed to read session/i.test(e.message));
+
 function readable(e: unknown): string {
   if (e instanceof AcpError && e.code === AUTH_REQUIRED) return "agy isn't signed in. Run `agy login` in a terminal on this PC, then send the message again.";
   return clip(e instanceof Error ? e.message : String(e), 400);
@@ -272,8 +275,13 @@ export const agy: Provider = {
       const missing = unsupported(init.agentCapabilities);
       if (missing) throw new Error(`Update agy: version ${init.agentInfo?.version ?? "unknown"} can't ${missing} for Fabs Bot. Run \`agy update\` in a terminal.`);
       const setup = { cwd: o.cwd, mcpServers: mcpServers(o), _meta: { antigravity: { systemPrompt: { append: o.systemPrompt }, eagerMcpServers: ["fabsbot"] } } };
-      if (sessionId) await request("session/resume", { sessionId, ...setup });
-      else sessionId = String((await request("session/new", setup)).sessionId);
+      if (sessionId) {
+        await request("session/resume", { sessionId, ...setup }).catch((e) => {
+          if (!lostSession(e)) throw e;
+          emit({ type: "session", id: null });
+          throw new Error("agy no longer has this chat's session. Send the message again: the next turn starts a new session with the whole chat.");
+        });
+      } else sessionId = String((await request("session/new", setup)).sessionId);
       await request("session/set_model", { sessionId, modelId: o.bot.model }).catch((e) => {
         throw new Error(`agy can't use the model "${o.bot.model}" (${readable(e)}). Pick another model for this bot.`);
       });

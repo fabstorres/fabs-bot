@@ -6,7 +6,7 @@ export const serverKey = (c: Connector) => c.name.toLowerCase().replace(/[^a-z0-
 
 /** Normalized events every CLI adapter emits. `text` appends to the current text part; `text.break` starts a new bubble. */
 export type ProviderEvent =
-  | { type: "session"; id: string }
+  | { type: "session"; id: string | null }
   | { type: "text"; text: string }
   | { type: "text.break" }
   | { type: "tool.start"; id: string; name: string; summary: string }
