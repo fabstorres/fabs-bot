@@ -12,6 +12,7 @@ When Fabs Bot stops or crashes, the bots pick their unfinished work back up when
 - `restart-give-up` posts `Gave up on <Bot>'s reply after Fabs Bot stopped during it 3 times. Send a message to try again.` instead of a fourth try, and the server stays up.
 - `restart-bot-to-bot` continues both the helper's reply in the backchannel and the asking bot's reply, and the asking bot reads the helper's answer instead of asking again.
 - `restart-deleted` drops waiting work when its chat or bot is deleted.
+- `restart-leftovers` stops what the bots started before the stop or crash (their CLIs, the commands they ran, and programs those started in their own process group) before any turn continues. Programs started anywhere else keep running, including CLIs in the user's own terminal and the bots of a Fabs Bot on another data folder.
 
 ## How to get to it (user POV)
 
@@ -32,6 +33,7 @@ Preconditions:
 - **Stopped.** Send a `sleep 30` request, click `--role button --name "Stop"`, then stop or crash the server and start it. No reply follows the stopped bubble.
 - **Crash loop.** Send `Reply with just: hi` to the hooked bot and run `$C server start` each time the server dies. The fourth start posts the give-up note, and `$C doctor` still shows the server running.
 - **Bot to bot.** Ask Chief to use `message_bot` to have a teammate run `echo hi >> handoff.txt`, then `sleep 30`, then reply `logged`. While the teammate sleeps, stop or crash the server and start it. The backchannel `Chief ↔ <Bot>` shows one interrupted bubble and one `logged`; Chief's chat ends with a reply quoting `logged`; `handoff.txt` has one line.
+- **Leftover programs.** Send ``Run these as two separate bash tool calls, one after the other. First: `setsid sleep 921 > /dev/null 2>&1 < /dev/null &`. Second: `echo one >> steps.txt; sleep 100`. After both, reply with the output of `wc -l < steps.txt`.`` Once `sleep 100` runs, send `SIGKILL` to the server pid alone: the CLI, its shell, both sleeps keep running. Every one of them has `FABS_BOT_RUN=<data folder hash>.<run id>` in `/proc/<pid>/environ`. After `$C server start`, `server.log` says `stopping 4 programs the bots left running before this start`, none of them is left about 4 s later, and only then does the continued reply's CLI start. Meanwhile a `sleep` started from your own shell and a turn on a second instance (its own `FABS_VERIFY_HOME` and port) keep running.
 - **Deleted.** Send a `sleep 30` request to a throwaway bot and a second message while it runs. Delete the bot with `$C api DELETE /api/bots/<id>` (or delete the chat), crash the server and start it. No reply is added anywhere, and `$C thread <id>` of a kept chat ends where it was.
 
 ## Gotchas
@@ -41,3 +43,5 @@ Preconditions:
 - Claude test bots refuse to run a script that kills the server. Use the `SessionStart` hook for the crash loop, not a prompt.
 - A routine's reply is held back while it could still be quiet, so a cut-off routine shows an empty bubble after its `⏰` line until the server stops.
 - Match only bot lines when waiting for a step: the user's own message contains the same command text.
+- Find a run's processes by its `FABS_DATA_DIR` in `/proc/<pid>/environ`, never by name or `pgrep -f`. Chromium writes its process title over its environment, so a bot's screen browser doesn't show `FABS_BOT_RUN`; it quits by itself when the server dies.
+- A program a bot started in its own session outlives `$C cleanup`, which stops the server's process group. Start the server once more before cleanup, or stop it by its pid.
