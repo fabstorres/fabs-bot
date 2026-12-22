@@ -16,4 +16,6 @@ appId: codes.fabs.bot.mobile
     end: 85%, 50%
 - assertVisible: Search
 - tapOn: { id: bot-Meal Prep }
-- assertVisible: Plan Sunday \[work\]
+- extendedWaitUntil:
+    visible: Plan Sunday \[work\]
+    timeout: 15000

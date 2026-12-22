@@ -18,6 +18,10 @@ appId: codes.fabs.bot.mobile
 - runFlow: { file: shoot.yaml, env: { NAME: 29-long-chat-start } }
 - runScript: { file: control.js, env: { ACTION: "/say?bot=Long%20Chat&text=Message%2071%20%5Bnow%5D" } }
 - runScript: { file: control.js, env: { ACTION: "/wait-reply?bot=Long%20Chat&text=Reply%2071" } }
+- extendedWaitUntil:
+    notVisible: Message 1 \[now\]
+    timeout: 3000
+    optional: true
 - assertVisible: Message 1 \[now\]
 - tapOn: Newest messages
 - extendedWaitUntil:

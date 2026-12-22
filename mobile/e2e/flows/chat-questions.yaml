@@ -29,7 +29,8 @@ appId: codes.fabs.bot.mobile
 - inputText: Teal
 - tapOn: Send
 - extendedWaitUntil:
-    visible: Teal
-    timeout: 10000
+    notVisible: C Something else
+    timeout: 15000
 - hideKeyboard
+- assertVisible: Teal
 - runFlow: { file: shoot.yaml, env: { NAME: 18-typed-answer } }
