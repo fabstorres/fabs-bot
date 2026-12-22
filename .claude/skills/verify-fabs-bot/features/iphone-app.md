@@ -2,6 +2,8 @@
 
 The iPhone app in `mobile/` is a client for one PC. On first launch it opens on a connect screen with no account: the user scans the pairing code from This PC, or pastes the pairing link, and lands on the list of bots and group chats. The list shows each bot's shape, name, label, last message, unread and needs-you marks, and what the bot is doing, and it updates live. A round button opens a sheet that names the PC, says whether it is connected, and disconnects this iPhone. When the PC stops answering, the last list stays on screen under an offline note. When the PC removes the iPhone, the app goes back to the connect screen and says so.
 
+Tapping a row opens the chat the web app would open, including a chat between bots that needs the user. The chat has a floating header (round back button, a pill with the shape, the name and what the bot is doing), message bubbles with Markdown, tool steps, questions, approvals, files and pictures, and a message box with a + button for photos, a draft per chat, Send and Stop. Cards the iPhone can't handle (visuals, screens, app sign-ins, secrets, webhooks, anything unknown) say to open Fabs Bot on the PC.
+
 ## Sub-features
 
 - `app-connect` opens on `Fabs Bot`, one line of text and `Connect to your PC`, with `Paste a link instead` under it. At accessibility text sizes the shapes around the title are hidden. At the largest sizes the screen scrolls, the title and button labels stay centred, and no text runs under the clock or behind a button.
@@ -19,12 +21,25 @@ The iPhone app in `mobile/` is a client for one PC. On first launch it opens on 
 - `app-empty` says `No bots yet` when the PC has no bots.
 - `app-links` starts the app on the first screen, the list or the connect screen, for any `fabsbot://` link. While the app runs, a link leaves the open screen as it is, also with the PC sheet or the camera open.
 - `app-network` lets plain HTTP reach Tailscale names (`*.ts.net`) and Tailscale addresses (`100.64.0.0/10`) only. The app refuses any other plain-HTTP link before it sends anything, and iOS refuses the rest.
+- `chat-open` opens a bot's chat from its row (or the chat between bots that needs you), shows `Working on it` in the header pill, and goes back with the back button or a swipe from the left edge.
+- `chat-send` sends from `Ask <name>`, shows Markdown (lists, bold, code, tables that scroll sideways, long links and words), lets the user copy text, and keeps a draft per chat.
+- `chat-questions` answers with one letter, several letters and `Done`, or `Something else` plus typed text, and shows `Your answer`.
+- `chat-approvals` shows the whole command with `Deny` and `Allow`, then `Allowed` or `Denied`, also when it was answered on the PC.
+- `chat-files` shows file chips and pictures loaded with the token header, and opens files in the share sheet.
+- `chat-photos` adds photos from the library or camera and sends them as JPEG or PNG, never HEIC.
+- `chat-stop` stops a working bot.
+- `chat-pc-only` shows a card that says to open Fabs Bot on the PC for visuals, screens, app sign-ins, secrets, webhooks and unknown parts.
+- `chat-paging` loads the newest 50 messages first and older pages while scrolling up, keeps the place while replies arrive, and offers `Newest messages`.
+- `chat-offline` keeps the text and photos with `Not sent: …` when the PC can't be reached, and sends once when it is back.
+- `chat-read` marks the open chat read, including replies that arrive while it is open or while the app was in the background.
+- `chat-deleted` says `This chat was deleted on your PC.` with `Back to chats`.
 
 ## How to get to it (user POV)
 
 - First launch of the app on an iPhone, then `Connect to your PC` (camera) or `Paste a link instead`.
 - On the PC, Settings → This PC → `Pair a device` shows the code and link the app takes.
 - The round PC button at the top left of the list, and the round search button at the top right.
+- Any row in the list opens its chat.
 
 ## Driving it with control-fabs
 
@@ -72,6 +87,20 @@ Preconditions:
 - **Disconnect** (`disconnect.yaml`). `Disconnect this iPhone` → `Disconnect` goes back to the connect screen, and `checks.txt` shows no devices left.
 - **Tailscale address** (`tailnet-ip.yaml`). A link to `100.64.0.10` over plain HTTP pairs.
 - **Empty list** (`empty-list.yaml`). With every bot deleted, the list says `No bots yet`. Shot `12-empty`.
+- **Open a chat** (`chat-open.yaml`). `Meal Prep` opens while it works: the header says `Meal Prep, Working on it` and `Stop` shows (shot `13-chat-working`). When the reply lands, `checks.txt` shows the chat is read. A swipe from the left edge goes back to the list.
+- **Send** (`chat-send.yaml`). Tapping `A Day-to-day ops` answers the bot's opening question. `Show me the plan [markdown]` is sent once (`checks.txt`), long-press → `Copy` puts it on the clipboard, and the reply shows a list, a table, a code block, a long link and a long word (shots `14-markdown`, `15-markdown-large-text`). A half-written draft is still there after going back and opening the chat again.
+- **Questions** (`chat-questions.yaml`). `Inbox Triage` opens on its question (shot `16-question`). `B Thursday` answers it. A multi question takes `A Kitchen` and `C Garden` (shot `17-several-answers`) and `Done`. `C Something else` plus `Teal` answers an open question (shot `18-typed-answer`).
+- **Approvals** (`chat-approval.yaml`). `[approve]` shows `Wants to use Bash` with the whole command (shot `19-approval`). `Allow` gets `Allowed` and the bot's `Done. I cleaned the build cache.` A second one is denied on the PC: the card turns `Denied` with no buttons left (shot `20-approval-answered-elsewhere`).
+- **Files** (`chat-files.yaml`). `[file]` shows the `week-plan.md` chip and the `chart.png` picture (shot `21-files`). Tapping the chip opens the share sheet (shot `22-share-sheet`).
+- **Photos** (`chat-photo.yaml`). The harness adds a HEIC photo to the simulator. `Add photos` → `Choose from Library` picks it (shot `23-photo-draft`), and after sending, `checks.txt` shows the PC got a JPEG or PNG (shot `24-photo-sent`).
+- **Stop** (`chat-stop.yaml`). `[slow]` then `Stop` ends the reply with `Stopped.` (shot `25-stopped`), and `checks.txt` shows it ended early.
+- **PC-only cards** (`chat-cards.yaml`). `[cards]` shows `Monthly budget` and `Weather API key` cards that say to open Fabs Bot on the PC (shot `26-pc-only-cards`).
+- **Group** (`chat-group.yaml`). The group chat names who is speaking (shot `27-group`).
+- **Long chat** (`chat-long.yaml`). The harness makes `Long Chat` with 70 messages and 70 replies. It opens on `Reply 70` (shot `28-long-chat`), loads older pages up to `Message 1 [now]` (shot `29-long-chat-start`), stays there while `Reply 71` arrives, and `Newest messages` jumps down to it.
+- **Offline** (`chat-offline.yaml`). With the server stopped, sending keeps the text with `Not sent: …` (shot `30-offline-not-sent`). Once the server is back, `Send` delivers it exactly once (`checks.txt`).
+- **Background** (`chat-background.yaml`). A reply that lands while the app is in the background and the server restarts shows once, and the chat is read.
+- **Chat between bots** (`chat-relay.yaml`). A bot asks `Inbox Triage`, whose row then says `Needs you, Waiting for you in …`. The row opens the private channel (shot `31-chat-between-bots`), and `A Tuesday` answers it.
+- **Deleted and empty chats** (`chat-deleted.yaml`). Deleting the open chat on the PC shows `This chat was deleted on your PC.` (shot `32-chat-deleted`). Opening the bot again starts an empty chat with its shape, name and role (shot `33-empty-chat`).
 - **Removed on the PC** (`device-removed.yaml`). The harness removes every device: the app goes back to the connect screen with `removed on your PC`. Shot `13-removed`.
 
 ## Gotchas
@@ -85,6 +114,10 @@ Preconditions:
 - The app shows the name the PC's server reports, which is the computer's own name. On any computer not named `fabs-e2e`, the harness stops before the app starts, so a real name never reaches a screenshot. Don't rename your Mac: start the server with a scratch `bun --preload` script that makes `os.hostname()` return `fabs-e2e`.
 - The simulator keeps JavaScript timers running while the app is in the background, so `background.yaml` can pass on the app's own retry even if reconnecting on return were broken. Check coming back from the background on a real iPhone.
 - The app counts as remote only because it uses a Tailscale name. Pointing it at `127.0.0.1` or `localhost` makes the server treat it as the PC's owner, and the checks prove nothing.
-- Bot turns come from the stand-in `claude`. A message ending in `[work]` finishes with a reply, and one ending in `[ask]` asks a question. Each turn takes 10 s, so `Working on it` stays long enough to see.
+- Bot turns come from the stand-in `claude`. A message ending in `[work]` finishes with a reply, and one ending in `[ask]` asks a question. Each turn takes 10 s, so `Working on it` stays long enough to see. The chat flows add `[now]` (an instant `Reply N`), `[markdown]`, `[slow]`, `[approve]`, `[file]`, `[multi]`, `[other]`, `[relay]` and `[cards]`.
+- Every new bot opens its chat with a question. Like the web app, the message box answers the open question, so a typed message there becomes an answer, not a message. Answer it first (the flows tap `A Day-to-day ops`), or send through the harness's `say`.
+- A new message while a bot works stops that turn and starts a new one with the message, so flows don't need to wait for a reply before sending the next one.
+- The photo picker and the share sheet are system screens. If iOS changes their labels (`Photo, …`, `Add`, `Save to Files`), fix those steps first.
+- On a PC without a Mac, `bun docs/feat/ios-chat/api-check.ts` checks the calls the chat makes against your own server: start one with `FABS_HOST=127.0.0.1`, your own `FABS_PORT`, scratch `FABS_DATA_DIR`, `FABS_WORK_ROOT` and `CLAUDE_CONFIG_DIR`, `mobile/e2e/stand-ins` first on `PATH`, `FABS_E2E_TAILNET_NAME`, `FABS_E2E_TAILNET_IP` and `FABS_E2E_WORK_MS=1500`, then pass the port as `FABS_CHECK_PORT`. Start each run on an empty data folder.
 - The server answers `500` to `POST /api/threads` when a bot's thread already exists. Seed each bot's chat once.
 - On this Linux PC the harness can't run. Don't try to run the server on 4800 or any port the real Fabs Bot uses.
