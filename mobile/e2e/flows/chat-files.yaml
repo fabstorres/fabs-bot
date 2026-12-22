@@ -9,12 +9,12 @@ appId: codes.fabs.bot.mobile
     timeout: 30000
 - assertVisible: File week-plan.md, .*
 - assertVisible: Picture chart.png
-- runFlow: { file: shoot.yaml, env: { NAME: 21-files } }
+- runFlow: { file: shoot.yaml, env: { NAME: 22-files } }
 - tapOn: File week-plan.md, .*
 - extendedWaitUntil:
     visible: Save to Files
     timeout: 15000
-- runFlow: { file: shoot.yaml, env: { NAME: 22-share-sheet } }
+- runFlow: { file: shoot.yaml, env: { NAME: 23-share-sheet } }
 - swipe:
     start: 50%, 45%
     end: 50%, 98%

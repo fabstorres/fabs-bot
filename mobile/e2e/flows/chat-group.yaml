@@ -6,4 +6,4 @@ appId: codes.fabs.bot.mobile
     visible: "@Design sketch the welcome screen \\[work\\]"
     timeout: 15000
 - assertVisible: Design Studio
-- runFlow: { file: shoot.yaml, env: { NAME: 27-group } }
+- runFlow: { file: shoot.yaml, env: { NAME: 28-group } }

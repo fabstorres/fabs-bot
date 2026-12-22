@@ -9,13 +9,13 @@ appId: codes.fabs.bot.mobile
 - extendedWaitUntil:
     visible: Reply 70
     timeout: 15000
-- runFlow: { file: shoot.yaml, env: { NAME: 28-long-chat } }
+- runFlow: { file: shoot.yaml, env: { NAME: 29-long-chat } }
 - scrollUntilVisible:
     element: Message 1 \[now\]
     direction: UP
     timeout: 90000
 - assertVisible: Newest messages
-- runFlow: { file: shoot.yaml, env: { NAME: 29-long-chat-start } }
+- runFlow: { file: shoot.yaml, env: { NAME: 30-long-chat-start } }
 - runScript: { file: control.js, env: { ACTION: "/say?bot=Long%20Chat&text=Message%2071%20%5Bnow%5D" } }
 - runScript: { file: control.js, env: { ACTION: "/wait-reply?bot=Long%20Chat&text=Reply%2071" } }
 - extendedWaitUntil:

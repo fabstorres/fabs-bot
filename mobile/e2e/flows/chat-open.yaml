@@ -6,7 +6,7 @@ appId: codes.fabs.bot.mobile
     timeout: 15000
 - assertVisible: Plan Sunday \[work\]
 - assertVisible: Stop
-- runFlow: { file: shoot.yaml, env: { NAME: 13-chat-working } }
+- runFlow: { file: shoot.yaml, env: { NAME: 14-chat-working } }
 - extendedWaitUntil:
     notVisible: Stop
     timeout: 30000

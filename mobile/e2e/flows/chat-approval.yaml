@@ -11,7 +11,7 @@ appId: codes.fabs.bot.mobile
     timeout: 30000
 - assertVisible: Wants to use Bash
 - assertVisible: rm -rf ./build-cache && echo cleaned the build cache in the workspace
-- runFlow: { file: shoot.yaml, env: { NAME: 19-approval } }
+- runFlow: { file: shoot.yaml, env: { NAME: 20-approval } }
 - tapOn: Allow
 - extendedWaitUntil:
     visible: Done. I cleaned the build cache.
@@ -32,4 +32,4 @@ appId: codes.fabs.bot.mobile
 - extendedWaitUntil:
     visible: Okay, I left the build cache alone.
     timeout: 20000
-- runFlow: { file: shoot.yaml, env: { NAME: 20-approval-answered-elsewhere } }
+- runFlow: { file: shoot.yaml, env: { NAME: 21-approval-answered-elsewhere } }

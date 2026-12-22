@@ -15,4 +15,4 @@ appId: codes.fabs.bot.mobile
     timeout: 30000
 - assertVisible: Monthly budget
 - assertVisible: Weather API key
-- runFlow: { file: shoot.yaml, env: { NAME: 26-pc-only-cards } }
+- runFlow: { file: shoot.yaml, env: { NAME: 27-pc-only-cards } }

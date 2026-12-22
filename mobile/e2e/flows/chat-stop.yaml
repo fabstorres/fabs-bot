@@ -13,4 +13,4 @@ appId: codes.fabs.bot.mobile
     timeout: 15000
 - assertNotVisible: Stop
 - runScript: { file: control.js, env: { ACTION: "/check-stopped?bot=Meal%20Prep" } }
-- runFlow: { file: shoot.yaml, env: { NAME: 25-stopped } }
+- runFlow: { file: shoot.yaml, env: { NAME: 26-stopped } }

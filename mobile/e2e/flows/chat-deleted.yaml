@@ -9,11 +9,11 @@ appId: codes.fabs.bot.mobile
 - extendedWaitUntil:
     visible: This chat was deleted on your PC.
     timeout: 10000
-- runFlow: { file: shoot.yaml, env: { NAME: 32-chat-deleted } }
+- runFlow: { file: shoot.yaml, env: { NAME: 33-chat-deleted } }
 - tapOn: Back to chats
 - tapOn: { id: bot-Weekend Trip and Restaurant Planner for the Whole Family }
 - extendedWaitUntil:
     visible: Plans trips
     timeout: 10000
-- runFlow: { file: shoot.yaml, env: { NAME: 33-empty-chat } }
+- runFlow: { file: shoot.yaml, env: { NAME: 34-empty-chat } }
 - tapOn: Back

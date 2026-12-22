@@ -12,7 +12,7 @@ appId: codes.fabs.bot.mobile
 - scrollUntilVisible:
     element: Private channel between .*
     direction: UP
-- runFlow: { file: shoot.yaml, env: { NAME: 31-chat-between-bots } }
+- runFlow: { file: shoot.yaml, env: { NAME: 32-chat-between-bots } }
 - scrollUntilVisible:
     element: A Tuesday
     direction: DOWN

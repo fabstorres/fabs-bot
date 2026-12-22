@@ -13,7 +13,7 @@ appId: codes.fabs.bot.mobile
     timeout: 10000
 - hideKeyboard
 - assertVisible: Are you still there\? \[now\]
-- runFlow: { file: shoot.yaml, env: { NAME: 30-offline-not-sent } }
+- runFlow: { file: shoot.yaml, env: { NAME: 31-offline-not-sent } }
 - runScript: { file: control.js, env: { ACTION: /server-start } }
 - extendedWaitUntil:
     notVisible: Can't reach .*

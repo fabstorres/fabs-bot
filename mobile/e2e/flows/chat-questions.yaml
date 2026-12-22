@@ -5,7 +5,7 @@ appId: codes.fabs.bot.mobile
 - extendedWaitUntil:
     visible: Which day should I book\?
     timeout: 10000
-- runFlow: { file: shoot.yaml, env: { NAME: 16-question } }
+- runFlow: { file: shoot.yaml, env: { NAME: 17-question } }
 - tapOn: B Thursday
 - extendedWaitUntil:
     visible: Your answer
@@ -16,7 +16,7 @@ appId: codes.fabs.bot.mobile
     timeout: 60000
 - tapOn: A Kitchen
 - tapOn: C Garden
-- runFlow: { file: shoot.yaml, env: { NAME: 17-several-answers } }
+- runFlow: { file: shoot.yaml, env: { NAME: 18-several-answers } }
 - tapOn: Done
 - extendedWaitUntil:
     notVisible: Done
@@ -33,4 +33,4 @@ appId: codes.fabs.bot.mobile
     timeout: 15000
 - hideKeyboard
 - assertVisible: Teal
-- runFlow: { file: shoot.yaml, env: { NAME: 18-typed-answer } }
+- runFlow: { file: shoot.yaml, env: { NAME: 19-typed-answer } }
