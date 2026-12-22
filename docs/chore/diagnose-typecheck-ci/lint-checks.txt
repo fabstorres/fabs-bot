@@ -1,7 +1,7 @@
-Commit: 8654105
+Commit: 3b3bd28
 
 PASS baseline matches current main (exit 0, expected 0)
-Lint passed: 130 files checked; 182 existing violations baselined.
+Lint passed: 130 files checked; 183 existing violations baselined.
 
 PASS new explicit any in an existing file (server/mcp.ts) fails (exit 1, expected 1)
 server/mcp.ts: typescript(no-explicit-any) increased from 5 to 6. Fix the new violations.
@@ -16,24 +16,24 @@ PASS new unsafe assignment in an existing file (server/db.ts) fails (exit 1, exp
 server/db.ts: typescript(no-unsafe-assignment) increased from 6 to 7. Fix the new violations.
   server/db.ts:206:3 Unsafe assignment of an any value.
   server/db.ts:394:3 Unsafe assignment of an any value.
-  server/db.ts:535:3 Unsafe assignment of an any value.
-  server/db.ts:536:3 Unsafe assignment of an any value.
-  server/db.ts:538:3 Unsafe assignment of an any value.
-  server/db.ts:574:5 Unsafe assignment of an any value.
-  server/db.ts:791:14 Unsafe assignment of an any value.
+  server/db.ts:544:3 Unsafe assignment of an any value.
+  server/db.ts:545:3 Unsafe assignment of an any value.
+  server/db.ts:547:3 Unsafe assignment of an any value.
+  server/db.ts:583:5 Unsafe assignment of an any value.
+  server/db.ts:800:14 Unsafe assignment of an any value.
 
 PASS fixed violation still listed in the baseline fails (exit 1, expected 1)
-desktop/linux/ready.ts: typescript(no-unsafe-assignment) improved from 1 to 0. Reduce its count in lint-baseline.json.
+desktop/linux/ready.ts: typescript(no-unsafe-assignment) improved from 1 to 0. Remove it from lint-baseline.json.
 
 PASS fixed violation with its baseline entry removed passes (exit 0, expected 0)
-Lint passed: 130 files checked; 181 existing violations baselined.
+Lint passed: 130 files checked; 182 existing violations baselined.
 
 PASS new file with explicit any fails (exit 1, expected 1)
 server/lint-probe.ts: typescript(no-explicit-any) increased from 0 to 1. Fix the new violations.
   server/lint-probe.ts:1:25 Unexpected `any`. Specify a different type.
 
 PASS new file that narrows unknown input passes (exit 0, expected 0)
-Lint passed: 131 files checked; 182 existing violations baselined.
+Lint passed: 131 files checked; 183 existing violations baselined.
 
 PASS screen_upload regression in server/mcp.ts fails while args: any stays baselined (exit 1, expected 1)
 server/mcp.ts: typescript(no-unsafe-assignment) increased from 12 to 14. Fix the new violations.

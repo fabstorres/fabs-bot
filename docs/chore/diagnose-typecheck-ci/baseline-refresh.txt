@@ -2,14 +2,13 @@ lint-baseline.json refreshed for current main
 
            files   any unsafe total
 before        17    40    120   160
-after         23    49    133   182
+after         23    49    134   183
 
 Changed allowances (any = no-explicit-any, unsafe = no-unsafe-assignment)
 
 desktop/linux/ready.ts               unsafe    0 ->   1  (+1)
 desktop/main.ts                      unsafe    4 ->   5  (+1)
 server/computer.ts                   unsafe    0 ->   1  (+1)
-server/index.ts                      unsafe   12 ->  11  (-1)
 server/mcp.test.ts                   any       0 ->   3  (+3)
 server/mcp.ts                        any       3 ->   5  (+2)
 server/mcp.ts                        unsafe    6 ->  12  (+6)

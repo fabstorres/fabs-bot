@@ -1,9 +1,9 @@
-ok    server pid 63587 running
-ok    port 5212 owned by our server
+ok    server pid 277051 running
+ok    port 5216 owned by our server
 ok    isolated work root confirmed
 ok    tailscale running, instance is loopback-only
 ok    Tailscale HTTPS is off
 ok    web build is fresh
 ok    agent CLIs installed: claude, codex
 ok    browser up (viewport 1440x900)
-run=lintpr121 url=http://127.0.0.1:5212 rev=8654105
+run=lintpr121b url=http://127.0.0.1:5216 rev=3b3bd28+dirty
