@@ -7,7 +7,6 @@ import { serverKey, type Launch, type Provider, type RunOptions } from "./types"
 const AUTH_REQUIRED = -32000;
 const STOP_GRACE_MS = 3000;
 const MODELS_DEADLINE_MS = 30_000;
-const MCP_TITLE = /^(?:Run )?mcp_(.+?)_(.+?)\??$/;
 const KIND_NAMES: Record<string, string> = { execute: "Shell", read: "Read", edit: "Edit", delete: "Edit", move: "Edit", search: "Grep", fetch: "WebFetch", think: "Plan" };
 
 class AcpError extends Error {
@@ -114,6 +113,8 @@ function unsupported(caps: any): string | null {
   return null;
 }
 
+const mcpNames = (o: RunOptions) => ["fabsbot", ...o.connectors.map(serverKey)];
+
 function mcpServers(o: RunOptions) {
   const pairs = (values: Record<string, string>) => Object.entries(values).map(([name, value]) => ({ name, value }));
   return [
@@ -126,10 +127,11 @@ function mcpServers(o: RunOptions) {
   ];
 }
 
-export function describeAgyTool(call: any, scrub?: (s: string) => string): { name: string; summary: string } {
+export function describeAgyTool(call: any, servers: string[], scrub?: (s: string) => string): { name: string; summary: string } {
   const title = String(call.title ?? "").trim();
-  const mcp = title.match(MCP_TITLE);
-  if (mcp) return unwrapToolCall(mcp[1]!, mcp[2]!, call.rawInput, scrub);
+  const mcpTool = title.replace(/^Run /, "").replace(/\?$/, "");
+  const server = servers.find((s) => mcpTool.startsWith(`mcp_${s}_`));
+  if (server) return unwrapToolCall(server, mcpTool.slice(`mcp_${server}_`.length), call.rawInput, scrub);
   const name = KIND_NAMES[call.kind] ?? (clip(title, 60) || "Tool");
   return { name, summary: summarizeToolInput(name, call.rawInput, scrub) || clip(scrub ? scrub(title) : title) };
 }
@@ -162,7 +164,7 @@ async function decide(o: RunOptions, request: any) {
     const option = kinds.map((kind) => options.find((x) => x?.kind === kind)).find(Boolean);
     return { outcome: option ? { outcome: "selected", optionId: option.optionId } : { outcome: "cancelled" } };
   };
-  const tool = describeAgyTool(request.toolCall ?? {}, o.scrub);
+  const tool = describeAgyTool(request.toolCall ?? {}, mcpNames(o), o.scrub);
   if (o.bot.autonomy === "full" || tool.name.startsWith("fabsbot · ")) return choose("allow_once", "allow_always");
   const decision = await o.approve?.(tool.name, tool.summary);
   if (o.signal.aborted) return { outcome: { outcome: "cancelled" } };
@@ -223,7 +225,7 @@ export const agy: Provider = {
             emit({ type: "text", text: u.content.text });
             break;
           case "tool_call":
-            emit({ type: "tool.start", id: u.toolCallId, ...describeAgyTool(u, o.scrub) });
+            emit({ type: "tool.start", id: u.toolCallId, ...describeAgyTool(u, mcpNames(o), o.scrub) });
             if (u.status === "completed" || u.status === "failed") emit({ type: "tool.end", id: u.toolCallId, error: u.status === "failed" });
             break;
           case "tool_call_update":
