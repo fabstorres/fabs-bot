@@ -9,7 +9,7 @@ const RESOURCE_NOT_FOUND = -32002;
 const STOP_GRACE_MS = 3000;
 const MODELS_DEADLINE_MS = 30_000;
 const KIND_NAMES: Record<string, string> = { execute: "Shell", read: "Read", edit: "Edit", delete: "Edit", move: "Edit", search: "Grep", fetch: "WebFetch", think: "Plan" };
-const NATIVE_FIELDS: Record<string, string> = { CommandLine: "command", TargetFile: "file_path", AbsolutePath: "path", DirectoryPath: "path", Query: "query", Url: "url", toolSummary: "description" };
+const NATIVE_FIELDS: Record<string, string> = { CommandLine: "command", TargetFile: "file_path", AbsolutePath: "path", DirectoryPath: "path", Path: "path", Query: "query", Url: "url", toolSummary: "description" };
 
 class AcpError extends Error {
   constructor(
@@ -42,7 +42,8 @@ function startAcp(cmd: string[], o: RunOptions, handlers: AcpHandlers) {
 
   const answer = async (msg: any) => {
     if (msg.method !== "session/request_permission") return write({ id: msg.id, error: { code: -32601, message: `Fabs Bot doesn't handle ${msg.method}.` } });
-    write({ id: msg.id, result: await handlers.onPermission(msg.params ?? {}) });
+    const result = await handlers.onPermission(msg.params ?? {}).catch(() => ({ outcome: { outcome: "cancelled" } }));
+    write({ id: msg.id, result });
   };
 
   const receive = (msg: any) => {
@@ -185,7 +186,7 @@ async function decide(o: RunOptions, request: any) {
   if (String(call.toolCallId).startsWith("interaction_")) return { outcome: { outcome: "cancelled" } };
   if (o.bot.autonomy === "full" || isTeamTool(call, o.teamTools ?? [])) return choose("allow_once", "allow_always");
   const tool = describeAgyTool(call, mcpNames(o), o.scrub);
-  const decision = await o.approve?.(tool.name, tool.summary);
+  const decision = await o.approve?.(tool.name, tool.summary).catch(() => "deny");
   if (o.signal.aborted) return { outcome: { outcome: "cancelled" } };
   return decision === "allow" ? choose("allow_once", "allow_always") : choose("reject_once", "reject_always");
 }
@@ -234,6 +235,11 @@ export const agy: Provider = {
     let sessionId = o.sessionId;
     let messageId: unknown;
     let turnUsage: unknown;
+    const endTool = (u: any) => {
+      if (u.status !== "completed" && u.status !== "failed") return;
+      const error = u.status === "failed";
+      emit({ type: "tool.end", id: u.toolCallId, error, summary: error ? toolText(u.content) : undefined });
+    };
     const conn = startAcp(cmd, o, {
       onUpdate(u) {
         switch (u.sessionUpdate) {
@@ -245,13 +251,10 @@ export const agy: Provider = {
             break;
           case "tool_call":
             emit({ type: "tool.start", id: u.toolCallId, ...describeAgyTool(u, mcpNames(o), o.scrub) });
-            if (u.status === "completed" || u.status === "failed") emit({ type: "tool.end", id: u.toolCallId, error: u.status === "failed" });
+            endTool(u);
             break;
           case "tool_call_update":
-            if (u.status === "completed" || u.status === "failed") {
-              const error = u.status === "failed";
-              emit({ type: "tool.end", id: u.toolCallId, error, summary: error ? toolText(u.content) : undefined });
-            }
+            endTool(u);
             break;
           case "usage_update":
             turnUsage = u._meta?.antigravity?.turnUsage ?? turnUsage;
