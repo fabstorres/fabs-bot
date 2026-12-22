@@ -65,8 +65,8 @@ function Ribbons({ count }: { count: number }) {
   );
 }
 
-function Eyes({ shape, squint }: { shape: Shape; squint: boolean }) {
-  const [x, y, scale] = BODIES[shape].eyes;
+function Eyes({ eyes, squint }: { eyes: readonly [number, number, number]; squint: boolean }) {
+  const [x, y, scale] = eyes;
   const eye = squint ? { width: 14, height: 4, rx: 2 } : { width: 9, height: 22, rx: 4.5 };
   return (
     <G transform={`translate(${x} ${y}) scale(${scale})`}>
@@ -96,7 +96,7 @@ export function BotShape({ shape, color, size = 44, state = "idle" }: { shape: S
         ) : (
           <G transform={state === "working" ? "translate(7 7) scale(0.86)" : undefined}>
             <Path d={body.d} fill={fill} />
-            <Eyes shape={shape} squint={state === "waiting" || state === "done"} />
+            <Eyes eyes={body.eyes} squint={state === "waiting" || state === "done"} />
           </G>
         )}
         {ribbons > 0 && <Ribbons count={ribbons} />}

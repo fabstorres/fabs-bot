@@ -47,7 +47,7 @@ export default function Connect() {
 
   const scan = async () => {
     const result = permission?.granted ? permission : await requestPermission();
-    if (result.granted) router.push("/scan");
+    if (result.granted) router.navigate("/scan");
     else useStore.setState({ notice: "The camera is off for Fabs Bot. Paste the pairing link instead, or turn the camera on in Settings." });
   };
 
@@ -56,9 +56,9 @@ export default function Connect() {
   };
 
   const edit = (text: string) => {
-    const pasted = text.length - link.length > 1 && typeof readPairingLink(text) !== "string";
+    const pasted = !pairing && text.length - link.length > 1 && typeof readPairingLink(text) !== "string";
     setLink(pasted ? "" : text);
-    if (pasted && !pairing) void pair(text);
+    if (pasted) void pair(text);
   };
 
   return (
@@ -90,21 +90,21 @@ export default function Connect() {
               autoFocus
               keyboardType="url"
               returnKeyType="go"
-              className="h-12 rounded-full px-5"
+              className="h-auto min-h-12 rounded-full px-5 py-3"
             />
-            <Button onPress={connect} disabled={pairing || !link.trim()} className="h-14 rounded-full">
+            <Button onPress={connect} disabled={pairing || !link.trim()} className="h-auto min-h-14 rounded-full py-3">
               <Text className="text-base">{pairing ? "Connecting…" : "Connect"}</Text>
             </Button>
-            <Button variant="ghost" onPress={() => setPasting(false)} className="h-11">
+            <Button variant="ghost" onPress={() => setPasting(false)} className="h-auto min-h-11 py-2">
               <Text className="text-muted-foreground">Scan the code instead</Text>
             </Button>
           </>
         ) : (
           <>
-            <Button onPress={scan} disabled={pairing} className="h-14 rounded-full">
+            <Button onPress={scan} disabled={pairing} className="h-auto min-h-14 rounded-full py-3">
               <Text className="text-base">{pairing ? "Connecting…" : "Connect to your PC"}</Text>
             </Button>
-            <Button variant="ghost" onPress={() => setPasting(true)} className="h-11">
+            <Button variant="ghost" onPress={() => setPasting(true)} className="h-auto min-h-11 py-2">
               <Text className="text-muted-foreground">Paste a link instead</Text>
             </Button>
           </>

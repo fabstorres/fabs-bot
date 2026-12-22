@@ -1,4 +1,3 @@
-import { router } from "expo-router";
 import { Monitor } from "lucide-react-native";
 import { Alert, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -31,10 +30,7 @@ export default function Pc() {
       {
         text: "Disconnect",
         style: "destructive",
-        onPress: () => {
-          router.back();
-          void disconnect();
-        },
+        onPress: () => void disconnect(),
       },
     ]);
 
@@ -53,7 +49,7 @@ export default function Pc() {
         </View>
       </View>
       <Text className="text-center text-sm text-muted-foreground">This iPhone uses the bots on this PC over Tailscale. Disconnect it to pair with a different PC.</Text>
-      <Button variant="secondary" onPress={confirm} className="h-12 rounded-full">
+      <Button variant="secondary" onPress={confirm} className="h-auto min-h-12 rounded-full py-3">
         <Text className="text-base text-destructive">Disconnect this iPhone</Text>
       </Button>
     </View>

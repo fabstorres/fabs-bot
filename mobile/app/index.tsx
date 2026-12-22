@@ -44,7 +44,11 @@ function RowView({ row }: { row: Row }) {
               </View>
             ) : null}
           </View>
-          {updated ? <Text className="text-[13px] text-muted-foreground">{formatTime(updated)}</Text> : null}
+          {updated ? (
+            <Text numberOfLines={1} className="shrink-0 text-[13px] text-muted-foreground">
+              {formatTime(updated)}
+            </Text>
+          ) : null}
         </View>
         <View className="flex-row items-center gap-2">
           <Text numberOfLines={1} className={cn("flex-1 text-sm", note.tone === "blocked" ? "text-blocked" : "text-muted-foreground")}>
@@ -61,13 +65,15 @@ function OfflineNote() {
   const { colors } = useTheme();
   const connection = useStore((s) => s.connection);
   const hostname = useStore((s) => s.hostname);
+  const loaded = useStore((s) => s.loaded);
   const away = connection === "offline";
+  const hint = [loaded && "Showing the last list.", !away && "Check that Tailscale is on."].filter(Boolean).join(" ");
   return (
     <View accessibilityRole="alert" className="mx-4 mb-2 flex-row items-center gap-3 rounded-2xl bg-secondary py-2 pr-1 pl-4">
       <WifiOff size={18} color={colors["muted-foreground"]} />
       <View className="min-w-0 flex-1">
         <Text className="text-sm font-medium">{away ? "This iPhone is offline" : `Can't reach ${hostname ?? "your PC"}`}</Text>
-        <Text className="text-xs text-muted-foreground">{away ? "Showing the last list." : "Showing the last list. Check that Tailscale is on."}</Text>
+        {hint ? <Text className="text-xs text-muted-foreground">{hint}</Text> : null}
       </View>
       <Button variant="ghost" size="sm" onPress={reconnect}>
         <Text>Retry</Text>
@@ -104,10 +110,10 @@ export default function Bots() {
 
   return (
     <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
-      <View className="h-14 flex-row items-center gap-2 px-4">
+      <View className="min-h-14 flex-row items-center gap-2 px-4 py-1.5">
         {search === null ? (
           <>
-            <RoundButton icon={Monitor} label={`PC ${hostname ?? ""}, ${connected ? "connected" : "not connected"}`} onPress={() => router.push("/pc")}>
+            <RoundButton icon={Monitor} label={`PC${hostname ? ` ${hostname}` : ""}, ${connected ? "connected" : "not connected"}`} onPress={() => router.navigate("/pc")}>
               <View className={cn("absolute right-0.5 bottom-0.5 size-3 rounded-full border-2 border-background", connected ? "bg-working" : "bg-muted-foreground")} />
             </RoundButton>
             <View className="flex-1" />
@@ -115,7 +121,7 @@ export default function Bots() {
           </>
         ) : (
           <>
-            <View className="h-11 flex-1 flex-row items-center gap-2 rounded-full bg-secondary px-4">
+            <View className="min-h-11 flex-1 flex-row items-center gap-2 rounded-full bg-secondary px-4 py-2">
               <Search size={16} color={colors["muted-foreground"]} />
               <TextInput
                 autoFocus
