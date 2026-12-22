@@ -1,0 +1,15 @@
+Tests after merging main, at the head of this branch
+TMPDIR=/tmp bun test ./.claude/skills/verify-fabs-bot/scripts ./server ./shared ./web/src ./desktop
+ 170 pass
+ 5 skip
+ 0 fail
+Ran 175 tests across 32 files. [22.13s]
+
+New tests in this round:
+  server/providers/agy.test.ts: the longest plugin name wins the tool label
+  server/providers/agy.test.ts: agy's own field names still give a readable summary
+  server/providers/agy.test.ts: a shell command written to look like a team tool still asks
+  server/providers/agy.test.ts: only the fabsbot tools Fabs Bot offers skip the card
+  server/providers/agy.test.ts: plugins named like Fabs Bot's own server get another name
+  server/providers/agy.test.ts: a plugin tool called through call_mcp_tool is named after its plugin, not Shell
+  server/orchestrator.test.ts: an approval card still open when the CLI ends is settled as denied
