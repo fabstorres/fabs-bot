@@ -112,7 +112,7 @@ Other drivers:
 - `usage [--thread <id>] [--bot <id>] [--json]`: per-turn prompt-cache telemetry from `GET /api/usage` (owner-only). One row per finished bot turn: `resumed`, the first 8 hex of the harness `prefix` hash (system prompt + offered MCP tool schemas + plugin ids), `break` when a resumed session's prefix changed since its last turn, tool count, system prompt bytes (`sysB`), `in` (uncached input), `read` / `write` (cache read / cache write), `out`, `hit%` and `cost` (Claude only; Codex reports none). The last line sums them. `--json` prints the raw `{ turns, summary }`.
 - `paths` (scratch dirs for checking files on disk)
 - `logs`
-- `pair-check`: the remote-device auth matrix over the tailnet; needs `--tailnet`. `--expiry` waits 5 minutes to check that a link expires.
+- `pair-check`: the remote-device auth matrix over the tailnet, including app pairing with `POST /pair` and paging a long chat with `limit` and `before`; needs `--tailnet`. `--expiry` waits 5 minutes to check that a link expires.
 - `serve-shim state|log|occupy <port>|fail <stderr>`: inspect or rig the simulated serve config.
 - `serve-check`: the Tailscale HTTPS auth matrix.
 - `server stop|start`: stop the run's server (and any bot CLI mid-turn) and start it again on the same port and data, for offline behavior.

@@ -103,6 +103,7 @@ export function redeemPairingCode(code: string): boolean {
 }
 
 const BROWSERS: [RegExp, string][] = [
+  [/FabsBotApp\//, "App"],
   [/Electron\//, "Desktop app"],
   [/Edg/, "Edge"],
   [/Firefox\/|FxiOS\//, "Firefox"],

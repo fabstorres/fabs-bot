@@ -1,0 +1,7 @@
+# http://<tailnet-ip>:4934/  viewport=1440x900
+- region "Paired devices":
+  - heading "Paired devices" [level=3]
+  - text: Chrome on Linux This device Paired 7:09 AM · last seen 7:09 AM
+  - button "Remove Chrome on Linux": Remove
+  - text: App on iPhone Paired 7:09 AM · last seen 7:09 AM
+  - button "Remove App on iPhone": Remove

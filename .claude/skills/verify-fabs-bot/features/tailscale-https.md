@@ -26,7 +26,7 @@ Preconditions:
 
 - **Off.** Run `$C browser click --role button --name "Settings"` and `$C browser click --role button --name "This PC"`, then `$C browser wait --role switch --name "Tailscale HTTPS"`. Capture `tailscale-https/1-off.aria.txt` with `--role group --name "Tailscale HTTPS"`, and `.png`. Run `$C serve-shim state --path tailscale-https/1-serve-before.txt`, which lists the user's existing mappings only.
 - **On.** Run `$C browser click --role switch --name "Tailscale HTTPS"` and `$C browser wait --text "The QR code and pairing link use this address"`. Capture `2-on`. `$C serve-shim state` adds exactly `https :8443 → http://127.0.0.1:<port+1>`, and every earlier line is unchanged.
-- **Auth.** Run `$C serve-check`. All twelve lines read `ok`; the matrix is saved to `tailscale-https/serve-check.txt`. It pairs one device through the HTTPS listener and removes it at the end.
+- **Auth.** Run `$C serve-check`. All fourteen lines read `ok`; the matrix is saved to `tailscale-https/serve-check.txt`. It pairs one browser and one app (`POST /pair`) through the HTTPS listener and removes both at the end.
 - **Off again.** Click the switch and wait for `Other apps using Tailscale HTTPS are left alone`. `$C serve-shim state` is back to the "before" list.
 - **CLI error.** Run `$C serve-shim fail "Access denied: serve config denied"`, click the switch, and wait for `Tailscale refused`. The switch is unchecked. Capture `4-permission-denied`.
 - **Port taken.** Run `$C serve-shim occupy 8443`, click the switch, and wait for `Another app already uses this HTTPS port`. `$C serve-shim state` still shows the other app's `:8443` mapping. Capture `5-port-taken`.
