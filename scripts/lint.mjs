@@ -1,11 +1,16 @@
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const baseline = JSON.parse(readFileSync(join(root, "lint-baseline.json"), "utf8"));
 const targets = ["server", "shared", "web/src", "desktop"];
+const missing = targets.filter((dir) => !existsSync(join(root, dir)));
+if (missing.length) {
+  console.error(`Lint targets not found: ${missing.join(", ")}. Update them in scripts/lint.mjs.`);
+  process.exit(1);
+}
 
 const result = spawnSync(process.execPath, ["x", "--bun", "--no-install", "oxlint", ...targets, "--format", "json"], {
   cwd: root,
@@ -58,7 +63,8 @@ for (const file of new Set([...Object.keys(baseline), ...Object.keys(current)]))
     if (after === before) continue;
     failed = true;
     if (after < before) {
-      console.error(`${file}: ${rule} improved from ${before} to ${after}. Reduce its count in lint-baseline.json.`);
+      const fix = after === 0 ? "Remove it from" : "Reduce its count in";
+      console.error(`${file}: ${rule} improved from ${before} to ${after}. ${fix} lint-baseline.json.`);
       continue;
     }
     console.error(`${file}: ${rule} increased from ${before} to ${after}. Fix the new violations.`);
