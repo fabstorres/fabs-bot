@@ -10,6 +10,6 @@ appId: codes.fabs.bot.mobile
 - assertVisible: Weekend Trip and Restaurant Planner for the Whole Family, Travel.*
 - assertVisible: UX Research, Design, Chief of Staff.*
 - runFlow: { file: shoot.yaml, env: { NAME: 04-list } }
-- runScript: { file: control.js, env: { ACTION: /text-size?size=accessibility-extra-large } }
+- runScript: { file: control.js, env: { ACTION: "/text-size?size=accessibility-extra-large" } }
 - runFlow: { file: shoot.yaml, env: { NAME: 05-list-large-text } }
-- runScript: { file: control.js, env: { ACTION: /text-size?size=large } }
+- runScript: { file: control.js, env: { ACTION: "/text-size?size=large" } }
