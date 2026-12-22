@@ -3,7 +3,8 @@ import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, realpathSync } from "node:fs";
 import { DATA_DIR } from "./config";
 
-const STOP_WAIT_MS = 3_000;
+const STOP_WAIT_MS = 6_000;
+const KILL_WAIT_MS = 1_000;
 const folder = createHash("sha256").update(realpathSync(DATA_DIR)).digest("hex").slice(0, 16);
 const thisRun = `${folder}.${crypto.randomUUID()}`;
 process.env.FABS_BOT_RUN = thisRun;
@@ -17,10 +18,26 @@ function runOf(pid: string): string | undefined {
   }
 }
 
+function parentOf(pid: number): number {
+  try {
+    const stat = readFileSync(`/proc/${pid}/stat`, "utf8");
+    return Number(stat.slice(stat.lastIndexOf(")") + 2).split(" ")[1]);
+  } catch {
+    return 0;
+  }
+}
+
+function selfAndAncestors(): Set<number> {
+  const pids = new Set<number>();
+  for (let pid = process.pid; pid > 1 && !pids.has(pid); pid = parentOf(pid)) pids.add(pid);
+  return pids;
+}
+
 function leftovers(): number[] {
   if (process.platform !== "linux") return [];
+  const own = selfAndAncestors();
   return readdirSync("/proc")
-    .filter((pid) => /^\d+$/.test(pid) && Number(pid) !== process.pid)
+    .filter((pid) => /^\d+$/.test(pid) && !own.has(Number(pid)))
     .filter((pid) => {
       const run = runOf(pid);
       return run !== undefined && run !== thisRun && run.startsWith(`${folder}.`);
@@ -37,11 +54,20 @@ function send(pids: number[], signal: NodeJS.Signals) {
 }
 
 export async function stopLeftovers() {
-  const found = leftovers();
-  if (!found.length) return;
-  console.log(`  stopping ${found.length} program${found.length === 1 ? "" : "s"} the bots left running before this start`);
-  send(found, "SIGTERM");
-  const deadline = Date.now() + STOP_WAIT_MS;
-  while (Date.now() < deadline && leftovers().length) await Bun.sleep(100);
-  send(leftovers(), "SIGKILL");
+  let left = leftovers();
+  if (!left.length) return;
+  console.log(`  stopping ${left.length} program${left.length === 1 ? "" : "s"} the bots left running before this start`);
+  send(left, "SIGTERM");
+  const stopBy = Date.now() + STOP_WAIT_MS;
+  left = leftovers();
+  while (left.length && Date.now() < stopBy) {
+    await Bun.sleep(100);
+    left = leftovers();
+  }
+  const killBy = Date.now() + KILL_WAIT_MS;
+  while (left.length && Date.now() < killBy) {
+    send(left, "SIGKILL");
+    await Bun.sleep(50);
+    left = leftovers();
+  }
 }
