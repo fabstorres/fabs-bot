@@ -32,9 +32,10 @@ import { disableServe, enableServe, killRunningCommands, tailscaleState, type Se
 import { isHtmlFilename, VISUAL_MAX_BYTES, visualHeaders, wrapVisualHtml } from "./visuals";
 import { isSignatureHeader, isSignaturePrefix, isWebhookUrl } from "./webhook";
 
-const leftoversStopped = stopLeftovers();
+void stopLeftovers();
 db.closeDanglingMessages();
 db.pruneEvents();
+resumeSavedTurns();
 reschedule();
 
 const refreshTailscale = () => tailscaleState(SERVE_TARGET_PORT);
@@ -827,5 +828,3 @@ if (process.env.FABS_HOST) {
   await bindTailnet();
   setInterval(bindTailnet, 30_000);
 }
-await leftoversStopped;
-resumeSavedTurns();
