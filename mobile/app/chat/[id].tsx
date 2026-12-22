@@ -51,7 +51,7 @@ function Gone() {
   return (
     <View className="flex-1 bg-background px-4" style={{ paddingTop: insets.top + 4 }}>
       <View className="flex-row">
-        <Button variant="ghost" onPress={() => router.back()} className="h-11 rounded-full px-3">
+        <Button variant="ghost" onPress={() => router.back()} className="h-auto min-h-11 rounded-full px-3 py-2">
           <Text>Back to chats</Text>
         </Button>
       </View>
@@ -92,7 +92,7 @@ function Conversation({ thread }: { thread: Thread }) {
       {loadFailed ? (
         <>
           <Text className="text-center text-muted-foreground">Couldn't load this chat.</Text>
-          <Button variant="secondary" onPress={() => void loadNewest(thread.id)} className="rounded-full">
+          <Button variant="secondary" onPress={() => void loadNewest(thread.id)} className="h-auto min-h-10 rounded-full py-2">
             <Text>Try again</Text>
           </Button>
         </>

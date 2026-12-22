@@ -47,10 +47,10 @@ export function ApprovalCard({ part }: { part: Extract<MessagePart, { type: "app
         </Text>
       ) : (
         <View className="mt-4 flex-row items-center justify-end gap-1">
-          <Button variant="ghost" disabled={busy || !connected} onPress={() => void choose("deny")} className="h-10 rounded-full px-4">
+          <Button variant="ghost" disabled={busy || !connected} onPress={() => void choose("deny")} className="h-auto min-h-10 rounded-full px-4 py-2">
             <Text className="text-muted-foreground">Deny</Text>
           </Button>
-          <Button disabled={busy || !connected} onPress={() => void choose("allow")} className="h-10 rounded-full px-5">
+          <Button disabled={busy || !connected} onPress={() => void choose("allow")} className="h-auto min-h-10 rounded-full px-5 py-2">
             <Text>Allow</Text>
           </Button>
         </View>

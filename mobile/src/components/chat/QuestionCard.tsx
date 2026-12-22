@@ -93,7 +93,7 @@ export function QuestionCard({ part, index, message, onSomethingElse }: { part: 
       )}
       {part.multi && !answered && (
         <View className="mt-3 flex-row justify-end">
-          <Button disabled={!picked.length || disabled} onPress={() => void submit({ options: picked })} className="h-10 rounded-full px-5">
+          <Button disabled={!picked.length || disabled} onPress={() => void submit({ options: picked })} className="h-auto min-h-10 rounded-full px-5 py-2">
             <Text>Done</Text>
           </Button>
         </View>
