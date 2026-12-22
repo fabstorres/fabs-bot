@@ -34,7 +34,7 @@ const EMPTY_DRAFT: Draft = { text: "", photos: [] };
 const UPLOAD_TIMEOUT_MS = 120_000;
 const deleted = new Set<string>();
 const newestApplied: Record<string, number> = {};
-const unsettled: Record<string, { text: string; fileIds: string[]; known: Set<string>; delivered: boolean } | undefined> = {};
+const unsettled: Record<string, { text: string; fileIds: string[]; card: Card | null; known: Set<string>; delivered: boolean } | undefined> = {};
 let clock = 0;
 let focused: string | null = null;
 
@@ -54,6 +54,9 @@ function updateDraft(threadId: string, update: (d: Draft) => Draft) {
 }
 
 export const notice = (threadId: string, text: string | null) => set({ notices: { ...get().notices, [threadId]: text } });
+
+export const ALREADY_ANSWERED = "This question was already answered.";
+export const ANSWERED_ELSEWHERE = "Already answered on another device.";
 
 const markRead = (threadId: string) => void api(`/api/threads/${threadId}/read`, { method: "POST" }).catch(() => null);
 
@@ -91,9 +94,16 @@ function sameMessage(m: Message, sent: { text: string; fileIds: string[] }) {
   return m.author === "user" && text === sent.text && fileIds.join() === sent.fileIds.join();
 }
 
+function sameAnswer(m: Message, card: Card, text: string) {
+  const part = m.parts[card.partIndex];
+  return m.id === card.messageId && part?.type === "question" && part.customAnswer === text;
+}
+
 function settle(threadId: string, messages: Message[]) {
   const sent = unsettled[threadId];
-  if (!sent || !messages.some((m) => !sent.known.has(m.id) && sameMessage(m, sent))) return;
+  if (!sent) return;
+  const arrived = (m: Message) => (sent.card ? sameAnswer(m, sent.card, sent.text) : !sent.known.has(m.id) && sameMessage(m, sent));
+  if (!messages.some(arrived)) return;
   sent.delivered = true;
   if (get().sending[threadId]) return;
   unsettled[threadId] = undefined;
@@ -120,6 +130,7 @@ function applyChat(e: ServerEvent) {
       if (!focused) return;
       if (threadOf(focused)?.unread && active()) markRead(focused);
       return void loadNewest(focused);
+    }
   }
 }
 
@@ -131,11 +142,13 @@ AppState.addEventListener("change", (state) => {
 
 useStore.subscribe((s, prev) => {
   if (s.phase !== "unpaired" || prev.phase === "unpaired") return;
-    }
   focused = null;
   deleted.clear();
   set(INITIAL);
+  clearFiles();
 });
+
+clearFiles();
 
 export function useOpenChat(threadId: string) {
   useFocusEffect(
@@ -145,11 +158,8 @@ export function useOpenChat(threadId: string) {
       void loadNewest(threadId);
       return () => {
         if (focused === threadId) focused = null;
-  clearFiles();
       };
     }, [threadId]),
-clearFiles();
-
   );
 }
 
@@ -198,9 +208,9 @@ export async function send(threadId: string, card: Card | null) {
   try {
     const photos = await upload(threadId, draft.photos);
     const fileIds = photos.map((p) => p.fileId!);
-    const answering = card && !photos.length;
-    unsettled[threadId] = answering ? undefined : { text, fileIds, known: new Set(windowOf(get(), threadId).messages.map((m) => m.id)), delivered: false };
-    if (answering) await api(`/api/messages/${card.messageId}/answer`, { method: "POST", body: { partIndex: card.partIndex, text } });
+    const answering = card && !photos.length ? card : null;
+    unsettled[threadId] = { text, fileIds, card: answering, known: new Set(windowOf(get(), threadId).messages.map((m) => m.id)), delivered: false };
+    if (answering) await api(`/api/messages/${answering.messageId}/answer`, { method: "POST", body: { partIndex: answering.partIndex, text } });
     else await api(`/api/threads/${threadId}/messages`, { method: "POST", body: { text, fileIds } });
     unsettled[threadId] = undefined;
     updateDraft(threadId, () => EMPTY_DRAFT);
@@ -209,7 +219,8 @@ export async function send(threadId: string, card: Card | null) {
       unsettled[threadId] = undefined;
       updateDraft(threadId, () => EMPTY_DRAFT);
     } else {
-      notice(threadId, `Not sent. ${(e as Error).message} Your message is kept here.`);
+      const reason = e instanceof ApiError && e.status === 400 && unsettled[threadId]?.card ? ALREADY_ANSWERED : (e as Error).message;
+      notice(threadId, `Not sent. ${reason} Your message is kept here.`);
     }
   } finally {
     set({ sending: { ...get().sending, [threadId]: false } });
@@ -225,7 +236,7 @@ export async function answer(messageId: string, partIndex: number, input: { opti
     await api(`/api/messages/${messageId}/answer`, { method: "POST", body: { partIndex, ...input } });
     return null;
   } catch (e) {
-    return e instanceof ApiError && e.status === 400 ? "This question was already answered." : (e as Error).message;
+    return e instanceof ApiError && e.status === 400 ? ALREADY_ANSWERED : (e as Error).message;
   }
 }
 
@@ -234,7 +245,7 @@ export async function decide(requestId: string, decision: "allow" | "deny") {
     await api(`/api/approvals/${requestId}`, { method: "POST", body: { decision } });
     return null;
   } catch (e) {
-    return e instanceof ApiError && e.status === 409 ? "Already answered on another device." : (e as Error).message;
+    return e instanceof ApiError && e.status === 409 ? ANSWERED_ELSEWHERE : (e as Error).message;
   }
 }
 
