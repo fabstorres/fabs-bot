@@ -1,4 +1,5 @@
 import "./data-lock";
+import { stopLeftovers } from "./leftovers";
 import { isUtf8 } from "node:buffer";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { hostname } from "node:os";
@@ -31,6 +32,7 @@ import { disableServe, enableServe, killRunningCommands, tailscaleState, type Se
 import { isHtmlFilename, VISUAL_MAX_BYTES, visualHeaders, wrapVisualHtml } from "./visuals";
 import { isSignatureHeader, isSignaturePrefix, isWebhookUrl } from "./webhook";
 
+const leftoversStopped = stopLeftovers();
 db.closeDanglingMessages();
 db.pruneEvents();
 reschedule();
@@ -825,4 +827,5 @@ if (process.env.FABS_HOST) {
   await bindTailnet();
   setInterval(bindTailnet, 30_000);
 }
+await leftoversStopped;
 resumeSavedTurns();
