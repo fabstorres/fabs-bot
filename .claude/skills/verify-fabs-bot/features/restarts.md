@@ -1,6 +1,6 @@
 # Restarts
 
-When Fabs Bot stops or crashes, the bots pick their unfinished work back up when it starts again. A reply that was cut off shows `Interrupted when Fabs Bot restarted.` and continues in a new bubble right under it, after the bot checks what it had already done. Messages, routines and bot-to-bot requests that were still waiting run once. Stopped work stays stopped, and a reply that keeps crashing the server is given up after three tries with a note in the chat.
+When Fabs Bot stops or crashes, the bots pick their unfinished work back up when it starts again. A reply that was cut off shows `Interrupted when Fabs Bot restarted.` and continues in a new bubble right under it, after the bot checks what it had already done. Messages, routines and bot-to-bot requests that were still waiting run once. Stopped work stays stopped. A reply that keeps crashing the server is given up after three crashes with a note in the chat; normal stops don't count.
 
 ## Sub-features
 
@@ -10,7 +10,11 @@ When Fabs Bot stops or crashes, the bots pick their unfinished work back up when
 - `restart-routine` runs a routine that was waiting behind another reply once, under its existing `⏰ Scheduled run` line, without moving its last run time.
 - `restart-stopped` never continues work stopped with `Stop`, even when the server goes down right after.
 - `restart-give-up` posts `Gave up on <Bot>'s reply after Fabs Bot stopped during it 3 times. Send a message to try again.` instead of a fourth try, and the server stays up.
-- `restart-bot-to-bot` continues both the helper's reply in the backchannel and the asking bot's reply, and the asking bot reads the helper's answer instead of asking again.
+- `restart-normal-stops` keeps going after any number of normal stops; only crashes count toward the three tries.
+- `restart-bot-to-bot` continues both the helper's reply in the backchannel and the asking bot's reply, and the asking bot reads the helper's answer instead of asking again, even after a second restart.
+- `restart-helper-ended` tells the asking bot when its helper was given up on or stopped, so it reports that instead of asking again.
+- `restart-round` goes on to the next bot in a group round when the server stops right after one bot finishes, or after one is given up on.
+- `restart-startup` runs a routine started the moment the server answers once, even while the Tailscale check is slow.
 - `restart-deleted` drops waiting work when its chat or bot is deleted.
 
 ## How to get to it (user POV)
@@ -31,7 +35,12 @@ Preconditions:
 - **Routine behind a reply.** Give Chief a routine, then send a `sleep 30` request and press `Run <name> now` while it runs. Stop or crash the server and start it. The cut-off reply continues first, then the routine runs once, and its last run time in `$C api GET /api/routines` hasn't changed.
 - **Stopped.** Send a `sleep 30` request, click `--role button --name "Stop"`, then stop or crash the server and start it. No reply follows the stopped bubble.
 - **Crash loop.** Send `Reply with just: hi` to the hooked bot and run `$C server start` each time the server dies. The fourth start posts the give-up note, and `$C doctor` still shows the server running.
+- **Normal stops.** Send ``Run `sleep 30` with bash, then reply "slept". If you are told your last turn was cut off, run `sleep 30` again anyway before you reply.`` and send `SIGTERM` to the server three times during the sleep, starting it after each. The fourth start ends with `slept`, not the give-up note.
+- **Helper given up.** Ask Chief to use `message_bot` to have the hooked bot reply `hi`, then to say what happened. Start the server after each of the three crashes. The backchannel ends with the give-up note, and Chief reports that it didn't finish without calling `message_bot` again.
 - **Bot to bot.** Ask Chief to use `message_bot` to have a teammate run `echo hi >> handoff.txt`, then `sleep 30`, then reply `logged`. While the teammate sleeps, stop or crash the server and start it. The backchannel `Chief ↔ <Bot>` shows one interrupted bubble and one `logged`; Chief's chat ends with a reply quoting `logged`; `handoff.txt` has one line.
+- **Second restart.** In the bot-to-bot case, crash the server while the teammate sleeps, start it, then stop it again while Chief is busy after the teammate answered (ask Chief to run `sleep 30` after it hears back). After the last start Chief still quotes `logged` and `handoff.txt` has one line.
+- **Group round.** In a group chat with Chief and Design, send `Roll call: each of you, reply with just the word READY and your name.` and send `SIGTERM` to the server about 100 ms after the first `READY` appears. After `$C server start` the second bot answers, and no `Nobody took this one` note follows.
+- **Startup.** Put a stand-in `tailscale` that sleeps 3 seconds and exits 1 first on the server's `PATH`, give a bot a routine that runs `sleep 8` and replies `pong`, and start the server. Press `Run <name> now` as soon as `/api/bots` answers. The chat gets one `pong`.
 - **Deleted.** Send a `sleep 30` request to a throwaway bot and a second message while it runs. Delete the bot with `$C api DELETE /api/bots/<id>` (or delete the chat), crash the server and start it. No reply is added anywhere, and `$C thread <id>` of a kept chat ends where it was.
 
 ## Gotchas
@@ -39,5 +48,6 @@ Preconditions:
 - `$C server stop` sends `SIGTERM` to the whole process group, so the bot CLIs and the server stop at the same moment. Use it for the user's Ctrl+C case only; the desktop app and the always-on service stop the server alone.
 - `$C wait --for idle` exits 1 when the interrupted bubble comes before the continued reply, because that bubble is an error. Read `$C thread <id>` instead.
 - Claude test bots refuse to run a script that kills the server. Use the `SessionStart` hook for the crash loop, not a prompt.
+- The crash loop and the helper given up need a real crash (`SIGKILL`): a `SIGTERM` to the server is a normal stop and doesn't count.
 - A routine's reply is held back while it could still be quiet, so a cut-off routine shows an empty bubble after its `⏰` line until the server stops.
 - Match only bot lines when waiting for a step: the user's own message contains the same command text.
