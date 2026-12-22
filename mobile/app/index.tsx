@@ -37,7 +37,7 @@ function RowView({ row }: { row: Row }) {
               {name}
             </Text>
             {tag ? (
-              <View className="min-w-0 shrink-[100] rounded-md bg-secondary px-1.5 py-0.5">
+              <View className="max-w-[45%] shrink-0 rounded-md bg-secondary px-1.5 py-0.5">
                 <Text numberOfLines={1} className="text-xs text-muted-foreground">
                   {tag}
                 </Text>
