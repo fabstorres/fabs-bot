@@ -1,9 +1,10 @@
-A normal stop and start of A (the harness's server stop: SIGTERM to the server's whole group, like Ctrl+C). The continued turn from 2-crash-mid-turn had started a new sleep 921 that ignores SIGTERM.
+A normal stop and start of A after the check above (the harness's server stop: SIGTERM to the server's whole group, like Ctrl+C). The continued turn had started a new sleep 921 that ignores SIGTERM.
 
+## What the start would stop (dry run)
 processes carrying any FABS_BOT_RUN mark: 1
-marked with this data folder (2wpx4xqcbjqui): 1
-179650	sleep	run fc5cb2cf…	FABS_DATA_DIR=<runtime>/fabs-verify-lbp185a/lbpafter/data	sleep 921
-## A 4.5 s after a normal stop and start  (2026-12-22T17:29:08.382Z)
+marked with this data folder (45c2071403fc85f1): 1
+208834	sleep	run 6335e342…	FABS_DATA_DIR=<runtime>/fabs-verify-lbp185a/lbpgate/data	sleep 921
+## A 4.5 s after a normal stop and start  (2026-12-22T18:03:10.332Z)
 pid	ppid	pgid	sid	st	comm	FABS_BOT_RUN	note	args
-183884	980	183884	183884	S	bun	-		bun …
+210455	980	210455	210455	S	bun	-		bun …
 1 process(es)

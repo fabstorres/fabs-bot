@@ -19,35 +19,30 @@
       - code: wc -l < steps.txt
       - text: .
     - paragraph: Interrupted when Fabs Bot restarted.
+    - paragraph: Before rerunning anything, I'll check what the cut-off turn already did.
     - paragraph:
-      - text: The check shows
+      - text: The earlier
+      - code: echo one
+      - text: "already ran:"
       - code: steps.txt
-      - text: already has one line from the cut-off run, and no
+      - text: holds one line. The background
       - code: sleep 921
-      - text: process is running. So I'll restart the background process, skip the
-      - code: echo
-      - text: so it isn't written twice, and finish the 100-second wait.
+      - text: isn't running anymore, so I'll start it again and only finish the remaining
+      - code: sleep 100
+      - text: ", without appending a second line."
     - paragraph:
-      - strong:
-        - text: Output of
-        - code: wc -l < steps.txt
-        - text: ":"
-        - code: "1"
-    - paragraph: "The restart cut off the first run partway through, so I checked before continuing:"
-    - list:
-      - listitem:
-        - strong:
-          - code: echo one >> steps.txt
-        - text: had already run, so the file held one line. I did not run it again, which is why the count is 1 and not 2.
-      - listitem:
-        - strong:
-          - code: sleep 100
-        - text: had not finished, so I ran it again and it completed.
-      - listitem:
-        - strong:
-          - text: The background
-          - code: sleep 921
-        - text: was not running after the restart. I started it again, and it is running now (PID 179650).
+      - code: wc -l < steps.txt
+      - text: returns
+      - strong: "1"
+      - text: .
+    - paragraph:
+      - text: The cut-off turn had already run the
+      - code: echo one >> steps.txt
+      - text: step, so I didn't append again. I restarted the background
+      - code: sleep 921
+      - text: process, which had stopped, and ran the remaining
+      - code: sleep 100
+      - text: .
   - button "Attach"
   - textbox "Message":
     - paragraph
