@@ -1,0 +1,23 @@
+# http://127.0.0.1:5253/  viewport=1440x900
+- region "Thread with Helper deleted":
+  - button "Collapse sidebar" [expanded]
+  - button "Open desk": Helper deleted
+  - button "More"
+  - log "Conversation":
+    - paragraph: "Use message_bot to ask Temp to reply with just: hi. Then reply with just: ok"
+    - paragraph: ok
+    - paragraph: "Use message_bot to ask Temp to reply with just: second. After you hear back, run the bash command sleep 20, then tell me exactly what Temp said."
+    - paragraph: Interrupted when Fabs Bot restarted.
+    - paragraph: Temp didn't answer. The team list no longer includes Temp, and the bot restart cut off the backchannel, so I didn't ask again.
+    - paragraph:
+      - text: I didn't run
+      - code: sleep 20
+      - text: . Your instruction was to run it after hearing back, and I didn't hear back. The earlier
+      - code: sleep 20
+      - text: call was interrupted by the restart, so its outcome is unknown. It only pauses, so nothing was affected.
+    - paragraph: Want me to run it anyway, or ask a different teammate?
+  - button "Attach"
+  - textbox "Message":
+    - paragraph
+  - button "Dictate"
+  - button "Send" [disabled]
