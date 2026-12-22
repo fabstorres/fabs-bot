@@ -7,5 +7,5 @@
     "typescript/no-explicit-any": "error",
     "typescript/no-unsafe-assignment": "error"
   },
-  "ignorePatterns": ["docs/**", ".claude/**", "scripts/**", "vite.config.ts"]
+  "ignorePatterns": ["docs/**", ".claude/**", "scripts/**", "vite.config.ts", "**/*.js", "**/*.cjs", "**/*.mjs"]
 }
