@@ -87,6 +87,7 @@ function shutdown() {
 const json = (data: unknown, status = 200) => Response.json(data, { status });
 const API: db.EventOrigin = { actor: "api" };
 const bad = (message: string, status = 400) => json({ error: message }, status);
+const PAIRING_REFUSED = "This pairing link expired or was already used. On your PC, open This PC and choose Pair a device to get a new one.";
 
 class HttpError extends Error {
   constructor(
@@ -665,6 +666,16 @@ async function oauthCallback(url: URL): Promise<Response> {
   });
 }
 
+async function pairApp(req: Request): Promise<Response> {
+  if (!sameOrigin(req)) return bad("cross-origin request refused", 403);
+  if (!req.headers.get("content-type")?.startsWith("application/json")) return bad("expected application/json", 415);
+  const input = await req.json().catch(() => null);
+  if (!redeemPairingCode(typeof input?.code === "string" ? input.code : "")) return bad(PAIRING_REFUSED, 403);
+  const token = pairDevice(req.headers.get("user-agent") ?? "");
+  publish({ type: "devices" });
+  return Response.json({ token }, { headers: { "Cache-Control": "no-store" } });
+}
+
 type WsData = { deviceId: string | null; unsubscribe?: () => void; screenBotId?: string; surface?: ScreenSurface; viewer?: Viewer };
 const sockets = new Set<ServerWebSocket<WsData>>();
 
@@ -697,8 +708,8 @@ async function fetchHandler(req: Request, server: Server<WsData>, viaServe = fal
   if (url.pathname === "/oauth/callback") return oauthCallback(url);
 
   if (url.pathname === "/pair") {
-    if (!redeemPairingCode(url.searchParams.get("code") ?? ""))
-      return new Response("This pairing link expired or was already used. On your PC, open This PC and choose Pair a device to get a new one.", { status: 403 });
+    if (req.method === "POST") return pairApp(req);
+    if (!redeemPairingCode(url.searchParams.get("code") ?? "")) return new Response(PAIRING_REFUSED, { status: 403 });
     const token = pairDevice(req.headers.get("user-agent") ?? "");
     publish({ type: "devices" });
     return new Response(null, { status: 302, headers: { Location: "/", "Set-Cookie": pairCookie(token) } });
