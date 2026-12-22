@@ -720,6 +720,7 @@ async function fetchHandler(req: Request, server: Server<WsData>, viaServe = fal
 
   if (url.pathname === "/pair") {
     if (req.method === "POST") return pairApp(req);
+    if (req.method !== "GET") return new Response("method not allowed", { status: 405, headers: { Allow: "GET, POST" } });
     if (!redeemPairingCode(url.searchParams.get("code") ?? "")) return new Response(PAIRING_REFUSED, { status: 403 });
     const token = pairDevice(req.headers.get("user-agent") ?? "");
     publish({ type: "devices" });
