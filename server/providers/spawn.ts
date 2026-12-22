@@ -35,6 +35,11 @@ function track<T extends Bun.Subprocess>(proc: T): T {
 export class ServerStopping extends Error {}
 
 let stopping = false;
+let clisMayStart: Promise<unknown> = Promise.resolve();
+
+export function startClisAfter(done: Promise<unknown>) {
+  clisMayStart = done;
+}
 
 function findCli(name: string): string {
   if (stopping) throw new ServerStopping("Fabs Bot is stopping.");
@@ -64,6 +69,7 @@ export interface SpawnLinesOptions {
 
 /** Spawn a CLI, feed it stdin, and call onLine for each stdout line. Resolves with exit code + stderr tail. */
 export async function spawnLines(o: SpawnLinesOptions): Promise<{ code: number; stderr: string }> {
+  await clisMayStart;
   const bin = findCli(o.cmd[0]!);
   const proc = track(
     Bun.spawn([bin, ...o.cmd.slice(1)], {
@@ -123,6 +129,7 @@ export interface JsonSessionOptions {
 }
 
 export async function jsonSession(o: JsonSessionOptions): Promise<{ code: number; stderr: string }> {
+  await clisMayStart;
   const bin = findCli(o.cmd[0]!);
   const proc = track(Bun.spawn([bin, ...o.cmd.slice(1)], { cwd: o.cwd, env: { ...childEnv, ...o.env }, stdin: "pipe", stdout: "pipe", stderr: "pipe" }));
   let open = true;
