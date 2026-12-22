@@ -62,7 +62,7 @@ export default function Connect() {
   };
 
   return (
-    <KeyboardAvoidingView behavior="padding" className="flex-1 bg-background" style={{ paddingTop: insets.top, paddingBottom: insets.bottom + 12 }}>
+    <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={-insets.bottom} className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
       <View className="flex-1 items-center justify-center px-12">
         <Shapes />
         <Text role="heading" className="text-4xl font-semibold tracking-tight">
@@ -70,7 +70,7 @@ export default function Connect() {
         </Text>
         <Text className="mt-3 text-center text-base text-muted-foreground">Your team of bots, running on your own PC.</Text>
       </View>
-      <View className="gap-2 px-6 pt-4">
+      <View className="gap-2 px-6 pt-4" style={{ paddingBottom: insets.bottom + 12 }}>
         {notice && (
           <Text role="alert" className="mb-2 text-center text-[15px] text-failing">
             {notice}
