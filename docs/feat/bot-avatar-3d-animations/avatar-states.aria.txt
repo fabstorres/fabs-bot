@@ -1,0 +1,2 @@
+# http://127.0.0.1:4938/  viewport=1440x900
+- main: blob cloud drop hex square egg pill triangle flower bean idle thinking working waiting blocked error done

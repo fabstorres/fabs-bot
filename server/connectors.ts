@@ -5,6 +5,7 @@ import { LOCAL_BASE } from "./config";
 import * as db from "./db";
 import { access, bearer, detect, finishSignIn, hasStaticAuth, needsDetect, needsToken, onAuthChange, renew } from "./oauth";
 import { launchFor, providers } from "./providers";
+import { ServerStopping } from "./providers/spawn";
 import type { CheckResult, RunConnector } from "./providers/types";
 
 const CHECK_MS = 45_000;
@@ -12,8 +13,46 @@ const NO_TOKEN = new Set<ConnectorAccess["auth"]>(["needed", "expired", "failed"
 
 export const findConnector = (id: string) => db.listConnectors().find((c) => c.id === id) ?? null;
 
+const namesOnly = (values: Record<string, string>) =>
+  Object.fromEntries(Object.entries(values).filter(([, v]) => v !== "").map(([k]) => [k, ""]));
+export const withoutValues = (c: Connector): Connector => ({ ...c, env: namesOnly(c.env), headers: namesOnly(c.headers) });
+
+export function keepSaved(next: Record<string, string>, saved: Record<string, string> = {}, caseless = false) {
+  const find = (k: string) => (caseless ? Object.entries(saved).find(([s]) => s.toLowerCase() === k.toLowerCase())?.[1] : saved[k]);
+  return Object.fromEntries(
+    Object.entries(next)
+      .map(([k, v]) => [k, v === "" ? (find(k) ?? "") : String(v)] as const)
+      .filter(([, v]) => v !== ""),
+  );
+}
+
+const MIN_SECRET = 8;
+const AUTH_KEY = /(?:auth|token|secret|key|pass|cookie|credential)/i;
+const AUTH_SCHEME = /^(?:bearer|basic|token|apikey)\s+(.+)$/i;
+
+const secretParts = ([key, raw]: [string, string]) => {
+  const value = raw.trim();
+  if (!value) return [];
+  const out: string[] = [];
+  const scheme = AUTH_SCHEME.exec(value);
+  if (scheme?.[1]) out.push(value, scheme[1].trim());
+  else if (AUTH_KEY.test(key)) out.push(value);
+  for (const part of [value, ...value.split(/\s+/)]) {
+    if (part.length >= MIN_SECRET) out.push(part);
+  }
+  return out;
+};
+
+const savedSecrets = (connectors: Connector[]) =>
+  connectors.flatMap((c) => [...Object.entries(c.headers), ...Object.entries(c.env)]).flatMap(secretParts);
+
+export const scrubSecrets = (text: string, connectors: Connector[], extra: string[] = []) =>
+  [...new Set([...extra.filter(Boolean), ...savedSecrets(connectors)])]
+    .sort((a, b) => b.length - a.length)
+    .reduce((t, s) => t.split(s).join("…"), text);
+
 const detecting = new Set<string>();
-const checking = new Set<string>();
+const checking = new Map<string, Connector[]>();
 const pair = (botId: string, connectorId: string) => `${botId}:${connectorId}`;
 let queue: Promise<unknown> = Promise.resolve();
 
@@ -42,7 +81,8 @@ function checkFor(bot: Bot, a: ConnectorAccess, saved: ConnectorCheck | undefine
   if (!providers[bot.provider].checkConnectors) return { ...base, state: "unsupported" };
   if (checking.has(pair(bot.id, a.connectorId))) return { ...base, state: "checking" };
   if (NO_TOKEN.has(a.auth)) return { ...base, state: "auth" };
-  if (a.auth === "error") return { ...base, state: "failed", detail: a.problem };
+  const expired = a.expiresAt !== null && a.expiresAt < Date.now();
+  if (a.auth === "error" || (a.problem && expired)) return { ...base, state: "failed", detail: a.problem };
   return saved ?? base;
 }
 
@@ -56,7 +96,7 @@ export function connectorStatus(): ConnectorStatus {
       .filter((c) => c.kind === "http" && bot.connectorIds.includes(c.id))
       .map((c) => checkFor(bot, accesses.find((a) => a.connectorId === c.id)!, saved.get(pair(bot.id, c.id)))),
   );
-  return { access: accesses, checks, callbackUrl: `${LOCAL_BASE}/oauth/callback` };
+  return { connectors: connectors.map(withoutValues), access: accesses, checks, callbackUrl: `${LOCAL_BASE}/oauth/callback` };
 }
 
 const withoutAuthorization = (headers: Record<string, string>) =>
@@ -83,11 +123,10 @@ export async function connectorsForRun(bot: Bot) {
   return { connectors, env, unavailable };
 }
 
-const scrub = (text: string, secrets: string[]) => secrets.reduce((t, s) => t.split(s).join("…"), text);
-
 async function checkBot(bot: Bot, list: Connector[], retry = true): Promise<void> {
   const refused: Connector[] = [];
   try {
+    const checked = db.listConnectors();
     const plugins = await connectorsForRun({ ...bot, connectorIds: list.map((c) => c.id) });
     const reachable = plugins.connectors.filter((c) => c.kind === "http");
     if (!reachable.length) return;
@@ -105,20 +144,22 @@ async function checkBot(bot: Bot, list: Connector[], retry = true): Promise<void
         signal: AbortSignal.timeout(CHECK_MS),
       });
     } catch (e) {
+      if (e instanceof ServerStopping) throw e;
       failure = (e as Error).message;
     }
     const secrets = Object.values(plugins.env);
     for (const c of reachable) {
+      if (!Bun.deepEquals(findConnector(c.id), checked.find((x) => x.id === c.id))) continue;
       const r = results[c.id] ?? { state: "failed", tools: [], detail: failure || `${label} didn't report ${c.name} in time.` };
       try {
-        db.saveCheck({ botId: bot.id, connectorId: c.id, state: r.state, tools: r.tools, detail: scrub(r.detail, secrets) });
+        db.saveCheck({ botId: bot.id, connectorId: c.id, state: r.state, tools: r.tools, detail: scrubSecrets(r.detail, list, secrets) });
       } catch {}
       if (retry && c.tokenEnv && r.state === "auth") refused.push(c);
     }
   } catch (e) {
     console.error("plugin check failed:", (e as Error).message);
   } finally {
-    for (const c of list) checking.delete(pair(bot.id, c.id));
+    for (const c of list) if (checking.get(pair(bot.id, c.id)) === list) checking.delete(pair(bot.id, c.id));
     publish({ type: "connectors" });
   }
   const renewed: Connector[] = [];
@@ -133,7 +174,7 @@ export function checkBots(botIds: string[], connectorId?: string): Promise<void>
     if (!bot || !providers[bot.provider].checkConnectors) continue;
     const list = db.listConnectors().filter((c) => c.kind === "http" && bot.connectorIds.includes(c.id) && (!connectorId || c.id === connectorId));
     if (!list.length) continue;
-    for (const c of list) checking.add(pair(bot.id, c.id));
+    for (const c of list) checking.set(pair(bot.id, c.id), list);
     jobs.push([bot, list]);
   }
   if (!jobs.length) return Promise.resolve();
@@ -153,6 +194,7 @@ export async function checkConnector(c: Connector, botId?: string) {
 
 export async function connectorSaved(c: Connector) {
   db.clearChecks({ connectorId: c.id });
+  publish({ type: "connectors" });
   await checkConnector(c);
 }
 

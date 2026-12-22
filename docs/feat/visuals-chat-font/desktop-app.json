@@ -1,0 +1,101 @@
+{
+  "label": "desktop-app",
+  "viewport": "window",
+  "theme": "light",
+  "blockedRequests": [],
+  "visuals": {
+    "Fragment": {
+      "origin": "null",
+      "sandboxed": "parent blocked",
+      "figtreeFaces": [
+        "unloaded",
+        "loaded"
+      ],
+      "computed": {
+        "body": "\"Figtree Variable\", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+        "h2": "\"Figtree Variable\", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+        "p": "\"Figtree Variable\", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+        "button": "\"Figtree Variable\", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif"
+      },
+      "renderedFonts": {
+        "h2": [
+          "Figtree Light"
+        ],
+        "p": [
+          "Figtree Light"
+        ],
+        "button": [
+          "Figtree Light"
+        ]
+      }
+    },
+    "Theme page": {
+      "origin": "null",
+      "sandboxed": "parent blocked",
+      "figtreeFaces": [
+        "unloaded",
+        "loaded"
+      ],
+      "computed": {
+        "body": "\"Figtree Variable\", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+        "h2": "\"Figtree Variable\", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+        "p": "\"Figtree Variable\", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif"
+      },
+      "renderedFonts": {
+        "h2": [
+          "Figtree Light"
+        ],
+        "p": [
+          "Figtree Light"
+        ]
+      }
+    },
+    "Own font page": {
+      "origin": "null",
+      "sandboxed": "parent blocked",
+      "figtreeFaces": [
+        "unloaded",
+        "unloaded"
+      ],
+      "computed": {
+        "body": "\"Courier New\", Courier, monospace",
+        "h2": "\"Courier New\", Courier, monospace",
+        "p": "\"Courier New\", Courier, monospace",
+        "serif": "Georgia, \"DejaVu Serif\", serif"
+      },
+      "renderedFonts": {
+        "h2": [
+          "Liberation Mono"
+        ],
+        "p": [
+          "Liberation Mono"
+        ],
+        ".serif": [
+          "Liberation Serif"
+        ]
+      }
+    },
+    "Own font fragment": {
+      "origin": "null",
+      "sandboxed": "parent blocked",
+      "figtreeFaces": [
+        "unloaded",
+        "unloaded"
+      ],
+      "computed": {
+        "body": "\"Figtree Variable\", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+        "h2": "\"Courier New\", Courier, monospace",
+        "p": "\"Courier New\", Courier, monospace"
+      },
+      "renderedFonts": {
+        "h2": [
+          "Liberation Mono"
+        ],
+        "p": [
+          "Liberation Mono"
+        ]
+      }
+    }
+  },
+  "pageScrollFits": true
+}

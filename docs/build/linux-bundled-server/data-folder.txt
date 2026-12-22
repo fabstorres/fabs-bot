@@ -1,0 +1,58 @@
+Run from source on the packaged commit. Each data folder is a scratch folder.
+
+== same data folder, second server ==
+seeded streaming
+second server, port 5975, first one running: exit 75, data unchanged; Fabs Bot is already running with the data in <scratch>/seed.
+second server, port 5975, first one paused: exit 75, data unchanged; Fabs Bot is already running with the data in <scratch>/seed.
+second server, port 5977, first one running: exit 75, data unchanged; Fabs Bot is already running with the data in <scratch>/seed.
+second server, port 5977, first one paused: exit 75, data unchanged; Fabs Bot is already running with the data in <scratch>/seed.
+after SIGKILL of the first: starts again, message error
+
+== servers started at the same moment, a fresh folder each round, winners counted by what each one printed ==
+the guard alone: 60 rounds of 8, slowest decision 120 ms: 1 won in all 60, the others exit 75
+whole servers: 10 rounds of 6, slowest decision 1377 ms: 1 won in all 10, the others exit 75
+the guard alone, CPU fully loaded: 100 rounds of 10, slowest decision 688 ms: 1 won in all 100, the others exit 75
+whole servers, CPU fully loaded: 8 rounds of 6, slowest decision 4239 ms: 1 won in all 8, the others exit 75
+after 312 forced garbage collections in the first process: the second still exits 75
+
+== stopping ==
+SIGHUP: exit 0
+SIGINT: exit 0
+SIGTERM: exit 0
+fake CLI that ignores SIGTERM runs: yes
+  server exit 0 after 5030 ms, CLI gone
+
+== bun --watch (bun run dev) ==
+bun --watch: before [This Fabs Bot install is missing its web app.] after [This Fabs Bot install RELOADED. Reinstall Fab], refused: 0
+  still guarded after the reload: exit 75
+
+== an older server hangs (SIGSTOP) on the port, then the AppImage opens on the same port and data ==
+tables and rows are short hashes of the schema and of every row
+AppImage from before these fixes (84196cd)
+  an alpha.13 server runs on the port, its answer is 0.1.0-alpha.13
+    paused:              message streaming, tables n9jblc, rows 24u5ub
+    opened the AppImage: message error, tables n9jblc, rows nmh36k
+    the app says after 10909 ms: fabs-app://launcher/desktop.html ("Fabs Bot isn't running on this PC.")
+    older server continues: server answers, message error, tables n9jblc, rows nmh36k
+  an alpha.12 server runs on the port, its answer is 0.1.0-alpha.12
+    paused:              message streaming, tables 3vz93l, rows xwkg6m
+    opened the AppImage: message error, tables 1ehqnu, rows kmbr7u
+    the app says after 11364 ms: fabs-app://launcher/desktop.html ("Fabs Bot isn't running on this PC.")
+    older server continues: server answers, message error, tables 1ehqnu, rows kmbr7u
+now
+  an alpha.13 server runs on the port, its answer is 0.1.0-alpha.13
+    paused:              message streaming, tables n9jblc, rows 12jdvs
+    opened the AppImage: message streaming, tables n9jblc, rows 12jdvs
+    the app says after 10886 ms: fabs-app://launcher/desktop.html ("Fabs Bot isn't answering on this PC.")
+    older server continues: server answers, message streaming, tables n9jblc, rows 12jdvs
+  an alpha.12 server runs on the port, its answer is 0.1.0-alpha.12
+    paused:              message streaming, tables 3vz93l, rows k1rzc9
+    opened the AppImage: message streaming, tables 3vz93l, rows k1rzc9
+    the app says after 11195 ms: fabs-app://launcher/desktop.html ("Fabs Bot isn't answering on this PC.")
+    older server continues: server answers, message streaming, tables 3vz93l, rows k1rzc9
+
+== recovery before the first answer, with a message seeded as streaming before each start ==
+FABS_HOST=127.0.0.1: 12 starts with 4 clients asking non-stop; first answer to each: {"error":48}
+FABS_HOST=0.0.0.0: 12 starts with 4 clients asking non-stop; first answer to each: {"error":48}
+FABS_HOST=(not set): 8 starts with 4 clients asking non-stop; first answer to each: {"error":32}
+FABS_HOST=::1: 8 starts with 4 clients asking non-stop; first answer to each: {"error":32}

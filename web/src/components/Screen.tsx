@@ -10,12 +10,16 @@ import {
   useState,
 } from "react";
 import { ChevronLeft, Keyboard, LoaderCircle, Maximize2, MonitorOff, X } from "lucide-react";
-import type { Bot, Message, ScreenState, Thread } from "../../../shared/types";
+import { toast } from "sonner";
+import type { Bot, Message, ScreenState, ScreenSurface, Thread } from "../../../shared/types";
 import { api } from "../api";
 import { useNow } from "../hooks";
-import { closeScreen, isConnected, useStore, usingScreen } from "../store";
+import { closeScreen, isConnected, shownSurface, useStore, usingScreen } from "../store";
 import { BotAvatar, LiveAvatar } from "./BotAvatar";
+import { Modal } from "./Modal";
 import { Button } from "@/components/ui/button";
+import { DialogFooter } from "@/components/ui/dialog";
+import { SidebarToggle } from "./Sidebar";
 import { WindowControls } from "./WindowControls";
 import { cn } from "@/lib/utils";
 
@@ -33,7 +37,11 @@ function closedState(botId: string): ScreenState {
   return { botId, status: "closed", url: "", title: "", controller: "bot", activeAt: 0, updatedAt: 0 };
 }
 
-const useScreenState = (botId: string) => useStore((s) => s.screens[botId]) ?? closedState(botId);
+const useScreenState = (botId: string, surface: ScreenSurface) => useStore((s) => (surface === "computer" ? s.computers : s.screens)[botId]) ?? closedState(botId);
+
+const noun = (surface: ScreenSurface) => (surface === "computer" ? "computer" : "screen");
+
+type Chooser = { id: number; accept: string; multiple: boolean };
 
 type Stream = {
   canvas: RefObject<HTMLCanvasElement | null>;
@@ -41,12 +49,14 @@ type Stream = {
   lastFrameAt: RefObject<number>;
   pointer: { x: number; y: number; at: number } | null;
   mine: boolean;
+  chooser: Chooser | null;
   send(message: object): void;
   take(): void;
   release(): void;
+  choose(id: number, fileIds: string[]): void;
 };
 
-export function useScreenStream(botId: string, takeOnOpen = false): Stream {
+export function useScreenStream(botId: string, surface: ScreenSurface, takeOnOpen = false): Stream {
   const canvas = useRef<HTMLCanvasElement>(null);
   const socket = useRef<WebSocket | null>(null);
   const wantsControl = useRef(takeOnOpen);
@@ -54,12 +64,14 @@ export function useScreenStream(botId: string, takeOnOpen = false): Stream {
   const [hasFrame, setHasFrame] = useState(false);
   const [pointer, setPointer] = useState<Stream["pointer"]>(null);
   const [mine, setMine] = useState(false);
+  const [chooser, setChooser] = useState<Chooser | null>(null);
 
   useEffect(() => {
     let stopped = false;
     let retry: ReturnType<typeof setTimeout> | undefined;
     const connect = () => {
-      const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/screen?bot=${encodeURIComponent(botId)}`);
+      const path = surface === "computer" ? "/computer" : "/screen";
+      const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}${path}?bot=${encodeURIComponent(botId)}`);
       socket.current = ws;
       ws.onopen = () => wantsControl.current && ws.send(TAKE);
       ws.onmessage = async (m) => {
@@ -69,6 +81,11 @@ export function useScreenStream(botId: string, takeOnOpen = false): Stream {
           if (e.type === "control") {
             wantsControl.current = e.mine;
             setMine(e.mine);
+            if (!e.mine) setChooser(null);
+          }
+          if (e.type === "chooser") {
+            setChooser(e.chooser);
+            if (e.error) toast.error(e.error);
           }
           return;
         }
@@ -95,7 +112,7 @@ export function useScreenStream(botId: string, takeOnOpen = false): Stream {
       socket.current?.close();
       socket.current = null;
     };
-  }, [botId]);
+  }, [botId, surface]);
 
   const send = (message: object) => {
     if (socket.current?.readyState === WebSocket.OPEN) socket.current.send(JSON.stringify(message));
@@ -106,6 +123,7 @@ export function useScreenStream(botId: string, takeOnOpen = false): Stream {
     lastFrameAt,
     pointer,
     mine,
+    chooser,
     send,
     take() {
       wantsControl.current = true;
@@ -114,12 +132,17 @@ export function useScreenStream(botId: string, takeOnOpen = false): Stream {
     release() {
       wantsControl.current = false;
       setMine(false);
+      setChooser(null);
       send({ type: "release" });
+    },
+    choose(id: number, fileIds: string[]) {
+      setChooser((open) => (open?.id === id ? null : open));
+      send({ type: "choose", id, fileIds });
     },
   };
 }
 
-function ScreenFrame({ bot, state, stream, dim = false }: { bot: Bot; state: ScreenState; stream: Stream; dim?: boolean }) {
+function ScreenFrame({ bot, surface, state, stream, dim = false }: { bot: Bot; surface: ScreenSurface; state: ScreenState; stream: Stream; dim?: boolean }) {
   const chromium = useStore((s) => s.chromium);
   const open = state.status !== "closed";
   const live = open && stream.hasFrame;
@@ -128,7 +151,7 @@ function ScreenFrame({ bot, state, stream, dim = false }: { bot: Bot; state: Scr
       <canvas ref={stream.canvas} className={cn("absolute inset-0 size-full bg-white", !live && "invisible", dim && "opacity-60 grayscale")} />
       {!live && (
         <span className="absolute inset-0 grid place-items-center bg-muted p-3 text-center text-[13px] text-muted-foreground">
-          {!open && !chromium ? (
+          {!open && surface === "browser" && !chromium ? (
             <span className="flex flex-col items-center gap-2">
               <MonitorOff className="size-6" />
               No Chromium browser found
@@ -141,7 +164,7 @@ function ScreenFrame({ bot, state, stream, dim = false }: { bot: Bot; state: Scr
           ) : (
             <span className="flex max-w-full min-w-0 flex-col items-center gap-2">
               <LoaderCircle className="size-5 animate-spin" />
-              <span className="max-w-full truncate">{displayUrl(state.url) || "Opening…"}</span>
+              <span className="max-w-full truncate">{surface === "computer" ? "Starting…" : displayUrl(state.url) || "Opening…"}</span>
             </span>
           )}
         </span>
@@ -158,22 +181,27 @@ function ago(ms: number) {
 }
 
 export function ScreenTile({ bot, onOpen }: { bot: Bot; onOpen(): void }) {
-  const state = useScreenState(bot.id);
-  const stream = useScreenStream(bot.id);
+  const surface = useStore((s) => shownSurface(s.computers, bot.id));
+  return <SurfaceTile key={surface} bot={bot} surface={surface} onOpen={onOpen} />;
+}
+
+function SurfaceTile({ bot, surface, onOpen }: { bot: Bot; surface: ScreenSurface; onOpen(): void }) {
+  const state = useScreenState(bot.id, surface);
+  const stream = useScreenStream(bot.id, surface);
   const online = useStore(isConnected);
-  const now = useNow(30_000);
+  const now = useNow(5_000);
   const live = state.status !== "closed" && stream.hasFrame;
   const stale = live && !online;
   return (
-    <section className="mb-6" aria-label={`${bot.name}'s screen`}>
+    <section className="mb-6" aria-label={`${bot.name}'s ${noun(surface)}`}>
       <button
         type="button"
         disabled={!live || stale}
         onClick={onOpen}
-        aria-label={`Open ${bot.name}'s screen`}
+        aria-label={`Open ${bot.name}'s ${noun(surface)}`}
         className="group relative block aspect-[16/10] w-full overflow-hidden rounded-2xl border bg-muted disabled:cursor-default"
       >
-        <ScreenFrame bot={bot} state={state} stream={stream} dim={stale} />
+        <ScreenFrame bot={bot} surface={surface} state={state} stream={stream} dim={stale} />
         {live && !stale && (
           <span className="absolute top-1/2 left-1/2 flex -translate-1/2 items-center gap-1.5 rounded-full bg-black/70 px-3 py-1.5 text-sm font-medium text-white backdrop-blur-sm transition-colors group-hover:bg-black/85">
             <Maximize2 className="size-3.5" />
@@ -186,24 +214,28 @@ export function ScreenTile({ bot, onOpen }: { bot: Bot; onOpen(): void }) {
           </span>
         )}
       </button>
-      <p className="mt-2 text-center text-[13px] text-muted-foreground">{bot.name}'s screen</p>
+      <p className="mt-2 text-center text-[13px] text-muted-foreground">
+        {bot.name}'s {noun(surface)} · <span className="font-medium text-foreground">{tileStatus(state, now)}</span>
+      </p>
     </section>
   );
 }
 
-export function ScreenThumb({ bot }: { bot: Bot }) {
-  const state = useScreenState(bot.id);
-  const stream = useScreenStream(bot.id);
+const tileStatus = (state: ScreenState, now: number) => (state.status === "closed" ? "Asleep" : usingScreen(state, now) ? "Active" : "Idle");
+
+export function ScreenThumb({ bot, surface }: { bot: Bot; surface: ScreenSurface }) {
+  const state = useScreenState(bot.id, surface);
+  const stream = useScreenStream(bot.id, surface);
   return (
     <div className="relative aspect-[16/10] w-full overflow-hidden rounded-2xl border bg-muted">
-      <ScreenFrame bot={bot} state={state} stream={stream} />
+      <ScreenFrame bot={bot} surface={surface} state={state} stream={stream} />
     </div>
   );
 }
 
-export function pendingHandOver(messages: Message[] | undefined, botId: string) {
+export function pendingHandOver(messages: Message[] | undefined, botId: string, surface: ScreenSurface) {
   for (const m of [...(messages ?? [])].reverse()) {
-    const index = m.parts.findIndex((p) => p.type === "screen" && p.botId === botId && !p.outcome);
+    const index = m.parts.findIndex((p) => p.type === "screen" && p.botId === botId && !p.outcome && (p.surface ?? "browser") === surface);
     if (index >= 0) return { messageId: m.id, index };
   }
   return null;
@@ -217,14 +249,14 @@ function StatusChip({ bot, state, controlling, now, className }: { bot: Bot; sta
   const text =
     state.controller === "user" ? (controlling ? "You" : "You, on another device") : using ? `${bot.name} is using it` : state.status === "closed" ? "Nothing open" : "Idle";
   return (
-    <span className={cn("flex flex-none items-center gap-1.5 rounded-full border px-2.5 py-1 text-[13px] whitespace-nowrap", className)} role="status">
+    <span className={cn("flex max-w-full flex-none items-center gap-1.5 rounded-full border px-2.5 py-1 text-[13px] whitespace-nowrap", className)} role="status">
       {state.status !== "closed" && (
         <span
-          className={cn("size-2 rounded-full", state.controller === "user" ? "bg-foreground" : !using && "bg-muted-foreground/50", using && "animate-pulse")}
+          className={cn("size-2 shrink-0 rounded-full", state.controller === "user" ? "bg-foreground" : !using && "bg-muted-foreground/50", using && "animate-pulse")}
           style={using ? { background: bot.color } : undefined}
         />
       )}
-      {text}
+      <span className="truncate">{text}</span>
     </span>
   );
 }
@@ -317,12 +349,77 @@ function useControls(stream: Stream, keys: RefObject<HTMLTextAreaElement | null>
   };
 }
 
-export function ScreenView({ bot, thread, onBack }: { bot: Bot; thread: Thread; onBack(): void }) {
+function FilePicker({ bot, chooser, onChoose }: { bot: Bot; chooser: Chooser; onChoose(id: number, fileIds: string[]): void }) {
+  const input = useRef<HTMLInputElement>(null);
+  const chooseButton = useRef<HTMLButtonElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const noun = chooser.multiple ? "files" : "file";
+  const accepts = chooser.accept.split(",").map((a) => a.trim()).filter(Boolean).join(", ");
+
+  const upload = async (files: File[]) => {
+    if (!files.length) return;
+    setBusy(true);
+    setError("");
+    try {
+      onChoose(chooser.id, (await api.upload(files)).map((f) => f.fileId));
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal
+      title={chooser.multiple ? "Choose files" : "Choose a file"}
+      initialFocus={chooseButton}
+      onClose={() => !busy && onChoose(chooser.id, [])}
+      onCloseAutoFocus={(e) => e.preventDefault()}
+    >
+      <p className="text-sm text-muted-foreground">
+        The page on {bot.name}'s screen is asking for {chooser.multiple ? "files" : "a file"}. Pick {chooser.multiple ? "them" : "it"} from this device.
+      </p>
+      {accepts && <p className="mt-2 text-sm text-muted-foreground">It accepts {accepts}.</p>}
+      {error && (
+        <p role="alert" className="mt-3 text-sm text-failing">
+          {error}
+        </p>
+      )}
+      <input
+        ref={input}
+        type="file"
+        className="sr-only"
+        tabIndex={-1}
+        aria-hidden
+        accept={chooser.accept || undefined}
+        multiple={chooser.multiple}
+        onChange={(e) => void upload([...(e.target.files ?? [])])}
+      />
+      <DialogFooter className="mt-6">
+        <Button variant="outline" className="rounded-full" disabled={busy} onClick={() => onChoose(chooser.id, [])}>
+          Cancel
+        </Button>
+        <Button ref={chooseButton} className="rounded-full" disabled={busy} onClick={() => input.current?.click()}>
+          {busy ? (
+            <>
+              <LoaderCircle className="size-4 animate-spin" />
+              Uploading…
+            </>
+          ) : (
+            `Choose ${noun}`
+          )}
+        </Button>
+      </DialogFooter>
+    </Modal>
+  );
+}
+
+export function ScreenView({ bot, surface, thread, onBack }: { bot: Bot; surface: ScreenSurface; thread: Thread; onBack(): void }) {
   const takeOnOpen = useStore((s) => s.screen?.take ?? false);
-  const state = useScreenState(bot.id);
+  const state = useScreenState(bot.id, surface);
   const messages = useStore((s) => s.messages[thread.id]);
   const online = useStore(isConnected);
-  const stream = useScreenStream(bot.id, takeOnOpen);
+  const stream = useScreenStream(bot.id, surface, takeOnOpen);
   const keys = useRef<HTMLTextAreaElement>(null);
   const controls = useControls(stream, keys);
   const now = useNow(5_000);
@@ -337,46 +434,48 @@ export function ScreenView({ bot, thread, onBack }: { bot: Bot; thread: Thread; 
   };
   const handBack = () => {
     stream.release();
-    const card = pendingHandOver(messages, bot.id);
+    const card = pendingHandOver(messages, bot.id, surface);
     if (card) void settleHandOver(card.messageId, card.index, "done");
   };
 
   return (
     <section
-      className="fixed inset-0 z-40 flex min-w-0 flex-col bg-background animate-in fade-in-0 md:static md:z-auto md:flex-1"
+      className="@container fixed inset-0 z-40 flex min-w-0 flex-col bg-background animate-in fade-in-0 md:static md:z-auto md:flex-1"
       role="region"
-      aria-label={`${bot.name}'s screen`}
+      aria-label={`${bot.name}'s ${noun(surface)}`}
     >
-      <header className="window-drag max-md:traffic-lights-space flex h-14 flex-none items-center gap-2 px-3 md:px-4">
+      <header className="window-drag max-md:traffic-lights-space flex h-14 flex-none items-center gap-2 overflow-hidden px-3 md:px-4">
         <WindowControls className="md:hidden" />
-        <Button variant="ghost" size="icon" className="rounded-full" onClick={onBack} aria-label="Back to desk">
+        <SidebarToggle />
+        <Button variant="ghost" size="icon" className="shrink-0 rounded-full" onClick={onBack} aria-label="Back to desk">
           <ChevronLeft className="size-5" />
         </Button>
         <LiveAvatar bot={bot} size={28} />
-        <h2 className="flex-none truncate text-[17px] font-semibold">{bot.name}'s screen</h2>
+        <h2 className="min-w-0 flex-1 truncate text-[17px] font-semibold md:@[42rem]:flex-initial">
+          {bot.name}'s {noun(surface)}
+        </h2>
         {controlling ? (
-          <p className="hidden min-w-0 flex-1 truncate text-sm md:block">You're in control. {bot.name} is waiting.</p>
+          <p className="hidden min-w-0 flex-1 truncate text-sm md:@[42rem]:block">You're in control. {bot.name} is waiting.</p>
         ) : (
-          <span className="hidden min-w-0 flex-1 md:flex">
-            {open && (
+          <span className="hidden min-w-0 flex-1 overflow-hidden md:@[42rem]:flex">
+            {open && surface === "browser" && (
               <span className="max-w-full truncate rounded-full bg-muted px-3 py-1 text-[13px] text-muted-foreground" title={state.url} aria-label="Address">
                 {displayUrl(state.url)}
               </span>
             )}
           </span>
         )}
-        <span className="flex-1 md:hidden" />
-        <StatusChip bot={bot} state={state} controlling={controlling} now={now} className="hidden md:flex" />
+        <StatusChip bot={bot} state={state} controlling={controlling} now={now} className="hidden max-w-40 md:@[36rem]:flex" />
         {controlling ? (
-          <Button className="hidden rounded-full md:inline-flex" onClick={handBack}>
-            Hand back to {bot.name}
+          <Button className="hidden max-w-56 min-w-0 shrink rounded-full md:@[36rem]:inline-flex" onClick={handBack}>
+            <span className="truncate">Hand back to {bot.name}</span>
           </Button>
         ) : (
-          <Button className="hidden rounded-full md:inline-flex" disabled={!canTake} onClick={take}>
+          <Button className="hidden shrink-0 rounded-full md:@[36rem]:inline-flex" disabled={!canTake} onClick={take}>
             Take control
           </Button>
         )}
-        <Button variant="ghost" size="icon" className="rounded-full" onClick={closeScreen} aria-label="Close screen">
+        <Button variant="ghost" size="icon" className="shrink-0 rounded-full" onClick={closeScreen} aria-label={`Close ${noun(surface)}`}>
           <X className="size-5" />
         </Button>
       </header>
@@ -387,7 +486,7 @@ export function ScreenView({ bot, thread, onBack }: { bot: Bot; thread: Thread; 
           style={{ width: "min(100cqw, 160cqh)" }}
           {...(controlling ? controls.pointer : {})}
         >
-          <ScreenFrame bot={bot} state={state} stream={stream} />
+          <ScreenFrame bot={bot} surface={surface} state={state} stream={stream} />
           {!controlling && stream.pointer && (
             <span
               key={stream.pointer.at}
@@ -403,7 +502,7 @@ export function ScreenView({ bot, thread, onBack }: { bot: Bot; thread: Thread; 
         </div>
         <textarea
           ref={keys}
-          aria-label={`Type on ${bot.name}'s screen`}
+          aria-label={`Type on ${bot.name}'s ${noun(surface)}`}
           tabIndex={controlling ? 0 : -1}
           className="pointer-events-none fixed top-0 left-0 size-px opacity-0"
           autoCapitalize="off"
@@ -413,15 +512,17 @@ export function ScreenView({ bot, thread, onBack }: { bot: Bot; thread: Thread; 
         />
       </div>
 
-      <footer className="flex flex-none flex-col gap-3 p-4 md:hidden">
+      {controlling && surface === "browser" && stream.chooser && <FilePicker key={stream.chooser.id} bot={bot} chooser={stream.chooser} onChoose={stream.choose} />}
+
+      <footer className="flex flex-none flex-col gap-3 p-4 md:@[36rem]:hidden">
         <StatusChip bot={bot} state={state} controlling={controlling} now={now} className="self-start bg-muted" />
         {controlling ? (
           <div className="flex gap-2">
-            <Button variant="outline" size="icon-lg" className="flex-none rounded-full" onClick={() => keys.current?.focus()} aria-label="Show keyboard">
+            <Button variant="outline" size="icon-lg" className="flex-none rounded-full md:hidden" onClick={() => keys.current?.focus()} aria-label="Show keyboard">
               <Keyboard className="size-5" />
             </Button>
-            <Button size="lg" className="flex-1 rounded-full" onClick={handBack}>
-              Hand back to {bot.name}
+            <Button size="lg" className="min-w-0 flex-1 rounded-full" onClick={handBack}>
+              <span className="truncate">Hand back to {bot.name}</span>
             </Button>
           </div>
         ) : (

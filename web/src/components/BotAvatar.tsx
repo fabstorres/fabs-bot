@@ -1,11 +1,12 @@
 import { useId } from "react";
+import { SHAPES } from "../../../shared/templates";
 import type { Bot, BotState, Shape } from "../../../shared/types";
 import { useStore } from "../store";
 import { cn } from "@/lib/utils";
 
 /** Body silhouettes on a 100×100 canvas, plus where each one's eyes sit. */
-const BODIES: Record<Shape, { d: string; eyes: [number, number, number]; rotate?: number }> = {
-  blob: { d: "M50 8 C76 8 94 26 94 52 C94 76 76 94 50 94 C24 94 6 76 6 52 C6 26 24 8 50 8 Z", eyes: [52, 40, 1] },
+const BODIES: Record<Shape, { d: string; eyes: [number, number, number] }> = {
+  blob: { d: "M50 8 C76 8 94 26 94 52 C94 76 76 94 50 94 C24 94 6 76 6 52 C6 26 24 8 50 8 Z", eyes: [51, 44, 1] },
   cloud: {
     d: "M27 84 C12 84 4 72 8 60 C0 50 6 34 20 34 C20 20 34 10 48 16 C58 6 78 10 82 26 C96 28 100 46 92 56 C100 68 92 84 76 84 Z",
     eyes: [50, 48, 1],
@@ -16,32 +17,45 @@ const BODIES: Record<Shape, { d: string; eyes: [number, number, number]; rotate?
     eyes: [50, 50, 1],
   },
   square: { d: "M24 10 L76 14 Q92 15 91 32 L88 74 Q87 90 70 89 L22 86 Q8 85 9 68 L10 26 Q11 9 24 10 Z", eyes: [54, 44, 0.95] },
-  egg: { d: "M52 6 C76 8 92 36 90 62 C88 84 70 96 48 94 C26 92 10 78 12 54 C14 28 30 4 52 6 Z", eyes: [50, 42, 1] },
-  pill: { d: "M30 26 L70 26 Q94 26 94 50 Q94 74 70 74 L30 74 Q6 74 6 50 Q6 26 30 26 Z", eyes: [56, 44, 0.8] },
-  triangle: { d: "M44 12 Q50 2 56 12 L94 78 Q98 90 86 90 L14 90 Q2 90 6 78 Z", eyes: [50, 62, 0.9] },
+  egg: { d: "M52 6 C76 8 92 36 90 62 C88 84 70 96 48 94 C26 92 10 78 12 54 C14 28 30 4 52 6 Z", eyes: [50, 47, 1] },
+  pill: { d: "M30 26 L70 26 Q94 26 94 50 Q94 74 70 74 L30 74 Q6 74 6 50 Q6 26 30 26 Z", eyes: [53, 49, 0.8] },
+  triangle: { d: "M44 12 Q50 2 56 12 L94 78 Q98 90 86 90 L14 90 Q2 90 6 78 Z", eyes: [50, 65, 0.9] },
   flower: {
     d: "M50 6 C60 6 66 16 64 24 C72 18 86 22 88 34 C90 44 82 50 76 52 C84 56 90 66 84 76 C78 86 66 84 60 78 C60 88 54 96 46 94 C36 92 34 82 36 76 C28 84 14 82 12 70 C10 60 18 54 24 52 C16 48 10 38 16 30 C22 20 34 22 38 26 C36 16 40 6 50 6 Z",
-    eyes: [50, 46, 0.9],
+    eyes: [50, 46, 0.85],
   },
   bean: { d: "M30 12 C48 4 62 20 70 18 C86 14 98 34 92 56 C86 80 66 94 42 92 C18 90 4 70 8 46 C10 28 18 16 30 12 Z", eyes: [52, 46, 1] },
 };
 
-const RIBBONS: [string, number][] = [
-  ["#7B61FF", -25],
-  ["#2BD4A4", 35],
-  ["#FF7AB6", 95],
-  ["#FFC53D", 150],
+const RIBBONS = [
+  { angle: -28, start: "#6855FF", end: "#32E2A1" },
+  { angle: -38, start: "#FF639C", end: "#FFBE35" },
+  { angle: 26, start: "#30C6FF", end: "#B550EC" },
+  { angle: 78, start: "#ED4783", end: "#FFC53D" },
 ];
 
-const ORBIT = "M4 50 A46 20 0 1 0 96 50 A46 20 0 1 0 4 50";
-
-/** Rings around the body. The back copy passes behind it; the front copy is clipped to the near half. */
-function Ribbons({ side, clip }: { side: "back" | "front"; clip: string }) {
+/** Both layers trace the same ellipse. Only its lower arc passes in front of the face. */
+function Ribbons({ id, front = false, done }: { id: string; front?: boolean; done: boolean }) {
   return (
-    <g className={`bot-ribbons bot-ribbons-${side}`} fill="none" strokeLinecap="round">
-      {RIBBONS.map(([stroke, angle]) => (
-        <g key={stroke} transform={`rotate(${angle} 50 50)`}>
-          <path d={ORBIT} pathLength={1} stroke={stroke} clipPath={side === "front" ? `url(#${clip})` : undefined} />
+    <g className="bot-ribbons" strokeWidth={front ? 4.5 : 3} strokeOpacity={front ? 1 : 0.55} fill="none" strokeLinecap="round">
+      {RIBBONS.slice(0, done ? RIBBONS.length : 2).map(({ angle, start, end }, i) => (
+        <g key={angle} transform={`rotate(${angle} 50 50)`}>
+          {!front && (
+            <linearGradient id={`${id}-${i}`}>
+              <stop stopColor={start} />
+              <stop offset="1" stopColor={end} />
+            </linearGradient>
+          )}
+          <ellipse
+            cx="50"
+            cy="50"
+            rx="51"
+            ry="22"
+            pathLength="1"
+            stroke={`url(#${id}-${i})`}
+            clipPath={front ? `url(#${id})` : undefined}
+            style={{ animationDelay: `${-i * 0.18}s` }}
+          />
         </g>
       ))}
     </g>
@@ -62,36 +76,47 @@ export function BotAvatar({ shape, color, size = 48, state = "idle", hint, class
   const body = BODIES[shape] ?? BODIES.blob;
   const [ex, ey, es] = body.eyes;
   const clip = useId();
+  const ribbons = state === "working" || state === "done";
+  const delay = `${-SHAPES.indexOf(shape) * 0.73}s`;
   return (
     <span
       className={cn("bot-avatar relative inline-block flex-none leading-none", `state-${state}`, className)}
-      style={{ width: size, height: size }}
+      style={{ width: size, height: size, perspective: size * 3 }}
+      data-shape={shape}
       title={hint || undefined}
     >
-      <svg viewBox="0 0 100 100" width={size} height={size} className="block overflow-visible" aria-hidden>
-        <defs>
-          <clipPath id={clip}>
-            <rect x="-10" y="50" width="120" height="60" />
-          </clipPath>
-        </defs>
-        <g className="bot-whole">
-          <Ribbons side="back" clip={clip} />
-          <g className="bot-body">
-            <path d={body.d} fill={color} />
-            <g transform={`translate(${ex} ${ey}) scale(${es})`}>
-              <g className="bot-eyes">
-                <line className="bot-eye" x1="-7" y1="-8" x2="-10" y2="8" />
-                <line className="bot-eye" x1="11" y1="-8" x2="8" y2="8" />
+      <svg
+        viewBox="0 0 100 100"
+        width={size}
+        height={size}
+        className="block overflow-visible"
+        aria-hidden
+        style={{ animationDelay: state === "idle" ? delay : undefined }}
+      >
+        {ribbons && (
+          <>
+            <clipPath id={clip}>
+              <rect x="-10" y="50" width="120" height="60" />
+            </clipPath>
+            <Ribbons id={clip} done={state === "done"} />
+          </>
+        )}
+        <g className="bot-body">
+          <path d={body.d} fill={color} />
+          <g transform={`translate(${ex} ${ey}) scale(${es})`}>
+            {["left", "right"].map((side) => (
+              <g className="bot-eye" key={side}>
+                <rect x="-4.5" y="-11" width="9" height="22" rx="4.5" fill="white" style={{ animationDelay: delay }} />
               </g>
-            </g>
+            ))}
           </g>
-          <Ribbons side="front" clip={clip} />
-          <rect className="bot-alert" x="43" y="10" width="14" height="58" rx="7" fill={color} />
-          <g className="bot-dots" fill={color}>
-            <circle cx="22" cy="50" r="10" />
-            <circle cx="50" cy="50" r="10" />
-            <circle cx="78" cy="50" r="10" />
-          </g>
+        </g>
+        {ribbons && <Ribbons id={clip} front done={state === "done"} />}
+        <path className="bot-alert" d="M41 19 A9 9 0 0 1 59 19 L56 60 A6 6 0 0 1 44 60 Z" fill={color} />
+        <g className="bot-dots" fill={color}>
+          <circle cx="50" cy="50" r="11" />
+          <circle cx="50" cy="50" r="11" />
+          <circle cx="50" cy="50" r="11" />
         </g>
       </svg>
     </span>

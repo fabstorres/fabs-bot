@@ -1,0 +1,123 @@
+Run from source with the harness's stand-in for Tailscale; the user's Tailscale never changes. Times count from SIGTERM.
+Bots use a fake CLI. "hold" ignores SIGTERM, which keeps the shutdown open for its full 5 s. "queue" ends on SIGTERM
+and has a routine run waiting behind its turn. "tick" has a routine that fires every second. "late" gets a message just before the stop.
+
+== 655bf39, a turn in progress ==
+before: main 200, HTTPS listener with the paired device 200, without 401
+SIGTERM at 0 ms, server gone at 5032 ms
+  main port:                        never answered
+  HTTPS listener, paired request:   last answered at 4982 ms
+  HTTPS listener, new WebSocket:    last answered at 4981 ms
+  open WebSocket on main:           closed at 2 ms, 0 updates after 50 ms
+  open WebSocket on HTTPS listener: closed at 5016 ms, 48 updates after 50 ms
+  CLI hold ignored SIGTERM at 110 ms
+  CLI queue ended by SIGTERM at 111 ms
+  CLI queue start at 133 ms
+  CLI tick start at 213 ms
+  CLI late start at 609 ms
+  CLI tick start at 1212 ms
+  CLI tick start at 2213 ms
+  CLI tick start at 3218 ms
+  CLI tick start at 4215 ms
+  messages created after 50 ms: 13
+    queue system done at 122 ms
+    queue bot streaming at 124 ms
+    tick system done at 203 ms
+    tick bot done at 205 ms
+    late bot done at 601 ms
+    tick system done at 1202 ms
+    tick bot done at 1203 ms
+    tick system done at 2203 ms
+    tick bot done at 2205 ms
+    tick system done at 3202 ms
+    tick bot done at 3205 ms
+    tick system done at 4204 ms
+    tick bot done at 4206 ms
+  left streaming: hold, queue
+  saved HTTPS setting: 1
+Tailscale HTTPS mapping after the stop: none (simulated Tailscale)
+
+== with the fix, a turn in progress ==
+before: main 200, HTTPS listener with the paired device 200, without 401
+SIGTERM at 0 ms, server gone at 5035 ms
+  main port:                        never answered
+  HTTPS listener, paired request:   never answered
+  HTTPS listener, new WebSocket:    never answered
+  open WebSocket on main:           closed at 2 ms, 0 updates after 50 ms
+  open WebSocket on HTTPS listener: closed at 2 ms, 0 updates after 50 ms
+  CLI queue ended by SIGTERM at 104 ms
+  CLI hold ignored SIGTERM at 104 ms
+  messages created after 50 ms: 0
+  left streaming: hold
+  saved HTTPS setting: 1
+Tailscale HTTPS mapping after the stop: none (simulated Tailscale)
+
+== 655bf39, Tailscale comes online just before the stop, so the 30-second retry falls inside it ==
+Tailscale offline, listening on: loopback:4950
+Tailscale back online just before the stop, CLI running: yes
+  2428 ms after SIGTERM, listening on: private-network address:4950
+  server gone at 5079 ms
+
+== with the fix, the same ==
+Tailscale offline, listening on: loopback:4950
+Tailscale back online just before the stop, CLI running: yes
+  server gone at 5081 ms
+
+== with the fix, Tailscale HTTPS switched in Settings while the server runs ==
+on after the restart: https :8443  →  http://127.0.0.1:4951
+switched off: no :8443 mapping
+switched on: https :8443  →  http://127.0.0.1:4951
+switched off: no :8443 mapping
+switched on: https :8443  →  http://127.0.0.1:4951
+ok    no Tailscale identity (tagged device, Funnel) is refused (HTTP 401)
+ok    another tailnet user is refused (HTTP 401)
+ok    your own Tailscale login without pairing is refused (HTTP 401)
+ok    a pairing link opened over HTTPS pairs the device (HTTP 302)
+ok    the same pairing link is refused the second time (HTTP 403)
+ok    a device cookie is admitted (HTTP 200)
+ok    a device cookie with your Tailscale login is admitted (HTTP 200)
+ok    a device bearer token is admitted (HTTP 200)
+ok    a device token in ?token= is refused (HTTP 401)
+ok    the retired shared token is refused (HTTP 401)
+ok    bot MCP endpoint refuses Tailscale HTTPS (HTTP 403)
+ok    this PC's own loopback stays trusted (HTTP 200)
+listening while on: loopback:4950 loopback:4951 private-network address:4950
+idle server stopped in 68 ms: no :8443 mapping
+
+== 3e0449e, a turn and a plugin check that wait for a slow plugin when the stop begins ==
+  plugin answers 300 ms after SIGTERM, server gone at 5017 ms
+  CLIs started after SIGTERM: plugin check CLI for talker at 311 ms, turn CLI for talker at 314 ms, plugin check CLI for talker at 317 ms
+  chat after the stop: user done "first question", bot done "Reply from the fake CLI", user done "second question", bot done "Reply from the fake CLI"
+  saved plugin checks: failed (Claude Code didn't report Slow plugin in time.); turns counted for the bot: 2
+  after a restart, "third question" sends the bot: "third question"
+
+== now, the same ==
+  plugin answers 300 ms after SIGTERM, server gone at 5014 ms
+  CLIs started after SIGTERM: none
+  chat after the stop: user done "first question", bot done "Reply from the fake CLI", user done "second question"
+  saved plugin checks: none; turns counted for the bot: 1
+  after a restart, "third question" sends the bot: "second question\n\nthird question"
+
+== 3e0449e, Tailscale HTTPS off, then switched off and on again while Tailscale is slow, stopped at once ==
+  before: Tailscale HTTPS mapping off
+  server gone at 5029 ms; HTTPS listener after SIGTERM: opened at 749 ms, last answered at 5004 ms
+  after: Tailscale HTTPS mapping on; saved setting on
+  changes to the simulated Tailscale: on
+
+== now, Tailscale HTTPS off, then switched off and on again while Tailscale is slow, stopped at once ==
+  before: Tailscale HTTPS mapping off
+  server gone at 5036 ms; HTTPS listener after SIGTERM: never answered
+  after: Tailscale HTTPS mapping off; saved setting on
+  changes to the simulated Tailscale: none
+
+== 3e0449e, Tailscale HTTPS on, the same ==
+  before: Tailscale HTTPS mapping on
+  server gone at 5026 ms; HTTPS listener after SIGTERM: never answered
+  after: Tailscale HTTPS mapping on; saved setting on
+  changes to the simulated Tailscale: on, off, on
+
+== now, Tailscale HTTPS on, the same ==
+  before: Tailscale HTTPS mapping on
+  server gone at 5028 ms; HTTPS listener after SIGTERM: never answered
+  after: Tailscale HTTPS mapping off; saved setting on
+  changes to the simulated Tailscale: on, off

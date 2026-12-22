@@ -29,6 +29,7 @@ type Entry = {
   refused?: boolean;
   problem?: string;
   renewProblem?: string;
+  signInProblem?: string;
 };
 type Pending = { connectorId: string; verifier: string; redirectUri: string; client: Client; expiresAt: number };
 
@@ -58,6 +59,7 @@ function load(): Record<string, Entry> {
 const entries = load();
 const pending = new Map<string, Pending>();
 const refreshing = new Map<string, Promise<void>>();
+const probing = new Map<string, Promise<void>>();
 let changed: (connectorId: string) => void = () => {};
 
 function save() {
@@ -156,7 +158,17 @@ async function probe(c: Connector) {
   return res;
 }
 
-export async function detect(c: Connector): Promise<void> {
+export function detect(c: Connector): Promise<void> {
+  const key = JSON.stringify([c.id, c.url, c.headers]);
+  let job = probing.get(key);
+  if (!job) {
+    job = detectNow(c).finally(() => probing.delete(key));
+    probing.set(key, job);
+  }
+  return job;
+}
+
+async function detectNow(c: Connector): Promise<void> {
   if (c.kind !== "http") return;
   const e = entryFor(c);
   try {
@@ -331,10 +343,11 @@ export async function startSignIn(c: Connector, redirectUri: string): Promise<st
     url.searchParams.set("resource", e.meta.resource);
     if (e.meta.scope) url.searchParams.set("scope", e.meta.scope);
     e.problem = "";
+    delete e.signInProblem;
     save();
     return url.toString();
   } catch (err) {
-    if (err instanceof SignInError) {
+    if (err instanceof SignInError && !e.tokens) {
       e.problem = err.message;
       save();
     }
@@ -353,7 +366,8 @@ export async function finishSignIn(query: URLSearchParams, find: (id: string) =>
     );
   const e = entryFor(c);
   const fail = (message: string): never => {
-    e.problem = message;
+    e.signInProblem = message;
+    if (!e.tokens) e.problem = message;
     save();
     changed(c.id);
     throw new SignInError(message);
@@ -510,5 +524,6 @@ export function access(c: Connector): ConnectorAccess {
     signedInAt: e?.tokens ? (e.signedInAt ?? null) : null,
     expiresAt: e?.tokens?.expiresAt ?? null,
     problem: e?.problem || (e?.tokens && e.renewProblem) || "",
+    signInProblem: e?.signInProblem ?? "",
   };
 }

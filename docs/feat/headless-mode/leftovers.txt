@@ -1,0 +1,28 @@
+== a leftover fabs-bot.service.new that links to another file, and a .before file, on a first on
+Starting Fabs Bot…
+Fabs Bot is running, and starts by itself when this PC does.
+To use it from another PC, run it with --pair.
+Log: journalctl --user -u fabs-bot -f
+exit 0; answers: yes; link target unchanged: yes; unit is a regular file: yes; .before: not from this run
+
+== an update to another install, with a leftover draft that anyone can read
+Starting Fabs Bot…
+Fabs Bot is running, and starts by itself when this PC does.
+To use it from another PC, run it with --pair.
+Log: journalctl --user -u fabs-bot -f
+exit 0; answers: yes; unit mode: 600; ExecStart="<folder>/two 50%% off/fabs-bot" --always-on; files: fabs-bot.service
+
+== off
+The always-on Fabs Bot stopped, and no longer starts by itself. Your bots, chats and files are still here.
+exit 0; files left: 0
+
+== a first on that fails, and lingering that can't be turned off again (stand-in loginctl)
+Starting Fabs Bot…
+systemd couldn't make it start at boot.
+Failed to enable unit: File '~/.config/systemd/user/default.target.wants/fabs-bot.service' already exists
+Fabs Bot won't start at boot. Your programs can still run while you're logged out.
+exit 1
+loginctl show-user <user> --property=Linger --value
+loginctl enable-linger <user>
+loginctl disable-linger <user>
+files left: 0; real lingering: yes

@@ -1,25 +1,34 @@
+import "./data-lock";
+import { isUtf8 } from "node:buffer";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { hostname } from "node:os";
 import { basename, join, relative } from "node:path";
 import type { Server, ServerWebSocket } from "bun";
-import { ENV_NAME, type Bot, type HostInfo, type MessagePart, type PairingLink, type ProviderSettings, type ServerEvent, type WebhookSettings } from "../shared/types";
+import { ENV_NAME, type Bot, type HostInfo, type MessagePart, type PairingLink, type ProviderSettings, type ScreenSurface, type ServerEvent, type WebhookSettings } from "../shared/types";
+import { duplicateName, sameDestination } from "../shared/connectors";
+import { type AnswerInput, cardAnswer } from "../shared/questions";
 import { BOT_TEMPLATES, CONNECTOR_PRESETS } from "../shared/templates";
 import { FILES_DIR, LOCAL_BASE, PORT, SERVE_TARGET_PORT, SHARED_DIR, TAILSCALE_SERVE_PORT, VERSION, WEB_DIST, WORK_ROOT } from "./config";
 import * as db from "./db";
 import { authorized, deviceId, isLoopback, listDevices, localOwner, ownerOnly, newPairingCode, pairCookie, pairDevice, redeemPairingCode, removeDevice, sameOrigin } from "./auth";
-import { botSaved, checkConnector, connectorSaved, connectorStatus, findConnector, finishConnectorSignIn } from "./connectors";
+import { botSaved, checkConnector, connectorSaved, connectorStatus, findConnector, finishConnectorSignIn, keepSaved, withoutValues } from "./connectors";
 import { getLinks, getStatuses, publish, subscribe } from "./bus";
+import { closeAllComputers, computerViewerMessage, forgetComputer, listComputers, releaseComputer, unwatchComputer, watchComputer } from "./computer";
 import { handleMcp, decideApproval } from "./mcp";
-import { SignInError, configureClient, forget, signOut, startSignIn, usesConfiguredClient } from "./oauth";
+import { ensureBotMemory, ensureSharedUserMemory } from "./memory";
+import { SignInError, access, configureClient, forget, signOut, startSignIn, usesConfiguredClient } from "./oauth";
 import { realPathWithin, within } from "./paths";
-import { bringInBot, directThread, editMessageParts, greet, postUserMessage, stopTurns } from "./orchestrator";
+import { bringInBot, directThread, editMessageParts, greet, isPendingSecret, noteRename, postUserMessage, replyToCard, stopStartingTurns, stopTurns } from "./orchestrator";
 import { isProviderId, launchFor, providerInfo, providerSettings, updateProvider } from "./providers";
 import { scanClaudeInventory } from "./providers/claude";
 import { scanCodexInventory } from "./providers/codex";
 import { isLimitsProviderId, providerLimits } from "./providers/limits";
-import { fireRoutine, reschedule, withNextRun } from "./scheduler";
+import { killClis } from "./providers/spawn";
+import { fireRoutine, reschedule, stopRoutines, withNextRun } from "./scheduler";
+import { deleteSecret, forgetSecrets, listSecrets, saveSecret, SECRET_MAX, SECRET_MIN } from "./secrets";
 import { closeAllScreens, findChromium, forgetScreen, listScreens, releaseScreen, unwatchScreen, viewerMessage, watchScreen, type Viewer } from "./screen";
 import { disableServe, enableServe, killRunningCommands, tailscaleState, type ServeProblem } from "./tailscale";
+import { isHtmlFilename, VISUAL_MAX_BYTES, visualHeaders, wrapVisualHtml } from "./visuals";
 import { isSignatureHeader, isSignaturePrefix, isWebhookUrl } from "./webhook";
 
 db.closeDanglingMessages();
@@ -53,19 +62,24 @@ function listenForServe(): boolean {
 function applyServe(): Promise<void> {
   serveQueue = serveQueue.then(async () => {
     if (!serveEnabled()) serveProblem = await disableServe(SERVE_TARGET_PORT, TAILSCALE_SERVE_PORT);
-    else serveProblem = listenForServe() ? await enableServe(SERVE_TARGET_PORT, TAILSCALE_SERVE_PORT) : "target-busy";
+    else if (!stopping) serveProblem = listenForServe() ? await enableServe(SERVE_TARGET_PORT, TAILSCALE_SERVE_PORT) : "target-busy";
     await refreshTailscale();
   });
   return serveQueue;
 }
 
+const listeners: Server<WsData>[] = [];
 let stopping = false;
 function shutdown() {
   if (stopping) return;
   stopping = true;
+  for (const listener of [...listeners, serveListener]) void listener?.stop(true);
+  stopRoutines();
+  stopStartingTurns();
   const off = serveQueue.then(() => (serveEnabled() ? disableServe(SERVE_TARGET_PORT, TAILSCALE_SERVE_PORT) : null));
-  Promise.race([Promise.all([off, closeAllScreens()]), Bun.sleep(5_000)]).finally(() => {
+  Promise.race([Promise.all([off, killClis("SIGTERM"), closeAllScreens(), closeAllComputers()]), Bun.sleep(5_000)]).finally(() => {
     killRunningCommands();
+    void killClis("SIGKILL");
     process.exit(0);
   });
 }
@@ -90,6 +104,26 @@ async function body<T = any>(req: Request): Promise<T> {
   } catch {
     return {} as T;
   }
+}
+
+async function visualResponse(req: Request, f: db.FileRow, url: URL): Promise<Response> {
+  if (req.method !== "GET" && req.method !== "HEAD") return new Response("method not allowed", { status: 405 });
+  if (!isHtmlFilename(f.name)) return new Response("unsupported file type", { status: 415 });
+  let size: number;
+  try {
+    const s = statSync(f.path);
+    if (!s.isFile()) return new Response("not found", { status: 404 });
+    size = s.size;
+  } catch {
+    return new Response("not found", { status: 404 });
+  }
+  if (size > VISUAL_MAX_BYTES) return new Response("visual too large", { status: 413 });
+  const bytes = readFileSync(f.path);
+  if (!isUtf8(bytes)) return new Response("unsupported encoding", { status: 415 });
+  const headers = visualHeaders();
+  if (req.method === "HEAD") return new Response(null, { status: 200, headers });
+  const dark = url.searchParams.get("theme") === "dark";
+  return new Response(await wrapVisualHtml(bytes.toString("utf8"), dark), { status: 200, headers });
 }
 
 function fileHeaders(name: string, download: boolean): Record<string, string> {
@@ -124,9 +158,13 @@ function sanitizeBot(input: Partial<Bot>, existing?: Bot): Omit<Bot, "createdAt"
 }
 
 function saveAndPublish(next: Omit<Bot, "createdAt"> & { createdAt?: number }): Bot {
+  try {
+    ensureBotMemory(next);
+  } catch (e) {
+    throw new HttpError(400, `Could not prepare desk folder: ${(e as Error).message}`);
+  }
   const formerLead = db.teamLead();
   const bot = db.saveBot(next);
-  mkdirSync(bot.cwd, { recursive: true });
   publish({ type: "bot", bot });
   const cleared = formerLead && formerLead.id !== bot.id && bot.isTeamLead ? db.getBot(formerLead.id) : null;
   if (cleared) publish({ type: "bot", bot: cleared });
@@ -161,7 +199,8 @@ async function hostInfo(): Promise<HostInfo> {
 
 async function pairingLink(): Promise<PairingLink | null> {
   const ts = await refreshTailscale();
-  const base = ts.serveUrl ?? (ts.dnsName ? `http://${ts.dnsName}:${PORT}` : ts.ip ? `http://${ts.ip}:${PORT}` : null);
+  const httpsUrl = serveEnabled() && !serveProblem ? ts.serveUrl : null;
+  const base = httpsUrl ?? (ts.dnsName ? `http://${ts.dnsName}:${PORT}` : ts.ip ? `http://${ts.ip}:${PORT}` : null);
   if (!base) return null;
   const { code, expiresAt } = newPairingCode();
   return { url: `${base}/pair?code=${code}`, expiresAt };
@@ -219,10 +258,22 @@ route("PUT", "/api/bots/:id", async (req, p) => {
   if (next.provider !== existing.provider || next.cwd !== existing.cwd) db.resetSessionsForBot(existing.id);
   const bot = saveAndPublish({ ...next, createdAt: existing.createdAt });
   botSaved(existing, bot);
+  if (bot.name !== existing.name) noteRename(bot);
   return json(bot);
 });
 route("DELETE", "/api/bots/:id", async (_r, p) => {
   await forgetScreen(p.id!);
+  await forgetComputer(p.id!);
+  for (const thread of db.listThreads()) {
+    for (const msg of db.listMessages(thread.id)) {
+      if (msg.parts.some((part) => part.type === "secret" && part.botId === p.id! && isPendingSecret(part))) {
+        editMessageParts(msg.id, (parts) => {
+          for (const part of parts) if (part.type === "secret" && part.botId === p.id! && isPendingSecret(part)) part.status = "cancelled";
+        });
+      }
+    }
+  }
+  forgetSecrets(p.id!);
   db.deleteBot(p.id!);
   publish({ type: "bot.deleted", botId: p.id! });
   reschedule();
@@ -231,6 +282,14 @@ route("DELETE", "/api/bots/:id", async (_r, p) => {
 route("POST", "/api/bots/:id/reset", (_r, p) => {
   db.resetSessionsForBot(p.id!);
   return json({ ok: true });
+});
+route("GET", "/api/bots/:id/secrets", (_r, p) => {
+  if (!db.getBot(p.id!)) return bad("not found", 404);
+  return json(listSecrets(p.id!));
+});
+route("DELETE", "/api/bots/:id/secrets/:envKey", (_r, p) => {
+  if (!deleteSecret(p.id!, p.envKey!)) return bad("not found", 404);
+  return json(listSecrets(p.id!));
 });
 route("POST", "/api/bots/:id/direct", (_r, p) => json(directThread(p.id!, API)));
 route("GET", "/api/bots/:id/files", (_r, p, url) => {
@@ -300,6 +359,16 @@ route("GET", "/api/threads/:id/events", (_r, p, url) => {
   return json(db.listEvents(p.id!, after, limit));
 });
 route("GET", "/api/threads/:id/messages", (_r, p) => json(db.listMessages(p.id!)));
+route("GET", "/api/usage", (_r, _p, url) => {
+  const limit = Number(url.searchParams.get("limit") ?? 100);
+  if (!Number.isInteger(limit)) return bad("limit must be a whole number");
+  const turns = db.listTurnUsage({
+    threadId: url.searchParams.get("threadId") ?? undefined,
+    botId: url.searchParams.get("botId") ?? undefined,
+    limit: Math.min(Math.max(limit, 1), 500),
+  });
+  return json({ turns, summary: db.usageSummary(turns) });
+});
 route("POST", "/api/threads/:id/messages", async (req, p) => {
   const b = await body<{ text?: string; fileIds?: string[] }>(req);
   const parts = messageParts(b.text, b.fileIds);
@@ -357,16 +426,17 @@ route("DELETE", "/api/threads/:id/webhook", (_r, p) => {
 });
 
 route("POST", "/api/messages/:id/answer", async (req, p) => {
-  const { partIndex, option } = await body<{ partIndex: number; option: number }>(req);
+  const { partIndex, ...input } = await body<AnswerInput & { partIndex: number }>(req);
   const m = db.getMessage(p.id!);
   const part = m?.parts[partIndex];
   if (!m || part?.type !== "question" || part.answered !== undefined) return bad("can't answer that");
+  const answer = cardAnswer(part, input);
+  if (!answer) return bad("Pick an option or type an answer.");
   editMessageParts(m.id, (parts) => {
     const live = parts[partIndex];
-    if (live?.type === "question") live.answered = option;
+    if (live?.type === "question") Object.assign(live, answer.fields);
   });
-  const letter = String.fromCharCode(65 + option);
-  await postUserMessage(m.threadId, [{ type: "text", text: `${letter}. ${part.options[option]}` }]);
+  await replyToCard(m, answer.text, [{ type: "answer", messageId: m.id }]);
   return json({ ok: true });
 });
 route("POST", "/api/messages/:id/screen", async (req, p) => {
@@ -379,9 +449,59 @@ route("POST", "/api/messages/:id/screen", async (req, p) => {
     const live = parts[partIndex];
     if (live?.type === "screen") live.outcome = done ? "done" : "skipped";
   });
-  releaseScreen(part.botId);
-  const text = done ? "I'm done on your screen. It's yours again, carry on." : "Skip that step on your screen and carry on without it.";
-  await postUserMessage(m.threadId, [{ type: "text", text }]);
+  const where = part.surface === "computer" ? "computer" : "screen";
+  if (where === "computer") releaseComputer(part.botId);
+  else releaseScreen(part.botId);
+  const text = done ? `I'm done on your ${where}. It's yours again, carry on.` : `Skip that step on your ${where} and carry on without it.`;
+  await replyToCard(m, text);
+  return json({ ok: true });
+});
+route("POST", "/api/messages/:id/connector", async (req, p) => {
+  const { partIndex, connectorId } = await body<{ partIndex: number; connectorId: string }>(req);
+  const m = db.getMessage(p.id!);
+  const part = m?.parts[partIndex];
+  if (!m || part?.type !== "connector") return bad("not found", 404);
+  const c = findConnector(String(connectorId));
+  const bot = db.getBot(part.botId);
+  if (!c || !bot) return bad("not found", 404);
+  const current = access(c);
+  if (["needed", "expired", "failed"].includes(current.auth)) return bad(`Sign in to ${c.name} first.`);
+  const alreadyConnected =
+    !!part.connected && part.connectorId === c.id && bot.connectorIds.includes(c.id) && (part.signedInAt ?? null) === (current.signedInAt ?? null);
+  if (alreadyConnected) return bad("that app is already connected", 409);
+  if (!bot.connectorIds.includes(c.id)) botSaved(bot, saveAndPublish({ ...bot, connectorIds: [...bot.connectorIds, c.id] }));
+  editMessageParts(m.id, (parts) => {
+    const live = parts[partIndex];
+    if (live?.type === "connector") Object.assign(live, { connected: true, connectorId: c.id, name: c.name, signedInAt: current.signedInAt });
+  });
+  await replyToCard(m, `I connected ${c.name} for you. Its tools are yours now, so carry on.`);
+  return json({ ok: true });
+});
+route("POST", "/api/messages/:id/secret", async (req, p) => {
+  const b = await body<{ partIndex: number; value?: unknown; cancel?: boolean }>(req);
+  const m = db.getMessage(p.id!);
+  const part = m?.parts[b.partIndex];
+  if (!m || part?.type !== "secret" || !isPendingSecret(part)) return bad("that request is already settled", 409);
+  const cancel = b.cancel === true;
+  const thread = db.getThread(m.threadId);
+  if (!cancel && (!db.getBot(part.botId) || !thread?.memberIds.includes(part.botId))) {
+    editMessageParts(m.id, (parts) => {
+      const live = parts[b.partIndex];
+      if (live?.type === "secret" && isPendingSecret(live)) live.status = "cancelled";
+    });
+    return bad("that bot is no longer in this chat", 409);
+  }
+  const value = typeof b.value === "string" ? b.value.trim() : "";
+  if (!cancel && !value) return bad("Paste the value first.");
+  if (!cancel && value.length < SECRET_MIN) return bad(`Use at least ${SECRET_MIN} characters.`);
+  if (value.length > SECRET_MAX) return bad("That's too long for a key.");
+  if (!cancel) saveSecret(part.botId, part.envKey, part.name, value);
+  editMessageParts(m.id, (parts) => {
+    const live = parts[b.partIndex];
+    if (live?.type === "secret") live.status = cancel ? "cancelled" : "saved";
+  });
+  const text = cancel ? `I'm not adding ${part.name} right now. Carry on without it.` : `I saved ${part.name} securely. It's set in your environment as $${part.envKey}.`;
+  await replyToCard(m, text);
   return json({ ok: true });
 });
 route("POST", "/api/approvals/:id", async (req, p) => {
@@ -392,12 +512,10 @@ route("POST", "/api/approvals/:id", async (req, p) => {
 route("POST", "/api/upload", async (req) => {
   const form = await req.formData();
   const out = [];
-  const dir = join(SHARED_DIR, "uploads");
-  mkdirSync(dir, { recursive: true });
   for (const value of form.getAll("file")) {
     if (!(value instanceof File)) continue;
-    const name = basename(value.name) || "upload";
-    const dest = join(dir, `${Date.now().toString(36)}-${name}`);
+    const name = basename(value.name).replace(/^\.+$/, "") || "upload";
+    const dest = join(SHARED_DIR, "uploads", db.newId(), name);
     await Bun.write(dest, value);
     const f = db.addFile({ thread_id: null, bot_id: null, path: dest, name, size: value.size });
     out.push({ fileId: f.id, name, size: value.size });
@@ -421,6 +539,14 @@ route("POST", "/api/routines", async (req) => {
   reschedule();
   return json(withNextRun(r));
 });
+route("PATCH", "/api/routines/:id", async (req, p) => {
+  const enabled = (await body(req))?.enabled;
+  if (typeof enabled !== "boolean") return bad("enabled must be true or false");
+  const r = db.setRoutineEnabled(p.id!, enabled);
+  if (!r) return bad("not found", 404);
+  reschedule();
+  return json(withNextRun(r));
+});
 route("DELETE", "/api/routines/:id", (_r, p) => {
   db.deleteRoutine(p.id!);
   reschedule();
@@ -431,27 +557,29 @@ route("POST", "/api/routines/:id/run", (_r, p) => {
   return json({ ok: true });
 });
 
-route("GET", "/api/connectors", () => json(db.listConnectors()));
+route("GET", "/api/connectors", () => json(db.listConnectors().map(withoutValues)));
 route("GET", "/api/connectors/presets", () => json(CONNECTOR_PRESETS));
 route("GET", "/api/connectors/status", () => json(connectorStatus()));
 route("POST", "/api/connectors", async (req) => {
   const b = await body(req);
   const before = typeof b.id === "string" ? findConnector(b.id) : null;
-  if (before && before.url !== String(b.url ?? "")) await forget(before);
+  const destination = { kind: b.kind === "http" ? "http" : "stdio", command: String(b.command ?? ""), url: String(b.url ?? "") } as const;
+  const duplicate = duplicateName(Object.keys(b.headers ?? {}), true);
+  if (duplicate) return bad(`${duplicate} is listed twice`);
+  if (before && before.url !== destination.url) await forget(before);
+  const saved = before && sameDestination(before, destination) ? before : null;
   const c = db.saveConnector({
     id: b.id ?? db.newId(),
     name: String(b.name ?? "Connector"),
     preset: String(b.preset ?? "custom"),
-    kind: b.kind === "http" ? "http" : "stdio",
-    command: String(b.command ?? ""),
+    ...destination,
     args: Array.isArray(b.args) ? b.args.map(String) : [],
-    env: b.env ?? {},
-    url: String(b.url ?? ""),
-    headers: b.headers ?? {},
+    env: keepSaved(b.env ?? {}, saved?.env),
+    headers: keepSaved(b.headers ?? {}, saved?.headers, true),
   });
   if (typeof b.oauthClientId === "string") configureClient(c, b.oauthClientId, typeof b.oauthClientSecret === "string" ? b.oauthClientSecret : undefined);
   void connectorSaved(c);
-  return json(c);
+  return json(withoutValues(c));
 });
 route("DELETE", "/api/connectors/:id", async (_r, p) => {
   const c = findConnector(p.id!);
@@ -537,19 +665,23 @@ async function oauthCallback(url: URL): Promise<Response> {
   });
 }
 
-type WsData = { deviceId: string | null; unsubscribe?: () => void; screenBotId?: string; viewer?: Viewer };
+type WsData = { deviceId: string | null; unsubscribe?: () => void; screenBotId?: string; surface?: ScreenSurface; viewer?: Viewer };
 const sockets = new Set<ServerWebSocket<WsData>>();
 
 function serveStatic(url: URL): Response {
   if (!existsSync(WEB_DIST)) {
-    return new Response("Web app not built yet. Run `bun run build` (or `bun run dev` and open :5173).", { status: 503 });
+    return new Response("This Fabs Bot install is missing its web app. Reinstall Fabs Bot, then open it again.", { status: 503 });
   }
   const p = within(WEB_DIST, decodeURIComponent(url.pathname.slice(1)));
   if (p && existsSync(p) && statSync(p).isFile()) {
     const cache = url.pathname.startsWith("/assets/") ? "public, max-age=31536000, immutable" : "no-cache";
-    return new Response(Bun.file(p), { headers: { "Cache-Control": cache } });
+    const headers: Record<string, string> = { "Cache-Control": cache };
+    if (isHtmlFilename(p)) headers["Content-Security-Policy"] = "frame-src 'self'";
+    return new Response(Bun.file(p), { headers });
   }
-  return new Response(Bun.file(join(WEB_DIST, "index.html")), { headers: { "Cache-Control": "no-cache" } });
+  return new Response(Bun.file(join(WEB_DIST, "index.html")), {
+    headers: { "Cache-Control": "no-cache", "Content-Security-Policy": "frame-src 'self'" },
+  });
 }
 
 async function fetchHandler(req: Request, server: Server<WsData>, viaServe = false): Promise<Response | undefined> {
@@ -572,24 +704,26 @@ async function fetchHandler(req: Request, server: Server<WsData>, viaServe = fal
     return new Response(null, { status: 302, headers: { Location: "/", "Set-Cookie": pairCookie(token) } });
   }
 
-  const isApi = url.pathname.startsWith("/api/") || url.pathname.startsWith("/files/") || url.pathname === "/ws" || url.pathname === "/screen";
+  const isApi = url.pathname.startsWith("/api/") || url.pathname.startsWith("/files/") || url.pathname === "/ws" || url.pathname === "/screen" || url.pathname === "/computer";
   if (isApi && !authorized(req, ip, viaServe)) return json({ error: "unpaired" }, 401);
   if (isApi && !sameOrigin(req)) return bad("cross-origin request refused", 403);
-  if (/^\/api\/threads\/[^/]+\/events$/.test(url.pathname) && !ownerOnly(req, ip, viaServe)) return bad("only available on this PC", 403);
+  if ((/^\/api\/threads\/[^/]+\/events$/.test(url.pathname) || url.pathname === "/api/usage") && !ownerOnly(req, ip, viaServe)) return bad("only available on this PC", 403);
 
   if (url.pathname === "/ws") {
     return server.upgrade(req, { data: { deviceId: deviceId(req) } }) ? undefined : new Response("expected websocket", { status: 400 });
   }
 
-  if (url.pathname === "/screen") {
+  if (url.pathname === "/screen" || url.pathname === "/computer") {
     const bot = db.getBot(url.searchParams.get("bot") ?? "");
     if (!bot) return bad("not found", 404);
-    return server.upgrade(req, { data: { deviceId: deviceId(req), screenBotId: bot.id } }) ? undefined : new Response("expected websocket", { status: 400 });
+    const surface: ScreenSurface = url.pathname === "/computer" ? "computer" : "browser";
+    return server.upgrade(req, { data: { deviceId: deviceId(req), screenBotId: bot.id, surface } }) ? undefined : new Response("expected websocket", { status: 400 });
   }
 
   if (url.pathname.startsWith("/files/")) {
     const f = db.getFile(url.pathname.slice(7));
     if (!f || !existsSync(f.path)) return new Response("not found", { status: 404 });
+    if (url.searchParams.has("visual")) return visualResponse(req, f, url);
     return new Response(Bun.file(f.path, { type: Bun.file(f.name.toLowerCase()).type }), {
       headers: fileHeaders(f.name, url.searchParams.has("download")),
     });
@@ -624,7 +758,8 @@ const websocket = {
     sockets.add(ws);
     if (ws.data.screenBotId) {
       ws.data.viewer = { botId: ws.data.screenBotId, send: (data) => void ws.send(data), ready: true, pending: null };
-      watchScreen(ws.data.viewer);
+      if (ws.data.surface === "computer") watchComputer(ws.data.viewer);
+      else watchScreen(ws.data.viewer);
       return;
     }
     const hello: ServerEvent = {
@@ -635,30 +770,35 @@ const websocket = {
       links: getLinks(),
       screens: listScreens(),
       chromium: !!findChromium(),
+      computers: listComputers(),
     };
     ws.send(JSON.stringify(hello));
     ws.send(JSON.stringify(heartbeat));
     ws.data.unsubscribe = subscribe((e) => ws.send(JSON.stringify(e)));
   },
   message(ws: ServerWebSocket<WsData>, raw: string | Buffer) {
-    if (ws.data.viewer) viewerMessage(ws.data.viewer, String(raw));
+    if (!ws.data.viewer) return;
+    if (ws.data.surface === "computer") computerViewerMessage(ws.data.viewer, String(raw));
+    else viewerMessage(ws.data.viewer, String(raw));
   },
   close(ws: ServerWebSocket<WsData>) {
     sockets.delete(ws);
-    if (ws.data.viewer) return unwatchScreen(ws.data.viewer);
+    if (ws.data.viewer) return ws.data.surface === "computer" ? unwatchComputer(ws.data.viewer) : unwatchScreen(ws.data.viewer);
     ws.data.unsubscribe?.();
   },
 };
 
 function listen(hostname: string) {
   const s = Bun.serve<WsData>({ hostname, port: PORT, fetch: fetchHandler, websocket, idleTimeout: 255 });
+  listeners.push(s);
   console.log(`  ↳ listening on http://${hostname.includes(":") ? `[${hostname}]` : hostname}:${s.port}`);
   return s;
 }
 
+ensureSharedUserMemory();
 onboard();
-process.on("SIGINT", shutdown);
-process.on("SIGTERM", shutdown);
+for (const signal of ["SIGHUP", "SIGINT", "SIGTERM"]) process.on(signal, shutdown);
+if (process.argv.includes("--stop-with-app")) process.stdin.on("end", shutdown).resume();
 setInterval(() => publish(heartbeat), HEARTBEAT_MS);
 setInterval(db.pruneEvents, 60 * 60_000);
 console.log(`fabs-bot ${VERSION}`);
@@ -673,7 +813,7 @@ if (process.env.FABS_HOST) {
   const bindTailnet = async () => {
     if (tailnetBound) return;
     const ts = await refreshTailscale();
-    if (!ts.ip) return;
+    if (!ts.ip || stopping) return;
     try {
       listen(ts.ip);
       tailnetBound = true;

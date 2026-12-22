@@ -1,0 +1,4 @@
+# http://127.0.0.1:4870/  viewport=1440x900
+- group "App Google Calendar":
+  - text: Google Calendar Check and schedule events
+  - status: Connected

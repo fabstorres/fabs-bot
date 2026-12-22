@@ -1,0 +1,20 @@
+What the open tab showed for the GitHub card, sampled every 50 ms. The change was made from outside the tab.
+Before each change the card read "Connected" and Bot access read "Ready, 1 tool".
+
+Renamed to "Work GitHub" and moved to the sign-in server, with status responses delayed 5 s
+  until 5.1 s   GitHub       Connected       (the last complete snapshot)
+  from  5.1 s   Work GitHub  Needs sign-in   (the new name never appeared next to Connected)
+
+Status request fails during a refresh
+  from  0.1 s   GitHub       Checking…       (Connected again after the next good refresh)
+
+Moved to a server that never answers
+  before the fix   Connected until 10.2 s, then Can't connect
+  after the fix    Checking… at 0.1 s, then Can't connect at 10.2 s
+
+First load, with status responses delayed 5 s
+  Google Calendar (saved)   Checking…, then Needs sign-in
+  Gmail (not saved)         Checking…, then Connect
+
+Edit opened after a failed refresh
+  The saved OAuth client ID is still filled in.

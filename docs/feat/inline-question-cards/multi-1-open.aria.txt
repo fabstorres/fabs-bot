@@ -1,0 +1,38 @@
+# http://127.0.0.1:4880/  viewport=1440x900
+- region "Thread with Chief":
+  - text: Chief
+  - button "Open desk"
+  - button "More"
+  - log "Conversation":
+    - paragraph: Hey, I'm Chief. What's the main thing you want me on?
+    - 'group "Question: What should I own for you?"':
+      - text: What should I own for you?
+      - list "Your answer":
+        - listitem: D Keeping my product launch checklist on track
+    - paragraph: "Got it, I'll own the product launch checklist: keeping items moving, flagging what's stuck, and chasing teammates for updates."
+    - paragraph: "I can't see the checklist yet, so I need two things:"
+    - list:
+      - listitem:
+        - strong: Where is it?
+        - text: A Notion page or database, a Google Doc or Sheet, or a file I can read in the shared folder. If it's a Notion or Google link, send it and I'll read it.
+      - listitem:
+        - strong: How often should I check in?
+        - text: For example, a daily status line or a weekly summary, or only when something slips.
+    - paragraph: Once I have the link, I'll tell you what's done, what's overdue, and who owns each open item.
+    - paragraph: "Call your ask_user tool now with multi: true and allowOther: true, asking which launch areas you should track, with exactly these options: Marketing site, Pricing page, Docs, Support macros. Then end your turn without answering for me."
+    - group "Work log":
+      - button "1 step"
+    - 'group "Question: Which launch areas should I track?"':
+      - text: Which launch areas should I track? Choose all that apply
+      - button "A Marketing site"
+      - button "B Pricing page"
+      - button "C Docs"
+      - button "D Support macros"
+      - button "E Something else"
+      - button "Done" [disabled]
+    - paragraph: I've posted the question with the four launch areas and an "other" option. Pick the ones you want tracked, and I'll start from there.
+  - button "Attach"
+  - textbox "Message":
+    - paragraph
+  - button "Dictate"
+  - button "Send" [disabled]

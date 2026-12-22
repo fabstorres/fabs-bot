@@ -3,15 +3,17 @@ import Markdown from "react-markdown";
 import remarkBreaks from "remark-breaks";
 import remarkGfm from "remark-gfm";
 import QRCode from "qrcode";
-import { Check, ChevronDown, Copy as CopyIcon, Ellipsis, ExternalLink, ListFilter, LoaderCircle, LogIn, Pencil, Plus, RefreshCw, Search, Trash2, Unplug } from "lucide-react";
+import { Check, Copy as CopyIcon, Ellipsis, ExternalLink, ListFilter, LoaderCircle, LogIn, Pencil, Plus, RefreshCw, Search, Trash2, Unplug } from "lucide-react";
 import { toast } from "sonner";
 import type { Connector, ConnectorAccess, ConnectorCheck, ConnectorStatus, Device, HostInfo, PairingLink, ProviderInfo } from "../../../shared/types";
 import type { ConnectorPreset } from "../../../shared/templates";
+import { duplicateName, sameDestination } from "../../../shared/connectors";
 import { api, formatTime } from "../api";
 import { useLoad } from "../hooks";
 import { useStore } from "../store";
 import { BotAvatar } from "./BotAvatar";
 import { Modal } from "./Modal";
+import { AppsSection } from "./Apps";
 import { PluginIcon, pluginLogo } from "./PluginIcon";
 import { providerName } from "./Providers";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -31,7 +33,6 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/in
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 
 function Copy({ text, label = "Copy" }: { text: string; label?: string }) {
@@ -249,13 +250,14 @@ const AUTH_TEXT: Partial<Record<ConnectorAccess["auth"], string>> = {
   error: "Can't connect",
 };
 
-type SignInFlow = { connector: Connector; before: number | null; url?: string; pasteBack?: boolean; error?: string };
+export type SignInFlow = { connector: Connector; before: number | null; url?: string; pasteBack?: boolean; error?: string };
 
 export function PluginsSettings() {
   const connectorsVersion = useStore((s) => s.connectorsVersion);
   const bots = useStore((s) => s.bots);
-  const connectors = useLoad(() => api.get<Connector[]>("/api/connectors"), []);
-  const status = useLoad(() => api.get<ConnectorStatus>("/api/connectors/status"), [connectorsVersion]);
+  const plugins = useLoad(() => api.get<ConnectorStatus>("/api/connectors/status"), [connectorsVersion]);
+  const connectors = plugins.data?.connectors ?? [];
+  const status = plugins.error ? undefined : plugins.data;
   const providers = useLoad(() => api.get<ProviderInfo[]>("/api/providers"), []).data ?? [];
   const [signIn, setSignIn] = useState<SignInFlow | null>(null);
   const presets = useLoad(() => api.get<ConnectorPreset[]>("/api/connectors/presets"), []).data ?? [];
@@ -268,6 +270,7 @@ export function PluginsSettings() {
   const inherited = rescanned ?? firstScan.data;
   const scanning = rescanning || (!inherited && !firstScan.error);
   const rescan = async () => {
+    plugins.reload();
     setRescanning(true);
     try {
       setRescanned(await api.get<Inherited>("/api/connectors/inherited?refresh"));
@@ -286,7 +289,7 @@ export function PluginsSettings() {
       source: s.source,
       status: s.status,
     })),
-    ...(connectors.data ?? []).map((c) => ({
+    ...connectors.map((c) => ({
       id: c.id,
       name: c.name,
       logo: pluginLogo(c.preset),
@@ -299,10 +302,18 @@ export function PluginsSettings() {
   ];
   const words = query.trim().toLowerCase();
   const shown = rows.filter((r) => (source === "all" || source === r.source) && r.name.toLowerCase().includes(words));
-  const taken = new Set(rows.map((r) => r.logo));
-  const builtIn = presets.filter((p) => p.preset !== "custom" && !taken.has(pluginLogo(p.preset)));
   const custom = presets.find((p) => p.preset === "custom");
-  const accessOf = (id: string) => status.data?.access.find((a) => a.connectorId === id);
+  const accessOf = (id: string) => status?.access.find((a) => a.connectorId === id);
+  const lastAccessOf = (id?: string) => plugins.data?.access.find((a) => a.connectorId === id);
+  const applyChange = (id: string, saved?: Connector) => {
+    plugins.update((d) => ({
+      ...d,
+      connectors: [...d.connectors.filter((c) => c.id !== id), ...(saved ? [saved] : [])].sort((a, b) => a.createdAt - b.createdAt),
+      access: d.access.filter((a) => a.connectorId !== id),
+      checks: d.checks.map((c) => (c.connectorId === id ? { ...c, state: "checking" } : c)),
+    }));
+    plugins.reload();
+  };
   const beginSignIn = async (c: Connector) => {
     setSignIn({ connector: c, before: accessOf(c.id)?.signedInAt ?? null });
     const update = (patch: Partial<SignInFlow>) => setSignIn((f) => (f?.connector.id === c.id ? { ...f, ...patch } : f));
@@ -317,140 +328,156 @@ export function PluginsSettings() {
     if (confirmed) toast.success(`Signed out of ${c.name}. Its bots lost access.`);
     else toast.warning(`Removed the sign-in from Fabs Bot. ${c.name} didn't confirm it revoked access, so you can also remove Fabs Bot in its own settings.`);
   };
-  const access = (status.data?.checks ?? []).flatMap((check) => {
+  const access = (status?.checks ?? []).flatMap((check) => {
     const bot = bots.find((b) => b.id === check.botId);
-    const connector = connectors.data?.find((c) => c.id === check.connectorId);
+    const connector = connectors.find((c) => c.id === check.connectorId);
     return bot && connector ? [{ check, bot, connector }] : [];
   });
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex items-center gap-2">
-        <InputGroup className="min-w-0 flex-1 sm:max-w-xs">
-          <InputGroupAddon>
-            <Search />
-          </InputGroupAddon>
-          <InputGroupInput value={query} placeholder="Search plugins" aria-label="Search plugins" onChange={(e) => setQuery(e.target.value)} />
-        </InputGroup>
-        <div className="ml-auto flex gap-2">
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="icon" aria-label="Filter plugins" title="Filter plugins">
-                <ListFilter />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuRadioGroup value={source} onValueChange={(v) => setSource(v as PluginSource)}>
-                <DropdownMenuRadioItem value="all">All plugins</DropdownMenuRadioItem>
-                <DropdownMenuRadioItem value="fabs">Added in Fabs Bot</DropdownMenuRadioItem>
-                <DropdownMenuRadioItem value="claude">From Claude</DropdownMenuRadioItem>
-                <DropdownMenuRadioItem value="codex">From Codex</DropdownMenuRadioItem>
-              </DropdownMenuRadioGroup>
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button>
-                <Plus /> Add <ChevronDown />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-52">
-              {builtIn.map((p) => (
-                <DropdownMenuItem key={p.preset} onSelect={() => setForm(p)}>
-                  <PluginIcon logo={pluginLogo(p.preset)} className="size-6 rounded-md" /> {p.name}
-                </DropdownMenuItem>
-              ))}
-              {builtIn.length > 0 && custom && <DropdownMenuSeparator />}
-              {custom && (
-                <DropdownMenuItem onSelect={() => setForm(custom)}>
-                  <PluginIcon className="size-6 rounded-md" /> Custom server
-                </DropdownMenuItem>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
+    <div className="flex flex-col gap-6">
+      {plugins.error && (
+        <Alert>
+          <AlertDescription className="flex items-center justify-between gap-3">
+            Couldn't load the plugins added in Fabs Bot.
+            <Button size="sm" variant="outline" onClick={plugins.reload}>
+              Try again
+            </Button>
+          </AlertDescription>
+        </Alert>
+      )}
+      <AppsSection
+        presets={presets}
+        rows={rows}
+        loading={!status}
+        checks={access.map((a) => a.check)}
+        accessOf={accessOf}
+        onConnect={setForm}
+        onSignIn={beginSignIn}
+      />
+
+      <section aria-labelledby="servers-title" className="flex flex-col gap-4">
+        <div>
+          <h3 id="servers-title" className="font-medium">
+            MCP servers
+          </h3>
+          <p className="text-sm text-muted-foreground">Every server a bot can use: the apps above, your own servers, and the ones already set up in each CLI.</p>
         </div>
-      </div>
+        <div className="flex items-center gap-2">
+          <InputGroup className="min-w-0 flex-1 sm:max-w-xs">
+            <InputGroupAddon>
+              <Search />
+            </InputGroupAddon>
+            <InputGroupInput value={query} placeholder="Search plugins" aria-label="Search plugins" onChange={(e) => setQuery(e.target.value)} />
+          </InputGroup>
+          <div className="ml-auto flex gap-2">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="icon" aria-label="Filter plugins" title="Filter plugins">
+                  <ListFilter />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuRadioGroup value={source} onValueChange={(v) => setSource(v as PluginSource)}>
+                  <DropdownMenuRadioItem value="all">All plugins</DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem value="fabs">Added in Fabs Bot</DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem value="claude">From Claude</DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem value="codex">From Codex</DropdownMenuRadioItem>
+                </DropdownMenuRadioGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            {custom && (
+              <Button onClick={() => setForm(custom)}>
+                <Plus /> Add server
+              </Button>
+            )}
+          </div>
+        </div>
 
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Plugin</TableHead>
-            <TableHead>Type</TableHead>
-            <TableHead>Status</TableHead>
-            <TableHead className="w-10">
-              <span className="sr-only">Actions</span>
-            </TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {shown.map((r) => (
-            <TableRow key={r.id}>
-              <TableCell className="whitespace-normal">
-                <div className="flex items-center gap-3">
-                  <PluginIcon logo={r.logo} />
-                  <div className="flex min-w-0 flex-col">
-                    <span className="font-medium wrap-anywhere">{r.name}</span>
-                    {r.connector && accessOf(r.connector.id)?.problem && (
-                      <span className="text-xs text-muted-foreground wrap-anywhere">{accessOf(r.connector.id)!.problem}</span>
-                    )}
-                  </div>
-                </div>
-              </TableCell>
-              <TableCell>
-                <div className="flex items-center gap-2 text-muted-foreground">
-                  {r.type}
-                  {r.custom && <Badge variant="outline">Custom</Badge>}
-                  {r.source !== "fabs" && <Badge variant="outline">{CLI_NAME[r.source]}</Badge>}
-                </div>
-              </TableCell>
-              <TableCell className="whitespace-normal">
-                {r.connector?.kind === "http" && accessOf(r.connector.id) ? (
-                  <AccessStatus name={r.name} access={accessOf(r.connector.id)!} onSignIn={() => beginSignIn(r.connector!)} />
-                ) : PLUGIN_READY[r.status] ? (
-                  <Check className="size-4" aria-label={PLUGIN_READY[r.status]} />
-                ) : (
-                  <span className="text-muted-foreground">{PLUGIN_STATUS[r.status] ?? r.status}</span>
-                )}
-              </TableCell>
-              <TableCell>
-                {r.connector && (
-                  <PluginRowMenu
-                    connector={r.connector}
-                    access={accessOf(r.connector.id)}
-                    onEdit={(c) => setForm({ ...c, blurb: "", secretKeys: [] })}
-                    onRemove={(c) => api.del(`/api/connectors/${c.id}`).then(connectors.reload)}
-                    onSignIn={beginSignIn}
-                    onRevoke={revoke}
-                  />
-                )}
-              </TableCell>
-            </TableRow>
-          ))}
-          {shown.length === 0 && (
+        <Table>
+          <TableHeader>
             <TableRow>
-              <TableCell colSpan={4} className="py-8 text-center text-muted-foreground">
-                {rows.length === 0 ? "No plugins yet." : "No plugins match."}
-              </TableCell>
+              <TableHead>Plugin</TableHead>
+              <TableHead>Type</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead className="w-10">
+                <span className="sr-only">Actions</span>
+              </TableHead>
             </TableRow>
-          )}
-        </TableBody>
-      </Table>
+          </TableHeader>
+          <TableBody>
+            {shown.map((r) => (
+              <TableRow key={r.id}>
+                <TableCell className="whitespace-normal">
+                  <div className="flex items-center gap-3">
+                    <PluginIcon logo={r.logo} />
+                    <div className="flex min-w-0 flex-col">
+                      <span className="font-medium wrap-anywhere">{r.name}</span>
+                      {r.connector && accessOf(r.connector.id)?.problem && (
+                        <span className="text-xs text-muted-foreground wrap-anywhere">{accessOf(r.connector.id)!.problem}</span>
+                      )}
+                    </div>
+                  </div>
+                </TableCell>
+                <TableCell>
+                  <div className="flex items-center gap-2 text-muted-foreground">
+                    {r.type}
+                    {r.custom && <Badge variant="outline">Custom</Badge>}
+                    {r.source !== "fabs" && <Badge variant="outline">{CLI_NAME[r.source]}</Badge>}
+                  </div>
+                </TableCell>
+                <TableCell className="whitespace-normal">
+                  {r.connector && !accessOf(r.connector.id) ? (
+                    <span className="text-muted-foreground">Checking…</span>
+                  ) : r.connector?.kind === "http" ? (
+                    <AccessStatus name={r.name} access={accessOf(r.connector.id)!} onSignIn={() => beginSignIn(r.connector!)} />
+                  ) : PLUGIN_READY[r.status] ? (
+                    <Check className="size-4" aria-label={PLUGIN_READY[r.status]} />
+                  ) : (
+                    <span className="text-muted-foreground">{PLUGIN_STATUS[r.status] ?? r.status}</span>
+                  )}
+                </TableCell>
+                <TableCell>
+                  {r.connector && (
+                    <PluginRowMenu
+                      connector={r.connector}
+                      access={accessOf(r.connector.id)}
+                      disabled={!lastAccessOf(r.connector.id)}
+                      onEdit={(c) => setForm({ ...c, blurb: "", secretKeys: [] })}
+                      onRemove={(c) => api.del(`/api/connectors/${c.id}`).then(() => applyChange(c.id))}
+                      onSignIn={beginSignIn}
+                      onRevoke={revoke}
+                    />
+                  )}
+                </TableCell>
+              </TableRow>
+            ))}
+            {shown.length === 0 && (
+              <TableRow>
+                <TableCell colSpan={4} className="py-8 text-center text-muted-foreground">
+                  {rows.length > 0 ? "No plugins match." : status ? "No plugins yet." : "Checking…"}
+                </TableCell>
+              </TableRow>
+            )}
+          </TableBody>
+        </Table>
 
-      <div className="flex flex-col gap-1.5 text-sm text-muted-foreground">
-        <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <Badge variant="outline">Claude</Badge>
-          <Badge variant="outline">Codex</Badge> Already set up in each CLI, used automatically by bots on that CLI ·
-          <Button variant="link" className="h-auto p-0 text-muted-foreground" onClick={rescan} disabled={scanning}>
-            {scanning ? "Scanning…" : "Rescan"}
-          </Button>
-          {inherited && !scanning && <span>scanned {formatTime(inherited.scannedAt)}</span>}
-        </p>
-        <p>Turn plugins on in each bot's settings.</p>
-        <p>
-          Sign-ins for plugins added in Fabs Bot are held by Fabs Bot on this PC and shared by every bot they're turned on for, on any provider. Claude and Codex rows
-          are signed in inside that CLI.
-        </p>
-      </div>
+        <div className="flex flex-col gap-1.5 text-sm text-muted-foreground">
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <Badge variant="outline">Claude</Badge>
+            <Badge variant="outline">Codex</Badge> Already set up in each CLI, used automatically by bots on that CLI ·
+            <Button variant="link" className="h-auto p-0 text-muted-foreground" onClick={rescan} disabled={scanning}>
+              {scanning ? "Scanning…" : "Rescan"}
+            </Button>
+            {inherited && !scanning && <span>scanned {formatTime(inherited.scannedAt)}</span>}
+          </p>
+          <p>Turn plugins on in each bot's settings.</p>
+          <p>
+            Sign-ins for plugins added in Fabs Bot are held by Fabs Bot on this PC and shared by every bot they're turned on for, on any provider. Claude and Codex rows
+            are signed in inside that CLI.
+          </p>
+        </div>
+      </section>
 
       {access.length > 0 && (
         <section aria-labelledby="bot-access-title" className="flex flex-col gap-2">
@@ -511,9 +538,10 @@ export function PluginsSettings() {
       {form && (
         <ConnectorForm
           initial={form}
-          access={form.id ? accessOf(form.id) : undefined}
-          callbackUrl={status.data?.callbackUrl ?? ""}
-          onDone={() => (setForm(null), connectors.reload())}
+          access={lastAccessOf(form.id)}
+          callbackUrl={plugins.data?.callbackUrl ?? ""}
+          onDone={() => setForm(null)}
+          onSaved={(c) => (setForm(null), applyChange(c.id, c))}
         />
       )}
       {signIn && <SignInDialog flow={signIn} access={accessOf(signIn.connector.id)} onRetry={() => beginSignIn(signIn.connector)} onClose={() => setSignIn(null)} />}
@@ -584,13 +612,13 @@ function CheckStatus({ check }: { check: ConnectorCheck }) {
   }
 }
 
-function SignInDialog({ flow, access, onRetry, onClose }: { flow: SignInFlow; access?: ConnectorAccess; onRetry(): void; onClose(): void }) {
+export function SignInDialog({ flow, access, onRetry, onClose }: { flow: SignInFlow; access?: ConnectorAccess; onRetry(): void; onClose(): void }) {
   const [address, setAddress] = useState("");
   const [finishing, setFinishing] = useState(false);
   const [finishError, setFinishError] = useState("");
   const name = flow.connector.name;
   const done = access?.auth === "signed-in" && access.signedInAt !== flow.before;
-  const failed = flow.error || (flow.url ? (access?.problem ?? "") : "");
+  const failed = flow.error || (flow.url ? (access?.signInProblem ?? "") : "");
   const problem = failed || finishError;
   const finish = async () => {
     setFinishing(true);
@@ -670,6 +698,7 @@ function SignInDialog({ flow, access, onRetry, onClose }: { flow: SignInFlow; ac
 function PluginRowMenu({
   connector,
   access,
+  disabled,
   onEdit,
   onRemove,
   onSignIn,
@@ -677,6 +706,7 @@ function PluginRowMenu({
 }: {
   connector: Connector;
   access?: ConnectorAccess;
+  disabled: boolean;
   onEdit(c: Connector): void;
   onRemove(c: Connector): void;
   onSignIn(c: Connector): void;
@@ -686,7 +716,7 @@ function PluginRowMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon-sm" aria-label={`${connector.name} options`} title={`${connector.name} options`}>
+        <Button variant="ghost" size="icon-sm" disabled={disabled} aria-label={`${connector.name} options`} title={`${connector.name} options`}>
           <Ellipsis />
         </Button>
       </DropdownMenuTrigger>
@@ -712,26 +742,65 @@ function PluginRowMenu({
   );
 }
 
-const kv = (o: Record<string, string>) =>
-  Object.entries(o)
-    .map(([k, v]) => `${k}=${v}`)
-    .join("\n");
-const parseKv = (s: string) =>
-  Object.fromEntries(
-    s
-      .split("\n")
-      .map((l) => l.trim())
-      .filter((l) => l.includes("="))
-      .map((l) => [l.slice(0, l.indexOf("=")).trim(), l.slice(l.indexOf("=") + 1).trim()]),
+type ValueRow = { name: string; value: string };
+const toRows = (values: Record<string, string>): ValueRow[] => Object.entries(values).map(([name, value]) => ({ name, value }));
+const rowNames = (rows: ValueRow[]) => rows.map((r) => r.name.trim()).filter(Boolean);
+const fromRows = (rows: ValueRow[]) => Object.fromEntries(rows.filter((r) => r.name.trim()).map((r) => [r.name.trim(), r.value.trim()]));
+
+function ValueRows({
+  label,
+  noun,
+  hint,
+  rows,
+  saved,
+  caseless = false,
+  onChange,
+}: {
+  label: string;
+  noun: string;
+  hint: string;
+  rows: ValueRow[];
+  saved: Set<string>;
+  caseless?: boolean;
+  onChange(rows: ValueRow[]): void;
+}) {
+  const edit = (i: number, patch: Partial<ValueRow>) => onChange(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  return (
+    <div role="group" aria-label={label} className="flex flex-col gap-1.5 text-sm">
+      <div className="flex items-center justify-between gap-2">
+        <span className="font-medium">
+          {label} <span className="font-normal text-muted-foreground">· {hint}</span>
+        </span>
+        <Button variant="outline" size="sm" className="rounded-full" onClick={() => onChange([...rows, { name: "", value: "" }])}>
+          <Plus /> Add {noun}
+        </Button>
+      </div>
+      {rows.map((r, i) => (
+        <div key={i} className="flex items-center gap-2">
+          <Input
+            aria-label={`${label} ${i + 1} name`}
+            placeholder="Name"
+            className="w-1/2 font-mono sm:w-2/5"
+            spellCheck={false}
+            value={r.name}
+            onChange={(e) => edit(i, { name: e.target.value })}
+          />
+          <Input
+            aria-label={`${label} ${i + 1} value`}
+            placeholder={saved.has(caseless ? r.name.trim().toLowerCase() : r.name.trim()) ? "Saved" : "value"}
+            className="min-w-0 flex-1 font-mono"
+            spellCheck={false}
+            value={r.value}
+            onChange={(e) => edit(i, { value: e.target.value })}
+          />
+          <Button variant="ghost" size="icon-sm" aria-label={`Remove ${r.name.trim() || `${noun} ${i + 1}`}`} onClick={() => onChange(rows.filter((_, j) => j !== i))}>
+            <Trash2 />
+          </Button>
+        </div>
+      ))}
+    </div>
   );
-const parseHeaders = (s: string) =>
-  Object.fromEntries(
-    s
-      .split("\n")
-      .map((l) => l.trim())
-      .filter((l) => l.includes(":"))
-      .map((l) => [l.slice(0, l.indexOf(":")).trim(), l.slice(l.indexOf(":") + 1).trim()]),
-  );
+}
 
 function FormField({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
@@ -744,23 +813,30 @@ function FormField({ label, hint, children }: { label: string; hint?: string; ch
   );
 }
 
-function ConnectorForm({
+export function ConnectorForm({
   initial,
   access,
   callbackUrl,
   onDone,
+  onSaved,
 }: {
   initial: ConnectorPreset & { id?: string };
   access?: ConnectorAccess;
   callbackUrl: string;
   onDone(): void;
+  onSaved?(c: Connector): void;
 }) {
   const [c, setC] = useState(initial);
   const [clientId, setClientId] = useState(access?.clientId ?? "");
   const [clientSecret, setClientSecret] = useState("");
-  const [env, setEnv] = useState(kv(initial.env));
-  const [headers, setHeaders] = useState(Object.entries(initial.headers).map(([k, v]) => `${k}: ${v}`).join("\n"));
+  const [env, setEnv] = useState(toRows(initial.env));
+  const [headers, setHeaders] = useState(toRows(initial.headers));
   const [args, setArgs] = useState(initial.args.join(" "));
+  const moved = !!initial.id && !sameDestination(initial, c);
+  const savedEnv = new Set(initial.id && !moved ? Object.keys(initial.env) : []);
+  const savedHeaders = new Set(initial.id && !moved ? Object.keys(initial.headers).map((k) => k.toLowerCase()) : []);
+  const leftBehind = moved && Object.keys(initial.kind === "http" ? initial.headers : initial.env).length > 0;
+  const duplicate = c.kind === "http" ? duplicateName(rowNames(headers), true) : duplicateName(rowNames(env));
   return (
     <Modal title={initial.id ? `Edit ${initial.name}` : `Add ${initial.name}`} onClose={onDone}>
       <div className="flex flex-col gap-4">
@@ -790,18 +866,16 @@ function ConnectorForm({
                 <Input value={args} onChange={(e) => setArgs(e.target.value)} placeholder="-y @scope/server" />
               </FormField>
             </div>
-            <FormField label="Environment" hint="KEY=value per line; stored on this PC only">
-              <Textarea rows={3} className="font-mono" value={env} onChange={(e) => setEnv(e.target.value)} />
-            </FormField>
+            <ValueRows label="Environment" noun="variable" hint="stored on this PC only" rows={env} saved={savedEnv} onChange={setEnv} />
+            {leftBehind && <p className="text-xs text-muted-foreground">{c.kind !== initial.kind ? "Saved values aren't carried over when switching plugin type." : "Saved values aren't passed to a new command. Type them again."}</p>}
           </>
         ) : (
           <>
             <FormField label="URL">
               <Input value={c.url} onChange={(e) => setC({ ...c, url: e.target.value })} placeholder="https://…/mcp" />
             </FormField>
-            <FormField label="Headers" hint="Name: value per line. Servers you sign in to need no Authorization header">
-              <Textarea rows={3} className="font-mono" value={headers} onChange={(e) => setHeaders(e.target.value)} />
-            </FormField>
+            <ValueRows label="Headers" noun="header" hint="servers you sign in to need no Authorization header" rows={headers} saved={savedHeaders} caseless onChange={setHeaders} />
+            {leftBehind && <p className="text-xs text-muted-foreground">{c.kind !== initial.kind ? "Saved values aren't carried over when switching plugin type." : "Saved values aren't sent to a new host. Type them again."}</p>}
             <div className="grid gap-4 sm:grid-cols-2">
               <FormField label="OAuth client ID" hint="optional">
                 <Input value={clientId} onChange={(e) => setClientId(e.target.value)} />
@@ -815,21 +889,28 @@ function ConnectorForm({
             </p>
           </>
         )}
+        {duplicate && (
+          <Alert variant="destructive">
+            <AlertDescription>{duplicate} is listed twice. Remove one before saving.</AlertDescription>
+          </Alert>
+        )}
         <div className="flex justify-end gap-2">
           <Button variant="ghost" onClick={onDone}>
             Cancel
           </Button>
           <Button
             className="rounded-full px-6"
+            disabled={!!duplicate}
             onClick={async () => {
-              await api.post("/api/connectors", {
+              const saved = await api.post<Connector>("/api/connectors", {
                 ...c,
                 args: args.split(/\s+/).filter(Boolean),
-                env: parseKv(env),
-                headers: parseHeaders(headers),
+                env: fromRows(env),
+                headers: fromRows(headers),
                 ...(c.kind === "http" && { oauthClientId: clientId, ...(clientSecret && { oauthClientSecret: clientSecret }) }),
               });
-              onDone();
+              if (onSaved) onSaved(saved);
+              else onDone();
             }}
           >
             Save

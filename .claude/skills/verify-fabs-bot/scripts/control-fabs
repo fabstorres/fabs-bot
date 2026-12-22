@@ -323,6 +323,37 @@ const commands: Record<string, () => Promise<void>> = {
       console.log(`${t.id}  ${t.kind.padEnd(11)} ${JSON.stringify(t.title)} topic=${JSON.stringify(t.topic)} unread=${t.unread}  ${redact(t.preview).slice(0, 80)}`);
   },
 
+  async usage() {
+    const s = loadState()!;
+    const q = new URLSearchParams();
+    if (flag("thread")) q.set("threadId", flag("thread")!);
+    if (flag("bot")) q.set("botId", flag("bot")!);
+    const { status, data } = await api(s, "GET", `/api/usage${q.size ? `?${q}` : ""}`);
+    if (status !== 200) die(`usage: ${status} ${JSON.stringify(data)}`);
+    if (flags.json) {
+      console.log(JSON.stringify(data, null, 2));
+      return;
+    }
+    const pct = (n: number) => `${(n * 100).toFixed(1)}%`;
+    const cost = (n: number | null) => (n === null ? "-" : `$${n.toFixed(4)}`);
+    const rows = [["#", "provider", "resumed", "prefix", "break", "tools", "toolB", "sysB", "in", "read", "write", "out", "hit%", "cost"]];
+    for (const [i, t] of (data.turns as any[]).entries()) {
+      const total = t.inputTokens + t.cacheReadTokens + t.cacheWriteTokens;
+      rows.push([
+        String(i + 1), t.provider, t.resumed ? "yes" : "no", t.prefixHash.slice(0, 8), t.cacheBroken ? "BREAK" : "-", String(t.toolCount),
+        String(t.toolSchemaBytes), String(t.systemPromptBytes), String(t.inputTokens), String(t.cacheReadTokens), String(t.cacheWriteTokens), String(t.outputTokens),
+        total > 0 ? pct(t.cacheReadTokens / total) : "-", cost(t.costUsd),
+      ]);
+    }
+    const widths = rows[0]!.map((_, c) => Math.max(...rows.map((r) => r[c]!.length)));
+    for (const r of rows) console.log(r.map((v, c) => v.padStart(widths[c]!)).join("  "));
+    const m = data.summary;
+    const costLabel = m.costUsd === null ? "cost -" : m.costPartial ? `known cost ${cost(m.costUsd)}` : `cost ${cost(m.costUsd)}`;
+    console.log(
+      `\n${m.turnCount} turns (${m.resumedTurns} resumed, ${m.cacheBreaks} cache breaks)  input ${m.totalInputTokens} = ${m.inputTokens} in + ${m.cacheReadTokens} read + ${m.cacheWriteTokens} write  out ${m.outputTokens}  hit ${pct(m.cacheHitRate)} (resumed ${pct(m.resumedCacheHitRate)})  ${costLabel}`,
+    );
+  },
+
   async thread() {
     const s = loadState()!;
     const id = positional[1] ?? die("usage: control-fabs thread <threadId>");
@@ -337,15 +368,23 @@ const commands: Record<string, () => Promise<void>> = {
               ? `[tool ${p.name} ${p.status}${p.status === "error" && p.summary ? ` ${JSON.stringify(p.summary)}` : ""}]`
               : p.type === "file"
                 ? `[file ${p.name} ${p.size}B id=${p.fileId}]`
-                : p.type === "question"
-                  ? `[question ${JSON.stringify(p.question)} options=${p.options.length} answered=${p.answered ?? "-"}]`
+                : p.type === "html"
+                  ? `[html ${JSON.stringify(p.title)}${p.wide ? " wide" : ""} id=${p.fileId}]`
+                  : p.type === "question"
+                  ? `[question ${JSON.stringify(p.question)} options=${p.options.length}${p.multi ? " multi" : ""} answered=${p.answered ?? "-"}${p.answeredOptions ? ` picked=${p.answeredOptions.join(",")}` : ""}${p.customAnswer ? ` custom=${JSON.stringify(p.customAnswer.slice(0, 80))}` : ""}]`
+                  : p.type === "answer"
+                  ? `[answer to ${p.messageId}]`
                   : p.type === "screen"
                     ? `[screen ${JSON.stringify(p.reason)} ${p.outcome ?? "pending"}]`
                     : p.type === "webhook"
                       ? `[webhook ${p.state} ${JSON.stringify(p.detail)} request=${p.requestId}]`
                       : p.type === "webhook-setup"
                         ? "[webhook-setup]"
-                        : `[approval ${p.tool} ${p.decision ?? "pending"} id=${p.requestId}]`,
+                        : p.type === "connector"
+                          ? `[connector ${JSON.stringify(p.name)} ${p.connected ? "connected" : p.closed ? "closed" : "pending"}]`
+                          : p.type === "secret"
+                            ? `[secret ${p.envKey} ${JSON.stringify(p.name)} ${p.status ?? "pending"}]`
+                            : `[approval ${p.tool} ${p.decision ?? "pending"} id=${p.requestId}]`,
         )
         .join(" ");
       console.log(redact(`#${m.seq} ${who} (${m.status}): ${parts}`));
@@ -354,7 +393,7 @@ const commands: Record<string, () => Promise<void>> = {
 
   async wait() {
     const s = loadState()!;
-    const id = positional[1] ?? die("usage: control-fabs wait <threadId> --for idle|blocked|question|approval|screen|file|text:<substring>");
+    const id = positional[1] ?? die("usage: control-fabs wait <threadId> --for idle|blocked|question|approval|screen|connector|secret|file|text:<substring>");
     const want = flag("for") ?? "idle";
     const timeout = Number(flag("timeout") ?? 180) * 1000;
     const deadline = Date.now() + timeout;
@@ -368,7 +407,12 @@ const commands: Record<string, () => Promise<void>> = {
       const running = msgs.some((m) => m.status === "streaming" && !m.parts.some((p: any) => p.type === "approval" && !p.decision));
       const replies = msgs.slice(msgs.findLastIndex(isRequest) + 1);
       const needsYou = parts.some(
-        (p) => (p.type === "question" && p.answered === undefined && !p.greeting) || (p.type === "approval" && !p.decision) || (p.type === "screen" && !p.outcome),
+        (p) =>
+          (p.type === "question" && p.answered === undefined && !p.greeting) ||
+          (p.type === "approval" && !p.decision) ||
+          (p.type === "screen" && !p.outcome) ||
+          (p.type === "connector" && !p.connected && !p.closed) ||
+          (p.type === "secret" && (p.status ?? "pending") === "pending"),
       );
       let hit = false;
       if (want === "idle" || want === "blocked") {
@@ -383,7 +427,10 @@ const commands: Record<string, () => Promise<void>> = {
       } else if (want === "question") hit = parts.some((p) => p.type === "question" && p.answered === undefined && !p.greeting);
       else if (want === "approval") hit = parts.some((p) => p.type === "approval" && !p.decision);
       else if (want === "screen") hit = parts.some((p) => p.type === "screen" && !p.outcome);
+      else if (want === "connector") hit = parts.some((p) => p.type === "connector" && !p.connected && !p.closed);
+      else if (want === "secret") hit = parts.some((p) => p.type === "secret" && (p.status ?? "pending") === "pending");
       else if (want === "file") hit = parts.some((p) => p.type === "file");
+      else if (want === "html") hit = parts.some((p) => p.type === "html");
       else if (want.startsWith("text:")) hit = parts.some((p) => p.type === "text" && p.text.toLowerCase().includes(want.slice(5).toLowerCase()));
       else die(`unknown --for ${want}`);
       if (hit) {
@@ -493,7 +540,7 @@ const commands: Record<string, () => Promise<void>> = {
 
   async browser() {
     const s = loadState()!;
-    const action = positional[1] ?? die("usage: control-fabs browser <start|open|click|fill|press|wait|snapshot|screenshot|eval|stop> …");
+    const action = positional[1] ?? die("usage: control-fabs browser <start|open|click|hover|fill|press|wait|snapshot|screenshot|eval|stop> …");
     if (action === "start") return browserStart(s);
     if (action === "stop") return browserStop(s, true);
     if (!s.browser) die("browser not started; run `control-fabs browser start`");
@@ -712,14 +759,15 @@ const commands: Record<string, () => Promise<void>> = {
   seed                                                         create fixture bots (Claude Haiku 5.5; Codex if installed)
   api <METHOD> <path> [json]                                   call the instance's HTTP API
   threads | thread <id>                                        list threads / dump one thread compactly
-  wait <threadId> --for idle|blocked|question|approval|screen|file|text:<s> [--timeout 180]   idle/blocked exit 1 when the turn ends otherwise
+  usage [--thread <id>] [--bot <id>] [--json]                  per-turn prompt-cache and token telemetry (GET /api/usage)
+  wait <threadId> --for idle|blocked|question|approval|screen|connector|secret|file|text:<s> [--timeout 180]   idle/blocked exit 1 when the turn ends otherwise
   paths                                                        print run, data, work-root and artifacts dirs (for side-effect checks)
   logs [--n 60]                                                tail the server log (redacted)
   server stop|start                                            stop this run's server (and any bot CLI mid-turn) or start it again on the same port and data
   pair-check [--expiry] [--path pairing/pair-check.txt]        remote-device auth checks over the tailnet (needs --tailnet; --expiry waits 5 min for a link to expire)
   browser start [--viewport 1440x900|430x932]                  headless Chromium on CDP (restart to change viewport)
   browser open [/path] [--via tailnet] | browser pair
-  browser click|fill|press|wait|count|text  --role R --name N | --label L | --text T | --selector S [--nth i] [--exact]  (click: [--at x,y], fractions ≤1 of the target's box)
+  browser click|hover|fill|press|wait|count|text  --role R --name N | --label L | --text T | --selector S [--nth i] [--exact]  (click: [--at x,y], fractions ≤1 of the target's box; [--choose-files a,b] answers the file picker the click opens)
           fill: --value V (@pair-link mints a one-time link; @pair-link / @tailnet-url type the tailnet link unseen)   press: --key K   wait: --state visible|hidden [--timeout s]
           click --accept-dialog [--dialog-text T]   accept the confirm()/prompt() the click opens
   browser snapshot --path rel.aria.txt [target] | screenshot --path rel.png [--full-page] [--no-mask] | eval '<js>'

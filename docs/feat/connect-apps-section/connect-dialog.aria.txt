@@ -1,0 +1,14 @@
+# http://127.0.0.1:4870/  viewport=1440x900
+- dialog "Connect to Notion":
+  - heading "Connect to Notion" [level=2]
+  - paragraph: Let Design access and use this app on your behalf
+  - list:
+    - listitem: Sign in securely to your Notion account Design never sees your password
+    - listitem: You decide what Design can do Design only gets the access you approve
+    - listitem: You're in control of your connected apps Remove the connection to Notion at any time
+  - paragraph:
+    - text: You can manage your app connections anytime from
+    - button "Apps"
+    - text: in Settings → Plugins
+  - button "Continue"
+  - button "Close"

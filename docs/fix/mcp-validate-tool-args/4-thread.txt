@@ -1,0 +1,5 @@
+#1 Careful (done): "Hey, I'm Careful. What's the main thing you want me on?" [question "What should I own for you?" options=4 answered=-1]
+#2 user (done): "Call set_status with the text 'Starting issue 127 check', then run the shell command: ls"
+#3 Careful (done): [tool fabsbot · set_status done] [tool Bash done] "Status is set to \"Starting issue 127 check.\"\n\n`ls` returned nothing, so the careful workspace folder is empty right now."
+#4 user (done): "Call set_status with the text 'Starting issue 127 check', then run the shell command: touch note-127.txt"
+#5 Careful (done): [tool fabsbot · set_status done] [tool Bash done] [approval Bash allow id=e8e408c1-845a-425b-9a4d-75c99272efe4] "Status is set to \"Starting issue 127 check,\" and `touch note-127.txt` ran without error. The file is an empty file in the careful workspace folder."

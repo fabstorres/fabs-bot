@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { ChevronLeft, ChevronRight, Clock, File, Folder, Pause, Play, X } from "lucide-react";
+import { ChevronRight, Clock, File, Folder, Play, X } from "lucide-react";
+import { toast } from "sonner";
 import type { Bot, Routine, Thread } from "../../../shared/types";
 import { api, formatSize, formatTime } from "../api";
 import { useLoad } from "../hooks";
@@ -11,6 +12,8 @@ import { Button } from "@/components/ui/button";
 import { WindowControls } from "./WindowControls";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 
@@ -19,25 +22,22 @@ export function DeskPanel({ thread }: { thread: Thread }) {
   const bots = useStore((s) => s.bots);
   const members = thread.memberIds.map((id) => bots.find((b) => b.id === id)).filter((b): b is Bot => !!b);
   const [pickedId, setPickedId] = useState(members[0]?.id);
-  const [page, setPage] = useState<"desk" | "settings">("desk");
+  const [page, setPage] = useState("desk");
   const bot = members.find((b) => b.id === pickedId) ?? members[0];
   if (!bot) return null;
 
   return (
     <aside
       aria-label={`${bot.name}'s desk`}
-      className="fixed inset-0 z-40 flex flex-col bg-background animate-in slide-in-from-right-4 md:static md:z-auto md:w-[360px] md:flex-none md:border-l"
+      className="fixed inset-0 z-40 flex flex-col bg-background animate-in slide-in-from-right-4 md:absolute md:inset-y-0 md:right-0 md:left-auto md:z-30 md:w-[360px] md:max-w-full md:flex-none md:border-l md:shadow-lg md:@[30rem]:static md:@[30rem]:z-auto md:@[30rem]:shadow-none"
     >
       <header className="window-drag max-md:traffic-lights-space flex h-14 flex-none items-center gap-1 px-3">
         <WindowControls className="md:hidden" />
-        <Button variant="ghost" size="icon" className="rounded-full" disabled={page === "desk"} onClick={() => setPage("desk")} aria-label="Show desk">
-          <ChevronLeft className="size-5" />
-        </Button>
-        <h2 className="flex-1 text-center font-semibold">{page === "desk" ? "Desk" : "Settings"}</h2>
-        <Button variant="ghost" size="icon" className="rounded-full" disabled={page === "settings"} onClick={() => setPage("settings")} aria-label="Show settings">
-          <ChevronRight className="size-5" />
-        </Button>
-        <Button variant="ghost" size="icon" className="rounded-full" onClick={() => {
+        <Button
+          variant="ghost"
+          size="icon"
+          className="ml-auto rounded-full"
+          onClick={() => {
             closePanel();
             document.getElementById("open-desk")?.focus();
           }}
@@ -46,32 +46,45 @@ export function DeskPanel({ thread }: { thread: Thread }) {
           <X className="size-5" />
         </Button>
       </header>
-      {members.length > 1 && (
-        <div className="flex flex-none justify-center gap-1 pb-2">
-          {members.map((m) => (
-            <button
-              key={m.id}
-              aria-label={`Show ${m.name}`}
-              aria-pressed={m.id === bot.id}
-              className={cn("rounded-full p-1", m.id === bot.id && "bg-accent")}
-              onClick={() => setPickedId(m.id)}
-            >
-              <BotAvatar shape={m.shape} color={m.color} size={26} />
-            </button>
-          ))}
-        </div>
-      )}
       <div className="flex-1 overflow-y-auto px-4 pb-6">
-        {page === "desk" ? (
-          <>
+        <div className="flex flex-col items-center gap-3 pt-2 pb-5">
+          <LiveAvatar bot={bot} size={72} />
+          <h2 className="text-lg font-semibold">{bot.name}</h2>
+          {members.length > 1 && (
+            <div className="flex gap-1">
+              {members.map((m) => (
+                <button
+                  key={m.id}
+                  aria-label={`Show ${m.name}`}
+                  aria-pressed={m.id === bot.id}
+                  className={cn("rounded-full p-1 hover:bg-muted", m.id === bot.id && "bg-accent hover:bg-accent")}
+                  onClick={() => setPickedId(m.id)}
+                >
+                  <BotAvatar shape={m.shape} color={m.color} size={24} />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+        <Tabs value={page} onValueChange={setPage} className="gap-5">
+          <TabsList className="self-center rounded-full" aria-label="Desk sections">
+            <TabsTrigger value="desk" className="rounded-full px-4">
+              Desk
+            </TabsTrigger>
+            <TabsTrigger value="settings" className="rounded-full px-4">
+              Settings
+            </TabsTrigger>
+          </TabsList>
+          <TabsContent value="desk">
             <ScreenTile key={`screen-${bot.id}`} bot={bot} onOpen={() => openScreen(bot.id)} />
             <Desk key={bot.id} bot={bot} />
             <Routines bot={bot} />
             <OtherChats bot={bot} openId={thread.id} />
-          </>
-        ) : (
-          <BotSettings key={bot.id} bot={bot} />
-        )}
+          </TabsContent>
+          <TabsContent value="settings">
+            <BotSettings key={bot.id} bot={bot} />
+          </TabsContent>
+        </Tabs>
       </div>
     </aside>
   );
@@ -96,8 +109,7 @@ function BotSettings({ bot }: { bot: Bot }) {
     },
   });
   return (
-    <section className="flex flex-col gap-5 pt-2" aria-label={`${bot.name} settings`}>
-      <LiveAvatar bot={bot} size={88} className="mx-auto my-4" />
+    <section className="flex flex-col gap-5" aria-label={`${bot.name} settings`}>
       <div className="flex flex-col gap-2">
         <Label htmlFor="bot-settings-name">Name</Label>
         <Input id="bot-settings-name" {...field("name")} />
@@ -172,7 +184,13 @@ function Desk({ bot }: { bot: Bot }) {
 
 function Routines({ bot }: { bot: Bot }) {
   const modal = useStore((s) => s.modal);
-  const list = useLoad(() => api.get<Routine[]>("/api/routines"), [bot.id, modal]).data?.filter((r) => r.botId === bot.id) ?? [];
+  const routines = useLoad(() => api.get<Routine[]>("/api/routines"), [bot.id, modal]);
+  const list = routines.data?.filter((r) => r.botId === bot.id) ?? [];
+
+  function toggle(r: Routine, enabled: boolean) {
+    api.patch(`/api/routines/${r.id}`, { enabled }).then(routines.reload, (e) => toast.error(`Couldn't update ${r.name}`, { description: (e as Error).message }));
+  }
+
   return (
     <section className="mt-6">
       <h3 className="mb-2 px-1 text-sm text-muted-foreground">Routines</h3>
@@ -185,25 +203,28 @@ function Routines({ bot }: { bot: Bot }) {
           .
         </p>
       )}
-      {list.map((r) => (
-        <div key={r.id} className="group flex items-start gap-3 rounded-xl px-1 py-2" role="group" aria-label={`Routine ${r.name}`}>
-          {r.enabled ? <Clock className="mt-0.5 size-4 flex-none text-green-600" /> : <Pause className="mt-0.5 size-4 flex-none text-muted-foreground" />}
-          <div className="min-w-0 flex-1">
-            <div className="truncate">{r.name}</div>
-            <div className="text-sm text-muted-foreground">{r.enabled ? scheduleLabel(r.cron) : "Paused"}</div>
+      <div className="flex flex-col gap-2">
+        {list.map((r) => (
+          <div key={r.id} className="group flex items-center gap-3 rounded-xl border bg-card px-3 py-2.5" role="group" aria-label={`Routine ${r.name}`}>
+            <Clock className={cn("size-4 flex-none", r.enabled ? "text-foreground" : "text-muted-foreground")} />
+            <div className="min-w-0 flex-1">
+              <div className="truncate text-sm font-medium">{r.name}</div>
+              <div className="truncate text-[13px] text-muted-foreground">{r.enabled ? scheduleLabel(r.cron) : "Paused"}</div>
+            </div>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className="rounded-full opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+              onClick={() => api.post(`/api/routines/${r.id}/run`)}
+              aria-label={`Run ${r.name} now`}
+              title="Run now"
+            >
+              <Play className="size-3.5" />
+            </Button>
+            <Switch checked={r.enabled} onCheckedChange={(enabled) => toggle(r, enabled)} aria-label={`Enable ${r.name}`} />
           </div>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            className="rounded-full opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
-            onClick={() => api.post(`/api/routines/${r.id}/run`)}
-            aria-label={`Run ${r.name} now`}
-            title="Run now"
-          >
-            <Play className="size-3.5" />
-          </Button>
-        </div>
-      ))}
+        ))}
+      </div>
     </section>
   );
 }

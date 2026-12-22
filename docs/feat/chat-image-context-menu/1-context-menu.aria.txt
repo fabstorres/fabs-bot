@@ -1,0 +1,19 @@
+# http://127.0.0.1:4870/  viewport=window
+- region "Thread with Poster draft":
+  - text: Poster draft
+  - button "Open desk"
+  - button "More"
+  - log "Conversation":
+    - group "Image attachments":
+      - button "File sunset.png":
+        - img "sunset.png"
+    - paragraph: "Here is the poster draft. Reply with just: got it."
+    - group "Work log":
+      - button "1 step"
+    - paragraph: got it.
+  - button "Attach"
+  - textbox "Message":
+    - paragraph
+  - button "Dictate"
+  - button "Send" [disabled]
+# native Electron context menu over the image (not in the page DOM): menuitem "Copy image", menuitem "Save image as…"

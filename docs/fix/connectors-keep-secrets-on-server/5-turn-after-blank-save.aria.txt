@@ -1,0 +1,47 @@
+# http://127.0.0.1:4872/  viewport=1440x900
+- log "Conversation":
+  - paragraph: Hey, I'm Design. What's the main thing you want me on?
+  - 'group "Question: What should I own for you?"':
+    - text: What should I own for you?
+    - button "A Day-to-day ops" [disabled]
+    - button "B A specific project" [disabled]
+    - button "C Research and writing" [disabled]
+    - button "D Something else" [disabled]
+  - paragraph: Call the key_check tool from the Key Local plugin and the key_check tool from the Key Web plugin, then quote both results verbatim.
+  - group "Work log":
+    - button "2 steps"
+  - paragraph:
+    - strong: Key Local
+    - text: (
+    - code: mcp__key_local__key_check
+    - text: "):"
+  - blockquote:
+    - paragraph: "API_KEY: first value; REGION_KEY: first value"
+  - paragraph:
+    - strong: Key Web
+    - text: (
+    - code: mcp__key_web__key_check
+    - text: "):"
+  - blockquote:
+    - paragraph: "X-Api-Key: first value; Authorization: first value"
+  - paragraph: — Design
+  - paragraph: Call key_check from Key Local and key_check from Key Web again. Begin your reply with the word Round followed by the digit for two, then quote both results verbatim.
+  - group "Work log":
+    - button "2 steps"
+  - paragraph: Round 2
+  - paragraph:
+    - strong: Key Local
+    - text: (
+    - code: mcp__key_local__key_check
+    - text: "):"
+  - blockquote:
+    - paragraph: "API_KEY: first value; REGION_KEY: first value"
+  - paragraph:
+    - strong: Key Web
+    - text: (
+    - code: mcp__key_web__key_check
+    - text: "):"
+  - blockquote:
+    - paragraph: "X-Api-Key: first value; Authorization: first value"
+  - paragraph: Both results match the first round.
+  - paragraph: — Design

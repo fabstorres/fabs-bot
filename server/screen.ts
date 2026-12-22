@@ -1,18 +1,21 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readlinkSync, rmSync } from "node:fs";
 import { homedir, platform } from "node:os";
 import { join } from "node:path";
-import { chromium, type BrowserContext, type CDPSession, type Locator, type Page } from "playwright-core";
+import { chromium, type BrowserContext, type CDPSession, type FileChooser, type Locator, type Page } from "playwright-core";
 import type { ScreenState } from "../shared/types";
 import { publish } from "./bus";
 import { DATA_DIR } from "./config";
+import { getFile } from "./db";
 
 export const VIEWPORT = { width: 1280, height: 800 };
 const ACTION_TIMEOUT_MS = 15_000;
 const LOAD_TIMEOUT_MS = 30_000;
+const CLOSE_TIMEOUT_MS = 5_000;
 const IDLE_MS = 30 * 60_000;
 const READ_CAP = 20_000;
 const FRAME_QUALITY = 70;
+const PICKER_WAIT_MS = 5_000;
 
 export class ScreenError extends Error {
   constructor(
@@ -100,10 +103,13 @@ type Screen = {
   botId: string;
   context: BrowserContext;
   page: Page;
+  pid: number | null;
   cdp: CDPSession | null;
   queue: Promise<unknown>;
   input: Promise<unknown>;
   controller: Viewer | null;
+  chooser: FileChooser | null;
+  chooserId: number;
   usedAt: number;
 };
 
@@ -112,6 +118,7 @@ const launching = new Map<string, Promise<Screen>>();
 const states = new Map<string, ScreenState>();
 const viewers = new Map<string, Set<Viewer>>();
 const lastFrames = new Map<string, Uint8Array>();
+let lastChooserId = 0;
 
 const viewersOf = (botId: string) => viewers.get(botId) ?? new Set<Viewer>();
 
@@ -171,28 +178,76 @@ async function stopCast(s: Screen) {
   await cdp.detach().catch(() => {});
 }
 
+async function within<T>(work: Promise<T>, ms: number, fallback: T): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      work,
+      new Promise<T>((resolve) => {
+        timer = setTimeout(() => resolve(fallback), ms);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+const stillShowing = (s: Screen, page: Page) => screens.get(s.botId) === s && s.page === page;
+
+async function browserPid(context: BrowserContext, dir: string): Promise<number | null> {
+  const browser = context.browser();
+  if (browser) {
+    const cdp = await within(browser.newBrowserCDPSession().catch(() => null), CLOSE_TIMEOUT_MS, null);
+    if (cdp) {
+      try {
+        const info = await within(cdp.send("SystemInfo.getProcessInfo").catch(() => null), CLOSE_TIMEOUT_MS, null);
+        const main = info?.processInfo?.find((p) => p.type === "browser");
+        if (typeof main?.id === "number" && main.id > 0) return main.id;
+      } finally {
+        await within(cdp.detach().catch(() => {}), CLOSE_TIMEOUT_MS, undefined);
+      }
+    }
+  }
+  try {
+    const match = /-(\d+)$/.exec(readlinkSync(join(dir, "SingletonLock")));
+    return match ? Number(match[1]) : null;
+  } catch {
+    return null;
+  }
+}
+
 async function title(page: Page) {
-  return page.title().catch(() => "");
+  return within(page.title().catch(() => ""), ACTION_TIMEOUT_MS, "");
 }
 
 function follow(s: Screen, page: Page) {
   page.on("framenavigated", (frame) => {
-    if (frame === page.mainFrame() && s.page === page) update(s.botId, { url: page.url() });
+    if (frame !== page.mainFrame() || !stillShowing(s, page)) return;
+    if (s.chooser) void dropIfDetached(s, s.chooser);
+    update(s.botId, { url: page.url() });
+  });
+  page.on("filechooser", (chooser) => {
+    if (stillShowing(s, page)) setChooser(s, chooser);
   });
   page.on("load", async () => {
-    if (s.page === page) update(s.botId, { status: "live", url: page.url(), title: await title(page) });
+    if (!stillShowing(s, page)) return;
+    const t = await title(page);
+    if (stillShowing(s, page)) update(s.botId, { status: "live", url: page.url(), title: t });
   });
   page.on("close", () => {
     const next = s.context.pages().at(-1);
-    if (s.page === page && next) void show(s, next);
+    if (stillShowing(s, page) && next) void show(s, next);
   });
 }
 
 async function show(s: Screen, page: Page) {
   s.page = page;
-  await stopCast(s);
+  if (s.chooser) setChooser(s, null);
+  await within(stopCast(s), CLOSE_TIMEOUT_MS, undefined);
+  if (!stillShowing(s, page)) return;
   void startCast(s);
-  update(s.botId, { url: page.url(), title: await title(page) });
+  const t = await title(page);
+  if (stillShowing(s, page)) update(s.botId, { url: page.url(), title: t });
 }
 
 async function launch(botId: string): Promise<Screen> {
@@ -211,18 +266,15 @@ async function launch(botId: string): Promise<Screen> {
     .catch((e: Error) => fail("launch_failed", `Your screen's browser didn't start: ${firstLine(e)}`));
   context.setDefaultTimeout(ACTION_TIMEOUT_MS);
   const page = context.pages()[0] ?? (await context.newPage());
-  const s: Screen = { botId, context, page, cdp: null, queue: Promise.resolve(), input: Promise.resolve(), controller: null, usedAt: Date.now() };
+  const pid = await browserPid(context, dir);
+  const s: Screen = { botId, context, page, pid, cdp: null, queue: Promise.resolve(), input: Promise.resolve(), controller: null, chooser: null, chooserId: 0, usedAt: Date.now() };
   screens.set(botId, s);
   follow(s, page);
   context.on("page", (p) => {
     follow(s, p);
     void show(s, p);
   });
-  context.on("close", () => {
-    if (screens.get(botId) !== s) return;
-    screens.delete(botId);
-    update(botId, { status: "closed", url: "", title: "", controller: "bot" });
-  });
+  context.on("close", () => dropScreen(s));
   void startCast(s);
   return s;
 }
@@ -295,7 +347,7 @@ export function readPage(botId: string, withImage: boolean) {
     const tree = await s.page.ariaSnapshot({ mode: "ai", timeout: ACTION_TIMEOUT_MS });
     const image = withImage ? new Uint8Array(await s.page.screenshot({ type: "jpeg", quality: 60 })) : undefined;
     const clipped = tree.length > READ_CAP ? `${tree.slice(0, READ_CAP)}\n[truncated, ${tree.length - READ_CAP} more chars; scroll and read again]` : tree;
-    return { url: s.page.url(), title: await title(s.page), tree: clipped, image };
+    return { url: s.page.url(), title: await title(s.page), tree: clipped, image, picker: !!s.chooser };
   });
 }
 
@@ -349,11 +401,101 @@ export function waitFor(botId: string, opts: { text?: string; url?: string; time
   });
 }
 
+const ONE_FILE = "This file field takes one file. Pass a single path.";
+const PICKER_GONE = "That file picker is gone. Click the upload button again.";
+
+async function pickFiles(s: Screen, chooser: FileChooser, files: string[]) {
+  if (files.length > 1 && !chooser.isMultiple()) return fail("one_file", ONE_FILE);
+  if (s.chooser === chooser) setChooser(s, null);
+  await chooser.setFiles(files).catch(() => fail("picker_gone", PICKER_GONE));
+}
+
+export function upload(botId: string, files: string[], t: { ref?: string; selector?: string }) {
+  return asBot(botId, async (s) => {
+    if (!t.ref && !t.selector) {
+      await pickFiles(s, s.chooser ?? fail("no_picker", "No file picker is open. Pass the ref of the upload button or file field."), files);
+      return s.page.url();
+    }
+    const loc = await target(s.page, t);
+    await pointAt(s, loc);
+    const field = await loc.evaluate((el) => (el instanceof HTMLInputElement && el.type === "file" ? { multiple: el.multiple } : null));
+    if (field) {
+      if (files.length > 1 && !field.multiple) return fail("one_file", ONE_FILE);
+      if (s.chooser) setChooser(s, null);
+      await loc.setInputFiles(files);
+      return s.page.url();
+    }
+    const opened = s.page.waitForEvent("filechooser", { timeout: PICKER_WAIT_MS }).catch(() => null);
+    await loc.click();
+    const chooser = (await opened) ?? fail("no_picker", "That click didn't open a file picker. Call screen_read: the page may show a menu first, such as Upload from device.");
+    await pickFiles(s, chooser, files);
+    return s.page.url();
+  });
+}
+
+async function offerChooser(s: Screen, v: Viewer, error?: string) {
+  const chooser = s.chooser;
+  const accept = chooser ? await chooser.element().getAttribute("accept").catch(() => null) : null;
+  if (s.chooser !== chooser || s.controller !== v) return;
+  v.send(JSON.stringify({ type: "chooser", chooser: chooser && { id: s.chooserId, accept: accept ?? "", multiple: chooser.isMultiple() }, error }));
+}
+
+function setChooser(s: Screen, chooser: FileChooser | null) {
+  s.chooser = chooser;
+  if (chooser) s.chooserId = ++lastChooserId;
+  if (s.controller) void offerChooser(s, s.controller);
+}
+
+async function dropIfDetached(s: Screen, chooser: FileChooser) {
+  const attached = await chooser.element().evaluate((el) => el.isConnected).catch(() => false);
+  if (!attached && s.chooser === chooser) setChooser(s, null);
+}
+
+async function chooseFor(s: Screen, v: Viewer, m: { id: unknown; fileIds: unknown }) {
+  const chooser = s.chooser;
+  const paths = (Array.isArray(m.fileIds) ? m.fileIds : []).flatMap((id) => getFile(String(id))?.path ?? []);
+  if (!chooser || m.id !== s.chooserId) return paths.length ? offerChooser(s, v, PICKER_GONE) : undefined;
+  if (!paths.length) return setChooser(s, null);
+  await pickFiles(s, chooser, paths).catch((e) => offerChooser(s, v, firstLine(e)));
+}
+
+function dropScreen(s: Screen) {
+  if (screens.get(s.botId) !== s) return;
+  screens.delete(s.botId);
+  update(s.botId, { status: "closed", url: "", title: "", controller: "bot" });
+}
+
+const alive = (pid: number) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+async function forceKill(pid: number, closing: Promise<boolean>): Promise<boolean> {
+  try {
+    process.kill(pid, "SIGKILL");
+  } catch {}
+  await within(closing, CLOSE_TIMEOUT_MS, false);
+  const deadline = Date.now() + CLOSE_TIMEOUT_MS;
+  while (Date.now() < deadline && alive(pid)) await Bun.sleep(50);
+  return !alive(pid);
+}
+
 export async function closeScreen(botId: string) {
   const s = screens.get(botId);
   if (!s) return false;
-  await stopCast(s);
-  await s.context.close().catch(() => {});
+  await within(stopCast(s), CLOSE_TIMEOUT_MS, undefined);
+  const closing = s.context.close().then(
+    () => true,
+    () => !!s.pid && !alive(s.pid),
+  );
+  let closed = await within(closing, CLOSE_TIMEOUT_MS, false);
+  if (!closed && s.pid) closed = await forceKill(s.pid, closing);
+  if (!closed) return false;
+  dropScreen(s);
   return true;
 }
 
@@ -363,7 +505,7 @@ export function closeForBot(botId: string) {
 }
 
 export async function forgetScreen(botId: string) {
-  await closeScreen(botId);
+  if (screens.has(botId) && !(await closeScreen(botId))) return;
   states.delete(botId);
   lastFrames.delete(botId);
   rmSync(profileDir(botId), { recursive: true, force: true });
@@ -408,7 +550,8 @@ type ViewerMessage =
   | { type: "mouse"; action: "down" | "up" | "move"; x: number; y: number; button?: "left" | "right" | "middle" }
   | { type: "wheel"; x: number; y: number; dx: number; dy: number }
   | { type: "key"; action: "down" | "up"; key: string }
-  | { type: "text"; text: string };
+  | { type: "text"; text: string }
+  | { type: "choose"; id: number; fileIds: string[] };
 
 const inside = (n: unknown, max: number) => Math.min(Math.max(Number(n) || 0, 0), max);
 
@@ -455,6 +598,7 @@ export function viewerMessage(v: Viewer, raw: string) {
     s.controller = v;
     s.usedAt = Date.now();
     tellControl(v, true);
+    if (s.chooser) void offerChooser(s, v);
     update(v.botId, { controller: "user" });
     return;
   }
@@ -464,7 +608,7 @@ export function viewerMessage(v: Viewer, raw: string) {
   }
   if (s.controller !== v) return;
   s.usedAt = Date.now();
-  s.input = s.input.then(() => drive(s, m)).catch(() => {});
+  s.input = s.input.then(() => (m.type === "choose" ? chooseFor(s, v, m) : drive(s, m))).catch(() => {});
 }
 
 setInterval(() => {

@@ -1,0 +1,105 @@
+# http://127.0.0.1:4960/  viewport=430x932
+- region "Plugins":
+  - heading "Plugins" [level=2]
+  - region "Apps":
+    - heading "Apps" [level=3]
+    - paragraph: Connect an app once here, then turn it on in each bot's settings.
+    - list "Apps":
+      - listitem:
+        - group "App Gmail":
+          - text: Gmail Search, read and draft email
+          - button "Connect Gmail": Connect
+      - listitem:
+        - group "App Google Drive": Google Drive Find and read your files Added
+      - listitem:
+        - group "App Google Calendar":
+          - text: Google Calendar Check and schedule events Needs sign-in
+          - button "Sign in to Google Calendar": Sign in
+      - listitem:
+        - group "App Notion": Notion Pages, databases and notes Enabled Codex
+      - listitem:
+        - group "App GitHub":
+          - text: GitHub Repos, issues and pull requests
+          - status: Connected
+      - listitem:
+        - group "App Browser": Browser Browse the web on this PC Added
+  - region "MCP servers":
+    - heading "MCP servers" [level=3]
+    - paragraph: "Every server a bot can use: the apps above, your own servers, and the ones already set up in each CLI."
+    - group:
+      - group
+      - textbox "Search plugins"
+    - button "Filter plugins"
+    - button "Add server"
+    - table:
+      - rowgroup:
+        - row "Plugin Type Status Actions":
+          - columnheader "Plugin"
+          - columnheader "Type"
+          - columnheader "Status"
+          - columnheader "Actions"
+      - rowgroup:
+        - row "githubmetrics Local Codex Enabled":
+          - cell "githubmetrics"
+          - cell "Local Codex"
+          - cell "Enabled":
+            - img "Enabled"
+          - cell
+        - row "notion Local Codex Enabled":
+          - cell "notion"
+          - cell "Local Codex"
+          - cell "Enabled":
+            - img "Enabled"
+          - cell
+        - row "Google Drive Local Added Google Drive options":
+          - cell "Google Drive"
+          - cell "Local"
+          - cell "Added":
+            - img "Added"
+          - cell "Google Drive options":
+            - button "Google Drive options"
+        - row "GitHub Web Added GitHub options":
+          - cell "GitHub"
+          - cell "Web"
+          - cell "Added":
+            - img "Added"
+          - cell "GitHub options":
+            - button "GitHub options"
+        - row "Google Calendar Web Needs sign-in Sign in to Google Calendar Google Calendar options":
+          - cell "Google Calendar"
+          - cell "Web"
+          - cell "Needs sign-in Sign in to Google Calendar":
+            - text: Needs sign-in
+            - button "Sign in to Google Calendar": Sign in
+          - cell "Google Calendar options":
+            - button "Google Calendar options"
+        - row "Browser Local Added Browser options":
+          - cell "Browser"
+          - cell "Local"
+          - cell "Added":
+            - img "Added"
+          - cell "Browser options":
+            - button "Browser options"
+    - paragraph:
+      - text: Claude Codex Already set up in each CLI, used automatically by bots on that CLI ·
+      - button "Rescan"
+      - text: scanned 7:06 PM
+    - paragraph: Turn plugins on in each bot's settings.
+    - paragraph: Sign-ins for plugins added in Fabs Bot are held by Fabs Bot on this PC and shared by every bot they're turned on for, on any provider. Claude and Codex rows are signed in inside that CLI.
+  - region "Bot access":
+    - heading "Bot access" [level=3]
+    - paragraph: Each bot is checked through its own CLI, so one bot's access never counts for another.
+    - table "Bot access":
+      - rowgroup:
+        - row "Bot Plugin Status Actions":
+          - columnheader "Bot"
+          - columnheader "Plugin"
+          - columnheader "Status"
+          - columnheader "Actions"
+      - rowgroup:
+        - row "Design Claude Code GitHub Ready, 1 tool checked 7:09 PM Check Design with GitHub":
+          - cell "Design Claude Code"
+          - cell "GitHub"
+          - cell "Ready, 1 tool checked 7:09 PM"
+          - cell "Check Design with GitHub":
+            - button "Check Design with GitHub"

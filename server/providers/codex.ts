@@ -1,10 +1,24 @@
 import { version } from "../../package.json";
-import { clip, jsonSession, parseJson, spawnLines, summarizeToolInput } from "./spawn";
+import type { TurnUsage } from "../../shared/types";
+import { clip, jsonSession, parseJson, spawnLines, tokenCount, unwrapToolCall } from "./spawn";
 import { serverKey, type CheckResult, type Launch, type Provider, type RunConnector } from "./types";
 import type { InheritedServer } from "./claude";
 
 /** Codex `-c key=value` values are parsed as TOML; JSON strings are valid TOML basic strings. */
 const toml = (v: unknown) => JSON.stringify(v);
+
+export function codexUsage(ev: any): TurnUsage {
+  const u = ev?.usage ?? {};
+  const rawInput = tokenCount(u.input_tokens);
+  const cacheReadTokens = Math.min(rawInput, tokenCount(u.cached_input_tokens));
+  return {
+    inputTokens: Math.max(0, rawInput - cacheReadTokens),
+    cacheReadTokens,
+    cacheWriteTokens: 0,
+    outputTokens: tokenCount(u.output_tokens),
+    costUsd: null,
+  };
+}
 
 export const codex: Provider = {
   id: "codex",
@@ -71,7 +85,7 @@ export const codex: Provider = {
               }
               break;
             }
-            const tool = describeItem(it);
+            const tool = describeItem(it, o.scrub);
             if (!tool) break;
             if (ev.type === "item.started") emit({ type: "tool.start", id: it.id, ...tool });
             else if (done) {
@@ -82,7 +96,7 @@ export const codex: Provider = {
           }
           case "turn.completed":
             finished = true;
-            emit({ type: "done" });
+            emit({ type: "done", usage: ev.usage && typeof ev.usage === "object" ? codexUsage(ev) : undefined, cumulative: true });
             break;
           case "turn.failed":
             failed = true;
@@ -176,21 +190,22 @@ function tomlTable(obj: Record<string, string>) {
   return `{ ${Object.entries(obj).map(([k, v]) => `${JSON.stringify(k)} = ${JSON.stringify(v)}`).join(", ")} }`;
 }
 
-function describeItem(it: any): { name: string; summary: string } | null {
+function describeItem(it: any, scrub?: (s: string) => string): { name: string; summary: string } | null {
+  const safeClip = (s: string) => clip(scrub ? scrub(s) : s);
   switch (it.type) {
     case "command_execution":
-      return { name: "Shell", summary: clip(String(it.command ?? "")) };
+      return { name: "Shell", summary: safeClip(String(it.command ?? "")) };
     case "file_change":
       return {
         name: "Edit",
-        summary: clip((it.changes ?? []).map((c: any) => `${c.kind ?? ""} ${c.path}`).join(", ")),
+        summary: safeClip((it.changes ?? []).map((c: any) => `${c.kind ?? ""} ${c.path}`).join(", ")),
       };
     case "mcp_tool_call":
-      return { name: `${it.server} · ${it.tool}`, summary: summarizeToolInput(it.tool, it.arguments) };
+      return unwrapToolCall(String(it.server), String(it.tool), it.arguments, scrub);
     case "web_search":
-      return { name: "Web search", summary: clip(String(it.query ?? "")) };
+      return { name: "Web search", summary: safeClip(String(it.query ?? "")) };
     case "todo_list":
-      return { name: "Plan", summary: clip((it.items ?? []).map((t: any) => t.text).join(" · ")) };
+      return { name: "Plan", summary: safeClip((it.items ?? []).map((t: any) => t.text).join(" · ")) };
     default:
       return null;
   }

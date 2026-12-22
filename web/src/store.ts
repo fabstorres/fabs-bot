@@ -1,9 +1,9 @@
 import { flushSync } from "react-dom";
 import { create } from "zustand";
-import type { Bot, BotStatus, HostInfo, Link, Message, ScreenState, ServerEvent, Thread } from "../../shared/types";
+import type { Bot, BotStatus, HostInfo, Link, Message, ScreenState, ScreenSurface, ServerEvent, Thread } from "../../shared/types";
 import { api, Unpaired } from "./api";
 
-export type Modal = { kind: "bot"; botId: string } | { kind: "file"; url: string; name: string } | null;
+export type Modal = { kind: "bot"; botId: string } | { kind: "file"; url: string; name: string } | { kind: "visual"; fileId: string; title: string } | null;
 
 export type SettingsSection = "providers" | "plugins" | "pc" | "appearance";
 
@@ -29,13 +29,15 @@ interface State {
   links: Link[];
   screens: Record<string, ScreenState>;
   chromium: boolean;
-  screen: { botId: string; take: boolean; openedAt: number } | null;
+  computers: Record<string, ScreenState>;
+  screen: { botId: string; take: boolean; openedAt: number; surface?: ScreenSurface } | null;
   messages: Record<string, Message[]>;
   openThreadId: string | null;
   creating: boolean;
   settings: SettingsView | null;
   limitsOpen: boolean;
   panelOpen: boolean;
+  sidebarCollapsed: boolean;
   modal: Modal;
   /** The control focus returns to once the modal closes. */
   modalOpener: HTMLElement | null;
@@ -59,6 +61,7 @@ export const useStore = create<State>(() => ({
   links: [],
   screens: {},
   chromium: true,
+  computers: {},
   screen: null,
   messages: {},
   openThreadId: null,
@@ -66,6 +69,7 @@ export const useStore = create<State>(() => ({
   settings: null,
   limitsOpen: false,
   panelOpen: false,
+  sidebarCollapsed: savedSidebarCollapsed(),
   modal: null,
   modalOpener: null,
   search: "",
@@ -97,6 +101,7 @@ function apply(e: ServerEvent) {
         links: e.links,
         screens: Object.fromEntries(e.screens.map((s) => [s.botId, s])),
         chromium: e.chromium,
+        computers: Object.fromEntries(e.computers.map((s) => [s.botId, s])),
         loaded: true,
         devicesVersion: get().devicesVersion + 1,
         connectorsVersion: get().connectorsVersion + 1,
@@ -160,6 +165,9 @@ function apply(e: ServerEvent) {
       break;
     case "screen":
       set({ screens: { ...get().screens, [e.screen.botId]: e.screen } });
+      break;
+    case "computer":
+      set({ computers: { ...get().computers, [e.computer.botId]: e.computer } });
       break;
   }
 }
@@ -300,7 +308,8 @@ function go(view: View, stack: boolean) {
   show(view);
 }
 
-const wide = () => window.matchMedia("(min-width: 768px)").matches;
+export const wideQuery = () => window.matchMedia("(min-width: 768px)");
+const wide = () => wideQuery().matches;
 
 /** On desktop, start in the latest chat instead of an empty pane. */
 function land(threads: Thread[]) {
@@ -315,7 +324,7 @@ export const openThread = (threadId: string) => go({ thread: threadId }, false);
 /** Stacks on top of the current chat, so Back returns to it. */
 export const openNestedThread = (threadId: string) => go({ thread: threadId }, true);
 export const startCreating = () => go({ creating: true }, false);
-export const openSettings = () => set({ settings: wide() ? { section: "providers" } : {} });
+export const openSettings = (section?: SettingsSection) => set({ settings: { section: section ?? (wide() ? "providers" : undefined) } });
 export const closeSettings = () => set({ settings: null });
 export const openLimits = () => set({ limitsOpen: true });
 export const closeLimits = () => set({ limitsOpen: false });
@@ -354,7 +363,29 @@ export const openModal = (modal: Modal) => set({ modal, modalOpener: focusedOpen
 export const closeModal = () => set({ modal: null });
 export const togglePanel = () => set({ panelOpen: !get().panelOpen });
 export const closePanel = () => set({ panelOpen: false });
-export const openScreen = (botId: string, take = false) => set({ screen: { botId, take, openedAt: Date.now() } });
+
+function savedSidebarCollapsed() {
+  try {
+    return localStorage.getItem("sidebarCollapsed") === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function toggleSidebar() {
+  const sidebarCollapsed = !get().sidebarCollapsed;
+  try {
+    if (sidebarCollapsed) localStorage.setItem("sidebarCollapsed", "1");
+    else localStorage.removeItem("sidebarCollapsed");
+  } catch {}
+  flushSync(() => set({ sidebarCollapsed }));
+  document.getElementById("sidebar-toggle")?.focus();
+}
+
+export const openScreen = (botId: string, take = false, surface?: ScreenSurface) => set({ screen: { botId, take, openedAt: Date.now(), surface } });
+
+export const shownSurface = (computers: Record<string, ScreenState>, botId: string): ScreenSurface =>
+  computers[botId] && computers[botId].status !== "closed" ? "computer" : "browser";
 export const closeScreen = () => set({ screen: null });
 export const backToDesk = () => set({ screen: null, panelOpen: true });
 

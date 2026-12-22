@@ -67,7 +67,7 @@ Preconditions:
 - A save made while `Checking…` shows waits for that check to finish, so a switch can take a second to flip.
 - A CLI whose `--version` doesn't finish in 5 s is cut off and listed without a version. The check, and any save waiting on it, ends by then.
 - Time row presence with a `MutationObserver`, never `requestAnimationFrame`. A freshly started headless browser can hold back frames for about a second, which reads as app latency.
-- Engineer's desk opens on its files page. Click `Show settings` before `Edit Engineer`.
+- Engineer's desk opens on its `Desk` tab. Click `--role tab --name "Settings"` before `Edit Engineer`.
 - Model names match as substrings, so `--name "Claude Opus 5"` also hits `Claude Opus 5.5`. Pass `--exact` for those.
 - The open model list renders outside the settings region. Target `--role listbox` or `--role option` directly, not inside `Claude Code settings`.
 - Changing the Default model doesn't touch existing bots. Only bots created after it start on the new model.

@@ -1,0 +1,5 @@
+will-download sunset.png image/png
+typed a scratch path into Name, clicked Save (real compositor input)
+done completed <scratch>/saved/sunset.png
+cmp saved/sunset.png uploaded sunset.png: identical bytes (26023 B)
+right-click on message text ("got it."): no menu popped (menuLog [])

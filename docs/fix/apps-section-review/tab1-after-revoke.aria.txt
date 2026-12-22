@@ -1,0 +1,4 @@
+# http://127.0.0.1:4960/  viewport=1440x900
+- group "App Google Calendar":
+  - text: Google Calendar Check and schedule events Needs sign-in
+  - button "Sign in to Google Calendar": Sign in

@@ -1,0 +1,63 @@
+#!/bin/bash
+set -f
+
+here=$(dirname "$(readlink -f "$0")")
+unset ELECTRON_RUN_AS_NODE
+
+without_appimage() {
+  local entry kept= IFS=:
+  for entry in $1; do
+    [[ $entry/ == "${APPDIR:-$here}"/* ]] || kept+=:$entry
+  done
+  echo "${kept#:}"
+}
+
+run() {
+  local name
+  for name in PATH LD_LIBRARY_PATH XDG_DATA_DIRS GSETTINGS_SCHEMA_DIR; do
+    export "$name=$(without_appimage "${!name}")"
+    [ "${!name}" ] || unset "$name"
+  done
+  unset APPDIR ARGV0 CHROME_DESKTOP EGL_PLATFORM FC_FONTATIONS NO_AT_BRIDGE
+  export PATH="$here/usr/bin:$PATH"
+  exec "$here/usr/bin/bun" "$here/resources/app/$1" "${@:2}"
+}
+
+always_on() {
+  local child
+  set -m
+  trap 'kill $child; wait $child; exit 0' TERM
+  while true; do
+    run server/index.ts --wait-for-app & child=$!
+    wait $child
+    kill -- -$child 2>/dev/null
+    echo "Fabs Bot's server stopped. Starting it again in 5 seconds."
+    sleep 5 & child=$!
+    wait $child
+  done
+}
+
+usage() {
+  cat <<'EOF'
+fabs-bot                      Open the app.
+fabs-bot --headless           Run without a window until you press Ctrl+C.
+fabs-bot --start-at-boot on   Keep Fabs Bot running on this PC, also after a restart.
+fabs-bot --start-at-boot off  Undo that.
+fabs-bot --pair               Connect another PC or a phone to this one.
+EOF
+}
+
+case " $* " in
+  *" --headless "*) run server/index.ts "$@" ;;
+  *" --always-on "*) always_on ;;
+  *" --start-at-boot on "*) run desktop/linux/start-at-boot.ts on ;;
+  *" --start-at-boot off "*) run desktop/linux/start-at-boot.ts off ;;
+  *" --pair "*) run desktop/linux/pair.ts ;;
+  *" --help "*) usage; exit ;;
+  *" --start-at-boot "*) usage >&2; exit 1 ;;
+esac
+if [ -z "$DISPLAY$WAYLAND_DISPLAY" ]; then
+  usage >&2
+  exit 1
+fi
+exec "$here/fabs-bot-app" "$@"

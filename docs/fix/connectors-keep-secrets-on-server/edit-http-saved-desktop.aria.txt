@@ -1,0 +1,36 @@
+# http://127.0.0.1:4870/  viewport=1440x900
+- dialog "Edit Key Web":
+  - heading "Edit Key Web" [level=2]
+  - paragraph: Edit Key Web
+  - text: Name
+  - textbox "Name": Key Web
+  - button "Command"
+  - button "HTTP URL"
+  - text: URL
+  - textbox "URL":
+    - /placeholder: https://…/mcp
+    - text: http://127.0.0.1:47113/mcp
+  - group "Headers":
+    - text: Headers · servers you sign in to need no Authorization header
+    - button "Add header"
+    - textbox "Headers 1 name":
+      - /placeholder: Name
+      - text: Authorization
+    - textbox "Headers 1 value":
+      - /placeholder: Saved
+    - button "Remove Authorization"
+    - textbox "Headers 2 name":
+      - /placeholder: Name
+      - text: X-Api-Key
+    - textbox "Headers 2 value":
+      - /placeholder: Saved
+    - button "Remove X-Api-Key"
+  - text: OAuth client ID · optional
+  - textbox "OAuth client ID · optional"
+  - text: Client secret · optional
+  - textbox "Client secret · optional":
+    - /placeholder: ""
+  - paragraph: Only for services that can't register Fabs Bot on their own. Give the app you create there the redirect address http://127.0.0.1:4870/oauth/callback.
+  - button "Cancel"
+  - button "Save"
+  - button "Close"

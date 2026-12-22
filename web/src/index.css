@@ -33,6 +33,21 @@
   --working: #22b55e;
   --waiting: #ffa41b;
   --failing: #ff3b30;
+  --code-bg: #fafafa;
+  --code-header: #f2f2f3;
+  --code-border: rgba(0, 0, 0, 0.08);
+  --code-fg: #24292f;
+  --syn-keyword: #cf222e;
+  --syn-entity: #8250df;
+  --syn-constant: #0550ae;
+  --syn-string: #116329;
+  --syn-builtin: #953800;
+  --syn-comment: #6e7781;
+  --syn-tag: #116329;
+  --syn-addition-fg: #116329;
+  --syn-addition-bg: rgba(46, 160, 67, 0.14);
+  --syn-deletion-fg: #82071e;
+  --syn-deletion-bg: rgba(248, 81, 73, 0.14);
   color-scheme: light;
 }
 
@@ -62,6 +77,21 @@
   --bubble: #202020;
   --bubble-user: #ececec;
   --bubble-user-foreground: #131313;
+  --code-bg: #161616;
+  --code-header: #1c1c1c;
+  --code-border: rgba(255, 255, 255, 0.09);
+  --code-fg: #e6edf3;
+  --syn-keyword: #ff7b72;
+  --syn-entity: #d2a8ff;
+  --syn-constant: #79c0ff;
+  --syn-string: #7ee787;
+  --syn-builtin: #ffa657;
+  --syn-comment: #8b949e;
+  --syn-tag: #7ee787;
+  --syn-addition-fg: #aff5b4;
+  --syn-addition-bg: rgba(46, 160, 67, 0.22);
+  --syn-deletion-fg: #ffdcd7;
+  --syn-deletion-bg: rgba(248, 81, 73, 0.22);
   color-scheme: dark;
 }
 
@@ -142,12 +172,6 @@
 }
 
 @layer components {
-  .bubble > :first-child {
-    @apply mt-0;
-  }
-  .bubble > :last-child {
-    @apply mb-0;
-  }
   .bubble p {
     @apply mb-[0.6em];
   }
@@ -176,10 +200,26 @@
     @apply rounded-md bg-black/7 px-1 py-px font-mono text-[0.88em] dark:bg-white/10;
   }
   .bubble pre {
-    @apply overflow-x-auto rounded-xl bg-black/6 px-3.5 py-3 text-[13px] dark:bg-black/25;
+    @apply my-3 overflow-x-auto rounded-xl bg-black/6 px-3.5 py-3 text-[13px] dark:bg-black/25;
   }
   .bubble pre code {
-    @apply bg-transparent p-0 dark:bg-transparent;
+    @apply rounded-none bg-transparent p-0 text-inherit dark:bg-transparent;
+  }
+  .bubble .code-block {
+    @apply my-3 max-w-full overflow-hidden rounded-xl border text-left;
+    border-color: var(--code-border);
+    background-color: var(--code-bg);
+    color: var(--code-fg);
+  }
+  .bubble .code-block-header {
+    background-color: var(--code-header);
+    border-bottom: 1px solid var(--code-border);
+  }
+  .bubble .code-block pre {
+    @apply my-0 rounded-none bg-transparent dark:bg-transparent;
+  }
+  .bubble .code-block pre code {
+    @apply rounded-none bg-transparent p-0 text-inherit dark:bg-transparent;
   }
   .bubble table {
     @apply my-[0.4em] border-collapse text-sm;
@@ -197,12 +237,97 @@
   .bubble-user pre {
     @apply dark:bg-black/6;
   }
+  .bubble-user .code-block pre {
+    @apply bg-transparent dark:bg-transparent;
+  }
+  .bubble-user .code-block pre code {
+    @apply bg-transparent dark:bg-transparent;
+  }
   .bubble-user th,
   .bubble-user td {
     @apply dark:border-black/10;
   }
   [data-accent] .bubble-user a {
     @apply text-current underline;
+  }
+  .bubble > :first-child {
+    @apply mt-0;
+  }
+  .bubble > :last-child {
+    @apply mb-0;
+  }
+
+  .code-block .hljs-doctag,
+  .code-block .hljs-keyword,
+  .code-block .hljs-meta .hljs-keyword,
+  .code-block .hljs-template-tag,
+  .code-block .hljs-template-variable,
+  .code-block .hljs-type,
+  .code-block .hljs-variable.language_ {
+    color: var(--syn-keyword);
+  }
+  .code-block .hljs-title,
+  .code-block .hljs-title.class_,
+  .code-block .hljs-title.class_.inherited__,
+  .code-block .hljs-title.function_ {
+    color: var(--syn-entity);
+  }
+  .code-block .hljs-attr,
+  .code-block .hljs-attribute,
+  .code-block .hljs-literal,
+  .code-block .hljs-meta,
+  .code-block .hljs-number,
+  .code-block .hljs-operator,
+  .code-block .hljs-variable,
+  .code-block .hljs-selector-attr,
+  .code-block .hljs-selector-class,
+  .code-block .hljs-selector-id {
+    color: var(--syn-constant);
+  }
+  .code-block .hljs-regexp,
+  .code-block .hljs-string,
+  .code-block .hljs-meta .hljs-string {
+    color: var(--syn-string);
+  }
+  .code-block .hljs-built_in,
+  .code-block .hljs-symbol {
+    color: var(--syn-builtin);
+  }
+  .code-block .hljs-comment,
+  .code-block .hljs-code,
+  .code-block .hljs-formula {
+    color: var(--syn-comment);
+    font-style: italic;
+  }
+  .code-block .hljs-name,
+  .code-block .hljs-quote,
+  .code-block .hljs-selector-tag,
+  .code-block .hljs-selector-pseudo {
+    color: var(--syn-tag);
+  }
+  .code-block .hljs-subst {
+    color: var(--code-fg);
+  }
+  .code-block .hljs-section {
+    color: var(--syn-constant);
+    font-weight: 600;
+  }
+  .code-block .hljs-bullet {
+    color: var(--syn-builtin);
+  }
+  .code-block .hljs-emphasis {
+    font-style: italic;
+  }
+  .code-block .hljs-strong {
+    font-weight: 600;
+  }
+  .code-block .hljs-addition {
+    color: var(--syn-addition-fg);
+    background-color: var(--syn-addition-bg);
+  }
+  .code-block .hljs-deletion {
+    color: var(--syn-deletion-fg);
+    background-color: var(--syn-deletion-bg);
   }
 }
 
@@ -279,289 +404,307 @@
   }
 }
 
+@property --bot-yaw {
+  syntax: "<angle>";
+  inherits: true;
+  initial-value: 0deg;
+}
+@property --bot-pitch {
+  syntax: "<angle>";
+  inherits: true;
+  initial-value: 0deg;
+}
+@property --bot-phase {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
 .bot-avatar {
   --spring: cubic-bezier(0.34, 1.45, 0.64, 1);
+  --face-radius: 32px;
+  --eye-angle: 17deg;
 }
-.bot-avatar :is(.bot-whole, .bot-body, .bot-ribbons) {
-  transform-box: view-box;
+.bot-avatar:is([data-shape="triangle"], [data-shape="flower"], [data-shape="drop"]) {
+  --face-radius: 23px;
+  --eye-angle: 23deg;
+}
+.bot-avatar > svg {
+  transform: rotateY(calc(var(--bot-yaw) * 0.48)) rotateX(calc(var(--bot-pitch) * 0.65));
+}
+.bot-body,
+.bot-dots,
+.bot-ribbons {
   transform-origin: 50px 50px;
 }
-.bot-avatar .bot-body {
-  transform-origin: 50px 90px;
-}
-.bot-avatar :is(.bot-eyes, .bot-eye, .bot-dots circle) {
+.bot-eye rect,
+.bot-alert,
+.bot-dots circle {
   transform-box: fill-box;
   transform-origin: center;
 }
-.bot-avatar :is(.bot-body, .bot-eyes, .bot-eye, .bot-dots circle, .bot-alert) {
-  transition:
-    translate 0.5s var(--spring),
-    rotate 0.5s var(--spring),
-    scale 0.5s var(--spring),
-    opacity 0.25s ease;
-}
-.bot-eye {
-  stroke: #fff;
-  stroke-width: 8.5;
-  stroke-linecap: round;
-  animation: blink 6s infinite;
-}
-.bot-dots circle {
-  scale: 0;
-}
+.bot-body,
+.bot-eye,
+.bot-eye rect,
+.bot-dots,
 .bot-alert {
-  transform-box: fill-box;
-  transform-origin: 50% 100%;
-  scale: 1 0;
-}
-.bot-ribbons {
-  opacity: 0;
-}
-.bot-ribbons path {
-  stroke-dasharray: 0.3 0.7;
-}
-.bot-ribbons-back path {
-  stroke-width: 4;
-  stroke-opacity: 0.55;
-}
-.bot-ribbons-front path {
-  stroke-width: 5.5;
+  transition:
+    translate 0.42s var(--spring),
+    scale 0.42s var(--spring),
+    opacity 0.18s ease;
 }
 :where(.dark) .bot-avatar [fill="#111111"] {
   fill: #444444;
 }
-
-.state-idle .bot-body {
-  animation: breathe 4.2s ease-in-out infinite;
+:where(.dark) :is(.state-thinking, .state-blocked) [fill="#111111"] {
+  fill: var(--muted-foreground);
 }
-.state-idle .bot-eyes {
-  animation: glance 9s ease-in-out infinite;
+
+.bot-eye {
+  --longitude: calc(var(--bot-yaw) - var(--eye-angle));
+  --depth: cos(var(--longitude));
+  transform: rotate(calc(-18deg * sin(var(--bot-yaw)))) rotateY(var(--longitude)) rotateX(var(--bot-pitch))
+    translateZ(var(--face-radius)) rotate(5deg) scale(calc(0.68 + 0.34 * var(--depth)));
+}
+.bot-eye:last-child {
+  --longitude: calc(var(--bot-yaw) + var(--eye-angle));
+}
+.bot-eye rect {
+  animation: blink 5.6s infinite;
+}
+.state-idle > svg {
+  animation: glance 8s cubic-bezier(0.4, 0, 0.25, 1.12) infinite;
+}
+.state-idle .bot-body {
+  animation: breathe 3.6s ease-in-out infinite;
 }
 
 .state-thinking .bot-body {
-  scale: 0.15;
+  scale: 0.2;
   opacity: 0;
 }
-.state-thinking .bot-dots circle {
+.bot-dots {
+  scale: 0;
+}
+.state-thinking .bot-dots {
   scale: 1;
-  animation: think 1.2s ease-in-out infinite;
 }
-.state-thinking .bot-dots circle:nth-child(2) {
-  animation-delay: 0.15s;
+.state-thinking circle {
+  --depth: cos(var(--bot-phase));
+  translate: calc(32px * sin(var(--bot-phase))) calc(12px * var(--depth));
+  scale: calc(0.88 + 0.25 * var(--depth));
+  opacity: calc(0.72 + 0.28 * var(--depth));
+  animation: think 1.8s linear infinite;
 }
-.state-thinking .bot-dots circle:nth-child(3) {
-  animation-delay: 0.3s;
+.state-thinking circle:nth-child(2) {
+  animation-delay: -0.6s;
+}
+.state-thinking circle:nth-child(3) {
+  animation-delay: -1.2s;
 }
 
+.state-working > svg {
+  animation: look 3s ease-in-out infinite;
+}
 .state-working .bot-body {
-  rotate: 4deg;
-  animation: bob 0.8s ease-in-out infinite;
+  scale: 0.86;
+  animation: bob 1s ease-in-out infinite;
 }
-.state-working .bot-eyes {
-  translate: 0 5px;
-  scale: 1.18;
-  animation: look 2.6s ease-in-out infinite;
+.state-done .bot-body {
+  animation: bot-spin 1.25s cubic-bezier(0.46, 0, 0.22, 1);
 }
-.state-working .bot-ribbons {
-  animation: swoosh 1s ease-out 1;
+.state-done .bot-eye {
+  opacity: calc(5 * var(--depth));
+  transition: none;
 }
-.state-working .bot-ribbons path {
-  animation: lap 1s ease-out 1;
+.state-done .bot-eye rect {
+  scale: 1 0.6;
+  animation: none;
 }
-.state-working .bot-ribbons g:nth-child(n + 2) {
-  display: none;
+.bot-ribbons {
+  animation: swoosh 0.45s var(--spring);
+}
+.bot-ribbons ellipse {
+  stroke-dasharray: 0.34 0.66;
+  animation: lap 1.55s linear infinite;
+}
+.state-done .bot-ribbons {
+  animation: celebrate 1.9s ease-out forwards;
+}
+.state-done .bot-ribbons ellipse {
+  animation-duration: 1.1s;
 }
 
+.state-waiting > svg {
+  animation: sway 4s ease-in-out infinite;
+}
 .state-waiting .bot-body {
-  rotate: -5deg;
-  animation: sway 3.2s ease-in-out infinite;
+  animation: breathe 4s ease-in-out infinite;
 }
-.state-waiting .bot-eyes {
-  translate: -3px 5px;
-  scale: 0.9;
-}
-.state-waiting .bot-eye {
-  rotate: 78deg;
-  scale: 0.6;
+.state-waiting .bot-eye rect {
+  scale: 1.55 0.18;
   animation: none;
 }
 
-.state-blocked .bot-whole,
-.state-error .bot-whole {
-  animation: wobble 1.6s ease-in-out infinite;
+.bot-alert {
+  transform-origin: 50% 100%;
+  scale: 1 0;
 }
-.state-blocked .bot-body,
-.state-error .bot-body {
+:is(.state-blocked, .state-error) > svg {
+  animation: wobble 2.1s ease-in-out infinite;
+}
+:is(.state-blocked, .state-error) .bot-body {
+  translate: 0 32px;
   scale: 0.2;
 }
-.state-blocked .bot-eyes,
-.state-error .bot-eyes {
+:is(.state-blocked, .state-error) .bot-eye {
   opacity: 0;
 }
-.state-blocked .bot-alert,
-.state-error .bot-alert {
+:is(.state-blocked, .state-error) .bot-alert {
   scale: 1;
 }
 .state-error :is(.bot-body path, .bot-alert) {
   fill: var(--failing);
 }
 
-.state-done .bot-body {
-  transform-origin: 50px 50px;
-  animation: spin 0.9s cubic-bezier(0.5, 0, 0.2, 1) 1;
-}
-.state-done .bot-eye {
-  scale: 1 0.55;
-  animation: none;
-}
-.state-done .bot-ribbons {
-  animation: celebrate 2s ease-out 1;
-}
-.state-done .bot-ribbons path {
-  animation: orbit 2s cubic-bezier(0.3, 0, 0.3, 1) 1;
-}
-
 @keyframes blink {
-  0%,
-  93%,
-  100% {
+  0%, 92%, 97%, 100% {
     transform: scaleY(1);
   }
-  96% {
-    transform: scaleY(0.12);
+  94.5% {
+    transform: scaleY(0.13);
   }
 }
 @keyframes breathe {
-  0%,
-  100% {
-    transform: rotate(-1deg) scale(1, 1);
-  }
   50% {
-    transform: rotate(1deg) scale(1.01, 0.985);
+    transform: translateY(1.5px) scale(1.025, 0.96);
   }
 }
 @keyframes glance {
-  0%,
-  18%,
-  80%,
-  100% {
-    transform: translate(0, 0) scale(1);
+  0%, 12%, 92%, 100% {
+    --bot-yaw: 0deg;
+    --bot-pitch: 0deg;
   }
-  26%,
-  44% {
-    transform: translate(5px, -5px) scale(1.15);
+  17%, 40% {
+    --bot-yaw: 32deg;
+    --bot-pitch: 17deg;
   }
-  54%,
-  70% {
-    transform: translate(-4px, -3px) scale(1.1);
+  46%, 65% {
+    --bot-yaw: -29deg;
+    --bot-pitch: 10deg;
+  }
+  71%, 86% {
+    --bot-yaw: 12deg;
+    --bot-pitch: -23deg;
   }
 }
 @keyframes think {
-  0%,
-  60%,
-  100% {
-    transform: translateY(0);
-    opacity: 0.35;
-  }
-  30% {
-    transform: translateY(-8px);
-    opacity: 1;
+  to {
+    --bot-phase: 360deg;
   }
 }
 @keyframes bob {
-  0%,
-  100% {
-    transform: translateY(0) scale(1, 1);
+  25% {
+    transform: translateY(-4px) scale(0.97, 1.05);
   }
-  50% {
-    transform: translateY(-4px) scale(1.02, 0.97);
+  75% {
+    transform: translateY(2px) scale(1.05, 0.93);
   }
 }
 @keyframes look {
-  0%,
-  100% {
-    transform: translateX(0);
+  0%, 100% {
+    --bot-yaw: -23deg;
+    --bot-pitch: -12deg;
   }
-  25% {
-    transform: translateX(-4px);
-  }
-  55% {
-    transform: translateX(4px);
+  40%, 60% {
+    --bot-yaw: 29deg;
+    --bot-pitch: 9deg;
   }
 }
 @keyframes sway {
-  0%,
-  100% {
-    transform: rotate(0);
+  0%, 100% {
+    --bot-yaw: -14deg;
+    --bot-pitch: -18deg;
+    rotate: -7deg;
   }
   50% {
-    transform: rotate(-2deg) scale(1, 0.98);
+    --bot-yaw: 9deg;
+    --bot-pitch: -7deg;
+    rotate: 3deg;
   }
 }
 @keyframes wobble {
-  0%,
-  100% {
-    transform: rotate(0);
+  0%, 45%, 100% {
+    --bot-pitch: 0deg;
+    rotate: 0deg;
   }
-  20% {
-    transform: rotate(-6deg);
+  12% {
+    --bot-pitch: 34deg;
+    rotate: 13deg;
   }
-  40% {
-    transform: rotate(5deg);
-  }
-  60% {
-    transform: rotate(0);
+  26% {
+    --bot-pitch: -20deg;
+    rotate: -8deg;
   }
 }
-@keyframes spin {
+@keyframes bot-spin {
   0% {
-    transform: rotate(0) scale(1);
+    --bot-yaw: 0deg;
+    transform: rotate(0);
   }
-  40% {
-    transform: rotate(200deg) scale(0.9);
+  38% {
+    --bot-yaw: 160deg;
+    transform: rotate(165deg) rotateY(38deg) scale(0.75, 0.85);
+  }
+  78% {
+    --bot-yaw: 375deg;
+    transform: rotate(368deg) rotateY(-18deg) scale(1.04, 0.96);
   }
   100% {
-    transform: rotate(360deg) scale(1);
+    --bot-yaw: 360deg;
+    transform: rotate(360deg);
   }
 }
 @keyframes swoosh {
-  0%,
-  70% {
-    opacity: 1;
-  }
-  100% {
+  from {
     opacity: 0;
+    transform: scale(0.65);
   }
 }
 @keyframes celebrate {
-  0% {
+  0%, 100% {
     opacity: 0;
-    transform: scale(0.85);
+    transform: scale(0.7) rotate(-14deg);
   }
-  15%,
-  75% {
+  18%, 76% {
     opacity: 1;
-    transform: scale(1);
-  }
-  100% {
-    opacity: 0;
-    transform: scale(1.06);
+    transform: scale(1) rotate(8deg);
   }
 }
 @keyframes lap {
-  from {
-    stroke-dashoffset: 0;
-  }
   to {
     stroke-dashoffset: -1;
   }
 }
-@keyframes orbit {
-  from {
-    stroke-dashoffset: 0;
+
+@media (prefers-reduced-motion: reduce) {
+  .bot-avatar * {
+    animation: none !important;
+    transition: none !important;
   }
-  to {
-    stroke-dashoffset: -2;
+  .state-thinking circle {
+    translate: 0;
+    opacity: 1;
+    scale: 1;
+  }
+  .state-thinking circle:first-child {
+    translate: -30px;
+  }
+  .state-thinking circle:last-child {
+    translate: 30px;
+  }
+  .state-done .bot-ribbons {
+    display: none;
   }
 }
 

@@ -70,13 +70,21 @@ try {
       console.log("paired this browser over the tailnet");
       break;
     case "click": {
+      const files = flag("choose-files")?.split(",").map((f) => (isAbsolute(f) ? f : join(job.repo, f)));
+      const picker = files && page.waitForEvent("filechooser");
       const at = flag("at");
       if (at) {
         const box = (await pick().boundingBox()) ?? die("the target has no box to click in");
         const [x, y] = at.split(",").map(Number);
         await pick().click({ position: { x: x <= 1 ? x * box.width : x, y: y <= 1 ? y * box.height : y } });
       } else await pick().click();
-      console.log("clicked");
+      if (!picker) {
+        console.log("clicked");
+        break;
+      }
+      const chooser = await picker;
+      await chooser.setFiles(files);
+      console.log(`clicked, a file picker opened (accept=${(await chooser.element().getAttribute("accept")) ?? ""} multiple=${chooser.isMultiple()}) and got ${files.length} file(s)`);
       break;
     }
     case "fill":
@@ -85,6 +93,16 @@ try {
       await pick().fill(value ?? die("--value required"));
       console.log("filled");
       break;
+    case "hover": {
+      await pick().scrollIntoViewIfNeeded();
+      const box = (await pick().boundingBox()) ?? die("the target has no box to hover");
+      const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+      await page.mouse.move(x, y, { steps: 10 });
+      await page.mouse.move(x + 1, y);
+      await page.mouse.move(x, y);
+      console.log("hovered");
+      break;
+    }
     case "press": {
       const key = flag("key") ?? die("--key required");
       if (hasTarget()) await pick().press(key);

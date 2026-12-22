@@ -1,0 +1,31 @@
+# http://127.0.0.1:4870/  viewport=430x932
+- region "Thread with Chief of Staff":
+  - button "Back"
+  - text: Chief of Staff
+  - button "Open desk"
+  - button "More"
+  - log "Conversation":
+    - paragraph: Hey, I'm Chief of Staff. What's the main thing you want me on?
+    - 'group "Question: What should I own for you?"':
+      - text: What should I own for you?
+      - button "A Day-to-day ops" [disabled]
+      - button "B A specific project" [disabled]
+      - button "C Research and writing" [disabled]
+      - button "D Something else" [disabled]
+    - paragraph:
+      - text: Use screen_open to open
+      - link "http://127.0.0.1:34709":
+        - /url: http://127.0.0.1:34709
+      - text: and leave it open, then reply Done.
+    - group "Work log":
+      - button "1 step"
+    - paragraph:
+      - text: Done.
+      - link "http://127.0.0.1:34709":
+        - /url: http://127.0.0.1:34709
+      - text: is open on my screen, and I'll leave it there.
+  - button "Attach"
+  - textbox "Message":
+    - paragraph
+  - button "Dictate"
+  - button "Send" [disabled]

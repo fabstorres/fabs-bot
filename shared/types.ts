@@ -64,15 +64,19 @@ export type MessagePart =
   | { type: "text"; text: string }
   | { type: "tool"; id: string; name: string; summary: string; status: "running" | "done" | "error" }
   | { type: "file"; fileId: string; name: string; size: number }
+  | { type: "html"; fileId: string; title: string; wide?: boolean }
   | {
       type: "question";
       question: string;
       options: string[];
-      /** Index of the tapped option, or -1 when the user answered by typing. */
       answered?: number;
+      multi?: boolean;
+      answeredOptions?: number[];
+      customAnswer?: string;
       /** A new bot's opening question. It invites an answer but doesn't flag the thread as needing you. */
       greeting?: boolean;
     }
+  | { type: "answer"; messageId: string }
   | {
       type: "approval";
       requestId: string;
@@ -80,11 +84,32 @@ export type MessagePart =
       summary: string;
       decision?: "allow" | "deny";
     }
-  | { type: "screen"; botId: string; reason: string; outcome?: ScreenOutcome }
+  | { type: "screen"; botId: string; reason: string; outcome?: ScreenOutcome; surface?: ScreenSurface }
   | { type: "webhook"; requestId: string; state: "sending" | "received" | "failed"; detail: string }
-  | { type: "webhook-setup" };
+  | { type: "webhook-setup" }
+  | {
+      type: "connector";
+      botId: string;
+      preset: string;
+      name: string;
+      connectorId?: string;
+      connected?: boolean;
+      closed?: boolean;
+      signedInAt?: number | null;
+    }
+  | { type: "secret"; requestId: string; botId: string; name: string; envKey: string; description: string; status?: SecretStatus };
+
+export type SecretStatus = "pending" | "saved" | "cancelled";
+
+export interface SecretInfo {
+  envKey: string;
+  name: string;
+  updatedAt: number;
+}
 
 export type ScreenOutcome = "done" | "skipped" | "closed";
+
+export type ScreenSurface = "browser" | "computer";
 
 export type WebhookEncoding = "hex" | "base64";
 
@@ -154,6 +179,7 @@ export interface ConnectorAccess {
   signedInAt: number | null;
   expiresAt: number | null;
   problem: string;
+  signInProblem: string;
 }
 
 export type ConnectorCheckState = "ready" | "auth" | "failed" | "checking" | "unchecked" | "unsupported";
@@ -168,10 +194,13 @@ export interface ConnectorCheck {
 }
 
 export interface ConnectorStatus {
+  connectors: Connector[];
   access: ConnectorAccess[];
   checks: ConnectorCheck[];
   callbackUrl: string;
 }
+
+export const EXIT_ALREADY_RUNNING = 75;
 
 export const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
@@ -248,7 +277,7 @@ export interface Link {
 }
 
 export type ServerEvent =
-  | { type: "hello"; bots: Bot[]; statuses: BotStatus[]; threads: Thread[]; links: Link[]; screens: ScreenState[]; chromium: boolean }
+  | { type: "hello"; bots: Bot[]; statuses: BotStatus[]; threads: Thread[]; links: Link[]; screens: ScreenState[]; chromium: boolean; computers: ScreenState[] }
   | { type: "bot"; bot: Bot }
   | { type: "bot.deleted"; botId: string }
   | { type: "status"; status: BotStatus }
@@ -262,6 +291,7 @@ export type ServerEvent =
   | { type: "devices" }
   | { type: "connectors" }
   | { type: "screen"; screen: ScreenState }
+  | { type: "computer"; computer: ScreenState }
   | { type: "heartbeat"; everyMs: number };
 
 export const PC_ICONS = ["monitor", "laptop", "pc-case", "server", "house", "briefcase"] as const;
@@ -330,4 +360,45 @@ export interface ProviderLimits {
   credits?: string;
   resetCredits?: { available: number; nextExpiresAt?: number };
   error?: string;
+}
+
+export interface TurnUsage {
+  inputTokens: number;
+  cacheReadTokens: number;
+  cacheWriteTokens: number;
+  outputTokens: number;
+  costUsd: number | null;
+}
+
+export interface TurnUsageRecord extends TurnUsage {
+  id: number;
+  createdAt: number;
+  turnId: string;
+  threadId: string;
+  botId: string;
+  provider: ProviderId;
+  model: string;
+  sessionId: string | null;
+  resumed: boolean;
+  prefixHash: string;
+  cacheBroken: boolean;
+  systemPromptBytes: number;
+  toolCount: number;
+  toolSchemaBytes: number;
+  error: string | null;
+}
+
+export interface UsageSummary {
+  turnCount: number;
+  resumedTurns: number;
+  cacheBreaks: number;
+  inputTokens: number;
+  cacheReadTokens: number;
+  cacheWriteTokens: number;
+  outputTokens: number;
+  totalInputTokens: number;
+  cacheHitRate: number;
+  resumedCacheHitRate: number;
+  costUsd: number | null;
+  costPartial: boolean;
 }

@@ -8,10 +8,7 @@ It's laid out like Grok Bot: a sidebar of bots, a chat with the one you picked, 
 
 ## Run it
 
-```sh
-bun install
-bun run start        # builds the web app, then serves on :4800
-```
+On Linux, open the Fabs Bot package: run the AppImage, which needs only FUSE 3 (a fresh Fedora has it), or unpack the `.tar.gz` and run `fabs-bot` inside it, which needs no FUSE. Both hold the same app. It starts Fabs Bot's server on this PC, then opens the app on *This PC*. Quitting the app stops the server it started. Contributors: see [Building](#building).
 
 The server listens on `127.0.0.1` and on this PC's Tailscale IP. It never listens on your LAN. To pair a phone or laptop, open the app on the PC, tap *This PC*, choose *Pair a device*, and scan the QR code with your phone (the phone must be on your tailnet). Each pairing link works once and expires after 5 minutes. Every paired device gets its own sign-in and shows up under *Paired devices*, where *Remove* signs out just that device.
 
@@ -27,21 +24,31 @@ Under the hood it runs `tailscale serve --bg --https=8443 http://127.0.0.1:4801`
 
 ### Desktop app
 
-```sh
-bun run desktop      # builds, then opens the Electron app
-bun run package:mac  # on a Mac: builds the Apple silicon DMG into dist/release
-```
-
-The macOS app icon is `assets/icon.icns`. It is made from `assets/icon.svg` with `bun scripts/mac-icon.ts`; run that again after changing the SVG.
-
 The desktop app is a window onto a Fabs Bot server: this PC's, or another PC's on your tailnet. Run it on your laptop to work with the bots on your PC:
 
 1. On the PC, open *Settings → This PC*, choose *Pair a device*, and copy the link. It works once, within 5 minutes. With Tailscale HTTPS on, the link uses the `https://` address.
 2. On the laptop, open the PC menu at the bottom of the sidebar, choose *Manage PCs…*, and paste it under *Add a PC*.
 
-The app opens straight into a PC, with no picker: the last saved PC you opened, else the newest one you paired, else *This PC*. The PC menu at the bottom of the sidebar switches between *This PC* and your saved PCs in one click, and sets each PC's icon. *Manage PCs…* there, or `Ctrl/Cmd+Shift+O` (*Switch PC…*), goes back to the list. On Windows and Linux the app has no menu bar. On macOS the system menu bar only shows the *Fabs Bot* app menu. PC windows have no system title bar: the minimize, maximize and close buttons sit at the top right on Windows and Linux, the traffic lights sit at the top of the sidebar on macOS, and the sidebar's top row and the chat header move the window. A PC running an older Fabs Bot opens with the normal window frame. For *This PC* it attaches to a server that's already running (`bun run start`); it doesn't start one yet. Its data (saved PCs, sign-ins) lives in its own `Fabs Bot` app-data folder.
+The app opens straight into a PC, with no picker: the last saved PC you opened, else the newest one you paired, else *This PC*. The PC menu at the bottom of the sidebar switches between *This PC* and your saved PCs in one click, and sets each PC's icon. *Manage PCs…* there, or `Ctrl/Cmd+Shift+O` (*Switch PC…*), goes back to the list. On Windows and Linux the app has no menu bar. On macOS the system menu bar only shows the *Fabs Bot* app menu. PC windows have no system title bar: the minimize, maximize and close buttons sit at the top right on Windows and Linux, the traffic lights sit at the top of the sidebar on macOS, and the sidebar's top row and the chat header move the window. A PC running an older Fabs Bot opens with the normal window frame. On Linux, opening the app starts *This PC*'s server if it isn't running yet; if it can't start, the app says so and you can still open your other PCs. Its data (saved PCs, sign-ins) lives in its own `Fabs Bot` app-data folder.
 
-To develop with hot reload: `bun run dev` (server + Vite together), then open `http://127.0.0.1:5173` on this PC. The Vite dev server is loopback-only; use `bun run start` to reach the app from other devices.
+### An always-on PC, with no screen
+
+On Linux, a PC that stays on can run Fabs Bot without a window, and your other PCs and phone use its bots. Put Fabs Bot on that PC, sign in to Claude Code or Codex there once, then run these in a terminal, also over SSH. `fabs-bot` stands for what you downloaded: the AppImage file, or `fabs-bot` in the unpacked folder.
+
+| To | Run |
+|---|---|
+| Turn it on | `fabs-bot --start-at-boot on` |
+| Pair another PC or a phone | `fabs-bot --pair` |
+| See the log | `journalctl --user -u fabs-bot -f` |
+| Turn it off | `fabs-bot --start-at-boot off` |
+| Run it only until you press `Ctrl+C` | `fabs-bot --headless` |
+
+Turning it on starts Fabs Bot right away and again each time the PC starts, even when nobody logs in. It keeps running after you log out and comes back after a crash. It needs systemd, which most Linux PCs have. It doesn't need `sudo`, unless this PC only lets an administrator allow programs to run while nobody is logged in. Then it prints the one command to run first.
+
+- **Pairing.** `--pair` prints a QR code for a phone and a link for a PC. On the other PC, open Fabs Bot, choose *Manage PCs…*, and paste the link under *Add a PC*. Both need Tailscale. If the other PC can't connect, this PC's firewall may be blocking Fabs Bot: allow port 4800 for Tailscale.
+- **Updating.** Download the new version, then run it with `--start-at-boot on`. Your bots, chats and paired devices stay. Keep the old file until the new version runs: if it can't start, Fabs Bot goes back to the old one and says so. Turn it on again after moving the file too, since Fabs Bot starts from where the file was when you turned it on.
+- **The app on the same PC.** It uses the always-on Fabs Bot, and quitting the app leaves that running. If the app was open first, the always-on one takes over when you quit the app. `--headless` doesn't wait: if Fabs Bot is already running on this PC, it says so and exits.
+- **Settings.** `--start-at-boot on` remembers `FABS_PORT`, `FABS_HOST`, `FABS_DATA_DIR` and `FABS_WORK_ROOT` from the table below. Put them in front of the command each time you run it, for example `FABS_PORT=4900 fabs-bot --start-at-boot on`. `--pair` needs the same `FABS_PORT`.
 
 | env | default | |
 |---|---|---|
@@ -50,6 +57,27 @@ To develop with hot reload: `bun run dev` (server + Vite together), then open `h
 | `FABS_WORK_ROOT` | `~/FabsBot` | bots' desk folders; `shared/` is visible to all of them and holds your uploads |
 | `FABS_HOST` | – | bind to a single address instead of loopback + tailnet |
 | `FABS_TAILSCALE_SERVE_PORT` | `8443` | HTTPS port for Tailscale HTTPS (never 443) |
+
+## Building
+
+For contributors, with [Bun](https://bun.sh) installed:
+
+```sh
+bun install
+bun run start          # builds the web app, then serves on :4800
+bun run dev            # server + Vite with hot reload: open http://127.0.0.1:5173 on this PC
+bun run desktop        # builds, then opens the Electron app on a server that's already running
+bun run package:linux  # on Linux: the x64 AppImage and tar.gz in dist/release
+bun run package:mac    # on a Mac: the Apple silicon DMG in dist/release
+```
+
+The Vite dev server is loopback-only; use `bun run start` to reach the app from other devices.
+
+Only one server can use a data folder at a time. A second one says so, changes nothing and exits with code 75, so set `FABS_DATA_DIR`, `FABS_WORK_ROOT` and `FABS_PORT` to run a development server next to the app.
+
+`package:linux` needs no earlier build. electron-builder downloads Electron and a static AppImage runtime, and `scripts/linux-after-pack.mjs` adds the Bun that ran the build, the server and its production packages. Inside, `fabs-bot` opens the app, and the app starts the server if this PC doesn't have one running yet. The server stops with the app, even if the app crashes, and logs to `~/.local/state/fabs-bot/server.log`. The app starts it with `fabs-bot --headless`, which runs only the server, in the foreground and without a display.
+
+The macOS app icon is `assets/icon.icns`. It is made from `assets/icon.svg` with `bun scripts/mac-icon.ts`; run that again after changing the SVG. The Linux package renders its icons from the same files.
 
 ## Lint
 
@@ -87,6 +115,7 @@ phone / laptop ──tailnet──▶ Bun server ──spawns per turn──▶ 
 - **The `fabsbot` MCP server** is injected into every Claude and Codex turn. It gives each bot these tools:
   - `message_bot`: a private bot↔bot backchannel. You can read it; the chat shows the exchange as a card that opens it.
   - `ask_user`: tap-to-answer question cards.
+  - `request_secret`: a Secrets card where you paste an API key. It's kept in a `0600` file on this PC and set in the bot's environment, never in chat or prompts.
   - `share_file`
   - `set_status`: the live status line on the bot's sidebar row.
   - `set_topic`
@@ -145,4 +174,5 @@ server/            Bun HTTP + WebSocket server
 shared/            types + bot templates + connector presets
 web/               React app: Tailwind + shadcn (sidebar, chat, desk panel, new bot, dialogs, desktop launcher)
 desktop/           Electron app: PC launcher, one window per connection
+  linux/           Linux package: the command it runs, and how the app starts its server
 ```

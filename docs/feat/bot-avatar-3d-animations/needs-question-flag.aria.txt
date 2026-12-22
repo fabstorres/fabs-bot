@@ -1,0 +1,59 @@
+# http://127.0.0.1:4938/  viewport=1440x900
+- complementary "Bots":
+  - heading "Fabs Bot" [level=1]
+  - button "Limits"
+  - button "New bot"
+  - textbox "Search bots":
+    - /placeholder: Search
+  - navigation "Chats":
+    - button "Bot Design":
+      - text: Design 7:15 PM Waiting for your answer
+      - img "Needs you"
+    - button "Bot Engineer": Engineer 7:15 PM Hey, I'm Engineer. What's the main thing you want me on?
+    - button "Bot Careful":
+      - text: Careful 7:15 PM Hey, I'm Careful. What's the main thing you want me on?
+      - img "Unread"
+    - button "Bot Chief":
+      - text: Chief 7:15 PM Hey, I'm Chief. What's the main thing you want me on?
+      - img "Unread"
+    - button "Bot Chief of Staff":
+      - text: Chief of Staff 7:15 PM Hey, I'm Chief of Staff. What's the main thing you want me on?
+      - img "Unread"
+  - button "PC <pc>": <pc>
+  - button "Settings"
+- main:
+  - region "Thread with Design":
+    - text: Design
+    - button "Open desk" [pressed]
+    - button "More"
+    - log "Conversation":
+      - paragraph: Set your status to “Choosing colors” with set_status. Use ask_user to ask which color fits a summer poster, with options Coral and Mint. Wait for my answer.
+      - group "Work log":
+        - button "2 steps"
+      - 'group "Question: Which color fits the summer poster?"':
+        - text: Which color fits the summer poster?
+        - button "A Coral"
+        - button "B Mint"
+      - paragraph: Asked the question; waiting for your pick between Coral and Mint for the summer poster.
+    - button "Attach"
+    - textbox "Message":
+      - paragraph
+    - button "Dictate"
+    - button "Send" [disabled]
+  - complementary "Design's desk":
+    - button "Show desk"
+    - heading "Settings" [level=2]
+    - button "Show settings" [disabled]
+    - button "Close desk"
+    - region "Design settings":
+      - text: Name
+      - textbox "Name": Design
+      - text: Label (optional)
+      - textbox "Label (optional)":
+        - /placeholder: Research, marketing, admin
+      - text: Description
+      - textbox "Description":
+        - /placeholder: What is Design for?
+        - text: Proposes UI and copy
+      - button "Edit Design": More settings
+- region "Notifications alt+T"

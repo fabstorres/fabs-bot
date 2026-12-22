@@ -1,0 +1,14 @@
+Saved values in this run were fake-value-one / fake-value-two. "value matches" counts them in each response body.
+
+== GET /api/connectors  bytes=624  value matches=0
+== GET /api/connectors/presets  bytes=1762  value matches=0
+== GET /api/connectors/status  bytes=830  value matches=0
+== GET /api/connectors/inherited  bytes=1043  value matches=0
+== POST /api/connectors/:id/check  bytes=830  value matches=0
+== POST /api/connectors (stdio, blank API_KEY)  value matches=0
+{"id":"c7289076-80f9-4a65-80f0-9ad106539269","name":"Key Local","preset":"custom","kind":"stdio","command":"bun","args":["<run>/key-mcp.ts"],"env":{"API_KEY":""},"url":"","headers":{},"createdAt":1797476852885}
+== POST /api/connectors (http, blank X-Api-Key)  value matches=0
+{"id":"6429cb0d-84ea-4c25-b77c-3d3316616c94","name":"Key Web","preset":"custom","kind":"http","command":"","args":[],"env":{},"url":"http://127.0.0.1:47113/mcp","headers":{"X-Api-Key":""},"createdAt":1797476868614}
+== database after the blank re-saves (values masked as <one>/<two>)
+Key Local {"API_KEY":"<two>"} {}
+Key Web {} {"X-Api-Key":"<two>"}

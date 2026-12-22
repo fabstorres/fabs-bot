@@ -1,0 +1,20 @@
+# http://127.0.0.1:4870/  viewport=1440x900
+- list "Apps":
+  - group "App Gmail":
+    - text: Gmail Search, read and draft email
+    - status: Connected
+  - group "App Google Drive":
+    - text: Google Drive Find and read your files
+    - button "Connect Google Drive": Connect
+  - group "App Google Calendar":
+    - text: Google Calendar Check and schedule events Needs sign-in
+    - button "Sign in to Google Calendar": Sign in
+  - group "App Notion":
+    - text: Notion Pages, databases and notes
+    - button "Connect Notion": Connect
+  - group "App GitHub":
+    - text: GitHub Repos, issues and pull requests
+    - button "Connect GitHub": Connect
+  - group "App Browser":
+    - text: Browser Browse the web on this PC
+    - status: Connected

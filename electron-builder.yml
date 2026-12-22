@@ -7,6 +7,9 @@ files:
   - dist/web/**
   - "!node_modules/**"
 npmRebuild: false
+afterPack: ./scripts/linux-after-pack.mjs
+toolsets:
+  appimage: "1.0.3"
 mac:
   target:
     - target: dmg
@@ -16,3 +19,18 @@ mac:
   hardenedRuntime: false
 dmg:
   writeUpdateInfo: false
+linux:
+  target:
+    - target: AppImage
+      arch: x64
+    - target: tar.gz
+      arch: x64
+  asar: false
+  executableName: fabs-bot
+  artifactName: fabs-bot-${version}-${arch}.${ext}
+  icon: assets/icon.icns
+  category: Development
+  description: A team of agents on your PC
+  desktop:
+    entry:
+      StartupWMClass: fabs-bot

@@ -1,4 +1,4 @@
-import type { Bot, Connector, ModelOption } from "../../shared/types";
+import type { Bot, Connector, ModelOption, TurnUsage } from "../../shared/types";
 
 export type RunConnector = Connector & { tokenEnv?: string };
 
@@ -12,7 +12,7 @@ export type ProviderEvent =
   | { type: "tool.start"; id: string; name: string; summary: string }
   | { type: "tool.end"; id: string; error?: boolean; summary?: string }
   | { type: "error"; message: string }
-  | { type: "done"; costUsd?: number };
+  | { type: "done"; usage?: TurnUsage; cumulative?: boolean; cumulativeCost?: boolean };
 
 export interface Launch {
   bin: string;
@@ -32,6 +32,7 @@ export interface RunOptions {
   connectors: RunConnector[];
   addDirs: string[];
   signal: AbortSignal;
+  scrub?: (text: string) => string;
 }
 
 export interface CheckResult {

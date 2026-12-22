@@ -1,11 +1,13 @@
-import { clip, jsonSession, parseJson, spawnLines, summarizeToolInput } from "./spawn";
+import type { TurnUsage } from "../../shared/types";
+import { clip, jsonSession, parseJson, spawnLines, summarizeToolInput, tokenCount, unwrapToolCall } from "./spawn";
 import { serverKey, type CheckResult, type Launch, type Provider, type RunConnector } from "./types";
 
-export function prettyToolName(name: string): string {
-  const m = name.match(/^mcp__(.+?)__(.+)$/);
-  if (!m) return name;
-  const server = m[1]!.replace(/^claude_ai_/, "").replace(/_/g, " ");
-  return `${server} · ${m[2]}`;
+const MCP_NAME = /^mcp__(.+?)__(.+)$/;
+const prettyServer = (server: string) => server.replace(/^claude_ai_/, "").replace(/_/g, " ");
+
+export function describeToolUse(name: string, input: unknown, scrub?: (s: string) => string): { name: string; summary: string } {
+  const m = name.match(MCP_NAME);
+  return m ? unwrapToolCall(prettyServer(m[1]!), m[2]!, input, scrub) : { name, summary: summarizeToolInput(name, input, scrub) };
 }
 
 function connectorServers(connectors: RunConnector[]) {
@@ -44,13 +46,27 @@ function resultText(content: unknown): string | undefined {
   return content.find((c) => c?.type === "text" && typeof c.text === "string")?.text;
 }
 
+export const claudeEnv = (env: Record<string, string>): Record<string, string> => ({ ENABLE_CLAUDEAI_MCP_SERVERS: "false", ...env });
+
+export function claudeUsage(ev: any): TurnUsage {
+  const u = ev?.usage ?? {};
+  const cost = ev?.total_cost_usd;
+  return {
+    inputTokens: tokenCount(u.input_tokens),
+    cacheReadTokens: tokenCount(u.cache_read_input_tokens),
+    cacheWriteTokens: tokenCount(u.cache_creation_input_tokens),
+    outputTokens: tokenCount(u.output_tokens),
+    costUsd: typeof cost === "number" && Number.isFinite(cost) && cost >= 0 ? cost : null,
+  };
+}
+
 export const claude: Provider = {
   id: "claude",
   label: "Claude Code",
   bin: "claude",
   supportsTools: true,
   resumable: true,
-  note: "Inherits your Claude Code MCP servers and claude.ai connectors (Notion, Google Drive, …).",
+  note: "Inherits your local Claude Code MCP servers. Connect cloud apps through Fabs Bot Plugins.",
   models: [
     { id: "claude-opus-5-5", name: "Claude Opus 5.5" },
     { id: "claude-sonnet-5-5", name: "Claude Sonnet 5.5" },
@@ -95,7 +111,7 @@ export const claude: Provider = {
     const { code, stderr } = await spawnLines({
       cmd,
       cwd: o.cwd,
-      env: o.launch.env,
+      env: claudeEnv(o.launch.env),
       stdin: o.prompt,
       signal: o.signal,
       onLine(line) {
@@ -117,12 +133,7 @@ export const claude: Provider = {
             for (const block of ev.message?.content ?? []) {
               if (block.type === "tool_use") {
                 if (block.name === "ToolSearch") continue; // Claude loading deferred tool schemas; noise to the user.
-                emit({
-                  type: "tool.start",
-                  id: block.id,
-                  name: prettyToolName(block.name),
-                  summary: summarizeToolInput(block.name, block.input),
-                });
+                emit({ type: "tool.start", id: block.id, ...describeToolUse(block.name, block.input, o.scrub) });
               }
             }
             break;
@@ -138,7 +149,7 @@ export const claude: Provider = {
             gotResult = true;
             if (ev.session_id) emit({ type: "session", id: ev.session_id });
             if (ev.is_error) emit({ type: "error", message: String(ev.result ?? ev.subtype) });
-            emit({ type: "done", costUsd: ev.total_cost_usd });
+            emit({ type: "done", usage: claudeUsage(ev), cumulativeCost: true });
             break;
         }
       },
@@ -170,7 +181,7 @@ export const claude: Provider = {
         JSON.stringify({ mcpServers: connectorServers(o.connectors) }),
       ],
       cwd: o.cwd,
-      env: o.launch.env,
+      env: claudeEnv(o.launch.env),
       signal: o.signal,
       start: (send) => send({ type: "control_request", request_id: "init", request: { subtype: "initialize" } }),
       onMessage(m, send, finish) {
@@ -214,7 +225,7 @@ export async function scanClaudeInventory(cwd: string, launch: Launch): Promise<
     await spawnLines({
       cmd: [launch.bin, ...launch.args, "mcp", "list"],
       cwd,
-      env: launch.env,
+      env: claudeEnv(launch.env),
       signal: ctrl.signal,
       onLine(line) {
         const m = line.match(/^(.+?): (.+) - (.+)$/);

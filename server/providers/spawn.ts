@@ -24,6 +24,35 @@ export function which(bin: string): string | null {
   return Bun.which(bin, { PATH: childEnv.PATH });
 }
 
+const running = new Set<Bun.Subprocess>();
+
+function track<T extends Bun.Subprocess>(proc: T): T {
+  running.add(proc);
+  void proc.exited.then(() => running.delete(proc));
+  return proc;
+}
+
+export class ServerStopping extends Error {}
+
+let stopping = false;
+
+function findCli(name: string): string {
+  if (stopping) throw new ServerStopping("Fabs Bot is stopping.");
+  const bin = which(name);
+  if (!bin) throw new Error(`${name} is not installed or not on PATH`);
+  return bin;
+}
+
+export function killClis(signal: NodeJS.Signals) {
+  stopping = true;
+  return Promise.all(
+    [...running].map((proc) => {
+      proc.kill(signal);
+      return proc.exited;
+    }),
+  );
+}
+
 export interface SpawnLinesOptions {
   cmd: string[];
   cwd: string;
@@ -35,15 +64,16 @@ export interface SpawnLinesOptions {
 
 /** Spawn a CLI, feed it stdin, and call onLine for each stdout line. Resolves with exit code + stderr tail. */
 export async function spawnLines(o: SpawnLinesOptions): Promise<{ code: number; stderr: string }> {
-  const bin = which(o.cmd[0]!);
-  if (!bin) throw new Error(`${o.cmd[0]} is not installed or not on PATH`);
-  const proc = Bun.spawn([bin, ...o.cmd.slice(1)], {
-    cwd: o.cwd,
-    env: { ...childEnv, ...o.env },
-    stdin: o.stdin !== undefined ? "pipe" : "ignore",
-    stdout: "pipe",
-    stderr: "pipe",
-  });
+  const bin = findCli(o.cmd[0]!);
+  const proc = track(
+    Bun.spawn([bin, ...o.cmd.slice(1)], {
+      cwd: o.cwd,
+      env: { ...childEnv, ...o.env },
+      stdin: o.stdin !== undefined ? "pipe" : "ignore",
+      stdout: "pipe",
+      stderr: "pipe",
+    }),
+  );
   let force: ReturnType<typeof setTimeout> | undefined;
   const kill = () => {
     proc.kill("SIGTERM");
@@ -93,9 +123,8 @@ export interface JsonSessionOptions {
 }
 
 export async function jsonSession(o: JsonSessionOptions): Promise<{ code: number; stderr: string }> {
-  const bin = which(o.cmd[0]!);
-  if (!bin) throw new Error(`${o.cmd[0]} is not installed or not on PATH`);
-  const proc = Bun.spawn([bin, ...o.cmd.slice(1)], { cwd: o.cwd, env: { ...childEnv, ...o.env }, stdin: "pipe", stdout: "pipe", stderr: "pipe" });
+  const bin = findCli(o.cmd[0]!);
+  const proc = track(Bun.spawn([bin, ...o.cmd.slice(1)], { cwd: o.cwd, env: { ...childEnv, ...o.env }, stdin: "pipe", stdout: "pipe", stderr: "pipe" }));
   let open = true;
   const send = (msg: unknown) => {
     if (!open) return;
@@ -136,6 +165,8 @@ export async function jsonSession(o: JsonSessionOptions): Promise<{ code: number
   return { code, stderr };
 }
 
+export const tokenCount = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : 0);
+
 export function parseJson(line: string): any | null {
   try {
     return JSON.parse(line);
@@ -150,15 +181,27 @@ export function clip(s: string, n = 120): string {
 }
 
 /** One-line human summary of a tool call input. */
-export function summarizeToolInput(name: string, input: any): string {
+export function summarizeToolInput(name: string, input: any, scrub?: (s: string) => string): string {
+  const safeClip = (s: string) => clip(scrub ? scrub(s) : s);
   if (!input || typeof input !== "object") return "";
-  if (typeof input.bot === "string" && typeof input.message === "string") return clip(`${input.bot}: ${input.message}`);
-  if (/screen_type$/.test(name ?? "")) return clip(`into ${input.ref ?? input.selector ?? "the focused field"}`);
+  if (typeof input.bot === "string" && typeof input.message === "string") return safeClip(`${input.bot}: ${input.message}`);
+  if (/screen_type$/.test(name ?? "")) return safeClip(`into ${input.ref ?? input.selector ?? "the focused field"}`);
+  if (/computer_type$/.test(name ?? "")) return "into the focused field";
+  if (/schedule_routine$/.test(name ?? "") && typeof input.name === "string" && input.name.trim()) return safeClip(`routine: ${input.name.trim()}`);
   const pick =
-    input.command ?? input.cmd ?? input.file_path ?? input.path ?? input.pattern ?? input.query ?? input.url ??
+    input.command ?? input.cmd ?? input.file_path ?? input.path ?? input.paths ?? input.pattern ?? input.query ?? input.url ??
     input.description ?? input.prompt ?? input.message ?? input.bot ?? input.title ?? input.reason ?? input.key ?? input.ref ?? input.selector;
-  if (typeof pick === "string") return clip(pick);
-  if (Array.isArray(pick)) return clip(pick.join(" "));
+  if (typeof pick === "string") return safeClip(pick);
+  if (Array.isArray(pick)) return safeClip(pick.join(" "));
   const json = JSON.stringify(input);
-  return json === "{}" ? "" : clip(json);
+  return json === "{}" ? "" : safeClip(json);
+}
+
+export function unwrapToolCall(server: string, tool: string, input: any, scrub?: (s: string) => string): { name: string; summary: string } {
+  const inner = server === "fabsbot" && tool === "tool_call" && typeof input?.name === "string" ? input.name.trim() : "";
+  if (inner) {
+    const display = clip(scrub ? scrub(inner) : inner, 80);
+    return { name: `fabsbot · ${display}`, summary: summarizeToolInput(inner, input.arguments, scrub) };
+  }
+  return { name: `${server} · ${tool}`, summary: summarizeToolInput(tool, input, scrub) };
 }
