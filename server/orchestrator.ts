@@ -10,7 +10,7 @@ import * as db from "./db";
 import { endLink, getStatus, publish, setStatus, startLink } from "./bus";
 import { computerSupport } from "./computer";
 import { connectorsForRun, scrubSecrets } from "./connectors";
-import { includesApprove, offeredToolSchemas } from "./mcp";
+import { askApproval, includesApprove, offeredToolSchemas } from "./mcp";
 import { botMemoryDir, ensureBotMemory } from "./memory";
 import { launchFor, providers } from "./providers";
 import type { ProviderEvent } from "./providers/types";
@@ -755,6 +755,7 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
         addDirs: memoryDir === bot.cwd ? [SHARED_DIR] : [SHARED_DIR, memoryDir],
         signal: ctrl.signal,
         scrub,
+        approve: (tool, summary) => askApproval(ctx, crypto.randomUUID(), tool, summary),
       },
       onEvent,
     );

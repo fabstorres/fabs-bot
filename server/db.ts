@@ -175,6 +175,7 @@ if (!memberColumns.some((c) => c.name === "context_hash")) db.exec("ALTER TABLE 
 const sessionUsageColumns = db.query("PRAGMA table_info(session_usage)").all() as { name: string }[];
 if (!sessionUsageColumns.some((c) => c.name === "cost_usd")) db.exec("ALTER TABLE session_usage ADD COLUMN cost_usd REAL");
 db.exec("CREATE UNIQUE INDEX IF NOT EXISTS bots_one_team_lead ON bots(is_team_lead) WHERE is_team_lead = 1");
+db.exec("UPDATE bots SET provider = 'agy', model = '' WHERE provider = 'gemini'");
 
 export const newId = () => crypto.randomUUID();
 const now = () => Date.now();

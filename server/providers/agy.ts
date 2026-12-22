@@ -1,0 +1,278 @@
+import { homedir } from "node:os";
+import { version } from "../../package.json";
+import type { ModelOption, TurnUsage } from "../../shared/types";
+import { clip, parseJson, signalCli, spawnGroup, spawnLines, summarizeToolInput, tokenCount, unwrapToolCall } from "./spawn";
+import { serverKey, type Launch, type Provider, type RunOptions } from "./types";
+
+const AUTH_REQUIRED = -32000;
+const STOP_GRACE_MS = 3000;
+const MODELS_DEADLINE_MS = 30_000;
+const MCP_TITLE = /^(?:Run )?mcp_(.+?)_(.+?)\??$/;
+const KIND_NAMES: Record<string, string> = { execute: "Shell", read: "Read", edit: "Edit", delete: "Edit", move: "Edit", search: "Grep", fetch: "WebFetch", think: "Plan" };
+
+class AcpError extends Error {
+  constructor(
+    readonly code: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+interface AcpHandlers {
+  onUpdate(update: any): void;
+  onPermission(params: any): Promise<unknown>;
+}
+
+function startAcp(cmd: string[], o: RunOptions, handlers: AcpHandlers) {
+  const proc = spawnGroup(cmd, { cwd: o.cwd, env: o.launch.env });
+  const pending = new Map<number, { resolve(result: any): void; reject(error: Error): void }>();
+  let lastId = 0;
+  let closed = false;
+  let stderr = "";
+
+  const write = (msg: object) => {
+    if (closed) return;
+    try {
+      proc.stdin.write(JSON.stringify({ jsonrpc: "2.0", ...msg }) + "\n");
+      void proc.stdin.flush();
+    } catch {}
+  };
+
+  const answer = async (msg: any) => {
+    if (msg.method !== "session/request_permission") return write({ id: msg.id, error: { code: -32601, message: `Fabs Bot doesn't handle ${msg.method}.` } });
+    write({ id: msg.id, result: await handlers.onPermission(msg.params ?? {}) });
+  };
+
+  const receive = (msg: any) => {
+    if (msg.method && msg.id !== undefined) return void answer(msg);
+    if (msg.method === "session/update") return handlers.onUpdate(msg.params?.update ?? {});
+    const waiter = pending.get(msg.id);
+    if (!waiter) return;
+    pending.delete(msg.id);
+    if (msg.error) waiter.reject(new AcpError(msg.error.code, String(msg.error.message ?? "agy error")));
+    else waiter.resolve(msg.result ?? {});
+  };
+
+  const errPump = (async () => {
+    const decoder = new TextDecoder();
+    for await (const chunk of proc.stderr) stderr = (stderr + decoder.decode(chunk, { stream: true })).slice(-4000);
+  })();
+
+  const reading = (async () => {
+    const decoder = new TextDecoder();
+    let buf = "";
+    for await (const chunk of proc.stdout) {
+      buf += decoder.decode(chunk, { stream: true });
+      let nl: number;
+      while ((nl = buf.indexOf("\n")) >= 0) {
+        const msg = parseJson(buf.slice(0, nl));
+        buf = buf.slice(nl + 1);
+        if (msg) receive(msg);
+      }
+    }
+    const code = await proc.exited;
+    await errPump;
+    closed = true;
+    const gone = new Error(stderr.trim() || `agy exited with code ${code}`);
+    for (const waiter of pending.values()) waiter.reject(gone);
+    pending.clear();
+  })();
+
+  return {
+    request(method: string, params: object): Promise<any> {
+      if (closed) return Promise.reject(new Error(stderr.trim() || "agy has stopped."));
+      return new Promise((resolve, reject) => {
+        const id = ++lastId;
+        pending.set(id, { resolve, reject });
+        write({ id, method, params });
+      });
+    },
+    notify(method: string, params: object) {
+      write({ method, params });
+    },
+    kill() {
+      signalCli(proc, "SIGKILL");
+    },
+    async close() {
+      closed = true;
+      try {
+        void proc.stdin.end();
+      } catch {}
+      signalCli(proc, "SIGTERM");
+      await Promise.race([proc.exited, Bun.sleep(STOP_GRACE_MS)]);
+      signalCli(proc, "SIGKILL");
+      await reading;
+    },
+  };
+}
+
+function unsupported(caps: any): string | null {
+  if (!caps?.mcpCapabilities?.http) return "give bots their team tools";
+  if (!caps?.sessionCapabilities?.resume) return "resume a chat";
+  if (!caps?._meta?.antigravity?.systemPrompt?.append) return "take a bot's instructions";
+  return null;
+}
+
+function mcpServers(o: RunOptions) {
+  const pairs = (values: Record<string, string>) => Object.entries(values).map(([name, value]) => ({ name, value }));
+  return [
+    { type: "http", name: "fabsbot", url: o.mcpUrl, headers: [] },
+    ...o.connectors.map((c) => {
+      if (c.kind !== "http") return { name: serverKey(c), command: c.command, args: c.args, env: pairs(c.env) };
+      const token = c.tokenEnv ? o.launch.env[c.tokenEnv] : undefined;
+      return { type: "http", name: serverKey(c), url: c.url, headers: pairs(token ? { ...c.headers, Authorization: `Bearer ${token}` } : c.headers) };
+    }),
+  ];
+}
+
+export function describeAgyTool(call: any, scrub?: (s: string) => string): { name: string; summary: string } {
+  const title = String(call.title ?? "").trim();
+  const mcp = title.match(MCP_TITLE);
+  if (mcp) return unwrapToolCall(mcp[1]!, mcp[2]!, call.rawInput, scrub);
+  const name = KIND_NAMES[call.kind] ?? (clip(title, 60) || "Tool");
+  return { name, summary: summarizeToolInput(name, call.rawInput, scrub) || clip(scrub ? scrub(title) : title) };
+}
+
+function toolText(content: unknown): string | undefined {
+  if (!Array.isArray(content)) return undefined;
+  const text = content.find((c) => c?.content?.type === "text")?.content?.text;
+  return typeof text === "string" ? text : undefined;
+}
+
+export function agyUsage(u: any): TurnUsage | undefined {
+  if (!u || typeof u !== "object") return undefined;
+  return {
+    inputTokens: tokenCount(u.inputTokens),
+    cacheReadTokens: tokenCount(u.cachedReadTokens),
+    cacheWriteTokens: tokenCount(u.cachedWriteTokens),
+    outputTokens: tokenCount(u.outputTokens),
+    costUsd: null,
+  };
+}
+
+function readable(e: unknown): string {
+  if (e instanceof AcpError && e.code === AUTH_REQUIRED) return "agy isn't signed in. Run `agy login` in a terminal on this PC, then send the message again.";
+  return clip(e instanceof Error ? e.message : String(e), 400);
+}
+
+async function decide(o: RunOptions, request: any) {
+  const options: any[] = Array.isArray(request.options) ? request.options : [];
+  const choose = (...kinds: string[]) => {
+    const option = kinds.map((kind) => options.find((x) => x?.kind === kind)).find(Boolean);
+    return { outcome: option ? { outcome: "selected", optionId: option.optionId } : { outcome: "cancelled" } };
+  };
+  const tool = describeAgyTool(request.toolCall ?? {}, o.scrub);
+  if (o.bot.autonomy === "full" || tool.name.startsWith("fabsbot · ")) return choose("allow_once", "allow_always");
+  const decision = await o.approve?.(tool.name, tool.summary);
+  if (o.signal.aborted) return { outcome: { outcome: "cancelled" } };
+  return decision === "allow" ? choose("allow_once", "allow_always") : choose("reject_once", "reject_always");
+}
+
+export async function agyModels(launch: Launch): Promise<ModelOption[]> {
+  const models: ModelOption[] = [];
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), MODELS_DEADLINE_MS);
+  try {
+    await spawnLines({
+      cmd: [launch.bin, "models"],
+      cwd: homedir(),
+      env: launch.env,
+      signal: ctrl.signal,
+      onLine(line) {
+        const m = line.match(/^(\S+)\t(.+)$/);
+        if (m) models.push({ id: m[1]!, name: m[2]!.trim() });
+      },
+    });
+  } catch {
+  } finally {
+    clearTimeout(timer);
+  }
+  return models;
+}
+
+export const agy: Provider = {
+  id: "agy",
+  label: "Antigravity CLI",
+  bin: "agy",
+  supportsTools: true,
+  resumable: true,
+  requiresModel: true,
+  note: "Runs `agy acp`. Sign in once with `agy login` in a terminal. Models come from `agy models`.",
+  models: [],
+  listModels: agyModels,
+
+  async run(o, emit) {
+    if (!o.bot.model) {
+      emit({ type: "error", message: "Pick a model for this bot first: Edit bot → Model." });
+      return emit({ type: "done" });
+    }
+    const cmd = [o.launch.bin, "acp", ...o.launch.args, ...o.addDirs.flatMap((dir) => ["--add-dir", dir])];
+    if (o.bot.autonomy === "full") cmd.push("--dangerously-skip-permissions");
+
+    let sessionId = o.sessionId;
+    let messageId: unknown;
+    let turnUsage: unknown;
+    const conn = startAcp(cmd, o, {
+      onUpdate(u) {
+        switch (u.sessionUpdate) {
+          case "agent_message_chunk":
+            if (u.content?.type !== "text" || typeof u.content.text !== "string") break;
+            if (u.messageId !== messageId) emit({ type: "text.break" });
+            messageId = u.messageId;
+            emit({ type: "text", text: u.content.text });
+            break;
+          case "tool_call":
+            emit({ type: "tool.start", id: u.toolCallId, ...describeAgyTool(u, o.scrub) });
+            if (u.status === "completed" || u.status === "failed") emit({ type: "tool.end", id: u.toolCallId, error: u.status === "failed" });
+            break;
+          case "tool_call_update":
+            if (u.status === "completed" || u.status === "failed") {
+              const error = u.status === "failed";
+              emit({ type: "tool.end", id: u.toolCallId, error, summary: error ? toolText(u.content) : undefined });
+            }
+            break;
+          case "usage_update":
+            turnUsage = u._meta?.antigravity?.turnUsage ?? turnUsage;
+            break;
+        }
+      },
+      onPermission: (request) => decide(o, request),
+    });
+
+    let stopTimer: ReturnType<typeof setTimeout> | undefined;
+    const stop = () => {
+      if (sessionId) conn.notify("session/cancel", { sessionId });
+      stopTimer = setTimeout(() => conn.kill(), sessionId ? STOP_GRACE_MS : 0);
+    };
+    o.signal.addEventListener("abort", stop, { once: true });
+    try {
+      if (o.signal.aborted) throw new Error("Stopped.");
+      const init = await conn.request("initialize", {
+        protocolVersion: 1,
+        clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false },
+        clientInfo: { name: "fabs-bot", title: "Fabs Bot", version },
+      });
+      const missing = unsupported(init.agentCapabilities);
+      if (missing) throw new Error(`Update agy: version ${init.agentInfo?.version ?? "unknown"} can't ${missing} for Fabs Bot. Run \`agy update\` in a terminal.`);
+      const setup = { cwd: o.cwd, mcpServers: mcpServers(o), _meta: { antigravity: { systemPrompt: { append: o.systemPrompt }, eagerMcpServers: ["fabsbot"] } } };
+      if (sessionId) await conn.request("session/resume", { sessionId, ...setup });
+      else sessionId = String((await conn.request("session/new", setup)).sessionId);
+      await conn.request("session/set_model", { sessionId, modelId: o.bot.model }).catch((e) => {
+        throw new Error(`agy can't use the model "${o.bot.model}" (${readable(e)}). Pick another model for this bot.`);
+      });
+      emit({ type: "session", id: sessionId });
+      const result = await conn.request("session/prompt", { sessionId, prompt: [{ type: "text", text: o.prompt }] });
+      if (result.stopReason === "cancelled" || o.signal.aborted) emit({ type: "error", message: "Stopped." });
+      else if (result.stopReason === "refusal") emit({ type: "error", message: "agy refused to go on with this turn." });
+      emit({ type: "done", usage: agyUsage(result.usage ?? turnUsage) });
+    } catch (e) {
+      emit({ type: "error", message: o.signal.aborted ? "Stopped." : readable(e) });
+      emit({ type: "done" });
+    } finally {
+      clearTimeout(stopTimer);
+      o.signal.removeEventListener("abort", stop);
+      await conn.close();
+    }
+  },
+};

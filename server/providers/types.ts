@@ -33,6 +33,7 @@ export interface RunOptions {
   addDirs: string[];
   signal: AbortSignal;
   scrub?: (text: string) => string;
+  approve?(tool: string, summary: string): Promise<"allow" | "deny">;
 }
 
 export interface CheckResult {
@@ -57,8 +58,10 @@ export interface Provider {
   supportsTools: boolean;
   /** Whether the CLI keeps its own session, so we only send new messages on later turns. */
   resumable: boolean;
+  requiresModel?: boolean;
   note: string;
   models: ModelOption[];
+  listModels?(launch: Launch): Promise<ModelOption[]>;
   run(opts: RunOptions, emit: (e: ProviderEvent) => void): Promise<void>;
   checkConnectors?(opts: CheckOptions): Promise<Record<string, CheckResult>>;
 }

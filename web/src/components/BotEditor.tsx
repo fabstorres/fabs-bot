@@ -178,7 +178,7 @@ function Editor({ existing, nameRef }: { existing: Bot; nameRef: RefObject<HTMLI
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Model">
             {provider ? (
-              <ModelPicker key={provider.id} label="Model" models={provider.models} value={draft.model} onChange={(model) => set({ model })} />
+              <ModelPicker key={provider.id} label="Model" models={provider.models} value={draft.model} required={provider.requiresModel} onChange={(model) => set({ model })} />
             ) : (
               <Skeleton className="h-9 w-full" />
             )}

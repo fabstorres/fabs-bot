@@ -173,7 +173,7 @@ function describeMessage(m: Message, bots: Bot[]): string {
   return `#${m.seq} · ${isoTime(m.createdAt)} · ${author}:\n${text || "(no text)"}${attachments}`;
 }
 
-async function askApproval(ctx: TurnContext, callId: string, tool: string, summary: string): Promise<"allow" | "deny"> {
+export async function askApproval(ctx: TurnContext, callId: string, tool: string, summary: string): Promise<"allow" | "deny"> {
   const requestId = crypto.randomUUID();
   const part: MessagePart = { type: "approval", requestId, tool, summary: scrubBotSecrets(ctx.botId, summary) };
   logTurnEvent(ctx, callId, { type: "approval.request", approvalId: requestId, toolName: tool });

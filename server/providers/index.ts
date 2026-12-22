@@ -1,13 +1,14 @@
 import { homedir } from "node:os";
 import { ENV_NAME, type ProviderId, type ProviderInfo, type ProviderSettings } from "../../shared/types";
 import { getSetting, setSetting } from "../db";
+import { agy } from "./agy";
 import { claude } from "./claude";
 import { codex } from "./codex";
-import { cursor, gemini, opencode } from "./others";
+import { cursor, opencode } from "./others";
 import { childEnv, which } from "./spawn";
 import type { Launch, Provider } from "./types";
 
-export const providers: Record<ProviderId, Provider> = { claude, codex, cursor, opencode, gemini };
+export const providers: Record<ProviderId, Provider> = { claude, codex, cursor, opencode, agy };
 
 export const isProviderId = (id: string): id is ProviderId => Object.hasOwn(providers, id);
 
@@ -64,8 +65,9 @@ async function inspect(p: Provider): Promise<ProviderInfo> {
     installed: !!path,
     version,
     supportsTools: p.supportsTools,
+    requiresModel: !!p.requiresModel,
     note: p.note,
-    models: p.models,
+    models: path && p.listModels ? await p.listModels(launch) : p.models,
     settings: providerSettings(p.id),
     checkedAt: Date.now(),
   };
