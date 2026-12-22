@@ -1,0 +1,61 @@
+# http://127.0.0.1:5252/  viewport=1440x900
+- complementary "Bots":
+  - heading "Fabs Bot" [level=1]
+  - button "Limits"
+  - button "New bot"
+  - textbox "Search bots":
+    - /placeholder: Search
+  - navigation "Chats":
+    - button "Bot Design":
+      - text: Design 12:56 PM Interrupted when Fabs Bot restarted.
+      - img "Unread"
+    - button "Bot Chief":
+      - text: Chief 12:38 PM The echo already ran before the restart, so I won't repeat it. The sleep 20 was cut off with an unknown outcome. Sleeping has no side effec…
+      - img "Unread"
+    - 'button "Thread: Round stop"':
+      - text: Round stop 12:37 PM READY, Design
+      - img "Unread"
+    - button "Bot Crasher":
+      - text: Crasher 12:35 PM Gave up on Crasher's reply after Fabs Bot stopped during it 3 times. Send a message to try again.
+      - img "Unread"
+    - button "Bot Engineer":
+      - text: Engineer 12:29 PM Hey, I'm Engineer. What's the main thing you want me on?
+      - img "Unread"
+    - button "Bot Careful":
+      - text: Careful 12:29 PM Hey, I'm Careful. What's the main thing you want me on?
+      - img "Unread"
+    - button "Bot Chief of Staff":
+      - text: Chief of Staff 12:29 PM Hey, I'm Chief of Staff. What's the main thing you want me on?
+      - img "Unread"
+  - button "PC <pc>": <pc>
+  - button "Settings"
+- main:
+  - region "Thread with Helper given up":
+    - button "Collapse sidebar" [expanded]
+    - button "Open desk": Helper given up
+    - button "More"
+    - log "Conversation":
+      - paragraph: "Use message_bot to ask Crasher to reply with just: hi. Then tell me exactly what happened."
+      - button "Exchange with Crasher": Messaged Crasher
+      - paragraph: Interrupted when Fabs Bot restarted.
+      - paragraph: Crasher didn't reply. The "hi" test did not finish.
+      - paragraph: "What happened:"
+      - list:
+        - listitem:
+          - text: My first
+          - code: message_bot
+          - text: call to Crasher failed with
+          - code: "ECONNRESET: The socket connection was closed unexpectedly"
+          - text: .
+        - listitem:
+          - text: Fabs Bot restarted during the exchange. The backchannel thread (
+          - code: 10c83d17-0a47-4d5e-82ec-d4ff0a441313
+          - text: ") shows my message \"Please reply with just: hi\" was posted. Crasher's attempts were each interrupted by the restart."
+        - listitem: "After three interruptions, the system gave up: \"Gave up on Crasher's reply after Fabs Bot stopped during it 3 times. Send a message to try again.\""
+      - paragraph: I haven't retried, since the system asked me not to. If you want, I can send it again.
+    - button "Attach"
+    - textbox "Message":
+      - paragraph
+    - button "Dictate"
+    - button "Send" [disabled]
+- region "Notifications alt+T"
