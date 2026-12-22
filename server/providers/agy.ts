@@ -91,9 +91,6 @@ function startAcp(cmd: string[], o: RunOptions, handlers: AcpHandlers) {
     notify(method: string, params: object) {
       write({ method, params });
     },
-    terminate() {
-      signalCli(proc, "SIGTERM");
-    },
     async close() {
       closed = true;
       try {
@@ -259,12 +256,15 @@ export const agy: Provider = {
     let stopTimer: ReturnType<typeof setTimeout> | undefined;
     const stop = () => {
       if (sessionId) conn.notify("session/cancel", { sessionId });
-      stopTimer = setTimeout(() => conn.terminate(), sessionId ? STOP_GRACE_MS : 0);
+      stopTimer = setTimeout(() => void conn.close(), sessionId ? STOP_GRACE_MS : 0);
+    };
+    const request = (method: string, params: object) => {
+      if (o.signal.aborted) throw new Error("Stopped.");
+      return conn.request(method, params);
     };
     o.signal.addEventListener("abort", stop, { once: true });
     try {
-      if (o.signal.aborted) throw new Error("Stopped.");
-      const init = await conn.request("initialize", {
+      const init = await request("initialize", {
         protocolVersion: 1,
         clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false },
         clientInfo: { name: "fabs-bot", title: "Fabs Bot", version },
@@ -272,13 +272,13 @@ export const agy: Provider = {
       const missing = unsupported(init.agentCapabilities);
       if (missing) throw new Error(`Update agy: version ${init.agentInfo?.version ?? "unknown"} can't ${missing} for Fabs Bot. Run \`agy update\` in a terminal.`);
       const setup = { cwd: o.cwd, mcpServers: mcpServers(o), _meta: { antigravity: { systemPrompt: { append: o.systemPrompt }, eagerMcpServers: ["fabsbot"] } } };
-      if (sessionId) await conn.request("session/resume", { sessionId, ...setup });
-      else sessionId = String((await conn.request("session/new", setup)).sessionId);
-      await conn.request("session/set_model", { sessionId, modelId: o.bot.model }).catch((e) => {
+      if (sessionId) await request("session/resume", { sessionId, ...setup });
+      else sessionId = String((await request("session/new", setup)).sessionId);
+      await request("session/set_model", { sessionId, modelId: o.bot.model }).catch((e) => {
         throw new Error(`agy can't use the model "${o.bot.model}" (${readable(e)}). Pick another model for this bot.`);
       });
       emit({ type: "session", id: sessionId });
-      const result = await conn.request("session/prompt", { sessionId, prompt: [{ type: "text", text: o.prompt }] });
+      const result = await request("session/prompt", { sessionId, prompt: [{ type: "text", text: o.prompt }] });
       if (result.stopReason === "cancelled" || o.signal.aborted) emit({ type: "error", message: "Stopped." });
       else if (result.stopReason === "refusal") emit({ type: "error", message: "agy refused to go on with this turn." });
       emit({ type: "done", usage: agyUsage(result.usage ?? turnUsage) });
