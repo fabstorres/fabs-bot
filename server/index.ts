@@ -89,6 +89,7 @@ const API: db.EventOrigin = { actor: "api" };
 const bad = (message: string, status = 400) => json({ error: message }, status);
 const isPositiveWhole = (n: number) => Number.isSafeInteger(n) && n > 0;
 const MESSAGE_PAGE_MAX = 200;
+const PAIR_BODY_MAX = 1024;
 const PAIRING_REFUSED = "This pairing link expired or was already used. On your PC, open This PC and choose Pair a device to get a new one.";
 
 class HttpError extends Error {
@@ -680,6 +681,8 @@ async function oauthCallback(url: URL): Promise<Response> {
 async function pairApp(req: Request): Promise<Response> {
   if (!sameOrigin(req)) return bad("cross-origin request refused", 403);
   if (!req.headers.get("content-type")?.startsWith("application/json")) return bad("expected application/json", 415);
+  const length = req.headers.get("content-length");
+  if (length === null || Number(length) > PAIR_BODY_MAX) return bad(`the pairing request needs a Content-Length of at most ${PAIR_BODY_MAX} bytes`, 413);
   const input = await req.json().catch(() => null);
   if (!redeemPairingCode(typeof input?.code === "string" ? input.code : "")) return bad(PAIRING_REFUSED, 403);
   const token = pairDevice(req.headers.get("user-agent") ?? "");
