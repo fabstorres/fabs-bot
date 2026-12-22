@@ -10,6 +10,7 @@ name: iPhone app start
 - runFlow: pc.yaml
 - runFlow: pc-offline.yaml
 - runFlow: relaunch.yaml
+- runFlow: offline-launch.yaml
 - runFlow: background.yaml
 - runFlow: disconnect.yaml
 - runFlow: tailnet-ip.yaml

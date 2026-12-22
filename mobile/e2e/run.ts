@@ -3,7 +3,7 @@ import { lookup } from "node:dns/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Subprocess } from "bun";
-import type { Bot, Device, PairingLink, Thread } from "../../shared/types";
+import type { Bot, Device, HostInfo, PairingLink, Thread } from "../../shared/types";
 
 const mobile = join(import.meta.dir, "..");
 const root = join(mobile, "..");
@@ -14,6 +14,7 @@ const controlPort = Number(env.FABS_E2E_CONTROL_PORT ?? 4899);
 const tailnetName = env.FABS_E2E_TAILNET_NAME ?? "pc.fabs-e2e.ts.net";
 const tailnetIp = env.FABS_E2E_TAILNET_IP ?? "100.64.0.10";
 const otherName = env.FABS_E2E_OTHER_NAME ?? "pc.fabs-e2e.test";
+const machineName = "fabs-e2e";
 const out = env.FABS_E2E_OUT ?? join(mobile, "e2e/out");
 const flow = env.FABS_E2E_FLOW ?? join(mobile, "e2e/flows/app.yaml");
 const scratch = mkdtempSync(join(tmpdir(), "fabs-e2e-"));
@@ -78,6 +79,7 @@ async function preflight() {
     check(address === tailnetIp, `${name} resolves to the stand-in Tailscale address`);
   }
   await startServer();
+  check((await api<HostInfo>("GET", "/api/host")).hostname === machineName, `this computer is named ${machineName}, so no real machine name shows in the screenshots`);
   check((await fetch(`${loopback}/api/bots`)).status === 200, "the PC itself is trusted over 127.0.0.1, so the app must never use it");
   check((await fetch(`${tailnet}/api/bots`)).status === 401, "without a token the API refuses requests to the tailnet name");
   check((await fetch(`${tailnet}/api/bots`, { headers: { Authorization: "Bearer made-up" } })).status === 401, "a made-up token is refused too");
@@ -171,7 +173,7 @@ async function shoot(name: string) {
 
 const actions: Record<string, (q: URLSearchParams) => Promise<unknown>> = {
   paste: async (q) => run(["xcrun", "simctl", "pbcopy", sim], q.get("kind") === "not-fabs" ? "https://example.com/hello" : await pairingLink(q.get("kind")!)),
-  "ats-check": async () => check((await redeem(lastOtherCode)) === 200, "plain HTTP to a name outside Tailscale never reached the server: its code still worked afterwards"),
+  "ats-check": async () => check((await redeem(lastOtherCode)) === 200, "the app refused plain HTTP to a name outside Tailscale before sending the code: it still worked afterwards"),
   "app-paired": async () => {
     const labels = (await api<Device[]>("GET", "/api/devices")).map((d) => d.label);
     check(labels.length === 1 && labels[0] === "App on iPhone", "the PC lists the iPhone as App on iPhone, so its User-Agent arrived");

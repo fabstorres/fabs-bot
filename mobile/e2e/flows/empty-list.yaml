@@ -4,4 +4,4 @@ appId: codes.fabs.bot.mobile
 - extendedWaitUntil:
     visible: No bots yet.*
     timeout: 15000
-- runFlow: { file: shoot.yaml, env: { NAME: 11-empty } }
+- runFlow: { file: shoot.yaml, env: { NAME: 12-empty } }

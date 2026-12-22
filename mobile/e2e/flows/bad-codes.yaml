@@ -15,9 +15,11 @@ appId: codes.fabs.bot.mobile
     visible: .*expired or was already used.*
     timeout: 15000
 - runFlow: { file: paste.yaml, env: { KIND: other } }
+- tapOn: Connect
 - extendedWaitUntil:
-    visible: Can't reach your PC.*
+    visible: .*points outside Tailscale.*
     timeout: 15000
+- eraseText: 200
 - runScript: { file: control.js, env: { ACTION: /ats-check } }
 - runFlow: { file: paste.yaml, env: { KIND: outside } }
 - tapOn: Connect
