@@ -35,11 +35,16 @@ function track<T extends Bun.Subprocess>(proc: T): T {
 export class ServerStopping extends Error {}
 
 let stopping = false;
+const stopped = Promise.withResolvers<void>();
 let clisMayStart: Promise<unknown> = Promise.resolve();
 const STOPPED_BEFORE_START = { code: 128 + constants.signals.SIGTERM, stderr: "" };
 
 export function startClisAfter(done: Promise<unknown>) {
   clisMayStart = done;
+}
+
+function waitToStart() {
+  return Promise.race([clisMayStart, stopped.promise]);
 }
 
 function findCli(name: string): string {
@@ -51,6 +56,7 @@ function findCli(name: string): string {
 
 export function killClis(signal: NodeJS.Signals) {
   stopping = true;
+  stopped.resolve();
   return Promise.all(
     [...running].map((proc) => {
       proc.kill(signal);
@@ -70,7 +76,7 @@ export interface SpawnLinesOptions {
 
 /** Spawn a CLI, feed it stdin, and call onLine for each stdout line. Resolves with exit code + stderr tail. */
 export async function spawnLines(o: SpawnLinesOptions): Promise<{ code: number; stderr: string }> {
-  await clisMayStart;
+  await waitToStart();
   if (o.signal.aborted) return STOPPED_BEFORE_START;
   const bin = findCli(o.cmd[0]!);
   const proc = track(
@@ -131,7 +137,7 @@ export interface JsonSessionOptions {
 }
 
 export async function jsonSession(o: JsonSessionOptions): Promise<{ code: number; stderr: string }> {
-  await clisMayStart;
+  await waitToStart();
   if (o.signal.aborted) return STOPPED_BEFORE_START;
   const bin = findCli(o.cmd[0]!);
   const proc = track(Bun.spawn([bin, ...o.cmd.slice(1)], { cwd: o.cwd, env: { ...childEnv, ...o.env }, stdin: "pipe", stdout: "pipe", stderr: "pipe" }));
