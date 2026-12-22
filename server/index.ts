@@ -33,6 +33,7 @@ import { isSignatureHeader, isSignaturePrefix, isWebhookUrl } from "./webhook";
 
 db.closeDanglingMessages();
 db.pruneEvents();
+resumeSavedTurns();
 reschedule();
 
 const refreshTailscale = () => tailscaleState(SERVE_TARGET_PORT);
@@ -825,4 +826,3 @@ if (process.env.FABS_HOST) {
   await bindTailnet();
   setInterval(bindTailnet, 30_000);
 }
-resumeSavedTurns();
