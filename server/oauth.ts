@@ -419,14 +419,18 @@ async function refresh(c: Connector, e: Entry) {
     changed(c.id);
   };
   if (!tokens.refreshToken) return expire();
+  let renewed: Tokens | undefined;
+  let refused = false;
   let problem: string | undefined;
   try {
-    e.tokens = await tokenRequest(e.meta, tokens.client, { grant_type: "refresh_token", refresh_token: tokens.refreshToken }, tokens.refreshToken);
+    renewed = await tokenRequest(e.meta, tokens.client, { grant_type: "refresh_token", refresh_token: tokens.refreshToken }, tokens.refreshToken);
   } catch (err) {
-    if (err instanceof TokenError && [400, 401, 403].includes(err.status)) return expire();
+    refused = err instanceof TokenError && [400, 401, 403].includes(err.status);
     problem = `Couldn't renew the sign-in to ${c.name}: ${host(e.meta.issuer)} didn't answer. Fabs Bot will try again on the next turn.`;
   }
-  if (entries[c.id] !== e) return;
+  if (e.tokens !== tokens) return;
+  if (refused) return expire();
+  if (renewed) e.tokens = renewed;
   const before = e.renewProblem;
   e.renewProblem = problem;
   save();

@@ -11,6 +11,7 @@ process.env.FABS_WORK_ROOT = join(scratch, "work");
 const { duplicateName, matchApp, sameDestination } = await import("../shared/connectors");
 const { CONNECTOR_PRESETS } = await import("../shared/templates");
 const { connectorSaved, connectorStatus, keepSaved, scrubSecrets, withoutValues } = await import("./connectors");
+const { access, bearer, configureClient, finishSignIn, forget, renew, startSignIn } = await import("./oauth");
 const { providers } = await import("./providers");
 const db = await import("./db");
 
@@ -121,5 +122,46 @@ test("an edit during a bot check drops the old server's result, and each address
     db.deleteConnector("race");
     db.deleteBot("racer");
     server.stop(true);
+  }
+});
+
+test("a reconnect during a renewal keeps the new sign-in whether the old renewal works, is refused or gets no answer", async () => {
+  const held: ((answer: Response) => void)[] = [];
+  const server = Bun.serve({
+    port: 0,
+    hostname: "127.0.0.1",
+    fetch: async (req) => {
+      const { origin, pathname } = new URL(req.url);
+      if (pathname === "/mcp") return new Response(null, { status: 401 });
+      if (pathname === "/.well-known/oauth-protected-resource/mcp") return Response.json({ resource: `${origin}/mcp`, authorization_servers: [origin] });
+      if (pathname === "/.well-known/oauth-authorization-server") return Response.json({ authorization_endpoint: `${origin}/authorize`, token_endpoint: `${origin}/token` });
+      const form = new URLSearchParams(await req.text());
+      if (form.has("code")) return Response.json({ access_token: form.get("code"), refresh_token: "refresh" });
+      return new Promise<Response>((resolve) => held.push(resolve));
+    },
+  });
+  const c = connector({ id: "renewal", url: `${server.url}mcp` });
+  const signIn = async (code: string) => {
+    const state = new URL(await startSignIn(c, "http://127.0.0.1/oauth/callback")).searchParams.get("state")!;
+    await finishSignIn(new URLSearchParams({ state, code }), () => c);
+  };
+  const reconnectDuringRenewal = async (finish: (answer: (res: Response) => void) => void) => {
+    await signIn("old-account");
+    const renewal = renew(c);
+    while (!held.length) await Bun.sleep(5);
+    await signIn("new-account");
+    finish(held.pop()!);
+    await renewal;
+    expect(await bearer(c)).toBe("new-account");
+    expect(access(c)).toMatchObject({ auth: "signed-in", problem: "" });
+  };
+  try {
+    configureClient(c, "test-client");
+    await reconnectDuringRenewal((answer) => answer(Response.json({ access_token: "old-account-renewed" })));
+    await reconnectDuringRenewal((answer) => answer(Response.json({ error: "invalid_grant" }, { status: 400 })));
+    await reconnectDuringRenewal(() => server.stop(true));
+  } finally {
+    server.stop(true);
+    await forget(c);
   }
 });
