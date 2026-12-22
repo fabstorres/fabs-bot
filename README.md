@@ -136,6 +136,8 @@ Fabs Bot never writes to `~/.claude.json`, `~/.codex/config.toml`, or Cursor, Op
 
 Antigravity runs through `agy acp`. Sign in once with `agy login` in a terminal; Fabs Bot says when it's needed. Its models come from `agy models`, and each bot has to pick one. Bots saved on the old Gemini CLI move to Antigravity with their chats and ask for a model.
 
+agy saves the plugins it's given in its own chat history under `~/.gemini/antigravity-cli/conversations`, with their addresses, headers and keys, and keeps them there after you remove the plugin from Fabs Bot. Fabs Bot doesn't edit or delete agy's files, so revoke a plugin's key at the service if it must stop working.
+
 ## Verify
 
 `.claude/skills/verify-fabs-bot/` is a project skill that lets agents (Claude Code, and Cursor via the `.cursor/skills` symlink) prove the app works the way a user experiences it. It launches an isolated instance with its own port and data, drives it through headless Chromium plus real bot turns, keeps evidence in `.verify/artifacts/` (gitignored), and cleans up after itself.

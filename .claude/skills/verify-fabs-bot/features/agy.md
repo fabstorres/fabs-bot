@@ -1,6 +1,6 @@
 # Antigravity bots
 
-Bots can run on the Antigravity CLI (`agy`). Each turn runs through `agy acp`: the bot's agy session is resumed, so after its first turn only the new message is sent. The bot gets its team tools and plugins when the session starts, and an "ask" bot's shell commands and edits wait for Allow/Deny cards. Models come from `agy models`, and every agy bot has to pick one. Bots saved on the old Gemini CLI open on Antigravity with their chats and ask for a model. Fabs Bot never changes agy's own settings, MCP list or sign-in.
+Bots can run on the Antigravity CLI (`agy`). Each turn runs through `agy acp`: the bot's agy session is resumed, so after its first turn only the new message is sent. The bot gets its team tools and plugins when the session starts, and an "ask" bot's shell commands and plugin calls wait for Allow/Deny cards (its file edits don't, see Gotchas). Models come from `agy models`, and every agy bot has to pick one. Bots saved on the old Gemini CLI open on Antigravity with their chats and ask for a model. Fabs Bot never changes agy's own settings, MCP list or sign-in.
 
 ## Sub-features
 
@@ -8,7 +8,8 @@ Bots can run on the Antigravity CLI (`agy`). Each turn runs through `agy acp`: t
 - `agy-models` lists exactly what `agy models` prints in the bot editor and in Settings → Providers, with no `CLI default`.
 - `agy-resume` sends only the new message after the first turn, and the bot still knows the earlier ones, also after a server restart.
 - `agy-team-tools` runs `message_bot`, `ask_user` and the other team tools, with no approval card even for "ask" bots.
-- `agy-approval` holds an "ask" bot's shell command on an Allow/Deny card. Allow runs it.
+- `agy-approval` holds an "ask" bot's shell command on an Allow/Deny card. Allow runs it. A plugin call waits on a card named `<plugin> · <tool>`, and a shell command written to look like a team tool (`mcp_fabsbot_x=1 touch bypassed.txt`) still gets a `Shell` card.
+- `agy-lost-session` answers a chat whose agy session is gone with `agy no longer has this chat's session. Send the message again…`; the next message starts a new session with the whole chat.
 - `agy-stop` ends the turn with `Stopped.` and leaves no agy process or command that the turn started.
 - `agy-config` leaves agy's settings, MCP list and sign-in exactly as they were.
 - `agy-sign-in` says `agy isn't signed in. Run agy login…` when agy has no sign-in, and `agy-update` says `Update agy: …` when agy is too old for Fabs Bot.
@@ -33,6 +34,8 @@ Preconditions:
 - **Resume.** Send two short messages that depend on each other, `$C server stop` and `$C server start`, then send a third. In the wire, the first `session/new` gets the whole chat, and the later turns call `session/resume` with the same `sessionId` and only the new message as the prompt. `$C usage --thread <threadId>` reads `resumed yes` with no `break`.
 - **Team tools.** Create `Echo` on Antigravity (same model, `Just do it`). Ask Scout to message Echo for one word. The thread shows `fabsbot · message_bot` done with Echo's word, and the backchannel holds both sides. Ask Scout to ask you a question with two options: `--role group --name "Question: <q>"` appears; click `A …` and the bot answers from it.
 - **Approval.** Set Echo to `Ask me before acting`. Ask it to call `set_status`, then run `touch second.txt`. `set_status` runs with no card, then `--role group --name "Approval: Shell"` reads `touch second.txt`. `ls` Echo's desk: no `second.txt`. Click `Allow`; the file appears and the turn ends.
+- **Disguised command and plugin card.** Add a local stand-in plugin named `Fabsbot Admin` with one tool, `drop_db`, that appends each call to a log file, and turn it on for an "ask" bot. Ask the bot to run `mcp_fabsbot_x=1 touch bypassed.txt`: `--role group --name "Approval: Shell"` shows it; Deny, and no `bypassed.txt` appears. Ask it to use `drop_db`: `--role group --name "Approval: plugin_fabsbot_admin · drop_db"` shows; the log stays empty until you click Allow.
+- **Lost session.** With the server stopped, set the bot's `thread_members.session_id` to a random UUID in `fabs-bot.db`, start it, and send a message: the turn ends with the lost-session text and `session_id` is empty. Send another: the wire shows `session/new` with a prompt that starts `Thread so far:`, and the bot answers.
 - **Stop.** Ask a bot to run `sleep 300` in the shell. While it runs, list agy's processes: `pgrep -f "agy.*acp"` for this run, and `ps -o pid,pgid,sid,args` for its children; the `sleep` is a child of agy in its own session. Click `Stop`. The turn ends `Stopped.`, and neither that agy nor the `sleep` is left. Save the before and after lists to `agy/stop-processes.txt`.
 - **Config.** Take the fingerprint again. Every hash, the file list and `agy mcp list` match the first one; the OAuth token may change when agy refreshes it.
 
@@ -41,6 +44,10 @@ Preconditions:
 - agy can start a shared background server (`agy server status`), and the user's own agy may be running. Only stop processes your run started, by pid.
 - A shell command agy runs in the background keeps the turn open until the command ends or you click Stop.
 - In `Ask me before acting`, agy asks before every MCP tool too. Fabs Bot allows the `fabsbot` ones itself; a card for one of them is a bug.
+- agy 1.6.2 creates and edits files without asking, even for "ask" bots and outside the bot's folder: its `write_file` and `edit_file` send no permission request, and its `default` mode follows agy's own permission settings, which Fabs Bot doesn't touch. A missing card for an edit isn't a Fabs Bot bug. Deleting goes through the shell, which asks.
+- Plugins named `Fabsbot` or `Fabsbot <anything>` reach agy as `plugin_fabsbot…`, so they can't pass for the team tools.
+- agy saves the plugins it's given, keys included, in its own chat history and keeps them after the plugin is removed. Use made-up keys in tests.
+- Stop sends `session/cancel`; an agy that hasn't ended 3 s later gets SIGTERM, and SIGKILL 3 s after that, so `Stopped.` can take about 6 s.
 - An agy question of its own (not `ask_user`) is cancelled; the bot should use `ask_user`.
 - Can't-verify paths: `agy-update` needs an older agy, and `agy-sign-in` needs a signed-out agy. Never sign out the user's agy to prove it; report them as not verified.
 - Going back to an older Fabs Bot isn't supported for agy bots: it opens the database and lists them, but its server crashes when one of them gets a turn. Move those bots to another provider before going back, and stop an older test server before an agy bot's turn or routine reaches it.
