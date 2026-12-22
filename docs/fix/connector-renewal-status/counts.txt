@@ -1,0 +1,34 @@
+## chat-early
+fresh token, expires in 35s
+turn with the failed renewal ended 23s before expiry; problem: Couldn't renew the sign-in to Test MCP: 127.0.0.1:5237 didn't answer. Fabs Bot will try again on the next turn.
+status requests from the failure until 8s before expiry: 1
+status requests from the failure until 5s after expiry (no turn ran): 2
+status requests after a repeated failure: 0
+status requests after the renewal worked: 1
+stand-in: {"issuer":"on","registered":1,"authorized":1,"issued":6,"refreshed":5,"refusedRefresh":0,"revoked":0,"rejected":5,"mcpCalls":28,"toolsList":7,"liveAccessTokens":1,"liveRefreshTokens":1}
+
+## plugins-early
+fresh token, expires in 35s
+turn with the failed renewal ended 22s before expiry; problem: Couldn't renew the sign-in to Test MCP: 127.0.0.1:5237 didn't answer. Fabs Bot will try again on the next turn.
+status requests from the failure until 8s before expiry: 2
+status requests from the failure until 5s after expiry (no turn ran): 4
+status requests after a repeated failure: 0
+status requests after the renewal worked: 2
+stand-in: {"issuer":"on","registered":1,"authorized":1,"issued":8,"refreshed":7,"refusedRefresh":0,"revoked":0,"rejected":7,"mcpCalls":40,"toolsList":10,"liveAccessTokens":1,"liveRefreshTokens":1}
+
+## chat-expired
+service off, no turns until the token expires in 35s
+status requests after two bots failed to renew an expired token at once: 1
+status requests after a repeated failure: 0
+status requests after the renewal worked: 1
+
+## chat-restart
+turn with the failed renewal ended 30s before expiry
+server restarted, page reconnected 24s before expiry
+status requests from after the restart until 5s after expiry (no turn ran): 1
+status requests caused by the reconnect alone: 1
+
+## saved bot checks (connector_checks) at every step of every pass
+      9 Careful  state=ready  tools=1  checked_at=1797959299506 (2026-12-22T17:08:19.506Z)
+      9 Chief  state=ready  tools=1  checked_at=1797959299131 (2026-12-22T17:08:19.131Z)
+      9 Design  state=ready  tools=1  checked_at=1797959303103 (2026-12-22T17:08:23.103Z)
