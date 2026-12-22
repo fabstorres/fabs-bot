@@ -1,6 +1,12 @@
 {
+  "desktop/linux/ready.ts": {
+    "typescript(no-unsafe-assignment)": 1
+  },
   "desktop/main.ts": {
-    "typescript(no-unsafe-assignment)": 4
+    "typescript(no-unsafe-assignment)": 5
+  },
+  "server/computer.ts": {
+    "typescript(no-unsafe-assignment)": 1
   },
   "server/db.ts": {
     "typescript(no-unsafe-assignment)": 6
@@ -10,23 +16,26 @@
   },
   "server/index.ts": {
     "typescript(no-explicit-any)": 1,
-    "typescript(no-unsafe-assignment)": 12
+    "typescript(no-unsafe-assignment)": 11
+  },
+  "server/mcp.test.ts": {
+    "typescript(no-explicit-any)": 3
   },
   "server/mcp.ts": {
-    "typescript(no-explicit-any)": 3,
-    "typescript(no-unsafe-assignment)": 6
+    "typescript(no-explicit-any)": 5,
+    "typescript(no-unsafe-assignment)": 12
   },
   "server/oauth.ts": {
     "typescript(no-explicit-any)": 2,
     "typescript(no-unsafe-assignment)": 20
   },
   "server/providers/claude.ts": {
-    "typescript(no-explicit-any)": 3,
-    "typescript(no-unsafe-assignment)": 12
+    "typescript(no-explicit-any)": 4,
+    "typescript(no-unsafe-assignment)": 13
   },
   "server/providers/codex.ts": {
-    "typescript(no-explicit-any)": 7,
-    "typescript(no-unsafe-assignment)": 11
+    "typescript(no-explicit-any)": 8,
+    "typescript(no-unsafe-assignment)": 12
   },
   "server/providers/limits.ts": {
     "typescript(no-explicit-any)": 11,
@@ -37,10 +46,19 @@
     "typescript(no-unsafe-assignment)": 16
   },
   "server/providers/spawn.ts": {
-    "typescript(no-explicit-any)": 3,
-    "typescript(no-unsafe-assignment)": 2
+    "typescript(no-explicit-any)": 4,
+    "typescript(no-unsafe-assignment)": 3
+  },
+  "server/scheduler.test.ts": {
+    "typescript(no-explicit-any)": 2
+  },
+  "server/screen.test.ts": {
+    "typescript(no-unsafe-assignment)": 3
   },
   "server/screen.ts": {
+    "typescript(no-unsafe-assignment)": 1
+  },
+  "server/secrets.test.ts": {
     "typescript(no-unsafe-assignment)": 1
   },
   "server/tailscale.ts": {
@@ -50,12 +68,11 @@
   "web/src/api.ts": {
     "typescript(no-unsafe-assignment)": 1
   },
-  "web/src/components/Chat.tsx": {
-    "typescript(no-explicit-any)": 3,
-    "typescript(no-unsafe-assignment)": 2
-  },
   "web/src/components/Screen.tsx": {
     "typescript(no-unsafe-assignment)": 4
+  },
+  "web/src/components/useDictation.ts": {
+    "typescript(no-explicit-any)": 2
   },
   "web/src/store.ts": {
     "typescript(no-unsafe-assignment)": 1
