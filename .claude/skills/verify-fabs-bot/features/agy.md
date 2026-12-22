@@ -1,0 +1,46 @@
+# Antigravity bots
+
+Bots can run on the Antigravity CLI (`agy`). Each turn runs through `agy acp`: the bot's agy session is resumed, so after its first turn only the new message is sent. The bot gets its team tools and plugins when the session starts, and an "ask" bot's shell commands and edits wait for Allow/Deny cards. Models come from `agy models`, and every agy bot has to pick one. Bots saved on the old Gemini CLI open on Antigravity with their chats and ask for a model. Fabs Bot never changes agy's own settings, MCP list or sign-in.
+
+## Sub-features
+
+- `agy-migrate` opens a bot saved on the Gemini CLI by an older Fabs Bot on Antigravity, with its chats, the `Pick a model for <Name>` banner above the composer, and a `Model` picker that reads `Pick a model`.
+- `agy-models` lists exactly what `agy models` prints in the bot editor and in Settings → Providers, with no `CLI default`.
+- `agy-resume` sends only the new message after the first turn, and the bot still knows the earlier ones, also after a server restart.
+- `agy-team-tools` runs `message_bot`, `ask_user` and the other team tools, with no approval card even for "ask" bots.
+- `agy-approval` holds an "ask" bot's shell command on an Allow/Deny card. Allow runs it.
+- `agy-stop` ends the turn with `Stopped.` and leaves no agy process or command that the turn started.
+- `agy-config` leaves agy's settings, MCP list and sign-in exactly as they were.
+- `agy-sign-in` says `agy isn't signed in. Run agy login…` when agy has no sign-in, and `agy-update` says `Update agy: …` when agy is too old for Fabs Bot.
+
+## How to get to it (user POV)
+
+- `New bot` or `Edit <Name>` → `Brain` → `Antigravity CLI`, then `Model`.
+- The `Pick model` button on the banner above the composer.
+- Settings → Providers → `Antigravity CLI`.
+
+## Driving it with control-fabs
+
+Preconditions:
+
+- Baseline state from the map README, and `agy` signed in by the user (`agy usage` prints the quota). Never run `agy login` or `agy logout`, and never edit `~/.gemini/` or `~/.config/antigravity/`.
+- agy's Gemini quota may be shared with the user's other agents. Check `agy usage` first, pick a low-effort model such as `gemini-4-hydrogen-low`, and keep prompts short and turns few.
+- Fingerprint agy's config before the run: `sha256sum` each file under `~/.gemini/antigravity-cli/`, `~/.gemini/config/` and `~/.config/antigravity/`, plus the output of `agy mcp list`, and keep only the first 16 hex of each hash. Never print the files.
+- To read the wire, write `<runDir>/agy-wire`: when `$1` is `acp`, it `tee`s stdin and stdout to `<runDir>/wire/<time>-$$.in` / `.out` around the real `agy "$@"`; otherwise it `exec`s the real `agy`. Set it as the Antigravity `Binary path` in Providers.
+
+- **Migrate.** Run an older Fabs Bot (`git archive` of the last commit before agy, `bun install`) on another free port with its own `FABS_DATA_DIR` and `FABS_HOST=127.0.0.1`, and a stand-in `gemini` first on `PATH` that prints `0.9.0` for `--version` and a fixed reply otherwise. Create `Scout` on Gemini CLI with a model and send one message. Then `$C server stop`, copy its `fabs-bot.db` (after stopping it) into this run's `dataDir`, and `$C server start`. `$C api GET /api/bots` shows Scout with `"provider": "agy"` and `"model": ""`, and `$C thread <threadId>` still has the old messages. Open Scout: `--role alert` `Pick a model for Scout` shows. Click `Pick model`; `Edit Scout`'s `Model` combobox reads `Pick a model` and its listbox has no `CLI default`. Capture `agy/migrated-chat.*` and `agy/model-picker-open.*`.
+- **Models.** Diff `agy models` against the `models` of `agy` in `$C api GET /api/providers`. They match line for line. Pick `Gemini Hydrogen (Low)` and save; the API shows `"model": "gemini-4-hydrogen-low"`.
+- **Resume.** Send two short messages that depend on each other, `$C server stop` and `$C server start`, then send a third. In the wire, the first `session/new` gets the whole chat, and the later turns call `session/resume` with the same `sessionId` and only the new message as the prompt. `$C usage --thread <threadId>` reads `resumed yes` with no `break`.
+- **Team tools.** Create `Echo` on Antigravity (same model, `Just do it`). Ask Scout to message Echo for one word. The thread shows `fabsbot · message_bot` done with Echo's word, and the backchannel holds both sides. Ask Scout to ask you a question with two options: `--role group --name "Question: <q>"` appears; click `A …` and the bot answers from it.
+- **Approval.** Set Echo to `Ask me before acting`. Ask it to call `set_status`, then run `touch second.txt`. `set_status` runs with no card, then `--role group --name "Approval: Shell"` reads `touch second.txt`. `ls` Echo's desk: no `second.txt`. Click `Allow`; the file appears and the turn ends.
+- **Stop.** Ask a bot to run `sleep 300` in the shell. While it runs, list agy's processes: `pgrep -f "agy.*acp"` for this run, and `ps -o pid,pgid,sid,args` for its children; the `sleep` is a child of agy in its own session. Click `Stop`. The turn ends `Stopped.`, and neither that agy nor the `sleep` is left. Save the before and after lists to `agy/stop-processes.txt`.
+- **Config.** Take the fingerprint again. Every hash, the file list and `agy mcp list` match the first one; the OAuth token may change when agy refreshes it.
+
+## Gotchas
+
+- agy can start a shared background server (`agy server status`), and the user's own agy may be running. Only stop processes your run started, by pid.
+- A shell command agy runs in the background keeps the turn open until the command ends or you click Stop.
+- In `Ask me before acting`, agy asks before every MCP tool too. Fabs Bot allows the `fabsbot` ones itself; a card for one of them is a bug.
+- An agy question of its own (not `ask_user`) is cancelled; the bot should use `ask_user`.
+- Can't-verify paths: `agy-update` needs an older agy, and `agy-sign-in` needs a signed-out agy. Never sign out the user's agy to prove it; report them as not verified.
+- An older Fabs Bot that opens a database with agy bots lists them, but crashes when one of them gets a turn. Stop it before that.
