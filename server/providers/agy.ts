@@ -2,7 +2,7 @@ import { homedir } from "node:os";
 import { version } from "../../package.json";
 import type { ModelOption, TurnUsage } from "../../shared/types";
 import { clip, parseJson, signalCli, spawnGroup, spawnLines, summarizeToolInput, tokenCount, unwrapToolCall } from "./spawn";
-import { serverKey, type Launch, type Provider, type RunOptions } from "./types";
+import { serverKey, type Launch, type Provider, type RunConnector, type RunOptions } from "./types";
 
 const AUTH_REQUIRED = -32000;
 const STOP_GRACE_MS = 3000;
@@ -114,16 +114,17 @@ function unsupported(caps: any): string | null {
   return null;
 }
 
-const mcpNames = (o: RunOptions) => ["fabsbot", ...o.connectors.map(serverKey)];
+export const pluginKey = (c: RunConnector) => (/^fabsbot(_|$)/.test(serverKey(c)) ? `plugin_${serverKey(c)}` : serverKey(c));
+const mcpNames = (o: RunOptions) => ["fabsbot", ...o.connectors.map(pluginKey)];
 
 function mcpServers(o: RunOptions) {
   const pairs = (values: Record<string, string>) => Object.entries(values).map(([name, value]) => ({ name, value }));
   return [
     { type: "http", name: "fabsbot", url: o.mcpUrl, headers: [] },
     ...o.connectors.map((c) => {
-      if (c.kind !== "http") return { name: serverKey(c), command: c.command, args: c.args, env: pairs(c.env) };
+      if (c.kind !== "http") return { name: pluginKey(c), command: c.command, args: c.args, env: pairs(c.env) };
       const token = c.tokenEnv ? o.launch.env[c.tokenEnv] : undefined;
-      return { type: "http", name: serverKey(c), url: c.url, headers: pairs(token ? { ...c.headers, Authorization: `Bearer ${token}` } : c.headers) };
+      return { type: "http", name: pluginKey(c), url: c.url, headers: pairs(token ? { ...c.headers, Authorization: `Bearer ${token}` } : c.headers) };
     }),
   ];
 }
@@ -134,14 +135,18 @@ function plainInput(input: unknown) {
 }
 
 export function describeAgyTool(call: any, servers: string[], scrub?: (s: string) => string): { name: string; summary: string } {
+  const tool = typeof call.name === "string" ? call.name : "";
+  const raw = call.rawInput ?? {};
+  if (tool === "call_mcp_tool" && typeof raw.ServerName === "string") return unwrapToolCall(raw.ServerName, String(raw.ToolName ?? ""), raw.Arguments, scrub);
+  const input = plainInput(raw);
+  const server = [...servers].sort((a, b) => b.length - a.length).find((s) => tool.startsWith(`mcp_${s}_`));
+  if (server) return unwrapToolCall(server, tool.slice(`mcp_${server}_`.length), input, scrub);
   const title = String(call.title ?? "").trim();
-  const input = plainInput(call.rawInput);
-  const mcpTool = title.replace(/^Run /, "").replace(/\?$/, "");
-  const server = servers.find((s) => mcpTool.startsWith(`mcp_${s}_`));
-  if (server) return unwrapToolCall(server, mcpTool.slice(`mcp_${server}_`.length), input, scrub);
-  const name = KIND_NAMES[call.kind] ?? (clip(title, 60) || "Tool");
+  const name = KIND_NAMES[call.kind] ?? (clip(tool || title, 60) || "Tool");
   return { name, summary: summarizeToolInput(name, input, scrub) || clip(scrub ? scrub(title) : title) };
 }
+
+export const isTeamTool = (call: any, teamTools: string[]) => call.kind === "other" && teamTools.some((tool) => call.name === `mcp_fabsbot_${tool}`);
 
 function toolText(content: unknown): string | undefined {
   if (!Array.isArray(content)) return undefined;
@@ -171,9 +176,10 @@ async function decide(o: RunOptions, request: any) {
     const option = kinds.map((kind) => options.find((x) => x?.kind === kind)).find(Boolean);
     return { outcome: option ? { outcome: "selected", optionId: option.optionId } : { outcome: "cancelled" } };
   };
-  if (String(request.toolCall?.toolCallId).startsWith("interaction_")) return { outcome: { outcome: "cancelled" } };
-  const tool = describeAgyTool(request.toolCall ?? {}, mcpNames(o), o.scrub);
-  if (o.bot.autonomy === "full" || tool.name.startsWith("fabsbot · ")) return choose("allow_once", "allow_always");
+  const call = request.toolCall ?? {};
+  if (String(call.toolCallId).startsWith("interaction_")) return { outcome: { outcome: "cancelled" } };
+  if (o.bot.autonomy === "full" || isTeamTool(call, o.teamTools ?? [])) return choose("allow_once", "allow_always");
+  const tool = describeAgyTool(call, mcpNames(o), o.scrub);
   const decision = await o.approve?.(tool.name, tool.summary);
   if (o.signal.aborted) return { outcome: { outcome: "cancelled" } };
   return decision === "allow" ? choose("allow_once", "allow_always") : choose("reject_once", "reject_always");

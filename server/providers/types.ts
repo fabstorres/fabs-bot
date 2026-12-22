@@ -34,6 +34,7 @@ export interface RunOptions {
   signal: AbortSignal;
   scrub?: (text: string) => string;
   approve?(tool: string, summary: string): Promise<"allow" | "deny">;
+  teamTools?: string[];
 }
 
 export interface CheckResult {

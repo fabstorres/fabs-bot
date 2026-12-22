@@ -756,6 +756,7 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
         signal: ctrl.signal,
         scrub,
         approve: (tool, summary) => askApproval(ctx, crypto.randomUUID(), tool, summary),
+        teamTools: offeredToolSchemas({ includeApprove: includesApprove(bot) }).map((t) => t.name),
       },
       onEvent,
     );
