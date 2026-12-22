@@ -1,13 +1,17 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
-const baseline = JSON.parse(readFileSync(new URL("../lint-baseline.json", import.meta.url), "utf8"));
-const result = spawnSync(process.execPath, [
-  fileURLToPath(new URL("../node_modules/oxlint/bin/oxlint", import.meta.url)),
-  "server", "shared", "web/src", "desktop", "--format", "json",
-], { cwd: root, encoding: "utf8" });
+const baseline = JSON.parse(readFileSync(join(root, "lint-baseline.json"), "utf8"));
+const targets = ["server", "shared", "web/src", "desktop"];
+
+const result = spawnSync(process.execPath, ["x", "--bun", "--no-install", "oxlint", ...targets, "--format", "json"], {
+  cwd: root,
+  encoding: "utf8",
+  env: { ...process.env, TERMINAL_EMULATOR: "" },
+});
 
 if (result.error || result.signal || result.status === null || result.status > 1) {
   console.error(result.error?.message || result.stderr || "Oxlint failed to run.");

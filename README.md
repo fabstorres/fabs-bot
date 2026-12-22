@@ -87,7 +87,7 @@ Oxlint checks application and test TypeScript in `server`, `shared`, `web/src`, 
 
 Existing violations are counted by file and rule in `lint-baseline.json` so adopting lint does not require a production-code cleanup. New files have no allowance. Increases fail; when you fix existing violations, reduce the matching baseline count. Do not increase counts to accept new violations. A count baseline cannot distinguish replacing one violation with another in the same file and rule, so review changed code too.
 
-Lint supplements TypeScript; it does not replace CI typechecking. To inspect all existing findings directly, run `bunx --no-install oxlint server shared web/src desktop`.
+Lint supplements TypeScript; it does not replace CI typechecking. To inspect all existing findings directly, run `bunx --bun --no-install oxlint server shared web/src desktop`.
 
 ## Versions
 
