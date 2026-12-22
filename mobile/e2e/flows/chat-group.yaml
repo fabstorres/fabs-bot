@@ -1,0 +1,7 @@
+appId: codes.fabs.bot.mobile
+---
+- tapOn: Back
+- tapOn: { id: "group-UX Research, Design Studio, Chief of Staff" }
+- assertVisible: "@Design sketch the welcome screen \\[work\\]"
+- assertVisible: Design Studio
+- runFlow: { file: shoot.yaml, env: { NAME: 27-group } }

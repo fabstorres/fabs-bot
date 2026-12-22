@@ -1,4 +1,6 @@
 #!/usr/bin/env bun
+import { join } from "node:path";
+
 const args = process.argv.slice(2);
 if (args.includes("--version")) {
   console.log("0.0.0 (stand-in)");
@@ -8,29 +10,93 @@ if (!args.includes("-p")) process.exit(0);
 
 const prompt = await Bun.stdin.text();
 const mcpUrl: string = JSON.parse(args[args.indexOf("--mcp-config") + 1]!).mcpServers.fabsbot.url;
-const asks = prompt.lastIndexOf("[ask]") > prompt.lastIndexOf("[work]");
+const MARKERS = ["work", "ask", "now", "markdown", "slow", "approve", "file", "multi", "other", "relay", "cards"] as const;
+const marker = MARKERS.reduce<string>((best, m) => (prompt.lastIndexOf(`[${m}]`) > prompt.lastIndexOf(`[${best}]`) ? m : best), "work");
 const sessionId = crypto.randomUUID();
 const say = (event: object) => console.log(JSON.stringify(event));
+const PICTURE = "iVBORw0KGgoAAAANSUhEUgAAAGAAAABACAIAAABqVuVZAAAAhElEQVR42u3XwQ0AEBBFwS1VU/pRgJ7oAIlwYJJ3/snObaPlmFcXenQnAAECBAgQIECAAAECBOgE0MfHr+wAAgQIECBAgAABAgQI0BEgz6pvHhAgQIAAAQIECBAgQNeBoiSNQgAIECBAgAABAiRAgAABAgQIECABAgQIECBAgAAJEKC9OhK2kz8+8JOPAAAAAElFTkSuQmCC";
+const MARKDOWN = [
+  "## Weekly plan",
+  "Here is the plan for **Sunday**, with one _optional_ step:",
+  "1. Rice cooker on first (4 cups)",
+  "2. Chicken thighs in the oven at `200°C`",
+  "   - Broccoli on a second tray",
+  "",
+  "| Day | Dinner | Time |",
+  "|---|---|---:|",
+  "| Monday | Salmon with garlic rice and a very long side of roasted vegetables | 25 min |",
+  "| Tuesday | Noodle stir-fry | 15 min |",
+  "",
+  "```sh",
+  "fabs-bot --pair --print-link-and-wait-for-the-phone-to-scan-it",
+  "```",
+  "Full list: https://example.com/a/very/long/link/that/keeps/going/without/any/spaces/so/it/has/to/wrap",
+  "Supercalifragilisticexpialidociousandthensomemorewithoutanybreaks",
+].join("\n");
 
-say({ type: "system", subtype: "init", session_id: sessionId });
-say({ type: "assistant", message: { content: [{ type: "tool_use", id: "work", name: "Bash", input: { command: "true" } }] } });
-await Bun.sleep(Number(process.env.FABS_E2E_WORK_MS ?? 5000));
-say({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: "work", content: "ok" }] } });
-
-if (asks) {
-  await fetch(mcpUrl, {
+let rpc = 0;
+async function call(name: string, input: object) {
+  const res = await fetch(mcpUrl, {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream" },
-    body: JSON.stringify({
-      jsonrpc: "2.0",
-      id: 1,
-      method: "tools/call",
-      params: { name: "ask_user", arguments: { question: "Which day should I book?", options: ["Tuesday", "Thursday"] } },
-    }),
+    body: JSON.stringify({ jsonrpc: "2.0", id: ++rpc, method: "tools/call", params: { name, arguments: input } }),
   });
+  const body = (await res.json()) as { result?: { content?: { text?: string }[] } };
+  return body.result?.content?.[0]?.text ?? "";
 }
 
-const reply = asks ? "I found two openings. Which one works?" : "Done. The summary is ready for you.";
-say({ type: "stream_event", event: { type: "content_block_start", content_block: { type: "text" } } });
-say({ type: "stream_event", event: { type: "content_block_delta", delta: { type: "text_delta", text: reply } } });
+function reply(text: string) {
+  say({ type: "stream_event", event: { type: "content_block_start", content_block: { type: "text" } } });
+  say({ type: "stream_event", event: { type: "content_block_delta", delta: { type: "text_delta", text } } });
+}
+
+say({ type: "system", subtype: "init", session_id: sessionId });
+if (marker !== "now") {
+  say({ type: "assistant", message: { content: [{ type: "tool_use", id: "work", name: "Bash", input: { command: "true" } }] } });
+  await Bun.sleep(Number(process.env.FABS_E2E_WORK_MS ?? 5000));
+  say({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: "work", content: "ok" }] } });
+}
+
+if (marker === "now") {
+  reply(`Reply ${prompt.match(/Message (\d+) \[now\]/g)?.pop()?.match(/\d+/)?.[0] ?? ""}`.trim());
+} else if (marker === "ask") {
+  await call("ask_user", { question: "Which day should I book?", options: ["Tuesday", "Thursday"] });
+  reply("I found two openings. Which one works?");
+} else if (marker === "multi") {
+  await call("ask_user", { question: "Which rooms should I clean?", options: ["Kitchen", "Bathroom", "Garden"], multi: true });
+  reply("Pick every room that needs it.");
+} else if (marker === "other") {
+  await call("ask_user", { question: "What color should the invite be?", options: ["Blue", "Green"], allowOther: true });
+  reply("Or tell me your own color.");
+} else if (marker === "markdown") {
+  reply(MARKDOWN);
+} else if (marker === "slow") {
+  say({ type: "stream_event", event: { type: "content_block_start", content_block: { type: "text" } } });
+  for (const word of "Writing this slowly so you can watch it arrive, one piece at a time, until the very end.".split(" ")) {
+    say({ type: "stream_event", event: { type: "content_block_delta", delta: { type: "text_delta", text: `${word} ` } } });
+    await Bun.sleep(400);
+  }
+} else if (marker === "approve") {
+  const answer = await call("approve", { tool_name: "Bash", input: { command: "rm -rf ./build-cache && echo cleaned the build cache in the workspace" } });
+  reply(answer.includes('"allow"') ? "Done. I cleaned the build cache." : "Okay, I left the build cache alone.");
+} else if (marker === "file") {
+  const plan = join(process.cwd(), "week-plan.md");
+  const chart = join(process.cwd(), "chart.png");
+  await Bun.write(plan, `# Week plan\n\n${MARKDOWN}\n`);
+  await Bun.write(chart, Buffer.from(PICTURE, "base64"));
+  await call("share_file", { path: plan });
+  await call("share_file", { path: chart });
+  reply("Here's the plan and a chart.");
+} else if (marker === "relay") {
+  await call("message_bot", { bot: "Inbox Triage", message: "Which flight should we book? [ask]" });
+  reply("I asked Inbox Triage. It needs you in your chat with it.");
+} else if (marker === "cards") {
+  const page = join(process.cwd(), "budget.html");
+  await Bun.write(page, '<div class="card"><h2>Budget</h2><p>Rent 1200</p></div>');
+  await call("show_html", { path: page, title: "Monthly budget" });
+  await call("request_secret", { name: "Weather API key", env_key: "WEATHER_API_KEY", description: "Find it under Settings, then API." });
+  reply("Two things to open on your PC.");
+} else {
+  reply("Done. The summary is ready for you.");
+}
 say({ type: "result", subtype: "success", is_error: false, session_id: sessionId, usage: { input_tokens: 0, output_tokens: 0 } });

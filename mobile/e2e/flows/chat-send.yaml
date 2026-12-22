@@ -1,0 +1,40 @@
+appId: codes.fabs.bot.mobile
+---
+- scrollUntilVisible:
+    element: What should I own for you\?
+    direction: UP
+- tapOn: A Day-to-day ops
+- extendedWaitUntil:
+    visible: Your answer
+    timeout: 10000
+- extendedWaitUntil:
+    notVisible: Stop
+    timeout: 30000
+- tapOn: Message
+- inputText: Show me the plan [markdown]
+- tapOn: Send
+- extendedWaitUntil:
+    visible: Show me the plan \[markdown\]
+    timeout: 10000
+- runScript: { file: control.js, env: { ACTION: "/check-sent?bot=Meal%20Prep&text=Show%20me%20the%20plan%20%5Bmarkdown%5D" } }
+- longPressOn: Show me the plan \[markdown\]
+- tapOn: Copy
+- runScript: { file: control.js, env: { ACTION: "/check-clipboard?text=Show%20me%20the%20plan" } }
+- hideKeyboard
+- extendedWaitUntil:
+    visible: Noodle stir-fry
+    timeout: 45000
+- runFlow: { file: shoot.yaml, env: { NAME: 14-markdown } }
+- runScript: { file: control.js, env: { ACTION: /text-size?size=accessibility-extra-large } }
+- runFlow: { file: shoot.yaml, env: { NAME: 15-markdown-large-text } }
+- runScript: { file: control.js, env: { ACTION: /text-size?size=large } }
+- tapOn: Message
+- inputText: Half-written note
+- hideKeyboard
+- tapOn: Back
+- assertVisible: Search
+- tapOn: { id: bot-Meal Prep }
+- assertVisible: Half-written note
+- tapOn: Message
+- eraseText: 30
+- hideKeyboard

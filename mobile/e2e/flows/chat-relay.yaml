@@ -1,0 +1,22 @@
+appId: codes.fabs.bot.mobile
+---
+- tapOn: Back
+- runScript: { file: control.js, env: { ACTION: "/say?bot=Weekend%20Trip%20and%20Restaurant%20Planner%20for%20the%20Whole%20Family&text=Find%20us%20a%20flight%20%5Brelay%5D" } }
+- extendedWaitUntil:
+    visible: Inbox Triage, Email, Needs you, Waiting for you in .*
+    timeout: 60000
+- tapOn: { id: bot-Inbox Triage }
+- extendedWaitUntil:
+    visible: Which day should I book\?
+    timeout: 15000
+- scrollUntilVisible:
+    element: Private channel between .*
+    direction: UP
+- runFlow: { file: shoot.yaml, env: { NAME: 31-chat-between-bots } }
+- scrollUntilVisible:
+    element: A Tuesday
+    direction: DOWN
+- tapOn: A Tuesday
+- extendedWaitUntil:
+    visible: Your answer
+    timeout: 10000

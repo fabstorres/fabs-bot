@@ -1,0 +1,26 @@
+appId: codes.fabs.bot.mobile
+---
+- tapOn: Back
+- runScript: { file: control.js, env: { ACTION: /long-chat } }
+- extendedWaitUntil:
+    visible: Long Chat, Paging, .*Reply 70
+    timeout: 180000
+- tapOn: { id: bot-Long Chat }
+- extendedWaitUntil:
+    visible: Reply 70
+    timeout: 15000
+- runFlow: { file: shoot.yaml, env: { NAME: 28-long-chat } }
+- scrollUntilVisible:
+    element: Message 1 \[now\]
+    direction: UP
+    timeout: 90000
+- assertVisible: Newest messages
+- runFlow: { file: shoot.yaml, env: { NAME: 29-long-chat-start } }
+- runScript: { file: control.js, env: { ACTION: "/say?bot=Long%20Chat&text=Message%2071%20%5Bnow%5D" } }
+- runScript: { file: control.js, env: { ACTION: "/wait-reply?bot=Long%20Chat&text=Reply%2071" } }
+- assertVisible: Message 1 \[now\]
+- tapOn: Newest messages
+- extendedWaitUntil:
+    visible: Reply 71
+    timeout: 10000
+- assertNotVisible: Newest messages

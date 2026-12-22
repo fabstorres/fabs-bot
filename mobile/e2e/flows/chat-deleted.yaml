@@ -1,0 +1,17 @@
+appId: codes.fabs.bot.mobile
+---
+- tapOn: Back
+- tapOn: { id: bot-Weekend Trip and Restaurant Planner for the Whole Family }
+- assertVisible: Find us a flight \[relay\]
+- runScript: { file: control.js, env: { ACTION: "/delete-chat?bot=Weekend%20Trip%20and%20Restaurant%20Planner%20for%20the%20Whole%20Family" } }
+- extendedWaitUntil:
+    visible: This chat was deleted on your PC.
+    timeout: 10000
+- runFlow: { file: shoot.yaml, env: { NAME: 32-chat-deleted } }
+- tapOn: Back to chats
+- tapOn: { id: bot-Weekend Trip and Restaurant Planner for the Whole Family }
+- extendedWaitUntil:
+    visible: Plans trips
+    timeout: 10000
+- runFlow: { file: shoot.yaml, env: { NAME: 33-empty-chat } }
+- tapOn: Back

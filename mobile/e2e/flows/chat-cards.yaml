@@ -1,0 +1,11 @@
+appId: codes.fabs.bot.mobile
+---
+- tapOn: Back
+- runScript: { file: control.js, env: { ACTION: "/say?bot=Chief%20of%20Staff&text=Show%20me%20the%20budget%20%5Bcards%5D" } }
+- tapOn: { id: bot-Chief of Staff }
+- extendedWaitUntil:
+    visible: Two things to open on your PC.
+    timeout: 30000
+- assertVisible: Monthly budget
+- assertVisible: Weather API key
+- runFlow: { file: shoot.yaml, env: { NAME: 26-pc-only-cards } }

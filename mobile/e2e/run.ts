@@ -3,7 +3,7 @@ import { lookup } from "node:dns/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { Subprocess } from "bun";
-import type { Bot, Device, HostInfo, PairingLink, Thread } from "../../shared/types";
+import type { Bot, Device, HostInfo, Message, PairingLink, Thread } from "../../shared/types";
 
 const mobile = join(import.meta.dir, "..");
 const root = join(mobile, "..");
@@ -48,6 +48,7 @@ const check = (ok: boolean, line: string) => {
 const run = (cmd: string[], stdin?: string) => {
   const result = Bun.spawnSync(cmd, { stdin: stdin === undefined ? "ignore" : Buffer.from(stdin), stdout: "pipe", stderr: "pipe" });
   if (result.exitCode !== 0) throw new Error(`${cmd.slice(0, 3).join(" ")} failed: ${result.stderr.toString().trim()}`);
+  return result.stdout.toString();
 };
 
 async function api<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -109,6 +110,8 @@ async function preflight() {
   check(providers.find((p) => p.id === "claude")?.path === standIn, "bots run the stand-in claude, not a real agent CLI");
 }
 
+const MODEL = "claude-haiku-5-5";
+
 const SEED: Partial<Bot>[] = [
   { name: "Design", label: "Proposes UI", shape: "blob", color: "#111111", role: "Sketches screens and flows" },
   { name: "Inbox Triage", label: "Email", shape: "square", color: "#7A7A7A", role: "Sorts email and drafts replies" },
@@ -131,9 +134,9 @@ async function say(name: string, text: string) {
 
 async function seed() {
   const chief = await botByName("Chief of Staff");
-  await api("PUT", `/api/bots/${chief.id}`, { label: "Mornings" });
+  await api("PUT", `/api/bots/${chief.id}`, { label: "Mornings", model: MODEL });
   const bots = [];
-  for (const bot of SEED) bots.push(await api<Bot>("POST", "/api/bots", { ...bot, provider: "claude" }));
+  for (const bot of SEED) bots.push(await api<Bot>("POST", "/api/bots", { ...bot, provider: "claude", model: MODEL }));
   const [design, , research] = bots;
   const group = await api<Thread>("POST", "/api/threads", { botIds: [research!.id, design!.id, chief.id] });
   await api("POST", `/api/threads/${group.id}/messages`, { text: "@Design sketch the welcome screen [work]" });
@@ -152,6 +155,59 @@ async function seed() {
     await Bun.sleep(500);
   }
   throw new Error("the seeded bot turns did not finish");
+}
+
+const directOf = async (name: string) => api<Thread>("POST", `/api/bots/${(await botByName(name)).id}/direct`);
+const messagesOf = async (name: string) => api<Message[]>("GET", `/api/threads/${(await directOf(name)).id}/messages`);
+const textOf = (m: Message | undefined) => m?.parts.flatMap((p) => (p.type === "text" ? [p.text] : [])).join("\n") ?? "";
+
+async function settled(what: string, test: () => Promise<boolean>) {
+  for (let i = 0; i < 40 && !(await test()); i++) await Bun.sleep(250);
+  check(await test(), what);
+}
+
+const replied = async (bot: string, text: string) => {
+  const last = (await messagesOf(bot)).at(-1);
+  return last?.author === "bot" && last.status !== "streaming" && textOf(last) === text;
+};
+
+async function untilReply(bot: string, text: string) {
+  for (let i = 0; i < 300 && !(await replied(bot, text)); i++) await Bun.sleep(100);
+}
+
+async function longChat() {
+  const bot = await api<Bot>("POST", "/api/bots", { name: "Long Chat", label: "Paging", shape: "egg", color: "#3B82F6", role: "Answers every message", provider: "claude", model: MODEL });
+  const thread = await directOf(bot.name);
+  const greeting = (await messagesOf(bot.name))[0]!;
+  await api("POST", `/api/messages/${greeting.id}/answer`, { partIndex: greeting.parts.findIndex((p) => p.type === "question"), option: 0 });
+  await untilReply(bot.name, "Done. The summary is ready for you.");
+  for (let n = 1; n <= 70; n++) {
+    await api("POST", `/api/threads/${thread.id}/messages`, { text: `Message ${n} [now]` });
+    await untilReply(bot.name, `Reply ${n}`);
+  }
+  await api("POST", `/api/threads/${thread.id}/read`);
+}
+
+async function addPhoto() {
+  const png = join(scratch, "photo.png");
+  const heic = join(scratch, "photo.heic");
+  run(["xcrun", "simctl", "io", sim, "screenshot", "--type=png", png]);
+  run(["sips", "-s", "format", "heic", png, "--out", heic]);
+  run(["xcrun", "simctl", "addmedia", sim, heic]);
+}
+
+async function checkPhoto(bot: string) {
+  const file = (await messagesOf(bot)).findLast((m) => m.author === "user")?.parts.find((p) => p.type === "file");
+  const bytes = file?.type === "file" ? Buffer.from(await (await fetch(`${loopback}/files/${file.fileId}`)).arrayBuffer()) : Buffer.alloc(0);
+  const jpeg = bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  const png = bytes.subarray(1, 4).toString() === "PNG";
+  check(jpeg || png, `the photo reached the PC as ${file?.type === "file" ? file.name : "nothing"}, a JPEG or PNG, not HEIC`);
+}
+
+async function decide(bot: string, decision: string) {
+  const approval = (await messagesOf(bot)).flatMap((m) => m.parts).find((p) => p.type === "approval" && !p.decision);
+  if (approval?.type !== "approval") throw new Error(`no approval waiting in ${bot}`);
+  await api("POST", `/api/approvals/${approval.requestId}`, { decision });
 }
 
 let lastOtherCode = "";
@@ -226,6 +282,22 @@ const actions: Record<string, (q: URLSearchParams) => Promise<unknown>> = {
   },
   "text-size": (q) => setTextSize(q.get("size")!),
   shoot: (q) => shoot(q.get("name")!),
+  "long-chat": async () => void longChat().catch((e: Error) => console.error(e.message)),
+  "add-photo": addPhoto,
+  decide: (q) => decide(q.get("bot")!, q.get("decision")!),
+  "delete-chat": async (q) => api("DELETE", `/api/threads/${(await directOf(q.get("bot")!)).id}`),
+  "wait-reply": (q) => settled(`${q.get("bot")} answered "${q.get("text")}"`, () => replied(q.get("bot")!, q.get("text")!)),
+  "check-read": (q) => settled(`opening ${q.get("bot")} marks its chat read, new replies too`, async () => (await directOf(q.get("bot")!)).unread === 0),
+  "check-sent": async (q) => {
+    const sent = (await messagesOf(q.get("bot")!)).filter((m) => m.author === "user" && textOf(m) === q.get("text"));
+    check(sent.length === 1, `"${q.get("text")}" reached the PC exactly once`);
+  },
+  "check-photo": (q) => checkPhoto(q.get("bot")!),
+  "check-stopped": async (q) => {
+    const reply = (await messagesOf(q.get("bot")!)).findLast((m) => m.author === "bot");
+    check(reply?.status === "error" && !textOf(reply).includes("very end"), "Stop ended the reply early");
+  },
+  "check-clipboard": async (q) => check(run(["xcrun", "simctl", "pbpaste", sim]).includes(q.get("text")!), `copying a message put "${q.get("text")}" on the clipboard`),
 };
 
 const control = Bun.serve({
