@@ -16,3 +16,13 @@ not JSON
 cross-origin
   HTTP 403  content-type: application/json;charset=utf-8; cache-control: (none); set-cookie: (none)
   {"error":"cross-origin request refused"}
+body over 1 KB
+  HTTP 413  content-type: application/json;charset=utf-8; cache-control: (none); set-cookie: (none)
+  {"error":"the pairing request needs a Content-Length of at most 1024 bytes"}
+no Content-Length (chunked)
+  HTTP 413  content-type: application/json;charset=utf-8; cache-control: (none); set-cookie: (none)
+  {"error":"the pairing request needs a Content-Length of at most 1024 bytes"}
+HEAD /pair?code=…
+  HTTP 405  allow: GET, POST
+OPTIONS /pair?code=…
+  HTTP 405  allow: GET, POST

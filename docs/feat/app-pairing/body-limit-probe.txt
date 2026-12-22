@@ -1,0 +1,47 @@
+POST /pair body limit and other methods, sent over raw sockets to an isolated instance. "code still unused" means a normal POST /pair with the same code still paired afterwards.
+
+A. Content-Length 43 with the code, then 5 MB more bytes on the same connection
+    HTTP/1.1 200 OK  {"token":"<redacted>"}
+    HTTP/1.1 431 Request Header Fields Too Large  
+B. Content-Length 40 and Transfer-Encoding: chunked, 2 MB chunked body
+    HTTP/1.1 400 Bad Request  
+    code still unused afterwards
+C. Transfer-Encoding: chunked, no Content-Length
+    HTTP/1.1 413 Payload Too Large  {"error":"the pairing request needs a Content-Length of at most 1024 bytes"}
+    code still unused afterwards
+D. Content-Length 1152 (over 1024)
+    HTTP/1.1 413 Payload Too Large  {"error":"the pairing request needs a Content-Length of at most 1024 bytes"}
+    code still unused afterwards
+E. Content-Length 50000000, only 100 bytes sent
+    HTTP/1.1 413 Payload Too Large  {"error":"the pairing request needs a Content-Length of at most 1024 bytes"}  (first byte of the answer after 11 ms)
+F. Content-Length "abc"
+    HTTP/1.1 400 Bad Request  
+    code still unused afterwards
+F. Content-Length "-1"
+    HTTP/1.1 400 Bad Request  
+    code still unused afterwards
+F. Content-Length "+20"
+    HTTP/1.1 400 Bad Request  
+    code still unused afterwards
+F. Content-Length "1e2"
+    HTTP/1.1 400 Bad Request  
+    code still unused afterwards
+F. Content-Length "20, 5000"
+    HTTP/1.1 400 Bad Request  
+    code still unused afterwards
+G. two Content-Length headers (20 and 43)
+    HTTP/1.1 400 Bad Request  
+    code still unused afterwards
+H. HEAD /pair?code=<good code>
+    HTTP/1.1 405 Method Not Allowed  Allow: GET, POST
+    code still unused afterwards
+H. OPTIONS /pair?code=<good code>
+    HTTP/1.1 405 Method Not Allowed  Allow: GET, POST
+    code still unused afterwards
+H. PUT /pair?code=<good code>
+    HTTP/1.1 405 Method Not Allowed  Allow: GET, POST
+    code still unused afterwards
+H. DELETE /pair?code=<good code>
+    HTTP/1.1 405 Method Not Allowed  Allow: GET, POST
+    code still unused afterwards
+devices left: 0
