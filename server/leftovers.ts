@@ -1,9 +1,10 @@
 import "./data-lock";
+import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, realpathSync } from "node:fs";
 import { DATA_DIR } from "./config";
 
 const STOP_WAIT_MS = 3_000;
-const folder = Bun.hash(realpathSync(DATA_DIR)).toString(36);
+const folder = createHash("sha256").update(realpathSync(DATA_DIR)).digest("hex").slice(0, 16);
 const thisRun = `${folder}.${crypto.randomUUID()}`;
 process.env.FABS_BOT_RUN = thisRun;
 
