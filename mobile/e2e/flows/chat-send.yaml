@@ -15,9 +15,9 @@ appId: codes.fabs.bot.mobile
     visible: Noodle stir-fry
     timeout: 45000
 - runFlow: { file: shoot.yaml, env: { NAME: 15-markdown } }
-- runScript: { file: control.js, env: { ACTION: /text-size?size=accessibility-extra-large } }
+- runScript: { file: control.js, env: { ACTION: "/text-size?size=accessibility-extra-large" } }
 - runFlow: { file: shoot.yaml, env: { NAME: 16-markdown-large-text } }
-- runScript: { file: control.js, env: { ACTION: /text-size?size=large } }
+- runScript: { file: control.js, env: { ACTION: "/text-size?size=large" } }
 - tapOn: Message
 - inputText: Half-written note
 - hideKeyboard
