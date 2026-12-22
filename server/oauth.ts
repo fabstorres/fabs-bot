@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { chmodSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Connector, ConnectorAccess, ConnectorAuthState } from "../shared/types";
+import { publish } from "./bus";
 import { DATA_DIR, VERSION } from "./config";
 
 type Metadata = {
@@ -47,6 +48,7 @@ const authFile = join(DATA_DIR, "connector-auth.json");
 const PENDING_MS = 10 * 60_000;
 const REFRESH_EARLY_MS = 60_000;
 const TIMEOUT_MS = 10_000;
+const MAX_TIMER_MS = 2 ** 31 - 1;
 
 function load(): Record<string, Entry> {
   try {
@@ -56,7 +58,13 @@ function load(): Record<string, Entry> {
   }
 }
 
+function publishAfter(expiresAt: number | null) {
+  const wait = (expiresAt ?? 0) - Date.now();
+  if (wait >= 0 && wait < MAX_TIMER_MS) setTimeout(() => publish({ type: "connectors" }), wait + 1).unref();
+}
+
 const entries = load();
+for (const e of Object.values(entries)) if (e.renewProblem && e.tokens) publishAfter(e.tokens.expiresAt);
 const pending = new Map<string, Pending>();
 const refreshing = new Map<string, Promise<void>>();
 const probing = new Map<string, Promise<void>>();
@@ -411,15 +419,20 @@ async function refresh(c: Connector, e: Entry) {
     changed(c.id);
   };
   if (!tokens.refreshToken) return expire();
+  let problem: string | undefined;
   try {
     e.tokens = await tokenRequest(e.meta, tokens.client, { grant_type: "refresh_token", refresh_token: tokens.refreshToken }, tokens.refreshToken);
-    delete e.renewProblem;
-    save();
   } catch (err) {
     if (err instanceof TokenError && [400, 401, 403].includes(err.status)) return expire();
-    e.renewProblem = `Couldn't renew the sign-in to ${c.name}: ${host(e.meta.issuer)} didn't answer. Fabs Bot will try again on the next turn.`;
-    save();
+    problem = `Couldn't renew the sign-in to ${c.name}: ${host(e.meta.issuer)} didn't answer. Fabs Bot will try again on the next turn.`;
   }
+  if (entries[c.id] !== e) return;
+  const before = e.renewProblem;
+  e.renewProblem = problem;
+  save();
+  if (e.renewProblem === before) return;
+  publish({ type: "connectors" });
+  if (problem) publishAfter(tokens.expiresAt);
 }
 
 function refreshOnce(c: Connector, e: Entry) {
