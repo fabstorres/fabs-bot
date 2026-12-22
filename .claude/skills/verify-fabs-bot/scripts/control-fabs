@@ -4,6 +4,7 @@
  * Run `control-fabs help` for usage. Everything it starts is recorded in the run's state.json and
  * killed by `control-fabs cleanup`; evidence lives in <repo>/.verify/artifacts/<run> and survives cleanup.
  */
+import { Database } from "bun:sqlite";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { homedir, tmpdir } from "node:os";
@@ -160,14 +161,27 @@ function retiredToken(s: State) {
 
 const cookieValue = (cookie: string) => decodeURIComponent(cookie.slice(cookie.indexOf("=") + 1));
 
-function openSocket(url: string, cookie: string) {
+function openSocket(url: string, headers: Record<string, string>) {
   return new Promise<{ opened: boolean; closed: Promise<number> }>((resolve) => {
-    const ws = new WebSocket(url, { headers: { cookie } } as any);
+    const ws = new WebSocket(url, { headers } as any);
     const closed = new Promise<number>((done) => ws.addEventListener("close", (e) => done(e.code)));
     ws.addEventListener("open", () => resolve({ opened: true, closed }));
     ws.addEventListener("error", () => resolve({ opened: false, closed }));
     setTimeout(() => resolve({ opened: false, closed }), 5000);
   });
+}
+
+const APP_AGENT = "FabsBotApp/0.1.0 (iPhone; iOS 27.0)";
+const DELETED_SEQ = 61;
+
+function seedMessages(s: State, threadId: string, count: number) {
+  const db = new Database(join(s.dataDir, "fabs-bot.db"));
+  const insert = db.query("INSERT INTO messages (id, thread_id, seq, author, parts, status, created_at) VALUES (?, ?, ?, 'user', ?, 'done', ?)");
+  db.transaction(() => {
+    for (let seq = 1; seq <= count; seq++)
+      if (seq !== DELETED_SEQ) insert.run(crypto.randomUUID(), threadId, seq, JSON.stringify([{ type: "text", text: `Message ${seq}` }]), Date.now());
+  })();
+  db.close();
 }
 
 async function stopServer(s: State) {
@@ -460,7 +474,7 @@ const commands: Record<string, () => Promise<void>> = {
     const base = host.tailscale.ip ? `http://${host.tailscale.ip}:${s.port}` : die("tailscale has no IPv4 address");
     const login = host.tailscale.login ?? die("tailscale has no logged-in user");
     const retired = retiredToken(s);
-    const expiring = flags.expiry === true ? { link: await pairingLink(s, base), at: Date.now() } : null;
+    const expiring = flags.expiry === true ? { link: await pairingLink(s, base), appLink: await pairingLink(s, base), at: Date.now() } : null;
     const pairOnce = async () => {
       const link = await pairingLink(s, base);
       const first = await fetch(link, { redirect: "manual" });
@@ -468,7 +482,14 @@ const commands: Record<string, () => Promise<void>> = {
       const cookie = first.headers.get("set-cookie")?.split(";")[0] ?? "";
       return { first: first.status, again: again.status, cookie, token: cookieValue(cookie) };
     };
-    const currentId = async (cookie: string) => (await (await fetch(base + "/api/devices", { headers: { cookie } })).json()).find((d: any) => d.current)?.id;
+    const currentDevice = async (headers: Record<string, string>) => (await (await fetch(base + "/api/devices", { headers })).json()).find((d: any) => d.current);
+    const currentId = async (cookie: string) => (await currentDevice({ cookie }))?.id;
+    const asApp = (token: string) => ({ authorization: `Bearer ${token}` });
+    const appPair = (code: string, headers: Record<string, string> = {}) =>
+      fetch(base + "/pair", { method: "POST", headers: { "content-type": "application/json", "user-agent": APP_AGENT, ...headers }, body: JSON.stringify({ code }) });
+    const codeOf = (link: string) => new URL(link).searchParams.get("code") ?? "";
+    const tokenOf = async (r: Response) => (await r.json().catch(() => null))?.token ?? "";
+    const errorOf = async (r: Response) => (await r.json().catch(() => null))?.error;
 
     const unpaired = await fetch(base + "/api/bots");
     const wrong = await fetch(base + "/pair?code=wrong", { redirect: "manual" });
@@ -486,7 +507,7 @@ const commands: Record<string, () => Promise<void>> = {
     const storedMode = statSync(join(s.dataDir, "devices.json")).mode & 0o777;
     const aId = await currentId(a.cookie);
     const bId = await currentId(b.cookie);
-    const socket = await openSocket(base.replace(/^http/, "ws") + "/ws", b.cookie);
+    const socket = await openSocket(base.replace(/^http/, "ws") + "/ws", { cookie: b.cookie });
     const removal = await api(s, "DELETE", `/api/devices/${bId}`);
     const closeCode = await Promise.race([socket.closed, Bun.sleep(5000).then(() => 0)]);
     const removedApi = await fetch(base + "/api/bots", { headers: { cookie: b.cookie } });
@@ -497,6 +518,49 @@ const commands: Record<string, () => Promise<void>> = {
     const crossWs = await fetch(s.url + "/ws", { headers: { ...foreign, connection: "Upgrade", upgrade: "websocket" } });
     const crossPost = await fetch(s.url + "/api/bots", { method: "POST", headers: { ...foreign, "content-type": "text/plain" }, body: '{"name":"Probe"}' });
     const plainPost = await fetch(s.url + "/api/bots", { method: "POST", headers: { "content-type": "text/plain" }, body: '{"name":"Probe"}' });
+
+    const appWrong = await appPair("wrong");
+    const appWrongError = await errorOf(appWrong);
+    const appLink = await pairingLink(s, base);
+    const app = await appPair(codeOf(appLink));
+    const appToken = await tokenOf(app);
+    const appAgain = await appPair(codeOf(appLink));
+    const appAgainError = await errorOf(appAgain);
+    const appLinkAfter = await fetch(appLink, { redirect: "manual" });
+    const spareCode = codeOf(await pairingLink(s, base));
+    const crossApp = await appPair(spareCode, foreign);
+    const plainApp = await appPair(spareCode, { "content-type": "text/plain" });
+    const spare = await appPair(spareCode);
+    const spareToken = await tokenOf(spare);
+    const appApi = await fetch(base + "/api/bots", { headers: asApp(appToken) });
+    const appDevice = await currentDevice(asApp(appToken));
+    const appSocket = await openSocket(base.replace(/^http/, "ws") + "/ws", asApp(appToken));
+
+    const botId = (await api(s, "GET", "/api/bots")).data[0]?.id ?? die("no bot to hold the paging chat");
+    const chat = (await api(s, "POST", "/api/threads", { botIds: [botId], title: "Paging check" })).data;
+    seedMessages(s, chat.id, 123);
+    const messages = async (query = "") => {
+      const r = await fetch(`${base}/api/threads/${chat.id}/messages${query}`, { headers: asApp(appToken) });
+      return { status: r.status, list: r.ok ? ((await r.json()) as { id: string; seq: number }[]) : [] };
+    };
+    const everything = (await messages()).list;
+    const pages: { id: string; seq: number }[][] = [];
+    let before = "";
+    while (pages.length < 10) {
+      const page = (await messages(`?limit=50${before}`)).list;
+      pages.push(page);
+      if (page.length < 50) break;
+      before = `&before=${page[0]!.seq}`;
+    }
+    const paged = pages.toReversed().flat().map((m) => m.id);
+    const atMax = await messages("?limit=200");
+    const badQueries = ["limit=0", "limit=-1", "limit=2.5", "limit=abc", "limit=", "limit=201", "before=0", "before=x"];
+    const refused = await Promise.all(badQueries.map(async (q) => (await messages(`?${q}`)).status));
+    await api(s, "DELETE", `/api/threads/${chat.id}`);
+
+    const appRemoval = await api(s, "DELETE", `/api/devices/${appDevice?.id}`);
+    const appCloseCode = await Promise.race([appSocket.closed, Bun.sleep(5000).then(() => 0)]);
+    const appRemoved = await fetch(base + "/api/bots", { headers: asApp(appToken) });
     const http = (r: Response | { status: number }) => `HTTP ${r.status}`;
     const rows: [string, boolean, string][] = [
       ["unpaired API call is refused", unpaired.status === 401, http(unpaired)],
@@ -522,13 +586,41 @@ const commands: Record<string, () => Promise<void>> = {
       ["cross-origin WebSocket upgrade is refused", crossWs.status === 403, http(crossWs)],
       ["cross-origin text/plain write is refused", crossPost.status === 403, http(crossPost)],
       ["non-JSON write is refused", plainPost.status === 415, http(plainPost)],
+      ["an app's wrong code is refused with a JSON error", appWrong.status === 403 && typeof appWrongError === "string", http(appWrong)],
+      [
+        "an app pairs with POST /pair and gets a token, with no cookie and no caching",
+        app.status === 200 && appToken.length > 20 && !app.headers.has("set-cookie") && app.headers.get("cache-control") === "no-store",
+        http(app),
+      ],
+      ["the same code is refused the second time with a JSON error", appAgain.status === 403 && typeof appAgainError === "string", http(appAgain)],
+      ["a code an app used is refused as a pairing link", appLinkAfter.status === 403, http(appLinkAfter)],
+      ["cross-origin POST /pair is refused", crossApp.status === 403, http(crossApp)],
+      ["non-JSON POST /pair is refused", plainApp.status === 415, http(plainApp)],
+      ["a refused POST /pair leaves the code unused", spare.status === 200 && !!spareToken, http(spare)],
+      ["the app's token as a bearer header can call the API", appApi.status === 200, http(appApi)],
+      ["Paired devices names the app by its User-Agent", appDevice?.label === "App on iPhone", appDevice?.label ?? "missing"],
+      ["the app's WebSocket opens with its bearer token", appSocket.opened, appSocket.opened ? "open" : "refused"],
+      ["a chat asked without limit or before answers every message", everything.length === 122, `${everything.length} messages`],
+      ["paging back by 50 with before ends on a short page", pages.map((p) => p.length).join(", ") === "50, 50, 22", `pages of ${pages.map((p) => p.length).join(", ")}`],
+      [
+        "the pages put together match the full list: nothing missing, nothing twice",
+        paged.join() === everything.map((m) => m.id).join() && new Set(paged).size === paged.length,
+        `${paged.length} paged`,
+      ],
+      ["limit at its maximum of 200 is accepted", atMax.status === 200 && atMax.list.length === 122, http(atMax)],
+      ["a limit or before that isn't a whole number in range is refused", refused.every((code) => code === 400), badQueries.map((q, i) => `${q} ${refused[i]}`).join(", ")],
+      ["removing the app closes its open WebSocket", appRemoval.status === 200 && appCloseCode === 1008, appCloseCode ? `close ${appCloseCode}` : "still open"],
+      ["a removed app's token is refused", appRemoved.status === 401, http(appRemoved)],
     ];
     await api(s, "DELETE", `/api/devices/${aId}`);
+    await api(s, "DELETE", `/api/devices/${(await currentDevice(asApp(spareToken)))?.id}`);
     if (expiring) {
       console.log("waiting for a pairing link to pass 5 minutes…");
       await Bun.sleep(Math.max(0, expiring.at + 5 * 60_000 + 2_000 - Date.now()));
       const expired = await fetch(expiring.link, { redirect: "manual" });
       rows.push(["a pairing link is refused after 5 minutes", expired.status === 403, http(expired)]);
+      const expiredApp = await appPair(codeOf(expiring.appLink));
+      rows.push(["an app's code is refused after 5 minutes with a JSON error", expiredApp.status === 403 && typeof (await errorOf(expiredApp)) === "string", http(expiredApp)]);
     }
     const lines = rows.map(([label, pass, detail]) => `${pass ? "ok  " : "FAIL"}  ${label} (${detail})`);
     console.log(lines.join("\n"));
@@ -620,6 +712,9 @@ const commands: Record<string, () => Promise<void>> = {
     const again = await fetch(link, { redirect: "manual" }).then((r) => r.status).catch(() => 0);
     const cookie = pair?.headers.get("set-cookie")?.split(";")[0] ?? "";
     const token = cookieValue(cookie);
+    const appCode = new URL(await pairingLink(s, base)).searchParams.get("code");
+    const appPair = await fetch(base + "/pair", { method: "POST", headers: { "content-type": "application/json", "user-agent": APP_AGENT }, body: JSON.stringify({ code: appCode }) }).catch(() => null);
+    const appToken = (await appPair?.json().catch(() => null))?.token ?? "";
     const rows = [
       ["no Tailscale identity (tagged device, Funnel) is refused", await get("/api/bots"), 401],
       ["another tailnet user is refused", await get("/api/bots", { "tailscale-user-login": "someone-else@example.com" }), 401],
@@ -633,10 +728,14 @@ const commands: Record<string, () => Promise<void>> = {
       ["the retired shared token is refused", await get("/api/bots", { cookie: `fabs_token=${retired}` }), 401],
       ["bot MCP endpoint refuses Tailscale HTTPS", await fetch(base + "/mcp/anything", { method: "POST", body: "{}", headers: { "tailscale-user-login": login } }).then((r) => r.status).catch(() => 0), 403],
       ["this PC's own loopback stays trusted", await fetch(s.url + "/api/bots").then((r) => r.status), 200],
+      ["an app pairing over HTTPS with POST /pair gets a token", appToken ? (appPair?.status ?? 0) : 0, 200],
+      ["the app's bearer token is admitted", await get("/api/bots", { authorization: `Bearer ${appToken}` }), 200],
     ] as const;
-    const devices = await fetch(base + "/api/devices", { headers: { cookie } }).then((r) => r.json()).catch(() => []);
-    const id = devices.find?.((d: any) => d.current)?.id;
-    if (id) await api(s, "DELETE", `/api/devices/${id}`);
+    for (const headers of [{ cookie }, { authorization: `Bearer ${appToken}` }]) {
+      const devices = await fetch(base + "/api/devices", { headers }).then((r) => r.json()).catch(() => []);
+      const id = devices.find?.((d: any) => d.current)?.id;
+      if (id) await api(s, "DELETE", `/api/devices/${id}`);
+    }
     let ok = true;
     const lines = rows.map(([label, status, want]) => {
       ok &&= status === want;
