@@ -6,7 +6,7 @@
  */
 import { Database } from "bun:sqlite";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
-import { createServer } from "node:net";
+import { connect, createServer } from "node:net";
 import { homedir, tmpdir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { redact, risky } from "./privacy.mjs";
@@ -160,6 +160,18 @@ function retiredToken(s: State) {
 }
 
 const cookieValue = (cookie: string) => decodeURIComponent(cookie.slice(cookie.indexOf("=") + 1));
+
+function rawStatus(url: string, head: string[], body: string) {
+  return new Promise<number>((resolve) => {
+    const { hostname, port } = new URL(url);
+    let answer = "";
+    const socket = connect(Number(port), hostname, () => socket.write([...head, "Connection: close", "", body].join("\r\n")));
+    socket.on("data", (chunk) => (answer += chunk));
+    socket.on("close", () => resolve(Number(answer.split(" ")[1]) || 0));
+    socket.on("error", () => resolve(0));
+    setTimeout(() => socket.destroy(), 5000);
+  });
+}
 
 function openSocket(url: string, headers: Record<string, string>) {
   return new Promise<{ opened: boolean; closed: Promise<number> }>((resolve) => {
@@ -545,6 +557,9 @@ const commands: Record<string, () => Promise<void>> = {
       },
     });
     const unsized = await postJson(chunked);
+    const padded = JSON.stringify({ code: spareCode, pad: "x".repeat(2048) });
+    const twice = [`Content-Length: ${padded.length}`, `Content-Length: ${padded.length}`];
+    const doubled = await rawStatus(base, [`POST /pair HTTP/1.1`, `Host: ${new URL(base).host}`, "Content-Type: application/json", ...twice], padded);
     const spare = await appPair(spareCode);
     const spareToken = await tokenOf(spare);
     const appApi = await fetch(base + "/api/bots", { headers: asApp(appToken) });
@@ -618,7 +633,11 @@ const commands: Record<string, () => Promise<void>> = {
         otherMethods.every((r) => r.status === 405 && r.allow === "GET, POST"),
         otherMethods.map((r) => `${r.method} ${r.status}`).join(", "),
       ],
-      ["a POST /pair body over 1 KB or with no Content-Length is refused", oversized.status === 413 && unsized.status === 413, `over ${oversized.status}, no length ${unsized.status}`],
+      [
+        "a POST /pair body over 1 KB, with no Content-Length or with it twice, is refused",
+        oversized.status === 413 && unsized.status === 413 && doubled === 413,
+        `over ${oversized.status}, no length ${unsized.status}, twice ${doubled}`,
+      ],
       ["the refused requests on /pair leave the code unused", spare.status === 200 && !!spareToken, http(spare)],
       ["the app's token as a bearer header can call the API", appApi.status === 200, http(appApi)],
       ["Paired devices names the app by its User-Agent", appDevice?.label === "App on iPhone", appDevice?.label ?? "missing"],
