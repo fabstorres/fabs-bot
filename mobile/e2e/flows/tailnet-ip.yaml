@@ -1,0 +1,7 @@
+appId: codes.fabs.bot.mobile
+---
+- tapOn: Paste a link instead
+- runFlow: { file: paste.yaml, env: { KIND: ip } }
+- extendedWaitUntil:
+    visible: Design Studio.*
+    timeout: 30000

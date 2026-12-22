@@ -1,0 +1,19 @@
+appId: codes.fabs.bot.mobile
+---
+- runScript: { file: control.js, env: { ACTION: "/say?bot=Design&text=Draft%20the%20settings%20screen%20%5Bwork%5D" } }
+- extendedWaitUntil:
+    visible: Design, Proposes UI, Working on it
+    timeout: 20000
+- runFlow: { file: shoot.yaml, env: { NAME: 06-live-working } }
+- extendedWaitUntil:
+    visible: Design, Proposes UI, Unread, Done.*
+    timeout: 30000
+- runScript: { file: control.js, env: { ACTION: "/say?bot=Inbox%20Triage&text=Book%20the%20dentist%20%5Bask%5D" } }
+- extendedWaitUntil:
+    visible: Inbox Triage, Email, Needs you.*
+    timeout: 30000
+- runScript: { file: control.js, env: { ACTION: "/rename?bot=Design&to=Design%20Studio" } }
+- extendedWaitUntil:
+    visible: Design Studio, Proposes UI.*
+    timeout: 15000
+- runFlow: { file: shoot.yaml, env: { NAME: 07-live-needs-you } }

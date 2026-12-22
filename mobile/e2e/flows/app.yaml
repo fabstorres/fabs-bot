@@ -1,0 +1,17 @@
+appId: codes.fabs.bot.mobile
+name: iPhone app start
+---
+- runFlow: first-launch.yaml
+- runFlow: scan.yaml
+- runFlow: bad-codes.yaml
+- runFlow: pair.yaml
+- runFlow: live-updates.yaml
+- runFlow: search.yaml
+- runFlow: pc.yaml
+- runFlow: pc-offline.yaml
+- runFlow: relaunch.yaml
+- runFlow: background.yaml
+- runFlow: disconnect.yaml
+- runFlow: tailnet-ip.yaml
+- runFlow: empty-list.yaml
+- runFlow: device-removed.yaml

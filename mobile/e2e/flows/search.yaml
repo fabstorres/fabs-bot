@@ -1,0 +1,12 @@
+appId: codes.fabs.bot.mobile
+---
+- tapOn: Search
+- inputText: tri
+- assertVisible: Inbox Triage.*
+- assertNotVisible: Design Studio.*
+- runFlow: { file: shoot.yaml, env: { NAME: 08-search } }
+- eraseText: 20
+- inputText: zzz
+- assertVisible: Nothing matches "zzz".
+- tapOn: Cancel
+- assertVisible: Design Studio.*

@@ -1,0 +1,36 @@
+#!/usr/bin/env bun
+const args = process.argv.slice(2);
+if (args.includes("--version")) {
+  console.log("0.0.0 (stand-in)");
+  process.exit(0);
+}
+if (!args.includes("-p")) process.exit(0);
+
+const prompt = await Bun.stdin.text();
+const mcpUrl: string = JSON.parse(args[args.indexOf("--mcp-config") + 1]!).mcpServers.fabsbot.url;
+const asks = prompt.lastIndexOf("[ask]") > prompt.lastIndexOf("[work]");
+const sessionId = crypto.randomUUID();
+const say = (event: object) => console.log(JSON.stringify(event));
+
+say({ type: "system", subtype: "init", session_id: sessionId });
+say({ type: "assistant", message: { content: [{ type: "tool_use", id: "work", name: "Bash", input: { command: "true" } }] } });
+await Bun.sleep(Number(process.env.FABS_E2E_WORK_MS ?? 5000));
+say({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: "work", content: "ok" }] } });
+
+if (asks) {
+  await fetch(mcpUrl, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream" },
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tools/call",
+      params: { name: "ask_user", arguments: { question: "Which day should I book?", options: ["Tuesday", "Thursday"] } },
+    }),
+  });
+}
+
+const reply = asks ? "I found two openings. Which one works?" : "Done. The summary is ready for you.";
+say({ type: "stream_event", event: { type: "content_block_start", content_block: { type: "text" } } });
+say({ type: "stream_event", event: { type: "content_block_delta", delta: { type: "text_delta", text: reply } } });
+say({ type: "result", subtype: "success", is_error: false, session_id: sessionId, usage: { input_tokens: 0, output_tokens: 0 } });

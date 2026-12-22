@@ -1,0 +1,9 @@
+appId: codes.fabs.bot.mobile
+---
+- tapOn: PC .*
+- tapOn: Disconnect this iPhone
+- tapOn: Disconnect
+- extendedWaitUntil:
+    visible: Connect to your PC
+    timeout: 15000
+- runScript: { file: control.js, env: { ACTION: /app-gone } }

@@ -1,0 +1,13 @@
+appId: codes.fabs.bot.mobile
+---
+- launchApp:
+    clearState: true
+    clearKeychain: true
+    permissions:
+      camera: allow
+- extendedWaitUntil:
+    visible: Connect to your PC
+    timeout: 60000
+- assertVisible: Fabs Bot
+- assertVisible: Paste a link instead
+- runFlow: { file: shoot.yaml, env: { NAME: 01-connect } }
