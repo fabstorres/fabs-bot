@@ -10,7 +10,7 @@ const result = spawnSync(process.execPath, [
 ], { cwd: root, encoding: "utf8" });
 
 if (result.error || result.signal || result.status === null || result.status > 1) {
-  console.error(result.error?.message ?? result.stderr ?? "Oxlint failed to run.");
+  console.error(result.error?.message || result.stderr || "Oxlint failed to run.");
   process.exit(1);
 }
 
@@ -23,11 +23,21 @@ try {
   process.exit(1);
 }
 
+if (result.status !== 0 && report.diagnostics.length === 0) {
+  console.error("Oxlint failed without diagnostics.", result.stderr);
+  process.exit(1);
+}
+
+const where = (diagnostic) => {
+  const position = diagnostic.labels?.[0]?.span;
+  return `${diagnostic.filename}:${position?.line ?? 1}:${position?.column ?? 1}`;
+};
+
 const current = {};
 let failed = false;
 for (const diagnostic of report.diagnostics) {
   if (!["typescript(no-explicit-any)", "typescript(no-unsafe-assignment)"].includes(diagnostic.code)) {
-    console.error(`${diagnostic.filename}: ${diagnostic.message}`);
+    console.error(`${where(diagnostic)} ${diagnostic.message}`);
     failed = true;
     continue;
   }
@@ -49,15 +59,9 @@ for (const file of new Set([...Object.keys(baseline), ...Object.keys(current)]))
     }
     console.error(`${file}: ${rule} increased from ${before} to ${after}. Fix the new violations.`);
     for (const diagnostic of report.diagnostics.filter((d) => d.filename === file && d.code === rule)) {
-      const position = diagnostic.labels?.[0]?.span;
-      console.error(`  ${file}:${position?.line ?? 1}:${position?.column ?? 1} ${diagnostic.message}`);
+      console.error(`  ${where(diagnostic)} ${diagnostic.message}`);
     }
   }
-}
-
-if (result.status !== 0 && report.diagnostics.length === 0) {
-  console.error("Oxlint failed without diagnostics.", result.stderr);
-  process.exit(1);
 }
 
 if (failed) process.exit(1);

@@ -17,7 +17,7 @@
     "package:mac": "bun run build && bun run build:desktop && electron-builder --mac --publish never",
     "package:linux": "bun run build && bun run build:desktop && electron-builder --linux --publish never",
     "typecheck": "tsc --noEmit",
-    "lint": "node scripts/lint.mjs"
+    "lint": "bun scripts/lint.mjs"
   },
   "dependencies": {
     "@fontsource-variable/figtree": "^5.3.0",
