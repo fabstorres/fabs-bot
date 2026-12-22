@@ -61,10 +61,23 @@ const GRACE_MS = 2_000;
 let graceTimer: ReturnType<typeof setTimeout> | undefined;
 
 export function setConnection(connection: Connection) {
-  if (connection === get().connection) return;
+  const { connection: was, offlineShown } = get();
+  if (connection === was && (connection !== "connecting" || offlineShown || graceTimer)) return;
   clearTimeout(graceTimer);
-  if (connection !== "connected") graceTimer = setTimeout(() => set({ offlineShown: true }), connection === "offline" ? 0 : GRACE_MS);
-  set({ connection, offlineShown: false });
+  graceTimer = undefined;
+  if (connection === "connecting") {
+    graceTimer = setTimeout(() => {
+      graceTimer = undefined;
+      set({ offlineShown: true });
+    }, GRACE_MS);
+  }
+  set({ connection, offlineShown: connection === "offline" });
+}
+
+export function reset(state: Partial<State>) {
+  clearTimeout(graceTimer);
+  graceTimer = undefined;
+  set({ ...EMPTY, ...state });
 }
 
 export const busyCount = (s: State) => Object.values(s.statuses).filter((b) => b.state === "thinking" || b.state === "working").length;

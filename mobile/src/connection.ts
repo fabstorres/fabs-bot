@@ -4,13 +4,15 @@ import { AppState } from "react-native";
 import type { Device, HostInfo, ServerEvent } from "../../shared/types";
 import { request } from "./http";
 import { PROBLEMS, readPairingLink, redeem } from "./pairing";
-import { apply, EMPTY, setConnection, useStore } from "./store";
+import { apply, reset, setConnection, useStore } from "./store";
 
 type SavedPc = { origin: string; token: string; hostname: string | null };
 
 const KEY = "pc";
 const RETRY_BASE_MS = 1_000;
 const RETRY_MAX_MS = 30_000;
+const STABLE_MS = 30_000;
+const FIRST_BEAT_MS = 15_000;
 const HEARTBEAT_SLACK_MS = 5_000;
 const DEVICE_REMOVED = 1008;
 
@@ -18,61 +20,95 @@ const set = useStore.setState;
 
 let pc: SavedPc | null = null;
 let socket: WebSocket | null = null;
+let online = true;
 let latest = 0;
 let failures = 0;
+let openedAt = 0;
 let retryTimer: ReturnType<typeof setTimeout> | undefined;
 let heartbeatTimer: ReturnType<typeof setTimeout> | undefined;
+let keychain: Promise<unknown> = Promise.resolve();
 
-const save = (saved: SavedPc) => SecureStore.setItemAsync(KEY, JSON.stringify(saved), { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY });
+function inOrder<T>(task: () => Promise<T>) {
+  const run = keychain.then(task);
+  keychain = run.catch(() => undefined);
+  return run;
+}
+
+const save = (saved: SavedPc) => inOrder(() => SecureStore.setItemAsync(KEY, JSON.stringify(saved), { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY }));
+const erase = () => inOrder(() => SecureStore.deleteItemAsync(KEY)).catch(() => undefined);
+
+function readSaved(raw: string | null): SavedPc | null {
+  try {
+    const saved = JSON.parse(raw ?? "null");
+    const valid = typeof saved?.origin === "string" && /^https?:\/\/[^/]+$/.test(saved.origin) && typeof saved.token === "string" && saved.token !== "";
+    return valid ? { origin: saved.origin, token: saved.token, hostname: typeof saved.hostname === "string" ? saved.hostname : null } : null;
+  } catch {
+    return null;
+  }
+}
 
 export async function start() {
-  AppState.addEventListener("change", (state) => state === "active" && reconnect());
-  Network.addNetworkStateListener((network) => (network.isConnected ? reconnect() : pc && setConnection("offline")));
-  const raw = await SecureStore.getItemAsync(KEY).catch(() => null);
-  pc = raw ? (JSON.parse(raw) as SavedPc) : null;
+  AppState.addEventListener("change", (state) => state === "active" && void reconnect());
+  Network.addNetworkStateListener((network) => onNetwork(network.isConnected !== false));
+  const [raw, network] = await Promise.all([SecureStore.getItemAsync(KEY).catch(() => null), Network.getNetworkStateAsync().catch(() => null)]);
+  online = network?.isConnected !== false;
+  pc = readSaved(raw);
+  if (raw && !pc) void erase();
   if (!pc) return set({ phase: "unpaired" });
   set({ phase: "paired", hostname: pc.hostname });
-  void open();
+  if (online) void open();
+  else setConnection("offline");
 }
 
 export async function pair(text: string) {
+  if (useStore.getState().pairing) return;
   const link = readPairingLink(text);
   if (typeof link === "string") return set({ notice: PROBLEMS[link] });
   set({ pairing: true, notice: null });
-  const problem = await redeem(link);
-  if (typeof problem === "string") return set({ pairing: false, notice: PROBLEMS[problem] });
-  pc = { origin: link.origin, token: problem.token, hostname: null };
-  await save(pc);
+  const result = await redeem(link);
+  if (typeof result === "string") return set({ pairing: false, notice: PROBLEMS[result] });
+  const next = { origin: link.origin, token: result.token, hostname: null };
+  const saved = await save(next).then(() => true, () => false);
+  if (!saved) {
+    set({ pairing: false, notice: PROBLEMS["not-saved"] });
+    return removeDevice(next);
+  }
+  pc = next;
   failures = 0;
-  set({ ...EMPTY, phase: "paired", pairing: false });
+  reset({ phase: "paired", pairing: false });
   void open();
 }
 
 export async function disconnect() {
   const current = pc;
   forget(null);
-  if (!current) return;
-  const devices = await request(current.origin, "/api/devices", {}, current.token)
+  if (current) await removeDevice(current);
+}
+
+async function removeDevice({ origin, token }: SavedPc) {
+  const devices = await request(origin, "/api/devices", {}, token)
     .then((r) => (r.ok ? (r.json() as Promise<Device[]>) : []))
     .catch(() => []);
   const mine = devices.find((d) => d.current);
-  if (mine) await request(current.origin, `/api/devices/${mine.id}`, { method: "DELETE" }, current.token).catch(() => null);
+  if (mine) await request(origin, `/api/devices/${mine.id}`, { method: "DELETE" }, token).catch(() => null);
 }
 
 function forget(notice: string | null) {
   latest++;
   pc = null;
   clearTimeout(retryTimer);
-  clearTimeout(heartbeatTimer);
   closeSocket();
-  void SecureStore.deleteItemAsync(KEY);
-  set({ ...EMPTY, phase: "unpaired", notice });
+  void erase();
+  reset({ phase: "unpaired", notice });
 }
 
 const removed = () => forget("This iPhone was removed on your PC. Scan a new pairing code to connect again.");
 
 function closeSocket() {
+  clearTimeout(heartbeatTimer);
   if (!socket) return;
+  socket.onopen = null;
+  socket.onmessage = null;
   socket.onclose = null;
   socket.close();
   socket = null;
@@ -84,22 +120,48 @@ function retryDelay(previousFailures: number, random: number) {
 }
 
 function lose() {
+  closeSocket();
+  if (openedAt && Date.now() - openedAt >= STABLE_MS) failures = 0;
+  openedAt = 0;
+  if (!pc || !online) return;
   setConnection("connecting");
   clearTimeout(retryTimer);
   retryTimer = setTimeout(open, retryDelay(failures++, Math.random()));
 }
 
-function drop() {
-  clearTimeout(heartbeatTimer);
+function goOffline() {
+  latest++;
+  clearTimeout(retryTimer);
   closeSocket();
-  lose();
+  setConnection("offline");
+}
+
+function onNetwork(connected: boolean) {
+  const was = online;
+  online = connected;
+  if (!pc || connected === was) return;
+  if (connected) void reconnect();
+  else goOffline();
+}
+
+function parse(data: unknown) {
+  try {
+    return JSON.parse(String(data)) as ServerEvent;
+  } catch {
+    return null;
+  }
+}
+
+function watch(ws: WebSocket, ms: number) {
+  clearTimeout(heartbeatTimer);
+  heartbeatTimer = setTimeout(() => socket === ws && lose(), ms);
 }
 
 async function open() {
   const id = ++latest;
   clearTimeout(retryTimer);
   closeSocket();
-  if (!pc) return;
+  if (!pc || !online) return;
   const { origin, token } = pc;
   const res = await request(origin, "/api/host", {}, token).catch(() => null);
   if (id !== latest) return;
@@ -109,35 +171,44 @@ async function open() {
   if (id !== latest) return;
   if (host?.hostname && host.hostname !== pc.hostname) {
     pc = { ...pc, hostname: host.hostname };
-    void save(pc);
+    save(pc).catch(() => undefined);
     set({ hostname: host.hostname });
   }
   const ws = new WebSocket(`${origin.replace(/^http/, "ws")}/ws`, null, { headers: { Authorization: `Bearer ${token}` } });
   socket = ws;
+  watch(ws, FIRST_BEAT_MS);
   ws.onopen = () => {
-    failures = 0;
+    if (socket !== ws) return;
+    openedAt = Date.now();
     setConnection("connected");
   };
   ws.onmessage = (message) => {
-    const event = JSON.parse(String(message.data)) as ServerEvent;
-    if (event.type === "heartbeat") expectHeartbeat(ws, event.everyMs);
-    else apply(event);
+    const event = socket === ws ? parse(message.data) : null;
+    if (event?.type === "heartbeat") watch(ws, 2 * event.everyMs + HEARTBEAT_SLACK_MS);
+    else if (event) apply(event);
   };
   ws.onclose = (event) => {
     if (socket !== ws) return;
     socket = null;
     if (event.code === DEVICE_REMOVED) removed();
-    else drop();
+    else lose();
   };
 }
 
-function expectHeartbeat(ws: WebSocket, everyMs: number) {
-  clearTimeout(heartbeatTimer);
-  heartbeatTimer = setTimeout(() => socket === ws && drop(), 2 * everyMs + HEARTBEAT_SLACK_MS);
+async function check(ws: WebSocket, { origin, token }: SavedPc) {
+  const id = latest;
+  const res = await request(origin, "/api/host", {}, token).catch(() => null);
+  if (id !== latest || socket !== ws) return;
+  if (res?.status === 401) removed();
+  else if (!res?.ok) lose();
 }
 
-export function reconnect() {
+export async function reconnect() {
+  const network = await Network.getNetworkStateAsync().catch(() => null);
+  online = network?.isConnected !== false;
   if (!pc) return;
+  if (!online) return goOffline();
+  if (socket && useStore.getState().connection === "connected") return check(socket, pc);
   failures = 0;
   void open();
 }
