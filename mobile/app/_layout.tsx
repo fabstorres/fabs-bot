@@ -16,11 +16,11 @@ export default function Root() {
       <StatusBar style={theme.dark ? "light" : "dark"} />
       {phase !== "starting" && (
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.colors.background } }}>
-          <Stack.Protected guard={phase === "paired"}>
+          <Stack.Protected guard={phase === "paired"} redirectTo="connect">
             <Stack.Screen name="index" />
             <Stack.Screen name="pc" options={{ presentation: "formSheet", sheetAllowedDetents: "fitToContents", sheetGrabberVisible: true }} />
           </Stack.Protected>
-          <Stack.Protected guard={phase === "unpaired"}>
+          <Stack.Protected guard={phase === "unpaired"} redirectTo="index">
             <Stack.Screen name="connect" />
             <Stack.Screen name="scan" options={{ presentation: "fullScreenModal" }} />
           </Stack.Protected>
