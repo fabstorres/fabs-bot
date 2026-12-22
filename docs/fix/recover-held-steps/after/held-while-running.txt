@@ -1,0 +1,11 @@
+== saved_turns (held column, server-only)
+Chief | 1 | [{"type":"tool","id":"toolu_01HDfECLwJSQQCxiUvnoqqpr","name":"fabsbot · tool_search","summary":"message_bot","status":"done"},{"type":"tool","id":"toolu_019XhQ3QB3abtqvoVTrc3nhA","name":"fabsbot · message_bot","summary":"Design: Please run `sleep 41` with bash, then reply \"done\".","status":"running"}]
+Design | 1 | []
+== GET /api/threads/1e9db596-8a8e-4865-8369-eae34b01236e/messages (bot replies)
+1 bot done [{"type": "text", "text": "Hey, I'm Chief. What's the main thing you want me on?"}, {"type": "question", "question": "What should I own for you?", "options": ["Day-to-day ops", "A specific project", "Research and writing", "Something else"], "greeting": true}]
+2 system done [{"type": "text", "text": "\u23f0 Scheduled run of \"Design check\":\nUse message_bot to ask Design to run `sleep 41` with bash and then reply done. Once Design answers, reply with what Design said."}]
+3 bot streaming []
+== GET /api/threads/1e9db596-8a8e-4865-8369-eae34b01236e/messages?limit=50 (paged)
+1 bot done [{"type": "text", "text": "Hey, I'm Chief. What's the main thing you want me on?"}, {"type": "question", "question": "What should I own for you?", "options": ["Day-to-day ops", "A specific project", "Research and writing", "Something else"], "greeting": true}]
+2 system done [{"type": "text", "text": "\u23f0 Scheduled run of \"Design check\":\nUse message_bot to ask Design to run `sleep 41` with bash and then reply done. Once Design answers, reply with what Design said."}]
+3 bot streaming []

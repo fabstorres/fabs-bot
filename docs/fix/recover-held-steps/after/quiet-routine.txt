@@ -1,0 +1,31 @@
+== try 1 held, then SIGKILL
+Chief | 1 | [{"type":"tool","id":"toolu_01AAD5t9GntV2VWX1fNrRLJR","name":"Bash","summary":"sleep 45","status":"running"}]
+== after SIGKILL and start
+#1 Chief (done): "Hey, I'm Chief. What's the main thing you want me on?" [question "What should I own for you?" options=4 answered=-]
+#2 system (done): "⏰ Scheduled run of \"Design check\":\nUse message_bot to ask Design to run `sleep 41` with bash and then reply done. Once Design answers, reply with what Design sa"
+#3 Chief (error): [tool fabsbot · tool_search done] [tool fabsbot · message_bot error "Design: Please run `sleep 41` with bash, then reply \"done\"."] "Interrupted when Fabs Bot restarted."
+#4 Chief (done): "Design replied \"Done.\" to the `sleep 41` check."
+#5 system (done): "⏰ Scheduled run of \"Quiet check\":\nRun `sleep 45` with bash, then reply with exactly [quiet]. If you are told your last turn was cut off, run `sleep 45` again an"
+#6 Chief (error): [tool Bash error "sleep 45"] "Interrupted when Fabs Bot restarted."
+#7 Chief (streaming): 
+== try 2, then SIGTERM to the server only (this check ran when a `sleep 45` showed up, but that was try 1's sleep outliving the crash, so try 2's step wasn't there yet; the stop came right after try 2 started its step, as the dump below shows)
+Chief | 2 | []
+== database while the server is down (bubbles of this run)
+5 | done | [{"type":"text","text":"⏰ Scheduled run of \"Quiet check\":\nRun `sleep 45` with bash, then reply with exactly [quiet]. If you are told your last turn was cut off, run `sleep 45` again anyway before you reply."}]
+6 | error | [{"type":"tool","id":"toolu_01AAD5t9GntV2VWX1fNrRLJR","name":"Bash","summary":"sleep 45","status":"error"},{"type":"text","text":"Interrupted when Fabs Bot restarted."}]
+7 | streaming | []
+1 | ["9feaab02-ce4e-4eb3-8627-984accac323c","0fec3df1-345d-4387-991d-0bb1155b84a7"] | [{"type":"tool","id":"toolu_019ar5U1EhZrPjk4MBGcEY3U","name":"Bash","summary":"sleep 45","status":"running"}]
+== after SIGTERM and start
+#1 Chief (done): "Hey, I'm Chief. What's the main thing you want me on?" [question "What should I own for you?" options=4 answered=-]
+#2 system (done): "⏰ Scheduled run of \"Design check\":\nUse message_bot to ask Design to run `sleep 41` with bash and then reply done. Once Design answers, reply with what Design sa"
+#3 Chief (error): [tool fabsbot · tool_search done] [tool fabsbot · message_bot error "Design: Please run `sleep 41` with bash, then reply \"done\"."] "Interrupted when Fabs Bot restarted."
+#4 Chief (done): "Design replied \"Done.\" to the `sleep 41` check."
+#5 system (done): "⏰ Scheduled run of \"Quiet check\":\nRun `sleep 45` with bash, then reply with exactly [quiet]. If you are told your last turn was cut off, run `sleep 45` again an"
+#6 Chief (error): [tool Bash error "sleep 45"] "Interrupted when Fabs Bot restarted."
+#7 Chief (error): [tool Bash error "sleep 45"] "Interrupted when Fabs Bot restarted."
+#8 Chief (streaming): 
+== after the continued run ended in [quiet]
+#1 Chief (done): "Hey, I'm Chief. What's the main thing you want me on?" [question "What should I own for you?" options=4 answered=-]
+#2 system (done): "⏰ Scheduled run of \"Design check\":\nUse message_bot to ask Design to run `sleep 41` with bash and then reply done. Once Design answers, reply with what Design sa"
+#3 Chief (error): [tool fabsbot · tool_search done] [tool fabsbot · message_bot error "Design: Please run `sleep 41` with bash, then reply \"done\"."] "Interrupted when Fabs Bot restarted."
+#4 Chief (done): "Design replied \"Done.\" to the `sleep 41` check."
