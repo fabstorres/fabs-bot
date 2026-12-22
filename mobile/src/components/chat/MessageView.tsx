@@ -129,7 +129,7 @@ function Picture({ file, width, square }: { file: FilePart; width: number; squar
 function Pictures({ files }: { files: FilePart[] }) {
   if (files.length === 1) return <Picture file={files[0]!} width={240} square={false} />;
   return (
-    <View accessibilityLabel="Pictures" className="w-[244px] flex-row flex-wrap gap-1">
+    <View className="w-[244px] flex-row flex-wrap gap-1">
       {files.map((f) => (
         <Picture key={f.fileId} file={f} width={120} square />
       ))}

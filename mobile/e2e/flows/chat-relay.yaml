@@ -18,5 +18,5 @@ appId: codes.fabs.bot.mobile
     direction: DOWN
 - tapOn: A Tuesday
 - extendedWaitUntil:
-    visible: Your answer
+    visible: Your answer, A
     timeout: 10000

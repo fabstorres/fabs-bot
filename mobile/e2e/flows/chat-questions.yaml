@@ -8,7 +8,7 @@ appId: codes.fabs.bot.mobile
 - runFlow: { file: shoot.yaml, env: { NAME: 17-question } }
 - tapOn: B Thursday
 - extendedWaitUntil:
-    visible: Your answer
+    visible: Your answer, B
     timeout: 10000
 - runScript: { file: control.js, env: { ACTION: "/say?bot=Inbox%20Triage&text=Clean%20up%20%5Bmulti%5D" } }
 - extendedWaitUntil:

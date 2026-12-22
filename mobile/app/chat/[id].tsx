@@ -120,7 +120,6 @@ function Conversation({ thread }: { thread: Thread }) {
       keyboardShouldPersistTaps="handled"
       onScroll={(e) => setAway(e.nativeEvent.contentOffset.y > AWAY_PX)}
       scrollEventThrottle={100}
-      accessibilityLabel="Conversation"
     />
   );
 

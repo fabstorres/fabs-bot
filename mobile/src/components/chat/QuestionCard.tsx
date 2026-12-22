@@ -9,10 +9,10 @@ import { Text } from "@/components/ui/text";
 import { useStore } from "@/store";
 import { cn } from "@/lib/utils";
 
-function Letter({ index, on }: { index: number; on: boolean }) {
+function Letter({ index, on, label }: { index: number; on: boolean; label?: string }) {
   return (
     <View className={cn("size-6 items-center justify-center rounded-md", on ? "bg-blue-600 dark:bg-blue-500" : "bg-secondary")}>
-      <Text maxFontSizeMultiplier={1.4} className={cn("text-xs font-semibold", on ? "text-white" : "text-muted-foreground")}>
+      <Text accessibilityLabel={label} maxFontSizeMultiplier={1.4} className={cn("text-xs font-semibold", on ? "text-white" : "text-muted-foreground")}>
         {letterOf(index)}
       </Text>
     </View>
@@ -58,10 +58,10 @@ export function QuestionCard({ part, index, message, onSomethingElse }: { part: 
       {part.multi && !answered && <Text className="text-sm text-muted-foreground">Choose all that apply</Text>}
       {answered ? (
         chosen.length > 0 && (
-          <View accessibilityLabel="Your answer" className="mt-3 gap-2">
+          <View className="mt-3 gap-2">
             {chosen.map((c) => (
               <View key={c.index} className="flex-row items-start gap-3">
-                <Letter index={c.index} on />
+                <Letter index={c.index} on label={`Your answer, ${letterOf(c.index)}`} />
                 <Text selectable className="flex-1 text-base">
                   {c.custom ? <Mentions text={c.text} bots={bots} /> : c.text}
                 </Text>

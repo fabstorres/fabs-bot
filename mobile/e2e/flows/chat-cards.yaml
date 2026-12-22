@@ -7,7 +7,7 @@ appId: codes.fabs.bot.mobile
     timeout: 15000
 - tapOn: A Day-to-day ops
 - extendedWaitUntil:
-    visible: Your answer
+    visible: Your answer, A
     timeout: 10000
 - runScript: { file: control.js, env: { ACTION: "/say?bot=Chief%20of%20Staff&text=Show%20me%20the%20budget%20%5Bcards%5D" } }
 - extendedWaitUntil:
