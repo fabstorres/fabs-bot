@@ -1,4 +1,5 @@
 import { currentPc, reconnect } from "./connection";
+import { fileUrl } from "./files";
 import { request, type RequestOptions } from "./http";
 
 export class ApiError extends Error {
@@ -27,7 +28,7 @@ export async function api<T>(path: string, { method = "GET", body, form, timeout
 
 export function fileSource(fileId: string) {
   const pc = currentPc();
-  return pc ? { uri: `${pc.origin}/files/${fileId}`, headers: { Authorization: `Bearer ${pc.token}` } } : null;
+  return pc ? { uri: fileUrl(pc.origin, fileId), headers: { Authorization: `Bearer ${pc.token}` } } : null;
 }
 
 export function formatSize(n: number) {

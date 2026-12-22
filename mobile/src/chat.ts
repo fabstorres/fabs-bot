@@ -5,6 +5,7 @@ import { create } from "zustand";
 import type { Message, ServerEvent, Thread } from "../../shared/types";
 import { api, ApiError } from "./api";
 import { onServerEvent } from "./connection";
+import { clearFiles } from "./files";
 import { EMPTY_WINDOW, mergeNewest, mergeOlder, PAGE_SIZE, removeMessage, upsertLive, type Window } from "./messages";
 import type { Row } from "./rows";
 import { useStore } from "./store";
@@ -144,8 +145,11 @@ export function useOpenChat(threadId: string) {
       void loadNewest(threadId);
       return () => {
         if (focused === threadId) focused = null;
+  clearFiles();
       };
     }, [threadId]),
+clearFiles();
+
   );
 }
 
