@@ -1,0 +1,2 @@
+# http://127.0.0.1:5230/  viewport=1440x900
+- 'group "App: Test MCP"': Test MCP Let Design use Test MCP Can't connect
