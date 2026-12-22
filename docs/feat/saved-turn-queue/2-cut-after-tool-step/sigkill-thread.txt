@@ -1,3 +1,3 @@
-#1 user (done): "Run these as two separate bash tool calls, one after the other: first `echo one >> steps-b.txt`, then `sleep 30`. After both, reply with the output of `wc -l < "
-#2 Design (error): [tool Bash error "echo one >> steps-b.txt"] "Interrupted when Fabs Bot restarted."
-#3 Design (done): [tool Bash done] "The `echo one` step already ran before the restart (the file has one line), so I'm not repeating it. Running the sleep now." [tool Bash done] [tool Bash done] "The output of `wc -l < steps-b.txt` is **1**.\n\nThe `echo one` step had already run before the restart, so I didn't run it again. I then ran `sleep 30`, which fi"
+1 user done Run these as two separate bash tool calls, one after the other: first `echo one >> notes.txt`, then `sleep 20`. After both, reply with the output of `wc -l < no
+2 bot error [tool Bash done] echo one >> notes.txt | [tool Bash error] sleep 20 | Interrupted when Fabs Bot restarted.
+3 bot done The `echo` already ran before the restart, so I won't repeat it. The `sleep 20` was cut off with an unknown outcome. Sleeping has no side effects, so I'll rerun | [tool Bash done] sleep 20 | [tool Bash done] wc -l < notes.txt | The output of `wc -l < notes.txt` is **1**. /  / The `echo one >> notes.txt` had already run before the restart, so I didn't run it again. I reran `sleep 20` becaus

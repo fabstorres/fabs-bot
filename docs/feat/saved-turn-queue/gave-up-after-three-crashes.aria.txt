@@ -1,18 +1,48 @@
 # http://127.0.0.1:5252/  viewport=1440x900
-- region "Thread with Crasher":
-  - button "Collapse sidebar" [expanded]
-  - button "Open desk": Crasher
-  - button "More"
-  - log "Conversation":
-    - paragraph: Hey, I'm Crasher. What's the main thing you want me on?
-    - 'group "Question: What should I own for you?"': What should I own for you?
-    - paragraph: "Reply with just: hi"
-    - paragraph: Interrupted when Fabs Bot restarted.
-    - paragraph: Interrupted when Fabs Bot restarted.
-    - paragraph: Interrupted when Fabs Bot restarted.
-    - paragraph: Gave up on Crasher's reply after Fabs Bot stopped during it 3 times. Send a message to try again.
-  - button "Attach"
-  - textbox "Message":
-    - paragraph
-  - button "Dictate"
-  - button "Send" [disabled]
+- complementary "Bots":
+  - heading "Fabs Bot" [level=1]
+  - button "Limits"
+  - button "New bot"
+  - textbox "Search bots":
+    - /placeholder: Search
+  - navigation "Chats":
+    - button "Bot Design":
+      - text: Design 12:56 PM Interrupted when Fabs Bot restarted.
+      - img "Unread"
+    - button "Bot Chief":
+      - text: Chief 12:38 PM The echo already ran before the restart, so I won't repeat it. The sleep 20 was cut off with an unknown outcome. Sleeping has no side effec…
+      - img "Unread"
+    - 'button "Thread: Round stop"':
+      - text: Round stop 12:37 PM READY, Design
+      - img "Unread"
+    - button "Bot Crasher":
+      - text: Crasher 12:35 PM Gave up on Crasher's reply after Fabs Bot stopped during it 3 times. Send a message to try again.
+      - img "Unread"
+    - button "Bot Engineer":
+      - text: Engineer 12:29 PM Hey, I'm Engineer. What's the main thing you want me on?
+      - img "Unread"
+    - button "Bot Careful":
+      - text: Careful 12:29 PM Hey, I'm Careful. What's the main thing you want me on?
+      - img "Unread"
+    - button "Bot Chief of Staff":
+      - text: Chief of Staff 12:29 PM Hey, I'm Chief of Staff. What's the main thing you want me on?
+      - img "Unread"
+  - button "PC <pc>": <pc>
+  - button "Settings"
+- main:
+  - region "Thread with Crash loop":
+    - button "Collapse sidebar" [expanded]
+    - button "Open desk": Crash loop
+    - button "More"
+    - log "Conversation":
+      - paragraph: "Reply with just: hi"
+      - paragraph: Interrupted when Fabs Bot restarted.
+      - paragraph: Interrupted when Fabs Bot restarted.
+      - paragraph: Interrupted when Fabs Bot restarted.
+      - paragraph: Gave up on Crasher's reply after Fabs Bot stopped during it 3 times. Send a message to try again.
+    - button "Attach"
+    - textbox "Message":
+      - paragraph
+    - button "Dictate"
+    - button "Send" [disabled]
+- region "Notifications alt+T"

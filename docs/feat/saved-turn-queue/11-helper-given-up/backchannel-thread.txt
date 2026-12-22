@@ -1,0 +1,5 @@
+1 bot done Please reply with just: hi
+2 bot error Interrupted when Fabs Bot restarted.
+3 bot error Interrupted when Fabs Bot restarted.
+4 bot error Interrupted when Fabs Bot restarted.
+5 system done Gave up on Crasher's reply after Fabs Bot stopped during it 3 times. Send a message to try again.

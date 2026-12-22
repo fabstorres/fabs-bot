@@ -1,0 +1,7 @@
+saw READY in a streaming reply
+sent SIGTERM 120ms after the text
+server stopped
+saved after the normal stop:
+Design in "Round stop" (72f0c999) tries=0 cut-off bubbles=0 helper notes=0
+ready  run=sqfix  url=http://127.0.0.1:5252  pid=198922
+saved_turns: empty

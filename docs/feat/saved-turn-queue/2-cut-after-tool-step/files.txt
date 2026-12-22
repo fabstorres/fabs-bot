@@ -1,2 +1,1 @@
-steps-a.txt (SIGTERM): 1 line(s)
-steps-b.txt (SIGKILL): 1 line(s)
+notes.txt lines: 1

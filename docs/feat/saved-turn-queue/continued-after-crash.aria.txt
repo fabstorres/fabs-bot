@@ -1,35 +1,70 @@
 # http://127.0.0.1:5252/  viewport=1440x900
-- region "Thread with Writer":
-  - button "Collapse sidebar" [expanded]
-  - button "Open desk": Writer
-  - button "More"
-  - log "Conversation":
-    - paragraph: Hey, I'm Writer. What's the main thing you want me on?
-    - 'group "Question: What should I own for you?"':
-      - text: What should I own for you?
-      - list "Your answer":
-        - listitem: "D Run these as two separate bash tool calls, one after the other: first `echo one >> notes.txt`, then `sleep 20`. After both, reply with the output of `wc -l < notes.txt`."
-    - paragraph: Interrupted when Fabs Bot restarted.
-    - paragraph:
-      - text: The
-      - code: echo
-      - text: already landed (notes.txt has one "one" line), so I won't repeat it. The interrupted
-      - code: sleep
-      - text: has no side effects, so I'm re-running it.
-    - paragraph:
-      - text: The output of
-      - code: wc -l < notes.txt
-      - text: is
-      - strong: "1"
-      - text: .
-    - paragraph:
-      - text: The restart cut off the
-      - code: sleep 20
-      - text: call, so I checked the file first. The
-      - code: echo one >> notes.txt
-      - text: had already run once, so I didn't repeat it. I then re-ran the 20-second sleep, which completed.
-  - button "Attach"
-  - textbox "Message":
-    - paragraph
-  - button "Dictate"
-  - button "Send" [disabled]
+- complementary "Bots":
+  - heading "Fabs Bot" [level=1]
+  - button "Limits"
+  - button "New bot"
+  - textbox "Search bots":
+    - /placeholder: Search
+  - navigation "Chats":
+    - button "Bot Design":
+      - text: Design 12:56 PM Interrupted when Fabs Bot restarted.
+      - img "Unread"
+    - button "Bot Chief":
+      - text: Chief 12:38 PM The echo already ran before the restart, so I won't repeat it. The sleep 20 was cut off with an unknown outcome. Sleeping has no side effec…
+      - img "Unread"
+    - 'button "Thread: Round stop"':
+      - text: Round stop 12:37 PM READY, Design
+      - img "Unread"
+    - button "Bot Crasher":
+      - text: Crasher 12:35 PM Gave up on Crasher's reply after Fabs Bot stopped during it 3 times. Send a message to try again.
+      - img "Unread"
+    - button "Bot Engineer":
+      - text: Engineer 12:29 PM Hey, I'm Engineer. What's the main thing you want me on?
+      - img "Unread"
+    - button "Bot Careful":
+      - text: Careful 12:29 PM Hey, I'm Careful. What's the main thing you want me on?
+      - img "Unread"
+    - button "Bot Chief of Staff":
+      - text: Chief of Staff 12:29 PM Hey, I'm Chief of Staff. What's the main thing you want me on?
+      - img "Unread"
+  - button "PC <pc>": <pc>
+  - button "Settings"
+- main:
+  - region "Thread with Steps":
+    - button "Collapse sidebar" [expanded]
+    - button "Open desk": Steps
+    - button "More"
+    - log "Conversation":
+      - paragraph:
+        - text: "Run these as two separate bash tool calls, one after the other: first"
+        - code: echo one >> notes.txt
+        - text: ", then"
+        - code: sleep 20
+        - text: . After both, reply with the output of
+        - code: wc -l < notes.txt
+        - text: .
+      - paragraph: Interrupted when Fabs Bot restarted.
+      - paragraph:
+        - text: The
+        - code: echo
+        - text: already ran before the restart, so I won't repeat it. The
+        - code: sleep 20
+        - text: was cut off with an unknown outcome. Sleeping has no side effects, so I'll rerun it.
+      - paragraph:
+        - text: The output of
+        - code: wc -l < notes.txt
+        - text: is
+        - strong: "1"
+        - text: .
+      - paragraph:
+        - text: The
+        - code: echo one >> notes.txt
+        - text: had already run before the restart, so I didn't run it again. I reran
+        - code: sleep 20
+        - text: because its earlier outcome was unknown.
+    - button "Attach"
+    - textbox "Message":
+      - paragraph
+    - button "Dictate"
+    - button "Send" [disabled]
+- region "Notifications alt+T"
