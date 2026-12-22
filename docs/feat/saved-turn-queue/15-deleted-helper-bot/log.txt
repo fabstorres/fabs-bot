@@ -1,0 +1,36 @@
+--- backchannel with Temp's user turn running and Chief's request queued
+1 bot done hi
+2 bot done [tool fabsbot · message_bot error] Pass bot as non-empty text. This tool's input schema was not in your prompt when you called it. The input schema is: {"type": | Hi Chief, Temp here. I'm ready for testing work. What should I test, and where is the code or feature?
+3 user done @Temp run the bash command sleep 25, then reply with just: slept
+4 bot streaming [tool fabsbot · message_bot running] Temp: @Temp please run the bash command `sleep 25`, then reply with just: slept
+5 bot streaming [tool Bash running] sleep 25
+6 bot done <@4d88164c-4510-4fa7-94fb-5b2a0284c121> please run the bash command `sleep 25`, then reply with just: slept
+7 bot done second
+Chief in "Chief ↔ Temp" (b1cd7503) tries=1 cut-off bubbles=1 helper notes=0
+Temp in "Chief ↔ Temp" (b1cd7503) tries=1 cut-off bubbles=1 helper notes=0
+Chief in "Helper deleted" (c8cc2727) tries=1 cut-off bubbles=1 helper notes=0
+Temp in "Chief ↔ Temp" (b1cd7503) tries=0 cut-off bubbles=0 helper notes=0 asked-by-another-turn
+Temp in "Chief ↔ Temp" (b1cd7503) tries=0 cut-off bubbles=0 helper notes=0 asked-by-another-turn
+{"ok":true}
+deleted Temp
+saved after Temp's turns ended:
+Chief in "Chief ↔ Temp" (b1cd7503) tries=1 cut-off bubbles=1 helper notes=1
+Chief in "Helper deleted" (c8cc2727) tries=1 cut-off bubbles=1 helper notes=1
+note: Your teammate didn't answer you: it or your backchannel with it was removed. Don't ask again.
+note: Your teammate didn't answer you: it or your backchannel with it was removed. Don't ask again.
+Temp status: status done
+TypeErrors in server log: 0
+--- before crash
+1 user done Use message_bot to ask Temp to reply with just: hi. Then reply with just: ok
+2 bot done [tool fabsbot · message_bot error] Pass bot as non-empty text. This tool's input schema was not in your prompt when you called it. The input schema is: {"type": | [tool fabsbot · message_bot done] Temp: hi | ok
+3 user done Use message_bot to ask Temp to reply with just: second. After you hear back, run the bash command sleep 20, then tell me exactly what Temp said.
+4 bot streaming [tool fabsbot · message_bot done] Temp: second | [tool Bash running] sleep 20
+Chief in "Chief ↔ Temp" (b1cd7503) tries=1 cut-off bubbles=1 helper notes=1
+Chief in "Helper deleted" (c8cc2727) tries=1 cut-off bubbles=1 helper notes=1
+server 308635 killed
+saved after SIGKILL:
+Chief in "Chief ↔ Temp" (b1cd7503) tries=1 cut-off bubbles=1 helper notes=1
+Chief in "Helper deleted" (c8cc2727) tries=1 cut-off bubbles=1 helper notes=1
+ready  run=sqrev  url=http://127.0.0.1:5253  pid=312420
+saved_turns: empty
+TypeErrors in server log: 0

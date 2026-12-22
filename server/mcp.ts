@@ -262,7 +262,7 @@ const tools: ToolDef[] = [
       if (!to) return reject("unknown_bot", `No teammate named "${name}". Call list_bots to see who exists.`);
       if (to.id === from.id) return reject("self", "That's you.");
       setStatus(from.id, { state: "waiting", text: `Waiting on ${to.name}`, threadId: ctx.threadId });
-      const reply = await messageBot(from, to, message, ctx.depth, ctx.hops);
+      const reply = await messageBot(from, to, message, ctx.depth, ctx.hops, ctx.savedTurnId);
       if (isLive(ctx) && !ctx.signal.aborted) {
         setStatus(from.id, { state: "working", text: `Got reply from ${to.name}`, threadId: ctx.threadId });
       }

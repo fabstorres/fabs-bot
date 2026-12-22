@@ -1,0 +1,23 @@
+backchannel before delete:
+1 bot done Please run the bash command `sleep 30` and then reply with exactly: done
+2 bot streaming [tool Bash running] sleep 30
+{"ok":true}
+deleted the backchannel while Design slept
+saved right after the delete:
+Chief in "Backchannel deleted" (dbc4b3bf) tries=1 cut-off bubbles=1 helper notes=1
+note: The user stopped Design before it answered you in your backchannel with Design (thread bb81c77a-efc5-498c-91bf-865446a25897, read_thread shows it). Don't ask Design again.
+Design 4 s later: status error "Stopped."
+TypeErrors in server log: 0
+1 user done Use message_bot to ask Design to run the bash command sleep 30 and then reply "done". After you hear back, run the bash command sleep 20, then tell me exactly w
+2 bot streaming [tool fabsbot · message_bot error] Pass bot as non-empty text. This tool's input schema was not in your prompt when you called it. The input schema is: {"type": | [tool fabsbot · message_bot done] Design: Please run the bash command `sleep 30` and then reply with exactly: done | Design came back with "(no reply)", so I'll run the 20-second sleep now. | [tool Bash running] sleep 20
+--- before crash
+1 user done Use message_bot to ask Design to run the bash command sleep 30 and then reply "done". After you hear back, run the bash command sleep 20, then tell me exactly w
+2 bot streaming [tool fabsbot · message_bot error] Pass bot as non-empty text. This tool's input schema was not in your prompt when you called it. The input schema is: {"type": | [tool fabsbot · message_bot done] Design: Please run the bash command `sleep 30` and then reply with exactly: done | Design came back with "(no reply)", so I'll run the 20-second sleep now. | [tool Bash running] sleep 20
+Chief in "Backchannel deleted" (dbc4b3bf) tries=1 cut-off bubbles=1 helper notes=1
+server 307594 killed
+saved after SIGKILL:
+Chief in "Backchannel deleted" (dbc4b3bf) tries=1 cut-off bubbles=1 helper notes=1
+note: The user stopped Design before it answered you in your backchannel with Design (thread bb81c77a-efc5-498c-91bf-865446a25897, read_thread shows it). Don't ask Design again.
+ready  run=sqrev  url=http://127.0.0.1:5253  pid=308635
+saved_turns: empty
+TypeErrors in server log: 0
