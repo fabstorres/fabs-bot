@@ -91,8 +91,8 @@ function startAcp(cmd: string[], o: RunOptions, handlers: AcpHandlers) {
     notify(method: string, params: object) {
       write({ method, params });
     },
-    kill() {
-      signalCli(proc, "SIGKILL");
+    terminate() {
+      signalCli(proc, "SIGTERM");
     },
     async close() {
       closed = true;
@@ -253,7 +253,7 @@ export const agy: Provider = {
     let stopTimer: ReturnType<typeof setTimeout> | undefined;
     const stop = () => {
       if (sessionId) conn.notify("session/cancel", { sessionId });
-      stopTimer = setTimeout(() => conn.kill(), sessionId ? STOP_GRACE_MS : 0);
+      stopTimer = setTimeout(() => conn.terminate(), sessionId ? STOP_GRACE_MS : 0);
     };
     o.signal.addEventListener("abort", stop, { once: true });
     try {
