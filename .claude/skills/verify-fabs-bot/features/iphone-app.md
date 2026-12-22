@@ -98,7 +98,7 @@ Preconditions:
 - **Group** (`chat-group.yaml`). The group chat names who is speaking (shot `28-group`).
 - **Long chat** (`chat-long.yaml`). The harness makes `Long Chat` with 70 messages and 70 replies. It opens on `Reply 70` (shot `29-long-chat`), loads older pages up to `Message 1 [now]` (shot `30-long-chat-start`), stays there while `Reply 71` arrives, and `Newest messages` jumps down to it.
 - **Offline** (`chat-offline.yaml`). With the server stopped, sending keeps the text with `Not sent: …` (shot `31-offline-not-sent`). Once the server is back, `Send` delivers it exactly once (`checks.txt`).
-- **Background** (`chat-background.yaml`). A reply that lands while the app is in the background and the server restarts shows once, and the chat is read.
+- **Background** (`chat-background.yaml`). A reply that lands while the app is in the background shows when the app comes back, and `checks.txt` shows the chat is read. This runs twice: once while the connection stays open, and once after the server restarts, where the reply must show only once.
 - **Chat between bots** (`chat-relay.yaml`). A bot asks `Inbox Triage`, whose row then says `Needs you`. The row opens the private channel (shot `32-chat-between-bots`), and `A Tuesday` answers it.
 - **Deleted and empty chats** (`chat-deleted.yaml`). Deleting the open chat on the PC shows `This chat was deleted on your PC.` (shot `33-chat-deleted`). Opening the bot again starts an empty chat with its shape, name and role (shot `34-empty-chat`).
 - **Removed on the PC** (`device-removed.yaml`). The harness removes every device: the app goes back to the connect screen with `removed on your PC`. Shot `13-removed`.
