@@ -11,7 +11,6 @@ import { Text } from "@/components/ui/text";
 import { reconnect } from "@/connection";
 import { useStore } from "@/store";
 import { useTheme } from "@/theme";
-import { cn } from "@/lib/utils";
 
 const PICKER: ImagePicker.ImagePickerOptions = {
   mediaTypes: ["images"],
@@ -35,15 +34,23 @@ function toPhotos(threadId: string, assets: ImagePicker.ImagePickerAsset[]) {
 }
 
 async function choosePhotos(threadId: string, room: number) {
-  const result = await ImagePicker.launchImageLibraryAsync({ ...PICKER, allowsMultipleSelection: true, selectionLimit: room, orderedSelection: true });
-  if (!result.canceled) toPhotos(threadId, result.assets);
+  try {
+    const result = await ImagePicker.launchImageLibraryAsync({ ...PICKER, allowsMultipleSelection: true, selectionLimit: room, orderedSelection: true });
+    if (!result.canceled) toPhotos(threadId, result.assets.slice(0, room));
+  } catch {
+    notice(threadId, "Couldn't open your photos. Try again.");
+  }
 }
 
 async function takePhoto(threadId: string) {
-  const permission = await ImagePicker.requestCameraPermissionsAsync();
-  if (!permission.granted) return notice(threadId, "The camera is off for Fabs Bot. Turn it on in Settings to take photos.");
-  const result = await ImagePicker.launchCameraAsync(PICKER);
-  if (!result.canceled) toPhotos(threadId, result.assets);
+  try {
+    const permission = await ImagePicker.requestCameraPermissionsAsync();
+    if (!permission.granted) return notice(threadId, "The camera is off for Fabs Bot. Turn it on in Settings to take photos.");
+    const result = await ImagePicker.launchCameraAsync(PICKER);
+    if (!result.canceled) toPhotos(threadId, result.assets);
+  } catch {
+    notice(threadId, "Couldn't take a photo. Try again.");
+  }
 }
 
 function OfflineNote() {
@@ -93,12 +100,15 @@ export function Composer({ thread, name, card, working, input }: { thread: Threa
   const offlineShown = useStore((s) => s.offlineShown);
   const ready = !!draft.text.trim() || draft.photos.length > 0;
   const room = MAX_PHOTOS - draft.photos.length;
+  const noRoom = sending || room <= 0;
 
-  const pick = () =>
+  const pick = () => {
+    if (noRoom) return;
     ActionSheetIOS.showActionSheetWithOptions({ options: ["Take Photo", "Choose from Library", "Cancel"], cancelButtonIndex: 2 }, (choice) => {
       if (choice === 0) void takePhoto(thread.id);
       if (choice === 1) void choosePhotos(thread.id, room);
     });
+  };
 
   return (
     <View className="gap-2 bg-background px-3 pt-2" style={{ paddingBottom: insets.bottom + 8 }}>
@@ -116,9 +126,7 @@ export function Composer({ thread, name, card, working, input }: { thread: Threa
         </ScrollView>
       )}
       <View className="flex-row items-end gap-2">
-        <View pointerEvents={sending || room <= 0 ? "none" : "auto"} className={cn((sending || room <= 0) && "opacity-40")}>
-          <RoundButton icon={Plus} label="Add photos" onPress={pick} />
-        </View>
+        <RoundButton icon={Plus} label="Add photos" onPress={pick} disabled={noRoom} />
         <View className="min-h-11 flex-1 flex-row items-end rounded-[22px] border border-border bg-secondary pr-1.5 pl-4">
           <TextInput
             ref={input}
