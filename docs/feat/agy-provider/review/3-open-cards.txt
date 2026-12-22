@@ -1,0 +1,17 @@
+Finding 3: an approval card still open when the CLI ends
+Real agy 1.6.2, "ask" bot. A shell command opened a card, then the agy process group was killed
+while the card was waiting (as if agy crashed).
+
+Before (589ad7f)
+  Quill: [tool Shell error "touch late.txt"] [approval Shell pending] "agy exited with code 137"
+  The chat list kept needsYou: true, and the card kept its Allow and Deny buttons.
+  Screenshot: 3-before-card-left-open.png
+
+After (d339542), bot "Ledger"
+  Ledger: [tool Shell error "touch late.txt"] [approval Shell deny] "agy exited with code 137"
+  needsYou: false. The card reads "Denied".
+  POST /api/approvals/<id> {"decision":"allow"} afterwards -> 409 {"error":"already decided"}
+  Screenshots: 3-after-card-open.png, 3-after-card-settled.png
+
+The fix runs when any provider's turn ends, so it also covers Claude. Test:
+server/orchestrator.test.ts "an approval card still open when the CLI ends is settled as denied".

@@ -1,0 +1,22 @@
+# http://127.0.0.1:5295/  viewport=1440x900
+- main:
+  - region "Thread with Wren":
+    - button "Collapse sidebar" [expanded]
+    - button "Open desk": Wren
+    - button "More"
+    - log "Conversation":
+      - paragraph: Hey, I'm Wren. What's the main thing you want me on?
+      - 'group "Question: What should I own for you?"':
+        - text: What should I own for you?
+        - button "A Day-to-day ops"
+        - button "B A specific project"
+        - button "C Research and writing"
+        - button "D Something else"
+    - alert:
+      - text: Pick a model for Wren Wren runs on Antigravity CLI, which needs a model picked before it can answer.
+      - button "Pick model"
+    - button "Attach"
+    - textbox "Message":
+      - paragraph
+    - button "Dictate"
+    - button "Send" [disabled]
