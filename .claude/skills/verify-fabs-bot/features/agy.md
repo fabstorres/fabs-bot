@@ -43,4 +43,4 @@ Preconditions:
 - In `Ask me before acting`, agy asks before every MCP tool too. Fabs Bot allows the `fabsbot` ones itself; a card for one of them is a bug.
 - An agy question of its own (not `ask_user`) is cancelled; the bot should use `ask_user`.
 - Can't-verify paths: `agy-update` needs an older agy, and `agy-sign-in` needs a signed-out agy. Never sign out the user's agy to prove it; report them as not verified.
-- An older Fabs Bot that opens a database with agy bots lists them, but crashes when one of them gets a turn. Stop it before that.
+- Going back to an older Fabs Bot isn't supported for agy bots: it opens the database and lists them, but its server crashes when one of them gets a turn. Move those bots to another provider before going back, and stop an older test server before an agy bot's turn or routine reaches it.
