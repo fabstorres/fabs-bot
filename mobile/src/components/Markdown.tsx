@@ -13,8 +13,13 @@ const OPENABLE = /^(https?:|mailto:|tel:)/i;
 
 type Tone = "bot" | "user";
 
-function openLink(href: string) {
-  if (OPENABLE.test(href)) void Linking.openURL(href).catch(() => null);
+function Link({ href, tone, children }: { href: string; tone: Tone; children: ReactNode }) {
+  if (!OPENABLE.test(href)) return <Text>{children}</Text>;
+  return (
+    <Text accessibilityRole="link" className={cn("underline", tone === "bot" && "text-blue-600 dark:text-blue-400")} onPress={() => void Linking.openURL(href).catch(() => null)}>
+      {children}
+    </Text>
+  );
 }
 
 export function Mentions({ text, bots }: { text: string; bots: Bot[] }) {
@@ -71,16 +76,18 @@ function Inline({ tokens, tone, bots }: { tokens: Token[]; tone: Tone; bots: Bot
             );
           case "link":
             return (
-              <Text key={i} accessibilityRole="link" className={cn("underline", tone === "bot" && "text-blue-600 dark:text-blue-400")} onPress={() => openLink((t as Tokens.Link).href)}>
+              <Link key={i} href={(t as Tokens.Link).href} tone={tone}>
                 <Inline tokens={(t as Tokens.Link).tokens} tone={tone} bots={bots} />
-              </Text>
+              </Link>
             );
           case "image":
             return (
-              <Text key={i} accessibilityRole="link" className="underline" onPress={() => openLink((t as Tokens.Image).href)}>
+              <Link key={i} href={(t as Tokens.Image).href} tone={tone}>
                 {(t as Tokens.Image).text || (t as Tokens.Image).href}
-              </Text>
+              </Link>
             );
+          case "checkbox":
+            return null;
           case "br":
             return "\n";
           case "escape":
@@ -129,6 +136,8 @@ function Blocks({ tokens, tone, bots, text }: { tokens: Token[]; tone: Tone; bot
 function block(t: Token, tone: Tone, bots: Bot[], text: string): ReactNode {
   switch (t.type) {
     case "space":
+    case "def":
+    case "checkbox":
       return null;
     case "paragraph":
     case "text":
