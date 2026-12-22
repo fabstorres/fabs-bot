@@ -170,10 +170,10 @@ async function drain(threadId: string, botId: string) {
   const k = key(threadId, botId);
   for (let turn = queues.get(k)?.shift(); turn; turn = queues.get(k)?.shift()) {
     try {
-      const note = turn.saved.cutOff ? await cutOffNote(threadId, turn.saved) : "";
+      const note = turn.saved.cutOff && stopCount(threadId) === turn.stopAt ? await cutOffNote(threadId, turn.saved) : "";
       if (!startsTurns) throw new ServerStopping("Fabs Bot is stopping.");
       const reply = stopCount(threadId) === turn.stopAt ? await executeTurn(threadId, botId, turn.opts, turn.saved, note) : null;
-      if (turn.saved.askedBy) db.noteSavedTurn(turn.saved.askedBy, helperNote(botId, threadId, stopCount(threadId) === turn.stopAt ? reply : "stopped"));
+      if (turn.saved.askedBy && stopCount(threadId) === turn.stopAt) db.noteSavedTurn(turn.saved.askedBy, helperNote(botId, threadId, reply));
       db.forgetTurn(turn.saved.id);
       turn.done.resolve(reply);
     } catch (err) {
@@ -211,6 +211,7 @@ export function stopTurns(threadId: string) {
   stops.set(threadId, stopCount(threadId) + 1);
   stopWaits.get(threadId)?.resolve();
   stopWaits.delete(threadId);
+  for (const turn of db.savedTurns()) if (turn.threadId === threadId && turn.askedBy) db.noteSavedTurn(turn.askedBy, helperNote(turn.botId, threadId, "stopped"));
   db.forgetTurns(threadId);
   for (const [k, waiting] of batching) {
     if (!k.startsWith(threadId + ":")) continue;
@@ -254,8 +255,10 @@ function giveUp(turn: db.SavedTurn) {
 const backchannelWith = (name: string, threadId: string) => `your backchannel with ${name} (thread ${threadId}, read_thread shows it)`;
 
 function helperNote(botId: string, threadId: string, reply: Message | null | "stopped") {
-  const name = db.getBot(botId)?.name ?? "Your teammate";
+  const bot = db.getBot(botId);
+  const name = bot?.name ?? "Your teammate";
   if (reply === "stopped") return `The user stopped ${name} before it answered you in ${backchannelWith(name, threadId)}. Don't ask ${name} again.`;
+  if (!reply && (!bot || !db.getThread(threadId))) return `${name} didn't answer you: it or your backchannel with it was removed. Don't ask again.`;
   if (reply?.status === "error") return `${name} hit an error before it answered you in ${backchannelWith(name, threadId)}:\n\n${readReply(reply)}`;
   return `${name} answered you in ${backchannelWith(name, threadId)}, so don't ask again. Their reply:\n\n${readReply(reply)}`;
 }
@@ -716,7 +719,9 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions, s
     const snap = snapshotParts();
     if (!dirty || (opts.canPass && mayPass(snap)) || (opts.canQuiet && mayQuiet(snap))) return;
     dirty = false;
-    msg = db.updateMessage(msg.id, hide(snap));
+    const updated = db.updateMessage(msg.id, hide(snap));
+    if (!updated) return;
+    msg = updated;
     publish({ type: "message", message: msg });
   };
   const timer = setInterval(flush, 150);
@@ -914,6 +919,7 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions, s
     publish({ type: "message.deleted", threadId, messageId: cutOffId });
   }
   let replyText = "";
+  let gone = false;
   if (passed || dropped) {
     db.deleteMessage(msg.id);
     publish({ type: "message.deleted", threadId, messageId: msg.id });
@@ -927,15 +933,18 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions, s
     const bots = db.listBots();
     for (const p of parts) if (p.type === "text") p.text = linkHandles(p.text, bots);
     const safeParts = hide(parts);
-    msg = db.updateMessage(msg.id, safeParts, error ? "error" : "done");
-    publish({ type: "message", message: msg });
-
-    replyText = textOf(msg);
-    const t = db.updateThread(threadId, {
-      preview: clip(plain(readable(replyText, bots)) || lastPartSummary(safeParts, bots), 140),
-      unread: (db.getThread(threadId)?.unread ?? 0) + 1,
-    });
-    if (t) publish({ type: "thread", thread: t });
+    const updated = db.updateMessage(msg.id, safeParts, error ? "error" : "done");
+    gone = !updated;
+    if (updated) {
+      msg = updated;
+      publish({ type: "message", message: msg });
+      replyText = textOf(msg);
+      const t = db.updateThread(threadId, {
+        preview: clip(plain(readable(replyText, bots)) || lastPartSummary(safeParts, bots), 140),
+        unread: (db.getThread(threadId)?.unread ?? 0) + 1,
+      });
+      if (t) publish({ type: "thread", thread: t });
+    }
   }
 
   const remaining = (activeTurns.get(botId) ?? 1) - 1;
@@ -964,7 +973,7 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions, s
       for (const target of mentioned(replyText, db.getThread(threadId) ?? thread, botId)) void runTurn(threadId, target, { hops });
     }
   }
-  return passed || quiet || dropped ? null : msg;
+  return passed || quiet || dropped || gone ? null : msg;
 }
 
 function endQuietRun(

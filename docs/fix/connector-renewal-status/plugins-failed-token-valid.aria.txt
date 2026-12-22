@@ -1,0 +1,88 @@
+# http://127.0.0.1:5230/  viewport=1440x900
+- region "Plugins":
+  - heading "Plugins" [level=2]
+  - region "Apps":
+    - heading "Apps" [level=3]
+    - paragraph: Connect an app once here, then turn it on in each bot's settings.
+    - list "Apps":
+      - listitem:
+        - group "App Gmail":
+          - text: Gmail Search, read and draft email
+          - button "Connect Gmail": Connect
+      - listitem:
+        - group "App Google Drive":
+          - text: Google Drive Find and read your files
+          - button "Connect Google Drive": Connect
+      - listitem:
+        - group "App Google Calendar":
+          - text: Google Calendar Check and schedule events
+          - button "Connect Google Calendar": Connect
+      - listitem:
+        - group "App Notion":
+          - text: Notion Pages, databases and notes
+          - button "Connect Notion": Connect
+      - listitem:
+        - group "App GitHub":
+          - text: GitHub Repos, issues and pull requests
+          - button "Connect GitHub": Connect
+      - listitem:
+        - group "App Browser":
+          - text: Browser Browse the web on this PC
+          - button "Connect Browser": Connect
+  - region "MCP servers":
+    - heading "MCP servers" [level=3]
+    - paragraph: "Every server a bot can use: the apps above, your own servers, and the ones already set up in each CLI."
+    - group:
+      - group
+      - textbox "Search plugins"
+    - button "Filter plugins"
+    - button "Add server"
+    - table:
+      - rowgroup:
+        - row "Plugin Type Status Actions":
+          - columnheader "Plugin"
+          - columnheader "Type"
+          - columnheader "Status"
+          - columnheader "Actions"
+      - rowgroup:
+        - 'row "Test MCP Couldn''t renew the sign-in to Test MCP: 127.0.0.1:5237 didn''t answer. Fabs Bot will try again on the next turn. Web Custom Signed in Test MCP options"':
+          - 'cell "Test MCP Couldn''t renew the sign-in to Test MCP: 127.0.0.1:5237 didn''t answer. Fabs Bot will try again on the next turn."'
+          - cell "Web Custom"
+          - cell "Signed in"
+          - cell "Test MCP options":
+            - button "Test MCP options"
+    - paragraph:
+      - text: Claude Codex Already set up in each CLI, used automatically by bots on that CLI ·
+      - button "Rescan"
+      - text: scanned 12:10 PM
+    - paragraph: Turn plugins on in each bot's settings.
+    - paragraph: Sign-ins for plugins added in Fabs Bot are held by Fabs Bot on this PC and shared by every bot they're turned on for, on any provider. Claude and Codex rows are signed in inside that CLI.
+  - region "Bot access":
+    - heading "Bot access" [level=3]
+    - paragraph: Each bot is checked through its own CLI, so one bot's access never counts for another.
+    - table "Bot access":
+      - rowgroup:
+        - row "Bot Plugin Status Actions":
+          - columnheader "Bot"
+          - columnheader "Plugin"
+          - columnheader "Status"
+          - columnheader "Actions"
+      - rowgroup:
+        - row "Chief Claude Code Test MCP Ready, 1 tool checked 12:08 PM Check Chief with Test MCP":
+          - cell "Chief Claude Code"
+          - cell "Test MCP"
+          - cell "Ready, 1 tool checked 12:08 PM"
+          - cell "Check Chief with Test MCP":
+            - button "Check Chief with Test MCP"
+        - row "Design Claude Code Test MCP Ready, 1 tool checked 12:08 PM Check Design with Test MCP":
+          - cell "Design Claude Code"
+          - cell "Test MCP"
+          - cell "Ready, 1 tool checked 12:08 PM"
+          - cell "Check Design with Test MCP":
+            - button "Check Design with Test MCP"
+        - row "Careful Claude Code Test MCP Ready, 1 tool checked 12:08 PM Check Careful with Test MCP":
+          - cell "Careful Claude Code"
+          - cell "Test MCP"
+          - cell "Ready, 1 tool checked 12:08 PM"
+          - cell "Check Careful with Test MCP":
+            - button "Check Careful with Test MCP"

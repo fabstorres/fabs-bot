@@ -90,6 +90,10 @@ function shutdown() {
 const json = (data: unknown, status = 200) => Response.json(data, { status });
 const API: db.EventOrigin = { actor: "api" };
 const bad = (message: string, status = 400) => json({ error: message }, status);
+const positiveWhole = (text: string) => (/^[1-9]\d*$/.test(text) && Number.isSafeInteger(Number(text)) ? Number(text) : null);
+const MESSAGE_PAGE_MAX = 200;
+const PAIR_BODY_MAX = 1024;
+const PAIRING_REFUSED = "This pairing link expired or was already used. On your PC, open This PC and choose Pair a device to get a new one.";
 
 class HttpError extends Error {
   constructor(
@@ -361,7 +365,16 @@ route("GET", "/api/threads/:id/events", (_r, p, url) => {
   if (!Number.isInteger(after) || !Number.isInteger(limit)) return bad("after and limit must be whole numbers");
   return json(db.listEvents(p.id!, after, limit));
 });
-route("GET", "/api/threads/:id/messages", (_r, p) => json(db.listMessages(p.id!)));
+route("GET", "/api/threads/:id/messages", (_r, p, url) => {
+  const limit = url.searchParams.get("limit");
+  const before = url.searchParams.get("before");
+  if (limit === null && before === null) return json(db.listMessages(p.id!));
+  const pageSize = limit === null ? MESSAGE_PAGE_MAX : positiveWhole(limit);
+  const beforeSeq = before === null ? Number.MAX_SAFE_INTEGER : positiveWhole(before);
+  if (pageSize === null || pageSize > MESSAGE_PAGE_MAX) return bad(`limit must be a whole number from 1 to ${MESSAGE_PAGE_MAX}`);
+  if (beforeSeq === null) return bad("before must be a positive whole number");
+  return json(db.listMessagesBefore(p.id!, beforeSeq, pageSize));
+});
 route("GET", "/api/usage", (_r, _p, url) => {
   const limit = Number(url.searchParams.get("limit") ?? 100);
   if (!Number.isInteger(limit)) return bad("limit must be a whole number");
@@ -668,6 +681,18 @@ async function oauthCallback(url: URL): Promise<Response> {
   });
 }
 
+async function pairApp(req: Request): Promise<Response> {
+  if (!sameOrigin(req)) return bad("cross-origin request refused", 403);
+  if (!req.headers.get("content-type")?.startsWith("application/json")) return bad("expected application/json", 415);
+  const length = positiveWhole(req.headers.get("content-length") ?? "");
+  if (length === null || length > PAIR_BODY_MAX) return bad(`the pairing request needs a Content-Length of at most ${PAIR_BODY_MAX} bytes`, 413);
+  const input = await req.json().catch(() => null);
+  if (!redeemPairingCode(typeof input?.code === "string" ? input.code : "")) return bad(PAIRING_REFUSED, 403);
+  const token = pairDevice(req.headers.get("user-agent") ?? "");
+  publish({ type: "devices" });
+  return Response.json({ token }, { headers: { "Cache-Control": "no-store" } });
+}
+
 type WsData = { deviceId: string | null; unsubscribe?: () => void; screenBotId?: string; surface?: ScreenSurface; viewer?: Viewer };
 const sockets = new Set<ServerWebSocket<WsData>>();
 
@@ -700,8 +725,9 @@ async function fetchHandler(req: Request, server: Server<WsData>, viaServe = fal
   if (url.pathname === "/oauth/callback") return oauthCallback(url);
 
   if (url.pathname === "/pair") {
-    if (!redeemPairingCode(url.searchParams.get("code") ?? ""))
-      return new Response("This pairing link expired or was already used. On your PC, open This PC and choose Pair a device to get a new one.", { status: 403 });
+    if (req.method === "POST") return pairApp(req);
+    if (req.method !== "GET") return new Response("method not allowed", { status: 405, headers: { Allow: "GET, POST" } });
+    if (!redeemPairingCode(url.searchParams.get("code") ?? "")) return new Response(PAIRING_REFUSED, { status: 403 });
     const token = pairDevice(req.headers.get("user-agent") ?? "");
     publish({ type: "devices" });
     return new Response(null, { status: 302, headers: { Location: "/", "Set-Cookie": pairCookie(token) } });

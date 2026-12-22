@@ -1,0 +1,7 @@
+Web app, 250-message group chat opened from the sidebar (GET /api/threads/:id/messages with no limit or before):
+{
+  "shown": 250,
+  "unique": 250,
+  "first": "Message 1",
+  "last": "Message 250"
+}

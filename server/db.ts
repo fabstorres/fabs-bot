@@ -418,6 +418,15 @@ export function pageMessages(threadId: string, afterSeq: number, limit: number):
       .all(threadId, afterSeq, limit) as MessageRow[]
   ).map(toMessage);
 }
+export function listMessagesBefore(threadId: string, beforeSeq: number, limit: number): Message[] {
+  return (
+    db
+      .query("SELECT * FROM messages WHERE thread_id = ? AND seq < ? ORDER BY seq DESC LIMIT ?")
+      .all(threadId, beforeSeq, limit) as MessageRow[]
+  )
+    .reverse()
+    .map(toMessage);
+}
 export function getMessage(id: string): Message | null {
   const r = db.query("SELECT * FROM messages WHERE id = ?").get(id) as MessageRow | null;
   return r ? toMessage(r) : null;

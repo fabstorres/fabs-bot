@@ -11,6 +11,7 @@ process.env.FABS_WORK_ROOT = join(scratch, "work");
 const db = await import("./db");
 const { isBusy, resumeSavedTurns, stopTurns } = await import("./orchestrator");
 const { providers } = await import("./providers");
+const { getStatus } = await import("./bus");
 
 const bot = (name: string): Bot =>
   db.saveBot({
@@ -148,6 +149,45 @@ test("stopping an asker's chat while it waits for a teammate frees the chat at o
   expect(prompts.get("Planner")).toBeUndefined();
   stopTurns(backchannel.id);
   await until(() => !isBusy(backchannel.id, drafter.id));
+});
+
+test("an asker's chat stopped before its turn starts waiting doesn't wait for the teammate at all", async () => {
+  prompts.clear();
+  scripts.set("Drafter", untilStopped);
+  const { t, asker, backchannel, helperOpts } = asking("stop before waiting");
+  db.saveTurn(backchannel.id, drafter.id, helperOpts, asker);
+
+  resumeSavedTurns();
+  stopTurns(t.id);
+  await until(() => !isBusy(t.id, planner.id));
+
+  expect(isBusy(t.id, planner.id)).toBe(false);
+  expect(prompts.get("Planner")).toBeUndefined();
+  stopTurns(backchannel.id);
+  await until(() => !isBusy(backchannel.id, drafter.id));
+});
+
+test("deleting a teammate's backchannel while it works tells the asker and doesn't leave the teammate busy", async () => {
+  prompts.clear();
+  scripts.set("Planner", reply("Drafter's chat was deleted."));
+  scripts.set("Drafter", async (emit, signal) => {
+    emit({ type: "text", text: "Halfway" });
+    await untilStopped(emit, signal);
+    emit({ type: "text", text: " there" });
+    await Bun.sleep(200);
+  });
+  const { t, asker, backchannel, helperOpts } = asking("delete the backchannel");
+  db.saveTurn(backchannel.id, drafter.id, helperOpts, asker);
+
+  resumeSavedTurns();
+  await until(() => !!prompts.get("Drafter"));
+  stopTurns(backchannel.id);
+  db.deleteThread(backchannel.id);
+  await until(() => !isBusy(backchannel.id, drafter.id) && !db.savedTurn(asker) && !isBusy(t.id, planner.id));
+
+  expect(getStatus(drafter.id).state).not.toBe("thinking");
+  expect(prompts.get("Planner")![0]).toContain("The user stopped Drafter before it answered you");
+  expect(prompts.get("Planner")![0].match(/The user stopped Drafter/g)).toHaveLength(1);
 });
 
 test("a routine cut off twice that goes quiet leaves no trace and doesn't post its trigger twice", async () => {
