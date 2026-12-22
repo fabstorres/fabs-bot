@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { chmodSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Connector, ConnectorAccess, ConnectorAuthState } from "../shared/types";
+import { publish } from "./bus";
 import { DATA_DIR, VERSION } from "./config";
 
 type Metadata = {
@@ -411,15 +412,17 @@ async function refresh(c: Connector, e: Entry) {
     changed(c.id);
   };
   if (!tokens.refreshToken) return expire();
+  let problem: string | undefined;
   try {
     e.tokens = await tokenRequest(e.meta, tokens.client, { grant_type: "refresh_token", refresh_token: tokens.refreshToken }, tokens.refreshToken);
-    delete e.renewProblem;
-    save();
   } catch (err) {
     if (err instanceof TokenError && [400, 401, 403].includes(err.status)) return expire();
-    e.renewProblem = `Couldn't renew the sign-in to ${c.name}: ${host(e.meta.issuer)} didn't answer. Fabs Bot will try again on the next turn.`;
-    save();
+    problem = `Couldn't renew the sign-in to ${c.name}: ${host(e.meta.issuer)} didn't answer. Fabs Bot will try again on the next turn.`;
   }
+  const before = e.renewProblem;
+  e.renewProblem = problem;
+  save();
+  if (e.renewProblem !== before) publish({ type: "connectors" });
 }
 
 function refreshOnce(c: Connector, e: Entry) {
