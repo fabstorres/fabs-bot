@@ -1,0 +1,5 @@
+# http://127.0.0.1:5235/authorize?response_type=code&client_id=client-d651e6e62f90458ff4a0fb0c74c59e4a&redirect_uri=http%3A%2F%2F127.0.0.1%3A5230%2Foauth%2Fcallback&code_challenge=aV7E41VUkAGoAa56EBL0Hatf-Hnf0mwjPkueG-NlyWI&code_challenge_method=S256&state=8KwHUa3q7eO_uaH7z-tYWzgVtM5Tat6_&resource=http%3A%2F%2F127.0.0.1%3A5235%2Fmcp&scope=tools  viewport=1440x900
+- heading "Test sign-in" [level=1]
+- paragraph: Fabs Bot wants to use the test MCP server. Pick a test account.
+- button "Approve as Account A"
+- button "Approve as Account B"
