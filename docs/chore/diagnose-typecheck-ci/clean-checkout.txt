@@ -1,0 +1,17 @@
+$ bun --version
+1.4.5
+$ ELECTRON_SKIP_BINARY_DOWNLOAD=1 bun install --frozen-lockfile
+
+555 packages installed [539.00ms]
+exit 0
+$ bun run lint
+$ bun scripts/lint.mjs
+Lint passed: 130 files checked; 182 existing violations baselined.
+exit 0
+$ bun test ./.claude/skills/verify-fabs-bot/scripts/lint.test.ts
+
+ 2 pass
+ 0 fail
+ 4 expect() calls
+Ran 2 tests across 1 file. [695.00ms]
+exit 0
