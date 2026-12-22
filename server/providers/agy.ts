@@ -26,7 +26,7 @@ interface AcpHandlers {
 }
 
 function startAcp(cmd: string[], o: RunOptions, handlers: AcpHandlers) {
-  const proc = spawnGroup(cmd, { cwd: o.cwd, env: o.launch.env });
+  const proc = spawnGroup(cmd, { cwd: o.cwd, env: agyEnv(o) });
   const pending = new Map<number, { resolve(result: any): void; reject(error: Error): void }>();
   let lastId = 0;
   let closed = false;
@@ -114,6 +114,11 @@ function unsupported(caps: any): string | null {
 
 export const pluginKey = (c: RunConnector) => (/^fabsbot(_|$)/.test(serverKey(c)) ? `plugin_${serverKey(c)}` : serverKey(c));
 const mcpNames = (o: RunOptions) => ["fabsbot", ...o.connectors.map(pluginKey)];
+
+function agyEnv(o: RunOptions) {
+  const tokens = new Set(o.connectors.map((c) => c.tokenEnv));
+  return Object.fromEntries(Object.entries(o.launch.env).filter(([name]) => !tokens.has(name)));
+}
 
 function mcpServers(o: RunOptions) {
   const pairs = (values: Record<string, string>) => Object.entries(values).map(([name, value]) => ({ name, value }));
