@@ -251,7 +251,7 @@ export async function decide(requestId: string, decision: "allow" | "deny") {
 }
 
 export function openThread(threadId: string) {
-  router.push({ pathname: "/chat/[id]", params: { id: threadId } });
+  router.navigate({ pathname: "/chat/[id]", params: { id: threadId } });
 }
 
 export async function openDirect(botId: string) {
