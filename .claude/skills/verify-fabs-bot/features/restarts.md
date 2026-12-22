@@ -1,0 +1,43 @@
+# Restarts
+
+When Fabs Bot stops or crashes, the bots pick their unfinished work back up when it starts again. A reply that was cut off shows `Interrupted when Fabs Bot restarted.` and continues in a new bubble right under it, after the bot checks what it had already done. Messages, routines and bot-to-bot requests that were still waiting run once. Stopped work stays stopped, and a reply that keeps crashing the server is given up after three tries with a note in the chat.
+
+## Sub-features
+
+- `restart-waiting` answers a message that was sent but not yet started when the server went down.
+- `restart-cut-off` continues a reply that was cut off mid-turn. The bot is told it was interrupted and checks before repeating a step.
+- `restart-finished` keeps a reply that finished just before a normal stop as finished, with no second reply.
+- `restart-routine` runs a routine that was waiting behind another reply once, under its existing `⏰ Scheduled run` line, without moving its last run time.
+- `restart-stopped` never continues work stopped with `Stop`, even when the server goes down right after.
+- `restart-give-up` posts `Gave up on <Bot>'s reply after Fabs Bot stopped during it 3 times. Send a message to try again.` instead of a fourth try, and the server stays up.
+- `restart-bot-to-bot` continues both the helper's reply in the backchannel and the asking bot's reply, and the asking bot reads the helper's answer instead of asking again.
+- `restart-deleted` drops waiting work when its chat or bot is deleted.
+
+## How to get to it (user POV)
+
+- Quit the desktop app, restart the always-on service, or reboot the PC while a bot is replying or a message is waiting.
+- The server process crashes or is killed while a bot is replying.
+
+## Driving it with control-fabs
+
+Preconditions:
+
+- Baseline state from the map README. A normal stop (`SIGTERM`) goes to the server process only: `kill -TERM <pid>` with the `pid` from the run's `state.json`, then `$C server start`. A crash is `kill -KILL -<pid>` (the whole group, so the bot CLIs die too), then `$C server start`.
+- For `restart-give-up`: a bot whose desk folder (`$C paths` → `workRoot/<bot-slug>/`) holds `.claude/settings.json` with a `SessionStart` command hook that sends `SIGKILL` to the run's server. Remove it when done.
+
+- **Waiting message.** Send `Reply with just: hello` in `Thread with Chief` and stop or crash the server within half a second. After `$C server start`, `$C thread <id>` shows one `hello` reply.
+- **Cut off after a tool step.** Send ``Run these as two separate bash tool calls, one after the other: first `echo one >> steps.txt`, then `sleep 30`. After both, reply with the output of `wc -l < steps.txt`.`` Once `$C thread <id>` shows the `sleep 30` step, stop or crash the server and start it. The thread shows the interrupted bubble, then a reply that says the echo already ran and ends with `1`. `steps.txt` on disk has one line.
+- **Finished before a stop.** Send `Reply with exactly the word FINISHED and nothing else.` and send `SIGTERM` to the server about 100 ms after `FINISHED` first appears. After `$C server start`, the reply is `done`, not `error`, and no second reply follows.
+- **Routine behind a reply.** Give Chief a routine, then send a `sleep 30` request and press `Run <name> now` while it runs. Stop or crash the server and start it. The cut-off reply continues first, then the routine runs once, and its last run time in `$C api GET /api/routines` hasn't changed.
+- **Stopped.** Send a `sleep 30` request, click `--role button --name "Stop"`, then stop or crash the server and start it. No reply follows the stopped bubble.
+- **Crash loop.** Send `Reply with just: hi` to the hooked bot and run `$C server start` each time the server dies. The fourth start posts the give-up note, and `$C doctor` still shows the server running.
+- **Bot to bot.** Ask Chief to use `message_bot` to have a teammate run `echo hi >> handoff.txt`, then `sleep 30`, then reply `logged`. While the teammate sleeps, stop or crash the server and start it. The backchannel `Chief ↔ <Bot>` shows one interrupted bubble and one `logged`; Chief's chat ends with a reply quoting `logged`; `handoff.txt` has one line.
+- **Deleted.** Send a `sleep 30` request to a throwaway bot and a second message while it runs. Delete the bot with `$C api DELETE /api/bots/<id>` (or delete the chat), crash the server and start it. No reply is added anywhere, and `$C thread <id>` of a kept chat ends where it was.
+
+## Gotchas
+
+- `$C server stop` sends `SIGTERM` to the whole process group, so the bot CLIs and the server stop at the same moment. Use it for the user's Ctrl+C case only; the desktop app and the always-on service stop the server alone.
+- `$C wait --for idle` exits 1 when the interrupted bubble comes before the continued reply, because that bubble is an error. Read `$C thread <id>` instead.
+- Claude test bots refuse to run a script that kills the server. Use the `SessionStart` hook for the crash loop, not a prompt.
+- A routine's reply is held back while it could still be quiet, so a cut-off routine shows an empty bubble after its `⏰` line until the server stops.
+- Match only bot lines when waiting for a step: the user's own message contains the same command text.
