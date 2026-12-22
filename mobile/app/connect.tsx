@@ -15,8 +15,8 @@ import { useStore } from "@/store";
 const SPOTS = [
   { left: "62%", top: "16%", size: 54, rotate: 12 },
   { left: "14%", top: "8%", size: 72, rotate: -8 },
-  { left: "-6%", top: "46%", size: 86, rotate: 18 },
-  { left: "82%", top: "48%", size: 64, rotate: -14 },
+  { left: "-10%", top: "46%", size: 86, rotate: 18 },
+  { left: "90%", top: "54%", size: 64, rotate: -14 },
   { left: "8%", top: "80%", size: 58, rotate: -6 },
   { left: "-4%", top: "26%", size: 50, rotate: -12 },
   { left: "76%", top: "78%", size: 52, rotate: -10 },
@@ -64,7 +64,7 @@ export default function Connect() {
   return (
     <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={-insets.bottom} className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
       <View className="flex-1 items-center justify-center px-12">
-        <Shapes />
+        {!pasting && <Shapes />}
         <Text role="heading" className="text-4xl font-semibold tracking-tight">
           Fabs Bot
         </Text>
