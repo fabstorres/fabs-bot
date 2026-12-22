@@ -786,3 +786,21 @@ test("a bot request sent during the user batching window keeps its own reply", a
     restore();
   }
 });
+
+test("an approval card still open when the CLI ends is settled as denied", async () => {
+  const run = providers.claude.run;
+  providers.claude.run = async (opts, emit) => {
+    void opts.approve?.("Shell", "touch late.txt");
+    emit({ type: "error", message: "agy exited with code 137" });
+  };
+  try {
+    const t = db.createThread("direct", [bot("Latecard").id], "Late card");
+    await postUserMessage(t.id, [{ type: "text", text: "go" }]);
+    await until(() => db.listMessages(t.id).some((m) => m.author === "bot" && m.status === "error"));
+    const reply = db.listMessages(t.id).find((m) => m.author === "bot")!;
+    expect(reply.parts.find((p) => p.type === "approval")).toMatchObject({ tool: "Shell", decision: "deny" });
+    expect(db.getThread(t.id)!.needsYou).toBe(false);
+  } finally {
+    providers.claude.run = run;
+  }
+});

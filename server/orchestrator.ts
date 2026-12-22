@@ -10,7 +10,7 @@ import * as db from "./db";
 import { endLink, getStatus, publish, setStatus, startLink } from "./bus";
 import { computerSupport } from "./computer";
 import { connectorsForRun, scrubSecrets } from "./connectors";
-import { askApproval, includesApprove, offeredToolSchemas } from "./mcp";
+import { askApproval, cancelApprovals, includesApprove, offeredToolSchemas } from "./mcp";
 import { botMemoryDir, ensureBotMemory } from "./memory";
 import { launchFor, providers } from "./providers";
 import type { ProviderEvent } from "./providers/types";
@@ -767,6 +767,7 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
     error = err instanceof Error ? err.message : String(err);
   } finally {
     clearInterval(timer);
+    cancelApprovals(ctx);
     turnsByToken.delete(token);
     live.delete(key(threadId, botId));
   }

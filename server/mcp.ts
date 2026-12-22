@@ -181,18 +181,24 @@ export async function askApproval(ctx: TurnContext, callId: string, tool: string
   publishThread(ctx.threadId);
   const prev = getStatus(ctx.botId);
   setStatus(ctx.botId, { state: "blocked", text: "Waiting for your approval", threadId: ctx.threadId });
+  const settle = (outcome: ApprovalOutcome) => {
+    const actor = outcome === "cancelled" ? "system" : "api";
+    logTurnEvent(ctx, callId, { type: "approval.decision", actor, approvalId: requestId, toolName: tool, outcome });
+    ctx.updatePart(index, { ...part, decision: outcome === "approved" ? "allow" : "deny" });
+    publishThread(ctx.threadId);
+    return outcome;
+  };
   const outcome = await new Promise<ApprovalOutcome>((res) => {
-    pendingApprovals.set(requestId, { resolve: res, ctx, index });
+    pendingApprovals.set(requestId, { resolve: (o) => res(settle(o)), ctx, index });
     if (ctx.signal.aborted) decideApproval(requestId, "cancel");
     else ctx.signal.addEventListener("abort", () => decideApproval(requestId, "cancel"), { once: true });
   });
-  const actor = outcome === "cancelled" ? "system" : "api";
-  logTurnEvent(ctx, callId, { type: "approval.decision", actor, approvalId: requestId, toolName: tool, outcome });
-  const decision = outcome === "approved" ? "allow" : "deny";
-  ctx.updatePart(index, { ...part, decision });
-  publishThread(ctx.threadId);
   if (isLive(ctx)) setStatus(ctx.botId, { state: "working", text: ctx.statusText ?? prev.text, threadId: ctx.threadId });
-  return decision;
+  return outcome === "approved" ? "allow" : "deny";
+}
+
+export function cancelApprovals(ctx: TurnContext) {
+  for (const [requestId, p] of pendingApprovals) if (p.ctx === ctx) decideApproval(requestId, "cancel");
 }
 
 async function leadOrApproved(ctx: TurnContext, callId: string, tool: string, summary: string): Promise<boolean> {
