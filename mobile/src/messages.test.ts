@@ -52,3 +52,23 @@ test("an older page skips messages already shown, and an empty page after a full
   expect(older.start).toBe(false);
   expect(mergeOlder(older, [], 2).start).toBe(true);
 });
+
+test("a message deleted while a full page loads doesn't make that page look like the start", () => {
+  const gone = new Set(["b"]);
+  const w = mergeNewest(EMPTY_WINDOW, [msg("b", 2), msg("c", 3)], 0, 2, gone);
+  expect(ids(w.messages)).toEqual(["c"]);
+  expect(w.start).toBe(false);
+  const older = mergeOlder(w, [msg("x", 0), msg("a", 1)], 2, new Set(["x"]));
+  expect(ids(older.messages)).toEqual(["a", "c"]);
+  expect(older.start).toBe(false);
+});
+
+test("after a reconnect, a live message isn't taken as proof that the old window joins the new page", () => {
+  const before = mergeNewest(EMPTY_WINDOW, [msg("a", 1), msg("b", 2)], 0, 3);
+  expect(before.start).toBe(true);
+  const live = upsertLive({ ...before, stale: true }, msg("z", 71), 5);
+  const w = mergeNewest(live, [msg("x", 69), msg("y", 70), msg("z", 71)], 6, 3);
+  expect(ids(w.messages)).toEqual(["x", "y", "z"]);
+  expect(w.start).toBe(false);
+  expect(w.stale).toBe(false);
+});

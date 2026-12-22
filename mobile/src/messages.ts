@@ -6,10 +6,13 @@ export interface Window {
   messages: Message[];
   start: boolean;
   loaded: boolean;
+  stale: boolean;
   liveAt: Record<string, number>;
 }
 
-export const EMPTY_WINDOW: Window = { messages: [], start: false, loaded: false, liveAt: {} };
+export const EMPTY_WINDOW: Window = { messages: [], start: false, loaded: false, stale: false, liveAt: {} };
+
+const NONE: ReadonlySet<string> = new Set();
 
 const bySeq = (a: Message, b: Message) => a.seq - b.seq || a.createdAt - b.createdAt;
 
@@ -26,19 +29,20 @@ export function removeMessage(w: Window, id: string): Window {
   return { ...w, messages: w.messages.filter((m) => m.id !== id) };
 }
 
-export function mergeNewest(w: Window, page: Message[], startedAt: number, size = PAGE_SIZE): Window {
+export function mergeNewest(w: Window, page: Message[], startedAt: number, size = PAGE_SIZE, gone = NONE): Window {
   const full = page.length >= size;
-  const inPage = new Set(page.map((m) => m.id));
+  const shown = page.filter((m) => !gone.has(m.id));
+  const inPage = new Set(shown.map((m) => m.id));
   const oldest = page[0]?.seq ?? Number.POSITIVE_INFINITY;
   const newer = (m: Message) => (w.liveAt[m.id] ?? -1) > startedAt;
-  const overlaps = w.messages.some((m) => !newer(m) && inPage.has(m.id));
-  const kept = w.messages.filter((m) => newer(m) || (full && overlaps && !inPage.has(m.id) && m.seq < oldest));
+  const overlaps = !w.stale && w.messages.some((m) => !newer(m) && inPage.has(m.id));
+  const kept = w.messages.filter((m) => !gone.has(m.id) && (newer(m) || (full && overlaps && !inPage.has(m.id) && m.seq < oldest)));
   const keptIds = new Set(kept.map((m) => m.id));
-  const messages = [...kept, ...page.filter((m) => !keptIds.has(m.id))].sort(bySeq);
-  return { messages, start: !full || (overlaps && w.start), loaded: true, liveAt: keepLiveAt(w.liveAt, messages) };
+  const messages = [...kept, ...shown.filter((m) => !keptIds.has(m.id))].sort(bySeq);
+  return { messages, start: !full || (overlaps && w.start), loaded: true, stale: false, liveAt: keepLiveAt(w.liveAt, messages) };
 }
 
-export function mergeOlder(w: Window, page: Message[], size = PAGE_SIZE): Window {
+export function mergeOlder(w: Window, page: Message[], size = PAGE_SIZE, gone = NONE): Window {
   const have = new Set(w.messages.map((m) => m.id));
-  return { ...w, messages: [...page.filter((m) => !have.has(m.id)), ...w.messages].sort(bySeq), start: page.length < size };
+  return { ...w, messages: [...page.filter((m) => !have.has(m.id) && !gone.has(m.id)), ...w.messages].sort(bySeq), start: page.length < size };
 }

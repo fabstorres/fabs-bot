@@ -63,7 +63,7 @@ export async function loadNewest(threadId: string) {
     const page = await api<Message[]>(`/api/threads/${threadId}/messages?limit=${PAGE_SIZE}`);
     if ((newestApplied[threadId] ?? 0) > startedAt) return;
     newestApplied[threadId] = startedAt;
-    setWindow(threadId, (w) => mergeNewest(w, page.filter((m) => !deleted.has(m.id)), startedAt));
+    setWindow(threadId, (w) => mergeNewest(w, page, startedAt, PAGE_SIZE, deleted));
     settle(threadId, page);
   } catch {
     set({ loadFailed: { ...get().loadFailed, [threadId]: true } });
@@ -73,11 +73,11 @@ export async function loadNewest(threadId: string) {
 export async function loadOlder(threadId: string) {
   const w = get().windows[threadId];
   const before = w?.messages[0]?.seq;
-  if (!w?.loaded || w.start || before === undefined || get().older[threadId] === "loading") return;
+  if (!w?.loaded || w.start || w.stale || before === undefined || get().older[threadId] === "loading") return;
   set({ older: { ...get().older, [threadId]: "loading" } });
   try {
     const page = await api<Message[]>(`/api/threads/${threadId}/messages?limit=${PAGE_SIZE}&before=${before}`);
-    setWindow(threadId, (current) => (current.messages[0]?.seq === before ? mergeOlder(current, page.filter((m) => !deleted.has(m.id))) : current));
+    setWindow(threadId, (current) => (current.messages[0]?.seq === before ? mergeOlder(current, page, PAGE_SIZE, deleted) : current));
     set({ older: { ...get().older, [threadId]: null } });
   } catch {
     set({ older: { ...get().older, [threadId]: "failed" } });
@@ -113,7 +113,9 @@ function applyChat(e: ServerEvent) {
     case "thread":
       if (e.thread.id === focused && e.thread.unread > 0 && active()) markRead(e.thread.id);
       return;
-    case "hello":
+    case "hello": {
+      const open = focused ? get().windows[focused] : undefined;
+      set({ windows: focused && open ? { [focused]: { ...open, stale: true } } : {} });
       if (!focused) return;
       if (threadOf(focused)?.unread && active()) markRead(focused);
       return void loadNewest(focused);
@@ -128,6 +130,7 @@ AppState.addEventListener("change", (state) => {
 
 useStore.subscribe((s, prev) => {
   if (s.phase !== "unpaired" || prev.phase === "unpaired") return;
+    }
   focused = null;
   deleted.clear();
   set(INITIAL);
