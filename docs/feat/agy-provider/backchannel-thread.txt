@@ -1,0 +1,2 @@
+#1 Scout (done): "Please give me one color word."
+#2 Echo (done): "Blue"

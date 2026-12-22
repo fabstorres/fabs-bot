@@ -1,0 +1,29 @@
+What Fabs Bot sent to `agy acp` on each turn (time, ACP call, session, prompt size). The server restarted between 13:24:53 and 13:25:20.
+
+13:24:36 session/new     new session f2a8f916 | MCP servers: fabsbot | eagerMcpServers: fabsbot
+13:24:36   set_model gemini-4-hydrogen-low
+13:24:36   prompt 571 chars: "Thread so far:\n\n[You (Scout)]: Hey, I'm Scout. What's the main thing y…"
+13:24:53 session/resume  session f2a8f916 | MCP servers: fabsbot
+13:24:53   set_model gemini-4-hydrogen-low
+13:24:53   prompt 61 chars: "What was the exact question I asked you just before this one?"
+13:25:20 session/resume  session f2a8f916 | MCP servers: fabsbot
+13:25:20   set_model gemini-4-hydrogen-low
+13:25:20   prompt 86 chars: "After my restart: what day and time is the launch review, per what I t…"
+13:25:46 session/resume  session f2a8f916 | MCP servers: fabsbot
+13:25:46   set_model gemini-4-hydrogen-low
+13:25:46   prompt 226 chars: "Use your message_bot tool to ask Echo for one color word. Then tell me…"
+13:25:52 session/new     new session 3b5f2cb0 | MCP servers: fabsbot | eagerMcpServers: fabsbot
+13:25:52   set_model gemini-4-hydrogen-low
+13:25:52   prompt 225 chars: "Thread so far (\"Scout ↔ Echo\"):\n\n[Scout]: Please give me one color wor…"
+13:27:16 session/resume  session f2a8f916 | MCP servers: fabsbot
+13:27:16   set_model gemini-4-hydrogen-low
+13:27:16   prompt 103 chars: "Use your ask_user tool to ask me which day works for the dry run, with…"
+13:27:40 session/resume  session f2a8f916 | MCP servers: fabsbot
+13:27:40   set_model gemini-4-hydrogen-low
+13:27:40   prompt 11 chars: "A. Thursday"
+13:28:03 session/new     new session 33ec4a69 | MCP servers: fabsbot | eagerMcpServers: fabsbot
+13:28:03   set_model gemini-4-hydrogen-low
+13:28:03   prompt 453 chars: "Thread so far:\n\n[You (Echo)]: Hey, I'm Echo. What's the main thing you…"
+13:29:33 session/resume  session 33ec4a69 | MCP servers: fabsbot
+13:29:33   set_model gemini-4-hydrogen-low
+13:29:33   prompt 98 chars: "First call set_status with the text 'Making a file'. Then run this she…"
