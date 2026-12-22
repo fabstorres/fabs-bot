@@ -23,7 +23,7 @@ signals sent:
   sleep 961 (ignores SIGTERM, first SIGKILL is lost): running when it returned
   sleep 962 (ignores SIGTERM, every SIGKILL is lost): running when it returned
 
-# After
+# After (aeb1afd; the merge didn't change server/leftovers.ts)
 ## A program that stops on SIGTERM
 dry run before stopping: exactly the 1 program(s) this script started
   stopping 1 program the bots left running before this start

@@ -1,5 +1,5 @@
 A turn stopped or steered while bot CLIs wait for leftover programs to stop.
-Before: d4f1cad. After: the review fixes in d8af13b, aeb1afd and c993637.
+Before: d4f1cad. After: 149745e, which has the review fixes (d8af13b, aeb1afd, c993637) merged with the updated feat/saved-turn-queue.
 
 Setup, the same in both runs: an isolated instance on a fresh data folder, Chief and Design on claude-haiku-5-5.
 Chief runs `setsid bash -c 'trap "" TERM; sleep 941' &` (ignores SIGTERM, so CLIs have to wait for it) and then `sleep 100`. Design runs `sleep 110`.
@@ -8,7 +8,7 @@ As soon as both bubbles stream: Stop on Chief's chat (POST /api/threads/<id>/sto
 
 Claude's binary path points at a wrapper script that writes a line and then runs the real claude. An inotify watch counts each time the wrapper file is opened.
 A start that runs opens it twice (exec, then sh reading it). A CLI killed right after it starts opens it once and never writes its line.
-Times are seconds after the start command.
+The version check at the start doesn't wait for leftovers, before or after. Times are seconds after the start command.
 
 ## Before (d4f1cad, 3 s wait)
 + 0.48s  claude wrapper file opened (exec, or sh reading it)
@@ -30,7 +30,7 @@ Chief's chat (stopped):
 #3 Chief (error): [tool Bash done] [tool Bash error "sleep 100"] "Interrupted when Fabs Bot restarted."
 #4 Chief (error): "Stopped."
 
-Design's chat (steered; the steered bubble #4 is removed as before):
+Design's chat (steered; the steered bubble #4 is removed, as for any steered reply):
 #3 Design (error): [tool Bash error "sleep 110"] "Interrupted when Fabs Bot restarted."
 #5 user (done): "Reply with just: steered"
 #6 Design (done): [tool Bash done] "steered"
@@ -43,16 +43,16 @@ claude starts during the 8 s after a normal stop and start: 1
 #3 Chief (error): [tool Bash done] [tool Bash error "sleep 100"] "Interrupted when Fabs Bot restarted."
 #4 Chief (error): "Stopped."
 
-## After (6 s wait)
-+ 0.67s  claude wrapper file opened (exec, or sh reading it)
-+ 0.67s  claude wrapper file opened (exec, or sh reading it)
-+ 0.68s  claude wrapper ran its first line (version check)
-+ 0.98s  server answering (start command returned)
-+ 1.20s  stop sent for the first chat, then a new message to the second (steer)
-+ 6.85s  claude wrapper file opened (exec, or sh reading it)
-+ 6.85s  claude wrapper file opened (exec, or sh reading it)
-+ 6.85s  claude wrapper ran its first line (turn)
-+ 6.99s  first chat's bubble no longer streaming
+## After (149745e, 6 s wait)
++ 0.60s  claude wrapper file opened (exec, or sh reading it)
++ 0.61s  claude wrapper file opened (exec, or sh reading it)
++ 0.61s  claude wrapper ran its first line (version check)
++ 0.74s  server answering (start command returned)
++ 0.95s  stop sent for the first chat, then a new message to the second (steer)
++ 6.78s  claude wrapper file opened (exec, or sh reading it)
++ 6.78s  claude wrapper ran its first line (turn)
++ 6.79s  claude wrapper file opened (exec, or sh reading it)
++ 6.80s  first chat's bubble no longer streaming
 
 wrapper opened 4 times, ran its first line 2 times.
 A start that runs opens the file twice (exec + sh), so 0 start(s) were killed before their first line.
@@ -61,7 +61,7 @@ Chief's chat (stopped):
 #3 Chief (error): [tool Bash done] [tool Bash error "sleep 100"] "Interrupted when Fabs Bot restarted."
 #4 Chief (error): "Stopped."
 
-Design's chat (steered; the steered bubble #4 is removed as before):
+Design's chat (steered; the steered bubble #4 is removed, as for any steered reply):
 #3 Design (error): [tool Bash error "sleep 110"] "Interrupted when Fabs Bot restarted."
 #5 user (done): "Reply with just: steered"
 #6 Design (done): [tool Bash done] "steered"
