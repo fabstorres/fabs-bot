@@ -715,9 +715,20 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions, s
   };
 
   let dirty = false;
+  let held = "[]";
+  const hold = (list: MessagePart[]) => {
+    const safe = hide(list);
+    const json = JSON.stringify(safe);
+    if (json === held) return;
+    held = json;
+    db.holdParts(saved.id, safe);
+  };
   const flush = () => {
     const snap = snapshotParts();
-    if (!dirty || (opts.canPass && mayPass(snap)) || (opts.canQuiet && mayQuiet(snap))) return;
+    if (!dirty) return;
+    const holding = (opts.canPass && mayPass(snap)) || (opts.canQuiet && mayQuiet(snap));
+    hold(holding ? snap.filter((p) => p.type === "tool") : []);
+    if (holding) return;
     dirty = false;
     const updated = db.updateMessage(msg.id, hide(snap));
     if (!updated) return;
@@ -859,7 +870,7 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions, s
   if (!startsTurns && error && !ctrl.signal.aborted) {
     db.uncountTry(saved.id);
     flush();
-    if (!msg.parts.length) db.deleteMessage(msg.id);
+    if (!msg.parts.length && held === "[]") db.deleteMessage(msg.id);
     throw new ServerStopping("Fabs Bot is stopping.");
   }
   const steered = ctrl.signal.reason === STEER;
