@@ -1,4 +1,4 @@
-import { homedir } from "node:os";
+import { constants, homedir } from "node:os";
 import { join } from "node:path";
 import { loginShellPath, mergePath } from "./login-shell";
 
@@ -36,6 +36,7 @@ export class ServerStopping extends Error {}
 
 let stopping = false;
 let clisMayStart: Promise<unknown> = Promise.resolve();
+const STOPPED_BEFORE_START = { code: 128 + constants.signals.SIGTERM, stderr: "" };
 
 export function startClisAfter(done: Promise<unknown>) {
   clisMayStart = done;
@@ -70,6 +71,7 @@ export interface SpawnLinesOptions {
 /** Spawn a CLI, feed it stdin, and call onLine for each stdout line. Resolves with exit code + stderr tail. */
 export async function spawnLines(o: SpawnLinesOptions): Promise<{ code: number; stderr: string }> {
   await clisMayStart;
+  if (o.signal.aborted) return STOPPED_BEFORE_START;
   const bin = findCli(o.cmd[0]!);
   const proc = track(
     Bun.spawn([bin, ...o.cmd.slice(1)], {
@@ -130,6 +132,7 @@ export interface JsonSessionOptions {
 
 export async function jsonSession(o: JsonSessionOptions): Promise<{ code: number; stderr: string }> {
   await clisMayStart;
+  if (o.signal.aborted) return STOPPED_BEFORE_START;
   const bin = findCli(o.cmd[0]!);
   const proc = track(Bun.spawn([bin, ...o.cmd.slice(1)], { cwd: o.cwd, env: { ...childEnv, ...o.env }, stdin: "pipe", stdout: "pipe", stderr: "pipe" }));
   let open = true;
