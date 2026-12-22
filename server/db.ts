@@ -172,7 +172,8 @@ CREATE TABLE IF NOT EXISTS saved_turns (
   asked_by TEXT REFERENCES saved_turns(id) ON DELETE CASCADE,
   opts TEXT NOT NULL,
   tries INTEGER NOT NULL DEFAULT 0,
-  message_id TEXT
+  message_ids TEXT NOT NULL DEFAULT '[]',
+  notes TEXT NOT NULL DEFAULT '[]'
 );
 `);
 
@@ -478,8 +479,18 @@ export function closeDanglingMessages() {
   }
 }
 
-export type SavedTurn = { id: string; threadId: string; botId: string; askedBy: string | null; opts: unknown; tries: number; messageId: string | null };
-type SavedTurnRow = { id: string; thread_id: string; bot_id: string; asked_by: string | null; opts: string; tries: number; message_id: string | null };
+export type SavedTurn = { id: string; threadId: string; botId: string; askedBy: string | null; opts: unknown; tries: number; messageIds: string[]; notes: string[] };
+type SavedTurnRow = { id: string; thread_id: string; bot_id: string; asked_by: string | null; opts: string; tries: number; message_ids: string; notes: string };
+const toSavedTurn = (r: SavedTurnRow): SavedTurn => ({
+  id: r.id,
+  threadId: r.thread_id,
+  botId: r.bot_id,
+  askedBy: r.asked_by,
+  opts: JSON.parse(r.opts),
+  tries: r.tries,
+  messageIds: JSON.parse(r.message_ids),
+  notes: JSON.parse(r.notes),
+});
 export function saveTurn(threadId: string, botId: string, opts: object, askedBy: string | null = null): string {
   const id = newId();
   db.query(
@@ -488,25 +499,27 @@ export function saveTurn(threadId: string, botId: string, opts: object, askedBy:
   ).run(id, askedBy, JSON.stringify(opts), threadId, botId);
   return id;
 }
-export function startSavedTurn(id: string, messageId: string, opts: object) {
-  db.query("UPDATE saved_turns SET tries = tries + 1, message_id = ?, opts = ? WHERE id = ?").run(messageId, JSON.stringify(opts), id);
+export function startSavedTurn(id: string, messageIds: string[], opts: object) {
+  db.query("UPDATE saved_turns SET tries = tries + 1, message_ids = ?, opts = ? WHERE id = ?").run(JSON.stringify(messageIds), JSON.stringify(opts), id);
+}
+export function uncountTry(id: string) {
+  db.query("UPDATE saved_turns SET tries = tries - 1 WHERE id = ?").run(id);
+}
+export function noteSavedTurn(id: string, note: string) {
+  db.query("UPDATE saved_turns SET notes = json_insert(notes, '$[#]', ?) WHERE id = ?").run(note, id);
 }
 export function forgetTurn(id: string) {
-  db.query("DELETE FROM saved_turns WHERE id = ?").run(id);
+  return db.query("DELETE FROM saved_turns WHERE id = ?").run(id).changes > 0;
 }
 export function forgetTurns(threadId: string) {
   db.query("DELETE FROM saved_turns WHERE thread_id = ?").run(threadId);
 }
+export function savedTurn(id: string): SavedTurn | null {
+  const row = db.query("SELECT * FROM saved_turns WHERE id = ?").get(id) as SavedTurnRow | null;
+  return row ? toSavedTurn(row) : null;
+}
 export function savedTurns(): SavedTurn[] {
-  return (db.query("SELECT * FROM saved_turns ORDER BY rowid").all() as SavedTurnRow[]).map((r) => ({
-    id: r.id,
-    threadId: r.thread_id,
-    botId: r.bot_id,
-    askedBy: r.asked_by,
-    opts: JSON.parse(r.opts),
-    tries: r.tries,
-    messageId: r.message_id,
-  }));
+  return (db.query("SELECT * FROM saved_turns ORDER BY rowid").all() as SavedTurnRow[]).map(toSavedTurn);
 }
 
 type RoutineRow = {
