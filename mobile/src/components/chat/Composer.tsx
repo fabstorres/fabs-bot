@@ -1,7 +1,7 @@
 import * as ImagePicker from "expo-image-picker";
 import { ArrowUp, Plus, Square, WifiOff, X } from "lucide-react-native";
 import type { RefObject } from "react";
-import { ActionSheetIOS, ActivityIndicator, Image, Pressable, ScrollView, TextInput, View } from "react-native";
+import { ActionSheetIOS, ActivityIndicator, Image, Pressable, ScrollView, TextInput, type TextInputInstance, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Thread } from "../../../../shared/types";
 import { addPhotos, draftOf, notice, removePhoto, send, setText, stop, useChat, type Card, type Photo } from "@/chat";
@@ -84,7 +84,7 @@ function Thumbnail({ threadId, photo, disabled }: { threadId: string; photo: Pho
   );
 }
 
-export function Composer({ thread, name, card, working, input }: { thread: Thread; name: string; card: Card | null; working: boolean; input: RefObject<TextInput | null> }) {
+export function Composer({ thread, name, card, working, input }: { thread: Thread; name: string; card: Card | null; working: boolean; input: RefObject<TextInputInstance | null> }) {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const draft = useChat((s) => draftOf(s, thread.id));

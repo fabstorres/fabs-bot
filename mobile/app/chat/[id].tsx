@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { ArrowDown } from "lucide-react-native";
 import { useCallback, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, FlatList, KeyboardAvoidingView, Pressable, type TextInput, View } from "react-native";
+import { ActivityIndicator, FlatList, KeyboardAvoidingView, Pressable, type TextInputInstance, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Bot, Thread } from "../../../shared/types";
 import { loadNewest, loadOlder, useChat, useOpenChat, windowOf, type Card } from "@/chat";
@@ -72,7 +72,7 @@ function Conversation({ thread }: { thread: Thread }) {
   const [picked, setPicked] = useState<Card | null>(null);
   const [away, setAway] = useState(false);
   const list = useRef<FlatList<Item>>(null);
-  const input = useRef<TextInput>(null);
+  const input = useRef<TextInputInstance>(null);
 
   const members = thread.memberIds.map((id) => bots.find((b) => b.id === id)).filter((b): b is Bot => !!b);
   const multi = members.length > 1 || thread.kind === "backchannel";
