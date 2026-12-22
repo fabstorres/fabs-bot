@@ -23,7 +23,7 @@ Tapping a row opens the chat the web app would open, including a chat between bo
 - `app-network` lets plain HTTP reach Tailscale names (`*.ts.net`) and Tailscale addresses (`100.64.0.0/10`) only. The app refuses any other plain-HTTP link before it sends anything, and iOS refuses the rest.
 - `chat-open` opens a bot's chat from its row (or the chat between bots that needs you), shows `Working on it` in the header pill, and goes back with the back button or a swipe from the left edge.
 - `chat-send` sends from `Ask <name>`, shows Markdown (lists, bold, code, tables that scroll sideways, long links and words), lets the user copy text, and keeps a draft per chat.
-- `chat-questions` answers with one letter, several letters and `Done`, or `Something else` plus typed text, and shows `Your answer`.
+- `chat-questions` answers with one letter, several letters and `Done`, or `Something else` plus typed text. VoiceOver reads each chosen letter as `Your answer, <letter>`, followed by the answer's text.
 - `chat-approvals` shows the whole command with `Deny` and `Allow`, then `Allowed` or `Denied`, also when it was answered on the PC.
 - `chat-files` shows file chips and pictures loaded with the token header, and opens files in the share sheet.
 - `chat-photos` adds photos from the library or camera and sends them as JPEG or PNG, never HEIC.
