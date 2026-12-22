@@ -530,6 +530,21 @@ const commands: Record<string, () => Promise<void>> = {
     const spareCode = codeOf(await pairingLink(s, base));
     const crossApp = await appPair(spareCode, foreign);
     const plainApp = await appPair(spareCode, { "content-type": "text/plain" });
+    const otherMethods = await Promise.all(
+      ["HEAD", "OPTIONS", "PUT", "DELETE"].map(async (method) => {
+        const r = await fetch(base + `/pair?code=${spareCode}`, { method, redirect: "manual" });
+        return { method, status: r.status, allow: r.headers.get("allow") };
+      }),
+    );
+    const postJson = (body: BodyInit) => fetch(base + "/pair", { method: "POST", headers: { "content-type": "application/json" }, body });
+    const oversized = await postJson(JSON.stringify({ code: spareCode, pad: "x".repeat(2048) }));
+    const chunked = new ReadableStream({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode(JSON.stringify({ code: spareCode })));
+        controller.close();
+      },
+    });
+    const unsized = await postJson(chunked);
     const spare = await appPair(spareCode);
     const spareToken = await tokenOf(spare);
     const appApi = await fetch(base + "/api/bots", { headers: asApp(appToken) });
@@ -556,6 +571,8 @@ const commands: Record<string, () => Promise<void>> = {
     const atMax = await messages("?limit=200");
     const badQueries = ["limit=0", "limit=-1", "limit=2.5", "limit=abc", "limit=", "limit=201", "before=0", "before=x"];
     const refused = await Promise.all(badQueries.map(async (q) => (await messages(`?${q}`)).status));
+    const oddQueries = ["limit=1e2", "limit=0x10", "limit=2.0", "limit=+2", "before=1e2"];
+    const oddRefused = await Promise.all(oddQueries.map(async (q) => (await messages(`?${q}`)).status));
     await api(s, "DELETE", `/api/threads/${chat.id}`);
 
     const appRemoval = await api(s, "DELETE", `/api/devices/${appDevice?.id}`);
@@ -596,7 +613,13 @@ const commands: Record<string, () => Promise<void>> = {
       ["a code an app used is refused as a pairing link", appLinkAfter.status === 403, http(appLinkAfter)],
       ["cross-origin POST /pair is refused", crossApp.status === 403, http(crossApp)],
       ["non-JSON POST /pair is refused", plainApp.status === 415, http(plainApp)],
-      ["a refused POST /pair leaves the code unused", spare.status === 200 && !!spareToken, http(spare)],
+      [
+        "other methods on /pair get 405 with Allow: GET, POST",
+        otherMethods.every((r) => r.status === 405 && r.allow === "GET, POST"),
+        otherMethods.map((r) => `${r.method} ${r.status}`).join(", "),
+      ],
+      ["a POST /pair body over 1 KB or with no Content-Length is refused", oversized.status === 413 && unsized.status === 413, `over ${oversized.status}, no length ${unsized.status}`],
+      ["the refused requests on /pair leave the code unused", spare.status === 200 && !!spareToken, http(spare)],
       ["the app's token as a bearer header can call the API", appApi.status === 200, http(appApi)],
       ["Paired devices names the app by its User-Agent", appDevice?.label === "App on iPhone", appDevice?.label ?? "missing"],
       ["the app's WebSocket opens with its bearer token", appSocket.opened, appSocket.opened ? "open" : "refused"],
@@ -609,6 +632,7 @@ const commands: Record<string, () => Promise<void>> = {
       ],
       ["limit at its maximum of 200 is accepted", atMax.status === 200 && atMax.list.length === 122, http(atMax)],
       ["a limit or before that isn't a whole number in range is refused", refused.every((code) => code === 400), badQueries.map((q, i) => `${q} ${refused[i]}`).join(", ")],
+      ["a limit or before written other than as plain digits is refused", oddRefused.every((code) => code === 400), oddQueries.map((q, i) => `${q} ${oddRefused[i]}`).join(", ")],
       ["removing the app closes its open WebSocket", appRemoval.status === 200 && appCloseCode === 1008, appCloseCode ? `close ${appCloseCode}` : "still open"],
       ["a removed app's token is refused", appRemoved.status === 401, http(appRemoved)],
     ];
