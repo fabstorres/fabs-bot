@@ -87,6 +87,8 @@ function shutdown() {
 const json = (data: unknown, status = 200) => Response.json(data, { status });
 const API: db.EventOrigin = { actor: "api" };
 const bad = (message: string, status = 400) => json({ error: message }, status);
+const isPositiveWhole = (n: number) => Number.isSafeInteger(n) && n > 0;
+const MESSAGE_PAGE_MAX = 200;
 const PAIRING_REFUSED = "This pairing link expired or was already used. On your PC, open This PC and choose Pair a device to get a new one.";
 
 class HttpError extends Error {
@@ -359,7 +361,16 @@ route("GET", "/api/threads/:id/events", (_r, p, url) => {
   if (!Number.isInteger(after) || !Number.isInteger(limit)) return bad("after and limit must be whole numbers");
   return json(db.listEvents(p.id!, after, limit));
 });
-route("GET", "/api/threads/:id/messages", (_r, p) => json(db.listMessages(p.id!)));
+route("GET", "/api/threads/:id/messages", (_r, p, url) => {
+  const limit = url.searchParams.get("limit");
+  const before = url.searchParams.get("before");
+  if (limit === null && before === null) return json(db.listMessages(p.id!));
+  const pageSize = limit === null ? MESSAGE_PAGE_MAX : Number(limit);
+  const beforeSeq = before === null ? Number.MAX_SAFE_INTEGER : Number(before);
+  if (!isPositiveWhole(pageSize) || pageSize > MESSAGE_PAGE_MAX) return bad(`limit must be a whole number from 1 to ${MESSAGE_PAGE_MAX}`);
+  if (!isPositiveWhole(beforeSeq)) return bad("before must be a positive whole number");
+  return json(db.listMessagesBefore(p.id!, beforeSeq, pageSize));
+});
 route("GET", "/api/usage", (_r, _p, url) => {
   const limit = Number(url.searchParams.get("limit") ?? 100);
   if (!Number.isInteger(limit)) return bad("limit must be a whole number");
