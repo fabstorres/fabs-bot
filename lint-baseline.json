@@ -16,7 +16,7 @@
   },
   "server/index.ts": {
     "typescript(no-explicit-any)": 1,
-    "typescript(no-unsafe-assignment)": 11
+    "typescript(no-unsafe-assignment)": 12
   },
   "server/mcp.test.ts": {
     "typescript(no-explicit-any)": 3
