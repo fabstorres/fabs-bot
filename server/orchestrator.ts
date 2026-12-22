@@ -28,6 +28,7 @@ export interface TurnContext {
   hops: number;
   signal: AbortSignal;
   messageId: string;
+  savedTurnId?: string;
   statusText?: string;
   editParts(edit: (parts: MessagePart[]) => void): void;
   addPart(part: MessagePart): number;
@@ -35,8 +36,13 @@ export interface TurnContext {
 }
 export const turnsByToken = new Map<string, TurnContext>();
 
+interface Saved {
+  id: string;
+  cutOff?: { messageId: string | null; asked: { botId: string; reply: Promise<Message | null> }[] };
+}
 interface QueuedTurn {
   opts: TurnOptions;
+  saved: Saved;
   stopAt: number;
   done: ReturnType<typeof Promise.withResolvers<Message | null>>;
 }
@@ -45,9 +51,9 @@ interface LiveTurn {
   parts: MessagePart[];
 }
 const queues = new Map<string, QueuedTurn[]>();
-const draining = new Set<string>();
+const draining = new Map<string, Promise<void>>();
 const live = new Map<string, LiveTurn>();
-const batching = new Map<string, ReturnType<typeof setTimeout>>();
+const batching = new Map<string, { timer: ReturnType<typeof setTimeout>; saved: Saved }>();
 interface RoutineRun {
   threadId: string;
   triggerId: string;
@@ -94,9 +100,10 @@ export interface TurnOptions {
   depth?: number;
   canPass?: boolean;
   canQuiet?: boolean;
-  routine?: { name: string; prompt: string };
+  routine?: { name: string; prompt: string; prevPreview?: string; prevUpdatedAt?: number };
   priority?: "user" | "background";
   triggerMessageId?: string;
+  round?: { afterSeq: number; next: string[] };
 }
 
 export const PASS = "[pass]";
@@ -129,22 +136,21 @@ function isQuiet(parts: MessagePart[]) {
 }
 
 /** Queue a turn for `botId` in `threadId`. Resolves with the bot's reply message (or null if it had nothing to answer). */
-export function runTurn(threadId: string, botId: string, opts: TurnOptions = {}): Promise<Message | null> {
+export function runTurn(threadId: string, botId: string, opts: TurnOptions = {}, saved: Saved = { id: db.saveTurn(threadId, botId, opts) }): Promise<Message | null> {
   const k = key(threadId, botId);
   const pendingBatch = batching.get(k);
   if (pendingBatch && opts.priority === "background") {
-    clearTimeout(pendingBatch);
+    clearTimeout(pendingBatch.timer);
     batching.delete(k);
-    void runTurn(threadId, botId, { priority: "user" });
+    void runTurn(threadId, botId, { priority: "user" }, pendingBatch.saved);
   }
   const queue = queues.get(k) ?? [];
-  const turn: QueuedTurn = { opts, stopAt: stopCount(threadId), done: Promise.withResolvers() };
+  const turn: QueuedTurn = { opts, saved, stopAt: stopCount(threadId), done: Promise.withResolvers() };
   const firstBackground = queue.findIndex((t) => t.opts.priority === "background");
   if (opts.priority === "background" || firstBackground < 0) queue.push(turn);
   else queue.splice(firstBackground, 0, turn);
   queues.set(k, queue);
-  if (!draining.has(k)) queueMicrotask(() => void drain(threadId, botId));
-  draining.add(k);
+  if (!draining.has(k)) draining.set(k, Promise.resolve().then(() => drain(threadId, botId)));
   return turn.done.promise;
 }
 
@@ -154,13 +160,25 @@ export function stopStartingTurns() {
   startsTurns = false;
 }
 
+export function turnsEnded() {
+  return Promise.all(draining.values());
+}
+
 async function drain(threadId: string, botId: string) {
   const k = key(threadId, botId);
   for (let turn = queues.get(k)?.shift(); turn; turn = queues.get(k)?.shift()) {
     try {
-      turn.done.resolve(startsTurns && stopCount(threadId) === turn.stopAt ? await executeTurn(threadId, botId, turn.opts) : null);
+      const note = turn.saved.cutOff ? cutOffNote(await teammateReplies(turn.saved.cutOff.asked)) : "";
+      if (!startsTurns) throw new ServerStopping("Fabs Bot is stopping.");
+      const reply = stopCount(threadId) === turn.stopAt ? await executeTurn(threadId, botId, turn.opts, turn.saved, note) : null;
+      db.forgetTurn(turn.saved.id);
+      turn.done.resolve(reply);
     } catch (err) {
-      turn.done.reject(err);
+      if (err instanceof ServerStopping) turn.done.resolve(null);
+      else {
+        db.forgetTurn(turn.saved.id);
+        turn.done.reject(err);
+      }
     }
   }
   queues.delete(k);
@@ -175,25 +193,60 @@ function answerUser(threadId: string, botId: string) {
     void runTurn(threadId, botId, { priority: "user" });
     return;
   }
-  clearTimeout(batching.get(k));
-  batching.set(
-    k,
-    setTimeout(() => {
-      batching.delete(k);
-      void runTurn(threadId, botId, { priority: "user" });
-    }, batchMs),
-  );
+  const waiting = batching.get(k);
+  clearTimeout(waiting?.timer);
+  const saved = waiting?.saved ?? { id: db.saveTurn(threadId, botId, { priority: "user" }) };
+  const timer = setTimeout(() => {
+    batching.delete(k);
+    void runTurn(threadId, botId, { priority: "user" }, saved);
+  }, batchMs);
+  batching.set(k, { timer, saved });
 }
 
 /** Abort running turns in a thread and drop the ones queued before the stop. */
 export function stopTurns(threadId: string) {
   stops.set(threadId, stopCount(threadId) + 1);
-  for (const [k, timer] of batching) {
+  db.forgetTurns(threadId);
+  for (const [k, waiting] of batching) {
     if (!k.startsWith(threadId + ":")) continue;
-    clearTimeout(timer);
+    clearTimeout(waiting.timer);
     batching.delete(k);
   }
   for (const [k, turn] of live) if (k.startsWith(threadId + ":")) turn.ctrl.abort();
+}
+
+const MAX_TRIES = 3;
+
+export function resumeSavedTurns() {
+  for (const turn of db.savedTurns()) if (turn.tries >= MAX_TRIES) giveUp(turn);
+  const turns = db.savedTurns();
+  const replies = new Map(turns.map((t) => [t.id, Promise.withResolvers<Message | null>()]));
+  for (const turn of turns) {
+    const opts = turn.opts as TurnOptions;
+    const asked = turns.filter((t) => t.askedBy === turn.id).map((t) => ({ botId: t.botId, reply: replies.get(t.id)!.promise }));
+    const saved: Saved = turn.tries ? { id: turn.id, cutOff: { messageId: turn.messageId, asked } } : { id: turn.id };
+    const reply = replies.get(turn.id)!;
+    if (opts.round) void groupRound(turn.threadId, opts.round.afterSeq, [turn.botId, ...opts.round.next], saved);
+    else void runTurn(turn.threadId, turn.botId, opts, saved).then(reply.resolve, () => reply.resolve(null));
+  }
+}
+
+function giveUp(turn: db.SavedTurn) {
+  db.forgetTurn(turn.id);
+  const name = db.getBot(turn.botId)?.name ?? "A bot";
+  systemNote(turn.threadId, `Gave up on ${name}'s reply after Fabs Bot stopped during it ${MAX_TRIES} times. Send a message to try again.`);
+}
+
+async function teammateReplies(asked: { botId: string; reply: Promise<Message | null> }[]) {
+  const replies: string[] = [];
+  for (const { botId, reply } of asked) replies.push(`${db.getBot(botId)?.name ?? "Your teammate"} replied:\n\n${readReply(await reply)}`);
+  return replies;
+}
+
+function cutOffNote(replies: string[]) {
+  const note =
+    "Fabs Bot restarted while you were working on this, so your last turn was cut off. Some steps may already be done: check what's finished (files, messages, anything you sent or changed) before you go on, and don't repeat them.";
+  return replies.length ? `${note}\n\nYou were waiting on a teammate when it stopped. ${replies.join("\n\n")}` : note;
 }
 
 /** Edit a message's parts through its running turn when it is still streaming, so the turn's next flush keeps the edit. */
@@ -472,20 +525,23 @@ function buildPrompt(thread: Thread, bot: Bot, msgs: Message[], fresh: boolean):
     : `New in this thread since your last reply:\n\n${transcript}\n\nReply as ${bot.name}.`;
 }
 
-async function executeTurn(threadId: string, botId: string, opts: TurnOptions): Promise<Message | null> {
+async function executeTurn(threadId: string, botId: string, opts: TurnOptions, saved: Saved, note: string): Promise<Message | null> {
   const bot = db.getBot(botId);
   const thread = db.getThread(threadId);
   if (!bot || !thread) return null;
   let routineRun: RoutineRun | null = null;
   if (opts.routine) {
-    const prevPreview = thread.preview;
-    const prevUpdatedAt = thread.updatedAt;
-    const text = `⏰ Scheduled run of "${opts.routine.name}":\n${opts.routine.prompt}`;
-    const trigger = db.addMessage({ threadId: thread.id, author: "system", parts: [{ type: "text", text }] });
-    publish({ type: "message", message: trigger });
-    const t = db.updateThread(thread.id, { preview: `⏰ ${opts.routine.name}` });
-    if (t) publish({ type: "thread", thread: t });
-    routineRun = { threadId: thread.id, triggerId: trigger.id, preview: t?.preview ?? "", updatedAt: t?.updatedAt ?? 0, prevPreview, prevUpdatedAt };
+    const { prevPreview = thread.preview, prevUpdatedAt = thread.updatedAt } = opts.routine;
+    if (!opts.triggerMessageId) {
+      const text = `⏰ Scheduled run of "${opts.routine.name}":\n${opts.routine.prompt}`;
+      const trigger = db.addMessage({ threadId: thread.id, author: "system", parts: [{ type: "text", text }] });
+      publish({ type: "message", message: trigger });
+      const t = db.updateThread(thread.id, { preview: `⏰ ${opts.routine.name}` });
+      if (t) publish({ type: "thread", thread: t });
+      opts = { ...opts, triggerMessageId: trigger.id, routine: { ...opts.routine, prevPreview, prevUpdatedAt } };
+    }
+    const now = db.getThread(thread.id) ?? thread;
+    routineRun = { threadId: thread.id, triggerId: opts.triggerMessageId!, preview: now.preview, updatedAt: now.updatedAt, prevPreview, prevUpdatedAt };
     routineRuns.add(routineRun);
   }
   const provider = providers[bot.provider];
@@ -542,6 +598,7 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
   let liveTail = "";
   let mergeTail = false;
   let msg = db.addMessage({ threadId, author: "bot", botId, parts, status: "streaming" });
+  db.startSavedTurn(saved.id, msg.id, opts);
   publish({ type: "message", message: msg });
 
   const joinText = (base: string, addition: string) => {
@@ -647,6 +704,7 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
     hops: opts.hops ?? 0,
     signal: ctrl.signal,
     messageId: msg.id,
+    savedTurnId: saved.id,
     editParts(edit) {
       edit(parts);
       touch();
@@ -678,6 +736,7 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
   const onEvent = (e: ProviderEvent) => {
     switch (e.type) {
       case "session":
+        if (provider.resumable && e.id !== sessionId) db.setMemberSession(threadId, botId, e.id, member.last_seen_seq, member.context_hash);
         sessionId = e.id;
         break;
       case "text.break":
@@ -738,7 +797,7 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
     harness = harnessPrefix(sysPrompt, plugins.connectors.map((c) => c.id), { includeApprove: includesApprove(bot) });
     const ctxText = dynamicContext(bot, thread, plugins.unavailable);
     const ctxHash = createHash("sha256").update(ctxText).digest("hex");
-    const prompt = buildPrompt(thread, bot, pending, fresh) + (opts.routine ? `\n\n${quietRule(thread)}` : "");
+    const prompt = buildPrompt(thread, bot, pending, fresh) + (opts.routine ? `\n\n${quietRule(thread)}` : "") + (note ? `\n\n${note}` : "");
     const withContext = fresh || member.context_hash !== ctxHash ? `${prompt}\n\n<context>\n${ctxText}\n</context>` : prompt;
     contextHash = ctxHash;
     const launch = launchFor(bot.provider);
@@ -759,15 +818,16 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
       onEvent,
     );
   } catch (err) {
-    if (err instanceof ServerStopping) {
-      db.deleteMessage(msg.id);
-      return null;
-    }
     error = err instanceof Error ? err.message : String(err);
   } finally {
     clearInterval(timer);
     turnsByToken.delete(token);
     live.delete(key(threadId, botId));
+  }
+  if (!startsTurns && error && !ctrl.signal.aborted) {
+    flush();
+    if (!msg.parts.length) db.deleteMessage(msg.id);
+    throw new ServerStopping("Fabs Bot is stopping.");
   }
   const steered = ctrl.signal.reason === STEER;
   if (steered) error = null;
@@ -821,6 +881,11 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions): 
     (!parts.some((p) => p.type !== "tool" && (p.type !== "text" || p.text.trim())) ||
       (!!opts.canPass && mayPass(parts)) ||
       (!!opts.canQuiet && mayQuiet(parts)));
+  const cutOffId = passed || quiet ? saved.cutOff?.messageId : null;
+  if (cutOffId) {
+    db.deleteMessage(cutOffId);
+    publish({ type: "message.deleted", threadId, messageId: cutOffId });
+  }
   let replyText = "";
   if (passed || dropped) {
     db.deleteMessage(msg.id);
@@ -962,11 +1027,7 @@ export async function postUserMessage(threadId: string, parts: MessagePart[], ca
   const named = cardBotId ? [cardBotId] : mentioned(text, thread, null);
   const targets = named.length ? named : thread.memberIds;
   if (thread.kind === "group" && !named.length) {
-    const queuedAt = stopCount(threadId);
-    void (async () => {
-      for (const id of targets) if (stopCount(threadId) === queuedAt) await runTurn(threadId, id, { canPass: true });
-      if (stopCount(threadId) === queuedAt && !db.listMessages(threadId, m.seq).some((r) => r.author === "bot" && r.status !== "streaming")) nobodyTookIt(threadId);
-    })();
+    void groupRound(threadId, m.seq, targets);
   } else {
     for (const id of targets) {
       if (cardBotId) void runTurn(threadId, id);
@@ -984,8 +1045,19 @@ export async function replyToCard(card: Message, text: string, extra: MessagePar
   await postUserMessage(thread.id, [{ type: "text", text: to + text }, ...extra], card.botId);
 }
 
-function nobodyTookIt(threadId: string) {
-  const text = "Nobody took this one. @mention a bot to ask them directly.";
+async function groupRound(threadId: string, afterSeq: number, botIds: string[], first?: Saved) {
+  const queuedAt = stopCount(threadId);
+  const going = () => startsTurns && stopCount(threadId) === queuedAt;
+  for (const [i, botId] of botIds.entries()) {
+    if (!going()) return;
+    await runTurn(threadId, botId, { canPass: true, round: { afterSeq, next: botIds.slice(i + 1) } }, i === 0 ? first : undefined);
+  }
+  if (going() && !db.listMessages(threadId, afterSeq).some((r) => r.author === "bot" && r.status !== "streaming")) {
+    systemNote(threadId, "Nobody took this one. @mention a bot to ask them directly.");
+  }
+}
+
+function systemNote(threadId: string, text: string) {
   const m = db.addMessage({ threadId, author: "system", parts: [{ type: "text", text }] });
   publish({ type: "message", message: m });
   const t = db.updateThread(threadId, { preview: text, unread: (db.getThread(threadId)?.unread ?? 0) + 1 });
@@ -1007,7 +1079,7 @@ export function kickoff(threadId: string, botId: string, linked: string, hops: n
 }
 
 /** One bot messages another through their private backchannel and waits for the reply. */
-export async function messageBot(from: Bot, to: Bot, text: string, depth: number, hops = 0): Promise<string> {
+export async function messageBot(from: Bot, to: Bot, text: string, depth: number, hops = 0, askedBy?: string): Promise<string> {
   if (depth >= 3) return "Not sent: too many nested bot-to-bot messages. Finish with what you have.";
   const clean = scrubBotSecrets(from.id, stripVisualMarkers(text));
   let thread = db.findBackchannel(from.id, to.id);
@@ -1022,18 +1094,22 @@ export async function messageBot(from: Bot, to: Bot, text: string, depth: number
 
   const link = startLink(from.id, to.id, thread.id);
   try {
-    const reply = await runTurn(thread.id, to.id, { depth: depth + 1, hops, priority: "background", triggerMessageId: m.id });
-    if (!reply) return "(no reply)";
-    const bots = db.listBots();
-    const out = reply.parts
-      .map((p) => (p.type === "text" ? readable(p.text, bots) : p.type === "html" ? formatVisualPart(p) : ""))
-      .filter(Boolean)
-      .join("\n\n")
-      .trim();
-    return out || "(they replied without text)";
+    const opts: TurnOptions = { depth: depth + 1, hops, priority: "background", triggerMessageId: m.id };
+    return readReply(await runTurn(thread.id, to.id, opts, { id: db.saveTurn(thread.id, to.id, opts, askedBy) }));
   } finally {
     endLink(link);
   }
+}
+
+function readReply(reply: Message | null) {
+  if (!reply) return "(no reply)";
+  const bots = db.listBots();
+  const out = reply.parts
+    .map((p) => (p.type === "text" ? readable(p.text, bots) : p.type === "html" ? formatVisualPart(p) : ""))
+    .filter(Boolean)
+    .join("\n\n")
+    .trim();
+  return out || "(they replied without text)";
 }
 
 /** Find (or open) the user's direct thread with a bot. */

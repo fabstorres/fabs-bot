@@ -18,7 +18,7 @@ import { handleMcp, decideApproval } from "./mcp";
 import { ensureBotMemory, ensureSharedUserMemory } from "./memory";
 import { SignInError, access, configureClient, forget, signOut, startSignIn, usesConfiguredClient } from "./oauth";
 import { realPathWithin, within } from "./paths";
-import { bringInBot, directThread, editMessageParts, greet, isPendingSecret, noteRename, postUserMessage, replyToCard, stopStartingTurns, stopTurns } from "./orchestrator";
+import { bringInBot, directThread, editMessageParts, greet, isPendingSecret, noteRename, postUserMessage, replyToCard, resumeSavedTurns, stopStartingTurns, stopTurns, turnsEnded } from "./orchestrator";
 import { isProviderId, launchFor, providerInfo, providerSettings, updateProvider } from "./providers";
 import { scanClaudeInventory } from "./providers/claude";
 import { scanCodexInventory } from "./providers/codex";
@@ -77,7 +77,7 @@ function shutdown() {
   stopRoutines();
   stopStartingTurns();
   const off = serveQueue.then(() => (serveEnabled() ? disableServe(SERVE_TARGET_PORT, TAILSCALE_SERVE_PORT) : null));
-  Promise.race([Promise.all([off, killClis("SIGTERM"), closeAllScreens(), closeAllComputers()]), Bun.sleep(5_000)]).finally(() => {
+  Promise.race([Promise.all([off, killClis("SIGTERM").then(turnsEnded), closeAllScreens(), closeAllComputers()]), Bun.sleep(5_000)]).finally(() => {
     killRunningCommands();
     void killClis("SIGKILL");
     process.exit(0);
@@ -825,3 +825,4 @@ if (process.env.FABS_HOST) {
   await bindTailnet();
   setInterval(bindTailnet, 30_000);
 }
+resumeSavedTurns();
