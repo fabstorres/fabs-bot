@@ -4,7 +4,7 @@ import { Alert, AppState } from "react-native";
 import { create } from "zustand";
 import type { Message, ServerEvent, Thread } from "../../shared/types";
 import { api, ApiError } from "./api";
-import { onServerEvent } from "./connection";
+import { onForget, onServerEvent } from "./connection";
 import { clearFiles } from "./files";
 import { EMPTY_WINDOW, mergeNewest, mergeOlder, PAGE_SIZE, removeMessage, upsertLive, type Window } from "./messages";
 import type { Row } from "./rows";
@@ -33,8 +33,8 @@ const get = useChat.getState;
 const EMPTY_DRAFT: Draft = { text: "", photos: [] };
 const UPLOAD_TIMEOUT_MS = 120_000;
 const deleted = new Set<string>();
-const newestApplied: Record<string, number> = {};
-const unsettled: Record<string, { text: string; fileIds: string[]; card: Card | null; known: Set<string>; delivered: boolean } | undefined> = {};
+let newestApplied: Record<string, number> = {};
+let unsettled: Record<string, { text: string; fileIds: string[]; card: Card | null; known: Set<string>; delivered: boolean } | undefined> = {};
 let clock = 0;
 let focused: string | null = null;
 
@@ -140,10 +140,11 @@ AppState.addEventListener("change", (state) => {
   if (state === "active" && focused && threadOf(focused)?.unread) markRead(focused);
 });
 
-useStore.subscribe((s, prev) => {
-  if (s.phase !== "unpaired" || prev.phase === "unpaired") return;
+onForget(() => {
   focused = null;
   deleted.clear();
+  newestApplied = {};
+  unsettled = {};
   set(INITIAL);
   clearFiles();
 });

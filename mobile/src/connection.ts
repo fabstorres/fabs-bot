@@ -27,6 +27,7 @@ let retryTimer: ReturnType<typeof setTimeout> | undefined;
 let heartbeatTimer: ReturnType<typeof setTimeout> | undefined;
 let keychain: Promise<unknown> = Promise.resolve();
 const listeners = new Set<(event: ServerEvent) => void>();
+const forgotten = new Set<() => void>();
 
 function inOrder<T>(task: () => Promise<T>) {
   const run = keychain.then(task);
@@ -123,6 +124,7 @@ function stop() {
 function forget(notice: string | null) {
   stop();
   void erase();
+  for (const listener of forgotten) listener();
   reset({ phase: "unpaired", notice });
 }
 
@@ -226,6 +228,8 @@ async function check(ws: WebSocket, { origin, token }: SavedPc) {
 export const currentPc = () => pc;
 
 export const onServerEvent = (listener: (event: ServerEvent) => void) => void listeners.add(listener);
+
+export const onForget = (listener: () => void) => void forgotten.add(listener);
 
 export function reconnect() {
   if (!pc) return;
