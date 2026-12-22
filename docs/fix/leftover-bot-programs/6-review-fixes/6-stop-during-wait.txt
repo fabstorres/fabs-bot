@@ -1,0 +1,118 @@
+A normal stop (SIGTERM to the server only, like closing the app) while a continued reply waits for leftover programs to stop.
+
+Setup, the same in both runs: an isolated instance on a fresh data folder, Chief on claude-haiku-5-5. Chief opens its screen, runs
+`setsid bash -c 'trap "" TERM; sleep 951' &` (ignores SIGTERM, so the next start waits about 6 s for it) and then `sleep 100`.
+SIGKILL goes to the server only. The server is started, and stopped normally as soon as it answers, while the continued reply waits.
+Then it is started once more and the reply runs to the end. Tries and messages are read from the database while the server is down.
+
+# Before (716a5ba, main merged in)
+
+## after the crash
+saved turns (tries): 1
+#3 bot (streaming) [tool] [tool] "The page is open on my screen. Now the first background comm" [tool] [tool]
+
+## start, then a normal stop during the wait
++0.7 s  server answering (start command returned)
+    bubble then: #4 Chief (streaming): 
++0.7 s  SIGTERM to the server only (a normal stop)
++5.8 s  server process gone, 5.0 s after the stop
+
+## server.log of this start
+    stopping 4 programs the bots left running before this start
+  fabs-bot 0.1.0-alpha.14
+    ↳ listening on http://127.0.0.1:5270
+
+## the database after the stop
+saved turns (tries): 2
+#3 bot (error) [tool] [tool] "The page is open on my screen. Now the first background comm" [tool] [tool]
+#4 bot (streaming) (empty)
+
+## left after the stop  (2026-12-22T23:05:36.864Z)
+pid	ppid	pgid	sid	st	comm	FABS_BOT_RUN	note	args
+374624	980	374624	374624	S	sleep	f61a3d222228abfb.6a50b72b…		sleep 951
+1 process(es)
+
+## the next start
+## database right after the start
+saved turns (tries): 3
+#3 bot (error) [tool] [tool] "The page is open on my screen. Now the first background comm" [tool] [tool]
+#4 bot (error) "Interrupted when Fabs Bot restarted."
+#5 bot (streaming) (empty)
+
+## server.log of this start
+    stopping 1 program the bots left running before this start
+  fabs-bot 0.1.0-alpha.14
+    ↳ listening on http://127.0.0.1:5270
+  mcp screen_read rejected: not_open
+
+## chat after the turn ended
+#3 Chief (error): [tool fabsbot · tool_search done] [tool fabsbot · screen_open done] "The page is open on my screen. Now the first background command." [tool Bash done] [tool Bash error "sleep 100"]
+#4 Chief (error): "Interrupted when Fabs Bot restarted."
+#5 Chief (done): [tool Bash error "pgrep -af 'sleep 951'"] [tool fabsbot · screen_read error "Your screen has nothing open. Call screen_open first."] "The earlier background sleep is gone and the screen was closed by the restart, so I'm redoing both steps: reopen the page, start the background sleep, then run " [tool fabsbot · screen_open done] [tool Bash done] [tool Bash done] "done"
+
+## database
+saved turns (tries): none
+#3 bot (error) [tool] [tool] "The page is open on my screen. Now the first background comm" [tool] [tool]
+#4 bot (error) "Interrupted when Fabs Bot restarted."
+#5 bot (done) [tool] [tool] "The earlier background sleep is gone and the screen was clos" [tool] [tool] [tool] "done"
+
+## this instance's processes  (2026-12-22T23:07:35.043Z)
+pid	ppid	pgid	sid	st	comm	FABS_BOT_RUN	note	args
+377621	980	377621	377621	S	bun	-		bun …
+377931	980	377930	377930	S	chrome_crashpad	f61a3d222228abfb.cfe50a07…		chrome_crashpad …
+377933	980	377932	377932	S	chrome_crashpad	f61a3d222228abfb.cfe50a07…		chrome_crashpad …
+378078	980	378078	378078	S	sleep	f61a3d222228abfb.cfe50a07…		sleep 951
+4 process(es)
+
+# After (551929a)
+
+## after the crash
+saved turns (tries): 1
+#3 bot (streaming) [tool] [tool] "The page is open. Now the first bash command." [tool] [tool]
+
+## start, then a normal stop during the wait
++1.4 s  server answering (start command returned)
+    bubble then: #4 Chief (streaming): 
++1.4 s  SIGTERM to the server only (a normal stop)
++1.5 s  server process gone, 0.1 s after the stop
+
+## server.log of this start
+    stopping 4 programs the bots left running before this start
+  fabs-bot 0.1.0-alpha.14
+    ↳ listening on http://127.0.0.1:5270
+
+## the database after the stop
+saved turns (tries): 1
+#3 bot (error) [tool] [tool] "The page is open. Now the first bash command." [tool] [tool]
+
+## left after the stop  (2026-12-22T23:09:10.884Z)
+pid	ppid	pgid	sid	st	comm	FABS_BOT_RUN	note	args
+382771	980	382666	382666	S	claude	72ec1887c69b9d27.a27b817c…		claude …
+383124	980	383124	383124	S	sleep	72ec1887c69b9d27.a27b817c…		sleep 951
+2 process(es)
+
+## the next start
+## database right after the start
+saved turns (tries): 2
+#3 bot (error) [tool] [tool] "The page is open. Now the first bash command." [tool] [tool]
+#4 bot (streaming) (empty)
+
+## server.log of this start
+    stopping 2 programs the bots left running before this start
+  fabs-bot 0.1.0-alpha.14
+    ↳ listening on http://127.0.0.1:5270
+
+## chat after the turn ended
+#3 Chief (error): [tool fabsbot · tool_search done] [tool fabsbot · screen_open done] "The page is open. Now the first bash command." [tool Bash done] [tool Bash error "sleep 100"]
+#4 Chief (done): [tool Bash done] "The background process isn't running, so the first step didn't survive the restart. The screen was already opened earlier, so I'll only redo the bash steps." [tool Bash done] [tool Bash done] "done"
+
+## database
+saved turns (tries): none
+#3 bot (error) [tool] [tool] "The page is open. Now the first bash command." [tool] [tool]
+#4 bot (done) [tool] "The background process isn't running, so the first step didn" [tool] [tool] "done"
+
+## this instance's processes  (2026-12-22T23:11:08.492Z)
+pid	ppid	pgid	sid	st	comm	FABS_BOT_RUN	note	args
+386493	980	386493	386493	S	bun	-		bun …
+386838	980	386838	386838	S	sleep	72ec1887c69b9d27.0cf3a2b4…		sleep 951
+2 process(es)

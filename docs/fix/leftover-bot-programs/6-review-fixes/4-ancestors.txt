@@ -1,0 +1,16 @@
+A server started by a shell that carries an older mark of the same data folder (FABS_BOT_RUN=<this folder>.parentshell), like a Fabs Bot that a bot of the same folder started.
+Before the start, a dry run found no marked programs on the PC, so the only marked processes were this shell and the server itself.
+
+# Before (d4f1cad, 3 s wait)
+parent shell (carries FABS_BOT_RUN=<this folder>.parentshell): gone
+server (child of that shell): running
+server's parent now: another process (the shell is gone)
+server log lines about stopping programs:
+  stopping 1 program the bots left running before this start
+
+# After (149745e, 6 s wait)
+parent shell (carries FABS_BOT_RUN=<this folder>.parentshell): running
+server (child of that shell): running
+server's parent now: the shell that started it
+server log lines about stopping programs:
+  none

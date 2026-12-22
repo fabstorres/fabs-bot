@@ -1,4 +1,5 @@
 import "./data-lock";
+import { stopLeftovers } from "./leftovers";
 import { isUtf8 } from "node:buffer";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { hostname } from "node:os";
@@ -23,7 +24,7 @@ import { isProviderId, launchFor, providerInfo, providerSettings, updateProvider
 import { scanClaudeInventory } from "./providers/claude";
 import { scanCodexInventory } from "./providers/codex";
 import { isLimitsProviderId, providerLimits } from "./providers/limits";
-import { killClis } from "./providers/spawn";
+import { killClis, startClisAfter } from "./providers/spawn";
 import { fireRoutine, reschedule, stopRoutines, withNextRun } from "./scheduler";
 import { deleteSecret, forgetSecrets, listSecrets, saveSecret, SECRET_MAX, SECRET_MIN } from "./secrets";
 import { closeAllScreens, findChromium, forgetScreen, listScreens, releaseScreen, unwatchScreen, viewerMessage, watchScreen, type Viewer } from "./screen";
@@ -31,6 +32,7 @@ import { disableServe, enableServe, killRunningCommands, tailscaleState, type Se
 import { isHtmlFilename, VISUAL_MAX_BYTES, visualHeaders, wrapVisualHtml } from "./visuals";
 import { isSignatureHeader, isSignaturePrefix, isWebhookUrl } from "./webhook";
 
+startClisAfter(stopLeftovers().catch(console.error));
 db.closeDanglingMessages();
 db.pruneEvents();
 resumeSavedTurns();

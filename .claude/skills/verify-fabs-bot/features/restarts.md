@@ -16,6 +16,7 @@ When Fabs Bot stops or crashes, the bots pick their unfinished work back up when
 - `restart-round` goes on to the next bot in a group round when the server stops right after one bot finishes, or after one is given up on.
 - `restart-startup` runs a routine started the moment the server answers once, even while the Tailscale check is slow.
 - `restart-deleted` drops waiting work when its chat or bot is deleted.
+- `restart-leftovers` stops what the bots started before the stop or crash (their CLIs, the commands they ran, and programs those started in their own process group) before any turn continues. Programs started anywhere else keep running, including CLIs in the user's own terminal and the bots of a Fabs Bot on another data folder.
 
 ## How to get to it (user POV)
 
@@ -41,6 +42,8 @@ Preconditions:
 - **Second restart.** In the bot-to-bot case, crash the server while the teammate sleeps, start it, then stop it again while Chief is busy after the teammate answered (ask Chief to run `sleep 30` after it hears back). After the last start Chief still quotes `logged` and `handoff.txt` has one line.
 - **Group round.** In a group chat with Chief and Design, send `Roll call: each of you, reply with just the word READY and your name.` and send `SIGTERM` to the server about 100 ms after the first `READY` appears. After `$C server start` the second bot answers, and no `Nobody took this one` note follows.
 - **Startup.** Put a stand-in `tailscale` that sleeps 3 seconds and exits 1 first on the server's `PATH`, give a bot a routine that runs `sleep 8` and replies `pong`, and start the server. Press `Run <name> now` as soon as `/api/bots` answers. The chat gets one `pong`.
+- **Leftover programs.** Send ``Run these as two separate bash tool calls, one after the other. First: `setsid sleep 921 > /dev/null 2>&1 < /dev/null &`. Second: `echo one >> steps.txt; sleep 100`. After both, reply with the output of `wc -l < steps.txt`.`` Once `sleep 100` runs, send `SIGKILL` to the server pid alone: the CLI, its shell, both sleeps keep running. Every one of them has `FABS_BOT_RUN=<data folder hash>.<run id>` in `/proc/<pid>/environ`. After `$C server start`, `server.log` says `stopping 4 programs the bots left running before this start`, none of them is left about 4 s later, and only then does the continued reply's CLI start. Meanwhile a `sleep` started from your own shell and a turn on a second instance (its own `FABS_VERIFY_HOME` and port) keep running.
+- **Stopped while waiting.** Repeat the crash with `setsid bash -c 'trap "" TERM; sleep 941' > /dev/null 2>&1 < /dev/null &` as the first command, so one leftover ignores `SIGTERM` and CLIs wait about 6 s for it. Stop the continued reply (`POST /api/threads/<id>/stop`) as soon as its bubble streams. It ends as `Stopped.` and no CLI starts for it; a new message to another chat in that wait steers it the same way. A normal stop in that wait (`SIGTERM` to the server as soon as it answers) ends the server within a second; the saved turn's `tries` is back where it was, no empty bubble is left, and the next start continues the reply once.
 - **Deleted.** Send a `sleep 30` request to a throwaway bot and a second message while it runs. Delete the bot with `$C api DELETE /api/bots/<id>` (or delete the chat), crash the server and start it. No reply is added anywhere, and `$C thread <id>` of a kept chat ends where it was.
 
 ## Gotchas
@@ -51,3 +54,6 @@ Preconditions:
 - The crash loop and the helper given up need a real crash (`SIGKILL`): a `SIGTERM` to the server is a normal stop and doesn't count.
 - A routine's reply is held back while it could still be quiet, so a cut-off routine shows an empty bubble after its `⏰` line until the server stops.
 - Match only bot lines when waiting for a step: the user's own message contains the same command text.
+- Find a run's processes by its `FABS_DATA_DIR` in `/proc/<pid>/environ`, never by name or `pgrep -f`. Chromium writes its process title over its environment, so a bot's screen browser doesn't show `FABS_BOT_RUN`; it quits by itself when the server dies.
+- A CLI that is killed right after it starts never runs a line of a wrapper script. To see such a start, set the provider's binary path to a wrapper (`PUT /api/providers/claude {"binaryPath": ...}`) and watch the wrapper file for opens with inotify: each start opens it once, and twice if it runs.
+- A program a bot started in its own session outlives `$C cleanup`, which stops the server's process group. Start the server once more before cleanup, or stop it by its pid.
