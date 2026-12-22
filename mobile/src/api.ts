@@ -1,0 +1,39 @@
+import { currentPc, reconnect } from "./connection";
+import { request, type RequestOptions } from "./http";
+
+export class ApiError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+const UNREACHABLE = "Can't reach your PC. Check that Tailscale is on.";
+
+export async function api<T>(path: string, { method = "GET", body, form, timeoutMs }: { method?: string; body?: unknown; form?: FormData; timeoutMs?: number } = {}): Promise<T> {
+  const pc = currentPc();
+  if (!pc) throw new ApiError(401, "This iPhone isn't connected to a PC.");
+  const init: RequestOptions = form
+    ? { method, body: form }
+    : { method, body: body === undefined ? undefined : JSON.stringify(body), headers: body === undefined ? undefined : { "Content-Type": "application/json" } };
+  const res = await request(pc.origin, path, init, pc.token, timeoutMs).catch(() => null);
+  if (!res) throw new ApiError(0, UNREACHABLE);
+  if (res.status === 401) void reconnect();
+  const data = (await res.json().catch(() => ({}))) as { error?: string };
+  if (!res.ok) throw new ApiError(res.status, data.error || `Your PC answered ${res.status}.`);
+  return data as T;
+}
+
+export function fileSource(fileId: string) {
+  const pc = currentPc();
+  return pc ? { uri: `${pc.origin}/files/${fileId}`, headers: { Authorization: `Bearer ${pc.token}` } } : null;
+}
+
+export function formatSize(n: number) {
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  return `${(n / 1024 / 1024).toFixed(1)} MB`;
+}
+
+export const isPicture = (name: string) => /\.(png|jpe?g|gif|webp|heic|heif|bmp)$/i.test(name);

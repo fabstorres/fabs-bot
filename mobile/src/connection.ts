@@ -26,6 +26,7 @@ let openedAt = 0;
 let retryTimer: ReturnType<typeof setTimeout> | undefined;
 let heartbeatTimer: ReturnType<typeof setTimeout> | undefined;
 let keychain: Promise<unknown> = Promise.resolve();
+const listeners = new Set<(event: ServerEvent) => void>();
 
 function inOrder<T>(task: () => Promise<T>) {
   const run = keychain.then(task);
@@ -200,7 +201,10 @@ async function open() {
   ws.onmessage = (message) => {
     const event = socket === ws ? parse(message.data) : null;
     if (event?.type === "heartbeat") watch(ws, 2 * event.everyMs + HEARTBEAT_SLACK_MS);
-    else if (event) apply(event);
+    else if (event) {
+      apply(event);
+      for (const listener of listeners) listener(event);
+    }
     if (event?.type === "hello") setConnection("connected");
   };
   ws.onclose = (event) => {
@@ -218,6 +222,10 @@ async function check(ws: WebSocket, { origin, token }: SavedPc) {
   if (res?.status === 401) removed();
   else if (!res?.ok) lose();
 }
+
+export const currentPc = () => pc;
+
+export const onServerEvent = (listener: (event: ServerEvent) => void) => void listeners.add(listener);
 
 export function reconnect() {
   if (!pc) return;

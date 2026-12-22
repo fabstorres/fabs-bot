@@ -1,0 +1,151 @@
+import * as ImagePicker from "expo-image-picker";
+import { ArrowUp, Plus, Square, WifiOff, X } from "lucide-react-native";
+import type { RefObject } from "react";
+import { ActionSheetIOS, ActivityIndicator, Image, Pressable, ScrollView, TextInput, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import type { Thread } from "../../../../shared/types";
+import { addPhotos, draftOf, notice, removePhoto, send, setText, stop, useChat, type Card, type Photo } from "@/chat";
+import { RoundButton } from "@/components/RoundButton";
+import { Button } from "@/components/ui/button";
+import { Text } from "@/components/ui/text";
+import { reconnect } from "@/connection";
+import { useStore } from "@/store";
+import { useTheme } from "@/theme";
+import { cn } from "@/lib/utils";
+
+const PICKER: ImagePicker.ImagePickerOptions = {
+  mediaTypes: ["images"],
+  quality: 0.8,
+  exif: false,
+  preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
+};
+const READABLE = /^image\/(jpeg|png|gif|webp)$/;
+const EXTENSION: Record<string, string> = { "image/jpeg": ".jpg", "image/png": ".png", "image/gif": ".gif", "image/webp": ".webp" };
+const MAX_PHOTOS = 6;
+
+function toPhotos(threadId: string, assets: ImagePicker.ImagePickerAsset[]) {
+  const readable = assets.filter((a) => READABLE.test(a.mimeType ?? ""));
+  const photos: Photo[] = readable.map((a, i) => {
+    const type = a.mimeType!;
+    const base = (a.fileName ?? `photo-${Date.now()}-${i}`).replace(/\.[^.]*$/, "");
+    return { key: `${a.uri}#${i}`, uri: a.uri, name: `${base}${EXTENSION[type]}`, type, width: a.width, height: a.height };
+  });
+  addPhotos(threadId, photos);
+  if (readable.length < assets.length) notice(threadId, "A photo was left out because bots can't read its format. Try another one.");
+}
+
+async function choosePhotos(threadId: string, room: number) {
+  const result = await ImagePicker.launchImageLibraryAsync({ ...PICKER, allowsMultipleSelection: true, selectionLimit: room, orderedSelection: true });
+  if (!result.canceled) toPhotos(threadId, result.assets);
+}
+
+async function takePhoto(threadId: string) {
+  const permission = await ImagePicker.requestCameraPermissionsAsync();
+  if (!permission.granted) return notice(threadId, "The camera is off for Fabs Bot. Turn it on in Settings to take photos.");
+  const result = await ImagePicker.launchCameraAsync(PICKER);
+  if (!result.canceled) toPhotos(threadId, result.assets);
+}
+
+function OfflineNote() {
+  const { colors } = useTheme();
+  const away = useStore((s) => s.connection === "offline");
+  const hostname = useStore((s) => s.hostname) ?? "your PC";
+  return (
+    <View accessibilityRole="alert" className="flex-row items-center gap-3 rounded-2xl bg-secondary py-2 pr-1 pl-4">
+      <WifiOff size={18} color={colors["muted-foreground"]} />
+      <View className="min-w-0 flex-1">
+        <Text className="text-sm font-medium">{away ? "This iPhone is offline" : `Can't reach ${hostname}`}</Text>
+        <Text className="text-xs text-muted-foreground">Showing the last messages.</Text>
+      </View>
+      <Button variant="ghost" size="sm" onPress={reconnect}>
+        <Text>Retry</Text>
+      </Button>
+    </View>
+  );
+}
+
+function Thumbnail({ threadId, photo, disabled }: { threadId: string; photo: Photo; disabled: boolean }) {
+  const { colors } = useTheme();
+  return (
+    <View className="size-16">
+      <Image source={{ uri: photo.uri }} accessibilityLabel={photo.name} className="size-16 rounded-xl bg-muted" />
+      {!disabled && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Remove ${photo.name}`}
+          hitSlop={8}
+          onPress={() => removePhoto(threadId, photo.key)}
+          className="absolute -top-1.5 -right-1.5 size-6 items-center justify-center rounded-full border border-border bg-background"
+        >
+          <X size={13} color={colors["muted-foreground"]} />
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+export function Composer({ thread, name, card, working, input }: { thread: Thread; name: string; card: Card | null; working: boolean; input: RefObject<TextInput | null> }) {
+  const insets = useSafeAreaInsets();
+  const { colors } = useTheme();
+  const draft = useChat((s) => draftOf(s, thread.id));
+  const sending = useChat((s) => !!s.sending[thread.id]);
+  const problem = useChat((s) => s.notices[thread.id]);
+  const offlineShown = useStore((s) => s.offlineShown);
+  const ready = !!draft.text.trim() || draft.photos.length > 0;
+  const room = MAX_PHOTOS - draft.photos.length;
+
+  const pick = () =>
+    ActionSheetIOS.showActionSheetWithOptions({ options: ["Take Photo", "Choose from Library", "Cancel"], cancelButtonIndex: 2 }, (choice) => {
+      if (choice === 0) void takePhoto(thread.id);
+      if (choice === 1) void choosePhotos(thread.id, room);
+    });
+
+  return (
+    <View className="gap-2 bg-background px-3 pt-2" style={{ paddingBottom: insets.bottom + 8 }}>
+      {offlineShown && <OfflineNote />}
+      {problem && (
+        <Text role="alert" className="px-2 text-sm text-failing">
+          {problem}
+        </Text>
+      )}
+      {draft.photos.length > 0 && (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-3 px-1 pt-2">
+          {draft.photos.map((photo) => (
+            <Thumbnail key={photo.key} threadId={thread.id} photo={photo} disabled={sending} />
+          ))}
+        </ScrollView>
+      )}
+      <View className="flex-row items-end gap-2">
+        <View pointerEvents={sending || room <= 0 ? "none" : "auto"} className={cn((sending || room <= 0) && "opacity-40")}>
+          <RoundButton icon={Plus} label="Add photos" onPress={pick} />
+        </View>
+        <View className="min-h-11 flex-1 flex-row items-end rounded-[22px] border border-border bg-secondary pr-1.5 pl-4">
+          <TextInput
+            ref={input}
+            multiline
+            value={draft.text}
+            onChangeText={(text) => setText(thread.id, text)}
+            editable={!sending}
+            placeholder={card ? "Type your answer" : `Ask ${name}`}
+            placeholderTextColor={colors["muted-foreground"]}
+            accessibilityLabel="Message"
+            className="max-h-36 flex-1 py-2.5 text-base text-foreground"
+          />
+          <View className="mb-1.5 ml-1 size-8 items-center justify-center">
+            {sending ? (
+              <ActivityIndicator accessibilityLabel="Sending" />
+            ) : ready ? (
+              <Pressable accessibilityRole="button" accessibilityLabel="Send" hitSlop={6} onPress={() => void send(thread.id, card)} className="size-8 items-center justify-center rounded-full bg-primary active:opacity-80">
+                <ArrowUp size={18} strokeWidth={2.6} color={colors["primary-foreground"]} />
+              </Pressable>
+            ) : working ? (
+              <Pressable accessibilityRole="button" accessibilityLabel="Stop" hitSlop={6} onPress={() => void stop(thread.id)} className="size-8 items-center justify-center rounded-full bg-primary active:opacity-80">
+                <Square size={12} fill={colors["primary-foreground"]} color={colors["primary-foreground"]} />
+              </Pressable>
+            ) : null}
+          </View>
+        </View>
+      </View>
+    </View>
+  );
+}

@@ -1,0 +1,263 @@
+import { Clock, FileQuestionMark, KeyRound, Monitor, Plug, Shapes, Webhook, type LucideIcon } from "lucide-react-native";
+import { Component, memo, useState, type ReactNode } from "react";
+import { Image, Pressable, Text as RNText, View } from "react-native";
+import type { Bot, BotState, Message, MessagePart } from "../../../../shared/types";
+import { workingLabel } from "../../../../shared/working";
+import { fileSource, formatSize } from "@/api";
+import { openThread } from "@/chat";
+import { BotShape } from "@/components/BotShape";
+import { Markdown } from "@/components/Markdown";
+import { Text } from "@/components/ui/text";
+import { shareFile } from "@/files";
+import { useStore } from "@/store";
+import { exchangeTarget, groupParts, routineName, type FilePart, type Item } from "@/thread";
+import { useTheme } from "@/theme";
+import { cn } from "@/lib/utils";
+import { ApprovalCard } from "./ApprovalCard";
+import { QuestionCard } from "./QuestionCard";
+
+type ToolPart = Extract<MessagePart, { type: "tool" }>;
+
+const ACTIVE: BotState[] = ["thinking", "working", "waiting", "blocked"];
+const SETTLED = { done: "Handed back", skipped: "Skipped", closed: "Closed" } as const;
+
+export function PcOnlyCard({ icon: Icon, title, detail }: { icon: LucideIcon; title: string; detail: string }) {
+  const { colors } = useTheme();
+  return (
+    <View className="w-72 max-w-full flex-row items-center gap-3 rounded-2xl border border-border bg-card p-3">
+      <View className="size-10 items-center justify-center rounded-xl bg-secondary">
+        <Icon size={20} color={colors["muted-foreground"]} />
+      </View>
+      <View className="min-w-0 flex-1">
+        <Text numberOfLines={2} className="text-[15px] font-medium">
+          {title}
+        </Text>
+        <Text className="text-[13px] text-muted-foreground">{detail}</Text>
+      </View>
+    </View>
+  );
+}
+
+function describe(part: MessagePart, bots: Bot[]): { icon: LucideIcon; title: string; detail: string } {
+  switch (part.type) {
+    case "html":
+      return { icon: Shapes, title: part.title || "Visual", detail: "A visual. Open Fabs Bot on your PC to see it." };
+    case "screen": {
+      const name = bots.find((b) => b.id === part.botId)?.name ?? "A former bot";
+      const where = part.surface === "computer" ? "computer" : "screen";
+      return { icon: Monitor, title: `${name}'s ${where}: ${part.reason}`, detail: part.outcome ? SETTLED[part.outcome] : "Needs you. Open Fabs Bot on your PC to take over." };
+    }
+    case "connector":
+      return { icon: Plug, title: `Connect ${part.name}`, detail: part.connected ? "Connected" : part.closed ? "Closed" : "App sign-in. Open Fabs Bot on your PC to connect it." };
+    case "secret":
+      return {
+        icon: KeyRound,
+        title: part.name,
+        detail: part.status === "saved" ? "Saved securely" : part.status === "cancelled" ? "Not added" : "A secret for this bot. Open Fabs Bot on your PC to add it.",
+      };
+    case "webhook":
+      return {
+        icon: Webhook,
+        title: "Webhook delivery",
+        detail: part.state === "sending" ? "Sending to the webhook" : part.state === "received" ? "Received by the webhook" : "Not delivered to the webhook. Details are on your PC.",
+      };
+    case "webhook-setup":
+      return { icon: Webhook, title: "Set up a webhook", detail: "Open Fabs Bot on your PC to set it up." };
+    default:
+      return { icon: FileQuestionMark, title: "Something this iPhone can't show yet", detail: "Open Fabs Bot on your PC to see it." };
+  }
+}
+
+class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    return this.state.failed ? <PcOnlyCard icon={FileQuestionMark} title="This message can't be shown here" detail="Open Fabs Bot on your PC to read it." /> : this.props.children;
+  }
+}
+
+const badgeOf = (name: string) => {
+  const dot = name.lastIndexOf(".");
+  const ext = dot > 0 ? name.slice(dot + 1) : "";
+  return ext === "md" ? "M↓" : ext.slice(0, 4).toUpperCase() || "FILE";
+};
+
+function FileChip({ fileId, name, size }: { fileId: string; name: string; size: number }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`File ${name}, ${formatSize(size)}`}
+      onPress={() => void shareFile(fileId, name)}
+      className="w-64 max-w-full flex-row items-center gap-3 rounded-2xl border border-border bg-card p-3 active:bg-accent"
+    >
+      <View className="size-10 items-center justify-center rounded-xl bg-secondary">
+        <RNText maxFontSizeMultiplier={1.2} className="text-[10px] font-bold text-muted-foreground">
+          {badgeOf(name)}
+        </RNText>
+      </View>
+      <View className="min-w-0 flex-1">
+        <Text numberOfLines={1} className="text-[15px] font-medium">
+          {name}
+        </Text>
+        <Text className="text-[13px] text-muted-foreground">{formatSize(size)}</Text>
+      </View>
+    </Pressable>
+  );
+}
+
+function Picture({ file, width, square }: { file: FilePart; width: number; square: boolean }) {
+  const [ratio, setRatio] = useState(4 / 3);
+  const [failed, setFailed] = useState(false);
+  const source = fileSource(file.fileId);
+  if (!source || failed) return <FileChip fileId={file.fileId} name={file.name} size={file.size} />;
+  return (
+    <Pressable accessibilityRole="imagebutton" accessibilityLabel={`Picture ${file.name}`} onPress={() => void shareFile(file.fileId, file.name)}>
+      <Image
+        source={source}
+        resizeMode="cover"
+        onLoad={(e) => setRatio(Math.min(2, Math.max(0.5, e.nativeEvent.source.width / e.nativeEvent.source.height)))}
+        onError={() => setFailed(true)}
+        style={{ width, aspectRatio: square ? 1 : ratio }}
+        className="rounded-2xl bg-muted"
+      />
+    </Pressable>
+  );
+}
+
+function Pictures({ files }: { files: FilePart[] }) {
+  if (files.length === 1) return <Picture file={files[0]!} width={240} square={false} />;
+  return (
+    <View accessibilityLabel="Pictures" className="w-[244px] flex-row flex-wrap gap-1">
+      {files.map((f) => (
+        <Picture key={f.fileId} file={f} width={120} square />
+      ))}
+    </View>
+  );
+}
+
+function ToolLine({ tool, from }: { tool: ToolPart; from?: Bot }) {
+  const { colors } = useTheme();
+  const bots = useStore((s) => s.bots);
+  const threads = useStore((s) => s.threads);
+  const to = exchangeTarget(tool, bots);
+  const routine = routineName(tool);
+  const live = tool.status === "running";
+  const channel = to && from && threads.find((t) => t.kind === "backchannel" && t.memberIds.includes(from.id) && t.memberIds.includes(to.id));
+  if (routine)
+    return (
+      <View className="flex-row items-center gap-1 self-center px-2 py-0.5">
+        <Text className="text-xs text-muted-foreground">{live ? "Creating routine" : "Created routine"}</Text>
+        <Clock size={13} color={colors["muted-foreground"]} />
+        <Text numberOfLines={1} className="shrink text-xs font-medium text-muted-foreground">
+          {routine}
+        </Text>
+      </View>
+    );
+  if (!to) return null;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Exchange with ${to.name}`}
+      disabled={!channel}
+      onPress={() => channel && openThread(channel.id)}
+      className="flex-row items-center gap-1 self-center rounded-full px-2 py-0.5 active:bg-accent"
+    >
+      <Text className="text-xs text-muted-foreground">{live ? "Messaging" : "Messaged"}</Text>
+      <BotShape shape={to.shape} color={to.color} size={14} state={live ? "working" : "idle"} />
+      <Text numberOfLines={1} className="shrink text-xs font-medium text-muted-foreground">
+        {to.name}
+        {live ? "…" : ""}
+      </Text>
+    </Pressable>
+  );
+}
+
+function WorkingLine({ message, bot }: { message: Message; bot?: Bot }) {
+  const status = useStore((s) => (bot ? s.statuses[bot.id] : undefined));
+  const own = status && status.threadId === message.threadId && ACTIVE.includes(status.state) ? status.text : "";
+  const tool = message.parts.findLast((p): p is ToolPart => p.type === "tool");
+  return (
+    <View accessibilityRole="progressbar" className="flex-row items-center gap-2 py-1 pl-1">
+      {bot && <BotShape shape={bot.shape} color={bot.color} size={22} state="working" />}
+      <Text numberOfLines={1} className="shrink text-sm text-muted-foreground">
+        {own || (tool ? workingLabel(tool.name) : "Thinking…")}
+      </Text>
+    </View>
+  );
+}
+
+function PartView({ part, index, message, bot, error, onSomethingElse }: { part: MessagePart; index: number; message: Message; bot?: Bot; error: boolean; onSomethingElse(messageId: string, partIndex: number): void }) {
+  const bots = useStore((s) => s.bots);
+  const mine = message.author === "user";
+  switch (part.type) {
+    case "text":
+      return (
+        <View className={cn("max-w-[85%] rounded-3xl px-4 py-2.5", mine ? "bg-primary" : "bg-secondary", error && "bg-red-100 dark:bg-red-500/20")}>
+          <Markdown source={part.text} tone={mine ? "user" : "bot"} />
+        </View>
+      );
+    case "file":
+      return <FileChip fileId={part.fileId} name={part.name} size={part.size} />;
+    case "tool":
+      return <ToolLine tool={part} from={bot} />;
+    case "question":
+      return <QuestionCard part={part} index={index} message={message} onSomethingElse={onSomethingElse} />;
+    case "approval":
+      return <ApprovalCard part={part} />;
+    default:
+      return <PcOnlyCard {...describe(part, bots)} />;
+  }
+}
+
+function MessageBody({ item, onSomethingElse }: { item: Item; onSomethingElse(messageId: string, partIndex: number): void }) {
+  const m = item.message;
+  const bot = useStore((s) => s.bots.find((b) => b.id === m.botId));
+  const bots = useStore((s) => s.bots);
+  if (m.author === "system")
+    return (
+      <Text selectable className="py-1 text-center text-xs text-muted-foreground">
+        {m.parts.map((p) => (p.type === "text" ? p.text.split("\n")[0] : "")).join(" ")}
+      </Text>
+    );
+  const mine = m.author === "user";
+  const { groups, strippedVisual } = groupParts(m.parts, bots, !mine);
+  return (
+    <View className={cn("gap-1.5", mine ? "items-end" : "items-start")}>
+      {item.author && (
+        <View className="ml-1 flex-row items-center gap-1.5">
+          {bot && <BotShape shape={bot.shape} color={bot.color} size={18} />}
+          <Text className="text-[13px] font-semibold">{bot?.name ?? "A former bot"}</Text>
+        </View>
+      )}
+      {groups.map((g, i) =>
+        g.kind === "pictures" ? (
+          <Pictures key={i} files={g.files} />
+        ) : (
+          <PartView key={i} part={g.part} index={g.index} message={m} bot={bot} error={m.status === "error" && i === groups.length - 1} onSomethingElse={onSomethingElse} />
+        ),
+      )}
+      {!mine && m.status !== "streaming" && groups.length === 0 && (
+        <View className="rounded-2xl border border-border px-4 py-2.5">
+          <Text className="text-sm text-muted-foreground">{strippedVisual ? "This visual isn't available here." : "No reply"}</Text>
+        </View>
+      )}
+      {m.status === "streaming" && <WorkingLine message={m} bot={bot} />}
+    </View>
+  );
+}
+
+export const MessageView = memo(
+  function MessageView({ item, onSomethingElse }: { item: Item; onSomethingElse(messageId: string, partIndex: number): void }) {
+    return (
+      <View className={cn("px-4 pt-1.5", item.gap && "pt-3")}>
+        {item.time && <Text className="pt-2 pb-3 text-center text-xs text-muted-foreground">{item.time}</Text>}
+        <Boundary>
+          <MessageBody item={item} onSomethingElse={onSomethingElse} />
+        </Boundary>
+      </View>
+    );
+  },
+  (a, b) => a.item.message === b.item.message && a.item.time === b.item.time && a.item.author === b.item.author && a.item.gap === b.item.gap && a.onSomethingElse === b.onSomethingElse,
+);

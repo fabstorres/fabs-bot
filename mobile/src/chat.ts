@@ -1,0 +1,255 @@
+import { router, useFocusEffect } from "expo-router";
+import { useCallback } from "react";
+import { Alert, AppState } from "react-native";
+import { create } from "zustand";
+import type { Message, ServerEvent, Thread } from "../../shared/types";
+import { api, ApiError } from "./api";
+import { onServerEvent } from "./connection";
+import { EMPTY_WINDOW, mergeNewest, mergeOlder, PAGE_SIZE, removeMessage, upsertLive, type Window } from "./messages";
+import type { Row } from "./rows";
+import { useStore } from "./store";
+
+export type Photo = { key: string; uri: string; name: string; type: string; width: number; height: number; fileId?: string };
+export type Draft = { text: string; photos: Photo[] };
+export type Card = { messageId: string; partIndex: number };
+
+interface Chat {
+  windows: Record<string, Window>;
+  older: Record<string, "loading" | "failed" | null>;
+  loadFailed: Record<string, boolean>;
+  drafts: Record<string, Draft>;
+  sending: Record<string, boolean>;
+  notices: Record<string, string | null>;
+}
+
+const INITIAL: Chat = { windows: {}, older: {}, loadFailed: {}, drafts: {}, sending: {}, notices: {} };
+
+export const useChat = create<Chat>(() => INITIAL);
+
+const set = useChat.setState;
+const get = useChat.getState;
+
+const EMPTY_DRAFT: Draft = { text: "", photos: [] };
+const UPLOAD_TIMEOUT_MS = 120_000;
+const deleted = new Set<string>();
+const newestApplied: Record<string, number> = {};
+const unsettled: Record<string, { text: string; fileIds: string[]; known: Set<string>; delivered: boolean } | undefined> = {};
+let clock = 0;
+let focused: string | null = null;
+
+const active = () => AppState.currentState === "active";
+const threadOf = (threadId: string) => useStore.getState().threads.find((t) => t.id === threadId);
+
+export const windowOf = (s: Chat, threadId: string) => s.windows[threadId] ?? EMPTY_WINDOW;
+export const draftOf = (s: Chat, threadId: string) => s.drafts[threadId] ?? EMPTY_DRAFT;
+
+function setWindow(threadId: string, update: (w: Window) => Window) {
+  const w = get().windows[threadId];
+  if (w) set({ windows: { ...get().windows, [threadId]: update(w) } });
+}
+
+function updateDraft(threadId: string, update: (d: Draft) => Draft) {
+  set({ drafts: { ...get().drafts, [threadId]: update(draftOf(get(), threadId)) } });
+}
+
+export const notice = (threadId: string, text: string | null) => set({ notices: { ...get().notices, [threadId]: text } });
+
+const markRead = (threadId: string) => void api(`/api/threads/${threadId}/read`, { method: "POST" }).catch(() => null);
+
+export async function loadNewest(threadId: string) {
+  const startedAt = ++clock;
+  set({ windows: { ...get().windows, [threadId]: get().windows[threadId] ?? EMPTY_WINDOW }, loadFailed: { ...get().loadFailed, [threadId]: false } });
+  try {
+    const page = await api<Message[]>(`/api/threads/${threadId}/messages?limit=${PAGE_SIZE}`);
+    if ((newestApplied[threadId] ?? 0) > startedAt) return;
+    newestApplied[threadId] = startedAt;
+    setWindow(threadId, (w) => mergeNewest(w, page.filter((m) => !deleted.has(m.id)), startedAt));
+    settle(threadId, page);
+  } catch {
+    set({ loadFailed: { ...get().loadFailed, [threadId]: true } });
+  }
+}
+
+export async function loadOlder(threadId: string) {
+  const w = get().windows[threadId];
+  const before = w?.messages[0]?.seq;
+  if (!w?.loaded || w.start || before === undefined || get().older[threadId] === "loading") return;
+  set({ older: { ...get().older, [threadId]: "loading" } });
+  try {
+    const page = await api<Message[]>(`/api/threads/${threadId}/messages?limit=${PAGE_SIZE}&before=${before}`);
+    setWindow(threadId, (current) => (current.messages[0]?.seq === before ? mergeOlder(current, page.filter((m) => !deleted.has(m.id))) : current));
+    set({ older: { ...get().older, [threadId]: null } });
+  } catch {
+    set({ older: { ...get().older, [threadId]: "failed" } });
+  }
+}
+
+function sameMessage(m: Message, sent: { text: string; fileIds: string[] }) {
+  const text = m.parts.flatMap((p) => (p.type === "text" ? [p.text] : [])).join("\n");
+  const fileIds = m.parts.flatMap((p) => (p.type === "file" ? [p.fileId] : []));
+  return m.author === "user" && text === sent.text && fileIds.join() === sent.fileIds.join();
+}
+
+function settle(threadId: string, messages: Message[]) {
+  const sent = unsettled[threadId];
+  if (!sent || !messages.some((m) => !sent.known.has(m.id) && sameMessage(m, sent))) return;
+  sent.delivered = true;
+  if (get().sending[threadId]) return;
+  unsettled[threadId] = undefined;
+  updateDraft(threadId, () => EMPTY_DRAFT);
+  notice(threadId, null);
+}
+
+function applyChat(e: ServerEvent) {
+  switch (e.type) {
+    case "message": {
+      const at = ++clock;
+      setWindow(e.message.threadId, (w) => upsertLive(w, e.message, at));
+      return settle(e.message.threadId, [e.message]);
+    }
+    case "message.deleted":
+      deleted.add(e.messageId);
+      return setWindow(e.threadId, (w) => removeMessage(w, e.messageId));
+    case "thread":
+      if (e.thread.id === focused && e.thread.unread > 0 && active()) markRead(e.thread.id);
+      return;
+    case "hello":
+      if (!focused) return;
+      if (threadOf(focused)?.unread && active()) markRead(focused);
+      return void loadNewest(focused);
+  }
+}
+
+onServerEvent(applyChat);
+
+AppState.addEventListener("change", (state) => {
+  if (state === "active" && focused && threadOf(focused)?.unread) markRead(focused);
+});
+
+useStore.subscribe((s, prev) => {
+  if (s.phase !== "unpaired" || prev.phase === "unpaired") return;
+  focused = null;
+  deleted.clear();
+  set(INITIAL);
+});
+
+export function useOpenChat(threadId: string) {
+  useFocusEffect(
+    useCallback(() => {
+      focused = threadId;
+      markRead(threadId);
+      void loadNewest(threadId);
+      return () => {
+        if (focused === threadId) focused = null;
+      };
+    }, [threadId]),
+  );
+}
+
+export function setText(threadId: string, text: string) {
+  unsettled[threadId] = undefined;
+  updateDraft(threadId, (d) => ({ ...d, text }));
+  if (get().notices[threadId]) notice(threadId, null);
+}
+
+export function addPhotos(threadId: string, photos: Photo[]) {
+  unsettled[threadId] = undefined;
+  updateDraft(threadId, (d) => ({ ...d, photos: [...d.photos, ...photos] }));
+  notice(threadId, null);
+}
+
+export function removePhoto(threadId: string, key: string) {
+  unsettled[threadId] = undefined;
+  updateDraft(threadId, (d) => ({ ...d, photos: d.photos.filter((p) => p.key !== key) }));
+}
+
+async function upload(threadId: string, photos: Photo[]) {
+  const done: Photo[] = [];
+  for (const photo of photos) {
+    if (photo.fileId) {
+      done.push(photo);
+      continue;
+    }
+    const form = new FormData();
+    form.append("file", { uri: photo.uri, name: photo.name, type: photo.type });
+    const [file] = await api<{ fileId: string }[]>("/api/upload", { method: "POST", form, timeoutMs: UPLOAD_TIMEOUT_MS });
+    if (!file) throw new ApiError(0, "The photo didn't upload.");
+    const uploaded = { ...photo, fileId: file.fileId };
+    done.push(uploaded);
+    updateDraft(threadId, (d) => ({ ...d, photos: d.photos.map((p) => (p.key === photo.key ? uploaded : p)) }));
+  }
+  return done;
+}
+
+export async function send(threadId: string, card: Card | null) {
+  const draft = draftOf(get(), threadId);
+  const text = draft.text.trim();
+  if ((!text && !draft.photos.length) || get().sending[threadId]) return;
+  const connection = useStore.getState().connection;
+  if (connection !== "connected") return notice(threadId, connection === "offline" ? "Not sent: this iPhone is offline. Your message is kept here." : "Not sent: still reconnecting to your PC. Your message is kept here.");
+  set({ sending: { ...get().sending, [threadId]: true }, notices: { ...get().notices, [threadId]: null } });
+  try {
+    const photos = await upload(threadId, draft.photos);
+    const fileIds = photos.map((p) => p.fileId!);
+    const answering = card && !photos.length;
+    unsettled[threadId] = answering ? undefined : { text, fileIds, known: new Set(windowOf(get(), threadId).messages.map((m) => m.id)), delivered: false };
+    if (answering) await api(`/api/messages/${card.messageId}/answer`, { method: "POST", body: { partIndex: card.partIndex, text } });
+    else await api(`/api/threads/${threadId}/messages`, { method: "POST", body: { text, fileIds } });
+    unsettled[threadId] = undefined;
+    updateDraft(threadId, () => EMPTY_DRAFT);
+  } catch (e) {
+    if (unsettled[threadId]?.delivered) {
+      unsettled[threadId] = undefined;
+      updateDraft(threadId, () => EMPTY_DRAFT);
+    } else {
+      notice(threadId, `Not sent. ${(e as Error).message} Your message is kept here.`);
+    }
+  } finally {
+    set({ sending: { ...get().sending, [threadId]: false } });
+  }
+}
+
+export async function stop(threadId: string) {
+  await api(`/api/threads/${threadId}/stop`, { method: "POST" }).catch((e: Error) => notice(threadId, `Couldn't stop. ${e.message}`));
+}
+
+export async function answer(messageId: string, partIndex: number, input: { option?: number; options?: number[] }) {
+  try {
+    await api(`/api/messages/${messageId}/answer`, { method: "POST", body: { partIndex, ...input } });
+    return null;
+  } catch (e) {
+    return e instanceof ApiError && e.status === 400 ? "This question was already answered." : (e as Error).message;
+  }
+}
+
+export async function decide(requestId: string, decision: "allow" | "deny") {
+  try {
+    await api(`/api/approvals/${requestId}`, { method: "POST", body: { decision } });
+    return null;
+  } catch (e) {
+    return e instanceof ApiError && e.status === 409 ? "Already answered on another device." : (e as Error).message;
+  }
+}
+
+export function openThread(threadId: string) {
+  router.push({ pathname: "/chat/[id]", params: { id: threadId } });
+}
+
+export async function openDirect(botId: string) {
+  const known = useStore.getState().threads.find((t) => t.kind === "direct" && t.memberIds.length === 1 && t.memberIds[0] === botId);
+  if (known) return openThread(known.id);
+  try {
+    const thread = await api<Thread>(`/api/bots/${botId}/direct`, { method: "POST" });
+    const threads = useStore.getState().threads.filter((t) => t.id !== thread.id);
+    useStore.setState({ threads: [thread, ...threads].sort((a, b) => b.updatedAt - a.updatedAt) });
+    openThread(thread.id);
+  } catch (e) {
+    Alert.alert("Can't open this chat", (e as Error).message);
+  }
+}
+
+export function openRow(row: Row) {
+  if (row.kind === "group") return openThread(row.thread.id);
+  if (row.pending) return openThread(row.pending.id);
+  void openDirect(row.bot.id);
+}

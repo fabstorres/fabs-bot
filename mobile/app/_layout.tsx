@@ -20,6 +20,7 @@ export default function Root() {
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.colors.background, ...relayout } }}>
           <Stack.Protected guard={phase === "paired"} redirectTo="connect">
             <Stack.Screen name="index" />
+            <Stack.Screen name="chat/[id]" />
             <Stack.Screen name="pc" options={{ presentation: "formSheet", sheetAllowedDetents: "fitToContents", sheetGrabberVisible: true }} />
           </Stack.Protected>
           <Stack.Protected guard={phase === "unpaired"} redirectTo="index">

@@ -37,7 +37,15 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Fabs Bot uses the camera to scan the pairing code on your PC.",
+          "cameraPermission": "Fabs Bot uses the camera to scan the pairing code on your PC and to take photos you send to your bots.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Fabs Bot opens your photos so you can send them to your bots.",
+          "cameraPermission": "Fabs Bot uses the camera to scan the pairing code on your PC and to take photos you send to your bots.",
           "microphonePermission": false
         }
       ]
