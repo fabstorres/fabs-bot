@@ -1,0 +1,52 @@
+## 1. main (1ef6a9b) on a fresh data folder
+main1 up (pid 109318)
+direct '' 44cf33d0 | Hey, I'm Tossed. What's the main thing you want me on?
+direct '' e59a7eed | Hey, I'm Gone. What's the main thing you want me on?
+direct '' 8af94bc8 | Hey, I'm Keeper. What's the main thing you want me on?
+direct '' 7cd56f57 | Hey, I'm Chief of Staff. What's the main thing you want me o
+tables: ['bots', 'connector_checks', 'connectors', 'events', 'files', 'messages', 'routines', 'session_usage', 'settings', 'sqlite_sequence', 'thread_members', 'thread_webhooks', 'threads', 'turn_usage']
+(main stopped by its process id after a pid-tracking slip in the helper)
+
+## 2. this branch on the same folder
+feat1 up (pid 109805)
+direct '' 44cf33d0 | Hey, I'm Tossed. What's the main thing you want me on?
+direct '' e59a7eed | Hey, I'm Gone. What's the main thing you want me on?
+direct '' 8af94bc8 | Hey, I'm Keeper. What's the main thing you want me on?
+direct '' 7cd56f57 | Hey, I'm Chief of Staff. What's the main thing you want me o
+tables: ['bots', 'connector_checks', 'connectors', 'events', 'files', 'messages', 'routines', 'saved_turns', 'session_usage', 'settings', 'sqlite_sequence', 'thread_members', 'thread_webhooks', 'threads', 'turn_usage']
+killed 109805
+saved rows after SIGKILL inside the batch window:
+Keeper in "" (8af94bc8) tries=0
+Gone in "" (e59a7eed) tries=0
+Tossed in "" (44cf33d0) tries=0
+
+## 3. main again on the same folder (it doesn't know saved_turns)
+main2 up (pid 109920)
+direct '' 44cf33d0 | Reply with just: tossed
+direct '' e59a7eed | Reply with just: gone
+direct '' 8af94bc8 | Reply with just: kept
+direct '' 7cd56f57 | Hey, I'm Chief of Staff. What's the main thing you want me o
+Keeper chat:
+  1 bot done Hey, I'm Keeper. What's the main thing you want me on? | [question]
+  2 user done Reply with just: kept
+delete bot Gone: {"ok":true}
+delete Tossed's chat: {"ok":true}
+Keeper chat after 3 s (main doesn't pick it up):
+  1 bot done Hey, I'm Keeper. What's the main thing you want me on? | [question]
+  2 user done Reply with just: kept
+stopped 109920
+saved rows after main deleted a bot and a chat:
+Keeper in "" (8af94bc8) tries=0
+
+## 4. this branch again
+feat2 up (pid 110070)
+direct '' 8af94bc8 | kept
+direct '' e59a7eed | Reply with just: gone
+direct '' 7cd56f57 | Hey, I'm Chief of Staff. What's the main thing you want me o
+Keeper chat:
+  1 bot done Hey, I'm Keeper. What's the main thing you want me on? | [question]
+  2 user done Reply with just: kept
+  3 bot done kept
+saved rows:
+saved_turns: empty
+stopped 110070

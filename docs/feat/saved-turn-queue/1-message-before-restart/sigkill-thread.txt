@@ -1,0 +1,2 @@
+1 user done Reply with just: hello after SIGKILL
+2 bot done hello

@@ -1,0 +1,10 @@
+crash 1
+Crasher in "Crash loop" (f2bfe0c2) tries=1
+
+crash 2
+Crasher in "Crash loop" (f2bfe0c2) tries=2
+
+crash 3
+Crasher in "Crash loop" (f2bfe0c2) tries=3
+ready  run=sqfix  url=http://127.0.0.1:5252  pid=194246
+crashes: 3; server alive: yes

@@ -1,0 +1,12 @@
+server 194246 killed
+restart 1 (SIGKILL) during Design's sleep:
+Chief in "Helper then restart" (f968076a) tries=1 cut-off bubbles=1 helper notes=0
+Design in "Chief ↔ Design" (fa9a338d) tries=1 cut-off bubbles=1 helper notes=0 asked-by-another-turn
+ready  run=sqfix  url=http://127.0.0.1:5252  pid=194710
+Design's row is gone, its answer is on Chief's row:
+Chief in "Helper then restart" (f968076a) tries=2 cut-off bubbles=2 helper notes=1
+server 194710 exited 0.59s after SIGTERM
+restart 2 (SIGTERM) during Chief's sleep:
+Chief in "Helper then restart" (f968076a) tries=1 cut-off bubbles=2 helper notes=1
+ready  run=sqfix  url=http://127.0.0.1:5252  pid=196262
+saved_turns: empty

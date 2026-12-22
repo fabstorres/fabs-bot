@@ -1,0 +1,14 @@
+server 185359 exited 0.87s after SIGTERM
+after normal stop 1:
+Design in "Three stops" (c6d31b40) tries=0
+ready  run=sqfix  url=http://127.0.0.1:5252  pid=186210
+server 186210 exited 0.48s after SIGTERM
+after normal stop 2:
+Design in "Three stops" (c6d31b40) tries=0
+ready  run=sqfix  url=http://127.0.0.1:5252  pid=186579
+server 186579 exited 0.53s after SIGTERM
+after normal stop 3:
+Design in "Three stops" (c6d31b40) tries=0
+ready  run=sqfix  url=http://127.0.0.1:5252  pid=186933
+--- saved
+saved_turns: empty

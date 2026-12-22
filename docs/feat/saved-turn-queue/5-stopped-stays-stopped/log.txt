@@ -1,0 +1,8 @@
+server 200104 exited 0.06s after SIGTERM
+saved after Stop then term:
+saved_turns: empty
+ready  run=sqfix  url=http://127.0.0.1:5252  pid=202797
+server 202797 killed
+saved after Stop then crash:
+saved_turns: empty
+ready  run=sqfix  url=http://127.0.0.1:5252  pid=203442

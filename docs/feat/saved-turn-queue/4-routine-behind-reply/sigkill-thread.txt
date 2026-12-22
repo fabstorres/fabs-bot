@@ -1,0 +1,8 @@
+#1 user (done): "Run `sleep 30` with bash, then reply \"slept\"."
+#2 Design (error): [tool Bash error "sleep 30"] "Interrupted when Fabs Bot restarted."
+#3 Design (done): [tool Bash done] "slept"
+#4 system (done): "⏰ Scheduled run of \"PingKill\":\nRun sleep 20 with bash, then write the word pong. This always needs the user's attention, so never stay quiet."
+#5 Design (done): [tool Bash done] "pong"
+#6 system (done): "⏰ Scheduled run of \"PingKill\":\nRun sleep 20 with bash, then write the word pong. This always needs the user's attention, so never stay quiet."
+#7 Design (error): "Interrupted when Fabs Bot restarted."
+#8 Design (done): [tool Bash done] "pong"

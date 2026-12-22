@@ -1,0 +1,6 @@
+#1 Design (done): "Hey, I'm Design. What's the main thing you want me on?" [question "What should I own for you?" options=4 answered=-1]
+#2 user (done): "Reply with just: hello after SIGTERM"
+#3 Design (error): "Interrupted when Fabs Bot restarted."
+#4 Design (done): "hello after SIGTERM"
+#5 user (done): "Reply with just: second hello after SIGTERM"
+#6 Design (done): "second hello after SIGTERM"
