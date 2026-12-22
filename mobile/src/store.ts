@@ -1,0 +1,70 @@
+import { create } from "zustand";
+import type { Bot, BotStatus, ServerEvent, Thread } from "../../shared/types";
+
+export type Phase = "starting" | "unpaired" | "paired";
+export type Connection = "connecting" | "connected" | "offline";
+
+interface State {
+  phase: Phase;
+  hostname: string | null;
+  connection: Connection;
+  offlineShown: boolean;
+  loaded: boolean;
+  bots: Bot[];
+  statuses: Record<string, BotStatus>;
+  threads: Thread[];
+  pairing: boolean;
+  notice: string | null;
+}
+
+export const EMPTY = {
+  hostname: null,
+  connection: "connecting",
+  offlineShown: false,
+  loaded: false,
+  bots: [],
+  statuses: {},
+  threads: [],
+} satisfies Partial<State>;
+
+export const useStore = create<State>(() => ({ ...EMPTY, phase: "starting", pairing: false, notice: null }));
+
+const set = useStore.setState;
+const get = useStore.getState;
+
+function upsert<T extends { id: string }>(list: T[], item: T): T[] {
+  const i = list.findIndex((x) => x.id === item.id);
+  if (i < 0) return [...list, item];
+  const next = list.slice();
+  next[i] = item;
+  return next;
+}
+
+export function apply(e: ServerEvent) {
+  switch (e.type) {
+    case "hello":
+      return set({ bots: e.bots, statuses: Object.fromEntries(e.statuses.map((s) => [s.botId, s])), threads: e.threads, loaded: true });
+    case "bot":
+      return set({ bots: upsert(get().bots, e.bot) });
+    case "bot.deleted":
+      return set({ bots: get().bots.filter((b) => b.id !== e.botId) });
+    case "status":
+      return set({ statuses: { ...get().statuses, [e.status.botId]: e.status } });
+    case "thread":
+      return set({ threads: upsert(get().threads, e.thread).sort((a, b) => b.updatedAt - a.updatedAt) });
+    case "thread.deleted":
+      return set({ threads: get().threads.filter((t) => t.id !== e.threadId) });
+  }
+}
+
+const GRACE_MS = 2_000;
+let graceTimer: ReturnType<typeof setTimeout> | undefined;
+
+export function setConnection(connection: Connection) {
+  if (connection === get().connection) return;
+  clearTimeout(graceTimer);
+  if (connection !== "connected") graceTimer = setTimeout(() => set({ offlineShown: true }), connection === "offline" ? 0 : GRACE_MS);
+  set({ connection, offlineShown: false });
+}
+
+export const busyCount = (s: State) => Object.values(s.statuses).filter((b) => b.state === "thinking" || b.state === "working").length;
