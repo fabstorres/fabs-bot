@@ -1,0 +1,55 @@
+# http://127.0.0.1:5270/  viewport=1440x900
+- region "Thread with Chief":
+  - button "Collapse sidebar" [expanded]
+  - button "Open desk": Chief
+  - button "More"
+  - log "Conversation":
+    - paragraph: Hey, I'm Chief. What's the main thing you want me on?
+    - 'group "Question: What should I own for you?"':
+      - text: What should I own for you?
+      - list "Your answer":
+        - listitem: D Use screen_open to open 127.0.0.1:5270 on your screen, then reply with just the page title. Leave the screen open.
+    - paragraph: Fabs Bot
+    - paragraph:
+      - text: "Run these as two separate bash tool calls, one after the other. First:"
+      - code: setsid bash -c 'trap "" TERM; sleep 921' > /dev/null 2>&1 < /dev/null &
+      - text: "(a background program in its own process group that ignores SIGTERM; it returns right away). Second:"
+      - code: echo one >> steps.txt; sleep 100
+      - text: . After both, reply with the output of
+      - code: wc -l < steps.txt
+      - text: .
+    - paragraph: Interrupted when Fabs Bot restarted.
+    - paragraph:
+      - text: The check shows
+      - code: steps.txt
+      - text: already has one line from the cut-off run, and no
+      - code: sleep 921
+      - text: process is running. So I'll restart the background process, skip the
+      - code: echo
+      - text: so it isn't written twice, and finish the 100-second wait.
+    - paragraph:
+      - strong:
+        - text: Output of
+        - code: wc -l < steps.txt
+        - text: ":"
+        - code: "1"
+    - paragraph: "The restart cut off the first run partway through, so I checked before continuing:"
+    - list:
+      - listitem:
+        - strong:
+          - code: echo one >> steps.txt
+        - text: had already run, so the file held one line. I did not run it again, which is why the count is 1 and not 2.
+      - listitem:
+        - strong:
+          - code: sleep 100
+        - text: had not finished, so I ran it again and it completed.
+      - listitem:
+        - strong:
+          - text: The background
+          - code: sleep 921
+        - text: was not running after the restart. I started it again, and it is running now (PID 179650).
+  - button "Attach"
+  - textbox "Message":
+    - paragraph
+  - button "Dictate"
+  - button "Send" [disabled]

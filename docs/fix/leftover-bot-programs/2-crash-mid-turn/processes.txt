@@ -1,0 +1,91 @@
+After the fix (6c720a5). Three things run at once:
+- instance A (its own data folder): Chief runs `setsid bash -c 'trap "" TERM; sleep 921' &` (its own session, ignores SIGTERM), then `echo one >> steps.txt; sleep 100`. Before that turn, Chief opened its screen browser.
+- instance B (another data folder): Chief runs `sleep 120`.
+- a plain terminal: `setsid sleep 4444 &` and a real `claude -p` CLI running `sleep 200`.
+Only A's server gets SIGKILL, then A is started again. FABS_BOT_RUN is shown as <data folder hash>.<first 8 characters of the run id>.
+
+## A (data folder A) before the crash  (2026-12-22T17:25:32.800Z)
+pid	ppid	pgid	sid	st	comm	FABS_BOT_RUN	note	args
+172831	980	172831	172831	S	bun	-		bun …
+174108	980	174107	174107	S	chrome_crashpad	2wpx4xqcbjqui.ec5bb95d…		chrome_crashpad …
+174110	980	174109	174109	S	chrome_crashpad	2wpx4xqcbjqui.ec5bb95d…		chrome_crashpad …
+176942	172831	172831	172831	S	claude	2wpx4xqcbjqui.ec5bb95d…		claude …
+177056	980	177056	177056	S	sleep	2wpx4xqcbjqui.ec5bb95d…		sleep 921
+177081	176942	177081	177081	S	bash	2wpx4xqcbjqui.ec5bb95d…		/bin/bash -c source <shell snapshot>
+177083	177081	177083	177081	S	sleep	2wpx4xqcbjqui.ec5bb95d…		sleep 100
+7 process(es)
+
+## B (data folder B) before the crash  (2026-12-22T17:25:32.838Z)
+pid	ppid	pgid	sid	st	comm	FABS_BOT_RUN	note	args
+172900	980	172900	172900	S	bun	-		bun …
+176844	172900	172900	172900	S	claude	1usqu5lck1cfi.0fe7b32c…		claude …
+176920	176844	176920	176920	S	bash	1usqu5lck1cfi.0fe7b32c…		/bin/bash -c source <shell snapshot>
+176922	176920	176922	176920	S	sleep	1usqu5lck1cfi.0fe7b32c…		sleep 120
+4 process(es)
+
+## plain terminal before the crash  (2026-12-22T17:25:32.870Z)
+pid	ppid	pgid	sid	st	comm	FABS_BOT_RUN	note	args
+175823	980	175823	175823	S	sleep	-	(not from this instance)	sleep 4444
+175828	980	175828	175828	S	claude	-	(not from this instance)	claude …
+175958	175828	175958	175958	S	bash	-	(not from this instance)	/bin/bash -c source <shell snapshot>
+175980	175958	175980	175958	S	sleep	-	(not from this instance)	sleep 200
+4 process(es)
+
+## A's screen browser before the crash (found by its profile folder: Chromium writes its process title over its environment, so its own environment doesn't show the mark)
+10 chrome processes with --user-data-dir=<A's data>/screens/<bot>, plus the 2 chrome_crashpad helpers listed above
+
+## A 3 s after SIGKILL of its server only  (2026-12-22T17:25:53.874Z)
+pid	ppid	pgid	sid	st	comm	FABS_BOT_RUN	note	args
+176942	980	172831	172831	S	claude	2wpx4xqcbjqui.ec5bb95d…		claude …
+177056	980	177056	177056	S	sleep	2wpx4xqcbjqui.ec5bb95d…		sleep 921
+177081	176942	177081	177081	S	bash	2wpx4xqcbjqui.ec5bb95d…		/bin/bash -c source <shell snapshot>
+177083	177081	177083	177081	S	sleep	2wpx4xqcbjqui.ec5bb95d…		sleep 100
+4 process(es)
+
+(no chrome left: Chromium and its crashpad helpers quit by themselves when the server died)
+
+## What the restart would stop, printed before A was started again (dry run of the same check)
+processes carrying any FABS_BOT_RUN mark: 7
+marked with this data folder (2wpx4xqcbjqui): 4
+176942	claude	run ec5bb95d…	FABS_DATA_DIR=<runtime>/fabs-verify-lbp185a/lbpafter/data	claude …
+177056	sleep	run ec5bb95d…	FABS_DATA_DIR=<runtime>/fabs-verify-lbp185a/lbpafter/data	sleep 921
+177081	bash	run ec5bb95d…	FABS_DATA_DIR=<runtime>/fabs-verify-lbp185a/lbpafter/data	/bin/bash -c source <shell snapshot>
+177083	sleep	run ec5bb95d…	FABS_DATA_DIR=<runtime>/fabs-verify-lbp185a/lbpafter/data	sleep 100
+
+## Timeline of A's restart, sampled every 100 ms
+The server answers at +1.2 s and sends SIGTERM. The CLI and its shell quit; sleep 921 ignores SIGTERM and gets SIGKILL 3 s later. The continued turn's new claude starts at +4.4 s, after nothing from the earlier run is left. The codex at +1.2 s is the server's own version check under the new run.
++0.0s  server down      | chrome with this profile: 0 | run ec5bb95d…: bash,claude,sleep,sleep
++1.2s  server answering | chrome with this profile: 0 | run ec5bb95d…: claude,ps,sleep | run fc5cb2cf…: codex
++1.3s  server answering | chrome with this profile: 0 | run ec5bb95d…: claude,sleep
++3.5s  server answering | chrome with this profile: 0 | run ec5bb95d…: sleep
++4.3s  server answering | chrome with this profile: 0 | no marked processes
++4.4s  server answering | chrome with this profile: 0 | run fc5cb2cf…: claude
++6.2s  server answering | chrome with this profile: 0 | run fc5cb2cf…: bash,claude
++6.3s  server answering | chrome with this profile: 0 | run fc5cb2cf…: claude
++8.9s  server answering | chrome with this profile: 0 | run fc5cb2cf…: claude,sleep
++9.2s  server answering | chrome with this profile: 0 | run fc5cb2cf…: bash,claude,sleep,sleep
+
+## A after its restart  (2026-12-22T17:26:42.952Z)
+pid	ppid	pgid	sid	st	comm	FABS_BOT_RUN	note	args
+179384	980	179384	179384	S	bun	-		bun …
+179495	179384	179384	179384	S	claude	2wpx4xqcbjqui.fc5cb2cf…		claude …
+179650	980	179650	179650	S	sleep	2wpx4xqcbjqui.fc5cb2cf…		sleep 921
+179655	179495	179655	179655	S	bash	2wpx4xqcbjqui.fc5cb2cf…		/bin/bash -c source <shell snapshot>
+179661	179655	179661	179655	S	sleep	2wpx4xqcbjqui.fc5cb2cf…		sleep 100
+5 process(es)
+
+## B after A's restart  (2026-12-22T17:26:42.967Z)
+pid	ppid	pgid	sid	st	comm	FABS_BOT_RUN	note	args
+172900	980	172900	172900	S	bun	-		bun …
+176844	172900	172900	172900	S	claude	1usqu5lck1cfi.0fe7b32c…		claude …
+176920	176844	176920	176920	S	bash	1usqu5lck1cfi.0fe7b32c…		/bin/bash -c source <shell snapshot>
+176922	176920	176922	176920	S	sleep	1usqu5lck1cfi.0fe7b32c…		sleep 120
+4 process(es)
+
+## plain terminal after A's restart  (2026-12-22T17:26:42.982Z)
+pid	ppid	pgid	sid	st	comm	FABS_BOT_RUN	note	args
+175823	980	175823	175823	S	sleep	-	(not from this instance)	sleep 4444
+175828	980	175828	175828	S	claude	-	(not from this instance)	claude …
+175958	175828	175958	175958	S	bash	-	(not from this instance)	/bin/bash -c source <shell snapshot>
+175980	175958	175980	175958	S	sleep	-	(not from this instance)	sleep 200
+4 process(es)

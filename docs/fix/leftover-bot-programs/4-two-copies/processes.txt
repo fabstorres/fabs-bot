@@ -1,0 +1,55 @@
+Two copies on one data folder. A runs a turn (`setsid sleep 941 &`, then `sleep 90`) while a second server starts on A's data folder on another port.
+
+## A while a second copy starts  (2026-12-22T17:32:27.669Z)
+pid	ppid	pgid	sid	st	comm	FABS_BOT_RUN	note	args
+183884	980	183884	183884	S	bun	-		bun …
+188931	183884	183884	183884	S	claude	2wpx4xqcbjqui.4ab34d67…		claude …
+188988	980	188988	188988	S	sleep	2wpx4xqcbjqui.4ab34d67…		sleep 941
+188996	188931	188996	188996	S	bash	2wpx4xqcbjqui.4ab34d67…		/bin/bash -c source <shell snapshot>
+188998	188996	188998	188996	S	sleep	2wpx4xqcbjqui.4ab34d67…		sleep 90
+5 process(es)
+
+## second copy, plain start, same data folder, port 5273
+Fabs Bot is already running with the data in <runtime>/fabs-verify-lbp185a/lbpafter/data.
+exit code 75
+## A right after the second copy exited  (2026-12-22T17:32:32.600Z)
+pid	ppid	pgid	sid	st	comm	FABS_BOT_RUN	note	args
+183884	980	183884	183884	S	bun	-		bun …
+188931	183884	183884	183884	S	claude	2wpx4xqcbjqui.4ab34d67…		claude …
+188988	980	188988	188988	S	sleep	2wpx4xqcbjqui.4ab34d67…		sleep 941
+188996	188931	188996	188996	S	bash	2wpx4xqcbjqui.4ab34d67…		/bin/bash -c source <shell snapshot>
+188998	188996	188998	188996	S	sleep	2wpx4xqcbjqui.4ab34d67…		sleep 90
+5 process(es)
+
+## second copy with --wait-for-app (the always-on service's mode)
+Fabs Bot is already open on this PC. This one takes over when you quit it.
+
+## A 8+ s after a --wait-for-app copy started on the same folder  (2026-12-22T17:33:00.297Z)
+pid	ppid	pgid	sid	st	comm	FABS_BOT_RUN	note	args
+183884	980	183884	183884	S	bun	-		bun …
+188931	183884	183884	183884	S	claude	2wpx4xqcbjqui.4ab34d67…		claude …
+188988	980	188988	188988	S	sleep	2wpx4xqcbjqui.4ab34d67…		sleep 941
+188996	188931	188996	188996	S	bash	2wpx4xqcbjqui.4ab34d67…		/bin/bash -c source <shell snapshot>
+188998	188996	188998	188996	S	sleep	2wpx4xqcbjqui.4ab34d67…		sleep 90
+189847	189844	189847	189847	S	bun	-		bun …
+6 process(es)
+
+## A's server alone gets SIGTERM (a normal stop, like quitting the app). The waiting copy takes over:
+Fabs Bot is already open on this PC. This one takes over when you quit it.
+  stopping 1 program the bots left running before this start
+fabs-bot 0.1.0-alpha.14
+  ↳ listening on http://127.0.0.1:5273
+
+## 7 s after A stopped and the waiting copy took over  (2026-12-22T17:33:12.003Z)
+pid	ppid	pgid	sid	st	comm	FABS_BOT_RUN	note	args
+189847	189844	189847	189847	S	bun	-		bun …
+190369	189847	189847	189847	S	claude	2wpx4xqcbjqui.40acf350…		claude …
+190423	980	190423	190423	S	sleep	2wpx4xqcbjqui.40acf350…		sleep 941
+190431	190369	190431	190431	S	bash	2wpx4xqcbjqui.40acf350…		/bin/bash -c source <shell snapshot>
+190433	190431	190433	190431	S	sleep	2wpx4xqcbjqui.40acf350…		sleep 90
+5 process(es)
+
+## The waiting copy continued A's turn; the turn was then stopped with Stop
+#7 user (done): "Run these as two separate bash tool calls, one after the other. First: `setsid sleep 941 > /dev/null 2>&1 < /dev/null &` (it returns right away). Second: `sleep"
+#8 Chief (error): [tool Bash done] [tool Bash error "sleep 90"] "Interrupted when Fabs Bot restarted."
+#9 Chief (error): [tool Bash done] "The earlier `sleep 941` isn't running, so I'll start it. Then I'll run the 90-second wait." [tool Bash done] [tool Bash error "sleep 90"] "Stopped."

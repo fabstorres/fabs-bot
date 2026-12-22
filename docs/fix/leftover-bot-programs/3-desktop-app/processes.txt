@@ -1,0 +1,35 @@
+After the fix, desktop app case. Same launcher as before the fix. Chief runs `setsid sleep 931 &`, then `echo one >> steps.txt; sleep 100`; only the app process gets SIGKILL, then the app is opened again.
+
+## app case: before killing the app  (2026-12-22T17:29:39.043Z)
+pid	ppid	pgid	sid	st	comm	FABS_BOT_RUN	note	args
+184032	980	184032	184032	S	fabs-bot-app	-		fabs-bot-app …
+184039	184032	184039	184039	S	bun	-		bun …
+184380	184039	184039	184039	S	claude	riemslv278wa.477a6349…		claude …
+184615	980	184615	184615	S	sleep	riemslv278wa.477a6349…		sleep 931
+184671	184380	184671	184671	S	bash	riemslv278wa.477a6349…		/bin/bash -c source <shell snapshot>
+184697	184671	184697	184671	S	sleep	riemslv278wa.477a6349…		sleep 100
+6 process(es)
+
+## app case: 6 s after SIGKILL of the app  (2026-12-22T17:29:48.584Z)
+pid	ppid	pgid	sid	st	comm	FABS_BOT_RUN	note	args
+184615	980	184615	184615	S	sleep	riemslv278wa.477a6349…		sleep 931
+1 process(es)
+
+## What the next start would stop (dry run)
+processes carrying any FABS_BOT_RUN mark: 1
+marked with this data folder (riemslv278wa): 1
+184615	sleep	run 477a6349…	FABS_DATA_DIR=<scratch>/appdata-after/data	sleep 931
+
+## app case: app reopened on the fixed code  (2026-12-22T17:29:59.212Z)
+pid	ppid	pgid	sid	st	comm	FABS_BOT_RUN	note	args
+185316	980	185316	185316	S	fabs-bot-app	-		fabs-bot-app …
+185323	185316	185323	185323	S	bun	-		bun …
+185399	185323	185323	185323	S	claude	riemslv278wa.cc391313…		claude …
+3 process(es)
+
+## Chat after reopening
+#1 bot (done):  Hey, I'm Chief of Staff. What's the main thing you want me on?
+#2 user (done):  Run these as two separate bash tool calls, one after the other. First: `setsid sleep 931 > /dev/null 2>&1 < /dev/null &` (it returns right away). Second: `echo one >> steps.txt; sleep 100`. After both, reply with the output of `wc
+#3 bot (error): [tool Bash done] [tool Bash error] Interrupted when Fabs Bot restarted.
+#4 bot (done): [tool Bash done] [tool Bash done] [tool Bash done] [tool Bash done] [tool Bash done] The first run left `steps.txt` with one `one` line, so the `echo` already happened. No `sleep 931` process is running, so the detached sleep never started. I'll start it now and finish only the `sleep 100` half, so the `echo` isn'
+steps.txt has 1 line.
