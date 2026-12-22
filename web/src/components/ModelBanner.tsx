@@ -19,7 +19,7 @@ export function ModelBanner({ members }: { members: Bot[] }) {
       <div className="min-w-0 flex-1">
         <AlertTitle>Pick a model for {bot.name}</AlertTitle>
         <AlertDescription>
-          {bot.name} runs on {providerName(provider)}, which names its models differently. It answers once you pick one.
+          {bot.name} runs on {providerName(provider)}, which needs a model picked before it can answer.
         </AlertDescription>
       </div>
       <Button size="xs" variant="outline" onClick={() => openModal({ kind: "bot", botId: bot.id })}>

@@ -514,7 +514,7 @@ export function PluginsSettings() {
                     </TableCell>
                     <TableCell className="whitespace-normal wrap-anywhere">{connector.name}</TableCell>
                     <TableCell className="whitespace-normal">
-                      <CheckStatus check={check} />
+                      <CheckStatus check={check} usesPlugins={!!provider?.supportsTools} />
                     </TableCell>
                     <TableCell>
                       <Button
@@ -571,7 +571,7 @@ function AccessStatus({ name, access, onSignIn }: { name: string; access: Connec
   );
 }
 
-function CheckStatus({ check }: { check: ConnectorCheck }) {
+function CheckStatus({ check, usesPlugins }: { check: ConnectorCheck; usesPlugins: boolean }) {
   const tools = check.tools.length;
   switch (check.state) {
     case "ready":
@@ -606,7 +606,7 @@ function CheckStatus({ check }: { check: ConnectorCheck }) {
         </span>
       );
     case "unsupported":
-      return <span className="text-muted-foreground">This bot's CLI can't use plugins</span>;
+      return <span className="text-muted-foreground">{usesPlugins ? "Fabs Bot can't check this CLI's plugins yet" : "This bot's CLI can't use plugins"}</span>;
     default:
       return <span className="text-muted-foreground">Not checked yet</span>;
   }
