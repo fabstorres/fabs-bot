@@ -8,6 +8,7 @@ const AUTH_REQUIRED = -32000;
 const STOP_GRACE_MS = 3000;
 const MODELS_DEADLINE_MS = 30_000;
 const KIND_NAMES: Record<string, string> = { execute: "Shell", read: "Read", edit: "Edit", delete: "Edit", move: "Edit", search: "Grep", fetch: "WebFetch", think: "Plan" };
+const NATIVE_FIELDS: Record<string, string> = { CommandLine: "command", TargetFile: "file_path", AbsolutePath: "path", DirectoryPath: "path", Query: "query", Url: "url", toolSummary: "description" };
 
 class AcpError extends Error {
   constructor(
@@ -127,13 +128,19 @@ function mcpServers(o: RunOptions) {
   ];
 }
 
+function plainInput(input: unknown) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return input;
+  return Object.fromEntries(Object.entries(input).map(([key, value]) => [NATIVE_FIELDS[key] ?? key, value]));
+}
+
 export function describeAgyTool(call: any, servers: string[], scrub?: (s: string) => string): { name: string; summary: string } {
   const title = String(call.title ?? "").trim();
+  const input = plainInput(call.rawInput);
   const mcpTool = title.replace(/^Run /, "").replace(/\?$/, "");
   const server = servers.find((s) => mcpTool.startsWith(`mcp_${s}_`));
-  if (server) return unwrapToolCall(server, mcpTool.slice(`mcp_${server}_`.length), call.rawInput, scrub);
+  if (server) return unwrapToolCall(server, mcpTool.slice(`mcp_${server}_`.length), input, scrub);
   const name = KIND_NAMES[call.kind] ?? (clip(title, 60) || "Tool");
-  return { name, summary: summarizeToolInput(name, call.rawInput, scrub) || clip(scrub ? scrub(title) : title) };
+  return { name, summary: summarizeToolInput(name, input, scrub) || clip(scrub ? scrub(title) : title) };
 }
 
 function toolText(content: unknown): string | undefined {
@@ -164,6 +171,7 @@ async function decide(o: RunOptions, request: any) {
     const option = kinds.map((kind) => options.find((x) => x?.kind === kind)).find(Boolean);
     return { outcome: option ? { outcome: "selected", optionId: option.optionId } : { outcome: "cancelled" } };
   };
+  if (String(request.toolCall?.toolCallId).startsWith("interaction_")) return { outcome: { outcome: "cancelled" } };
   const tool = describeAgyTool(request.toolCall ?? {}, mcpNames(o), o.scrub);
   if (o.bot.autonomy === "full" || tool.name.startsWith("fabsbot · ")) return choose("allow_once", "allow_always");
   const decision = await o.approve?.(tool.name, tool.summary);
