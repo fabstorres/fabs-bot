@@ -36,9 +36,10 @@ export interface TurnContext {
 }
 export const turnsByToken = new Map<string, TurnContext>();
 
+type Asked = { botId: string; threadId: string; reply: Promise<Message | null> };
 interface Saved {
   id: string;
-  cutOff?: { messageId: string | null; asked: { botId: string; reply: Promise<Message | null> }[] };
+  cutOff?: { messageId: string | null; asked: Asked[] };
 }
 interface QueuedTurn {
   opts: TurnOptions;
@@ -223,7 +224,7 @@ export function resumeSavedTurns() {
   const replies = new Map(turns.map((t) => [t.id, Promise.withResolvers<Message | null>()]));
   for (const turn of turns) {
     const opts = turn.opts as TurnOptions;
-    const asked = turns.filter((t) => t.askedBy === turn.id).map((t) => ({ botId: t.botId, reply: replies.get(t.id)!.promise }));
+    const asked = turns.filter((t) => t.askedBy === turn.id).map((t) => ({ botId: t.botId, threadId: t.threadId, reply: replies.get(t.id)!.promise }));
     const saved: Saved = turn.tries ? { id: turn.id, cutOff: { messageId: turn.messageId, asked } } : { id: turn.id };
     const reply = replies.get(turn.id)!;
     if (opts.round) void groupRound(turn.threadId, opts.round.afterSeq, [turn.botId, ...opts.round.next], saved);
@@ -237,16 +238,22 @@ function giveUp(turn: db.SavedTurn) {
   systemNote(turn.threadId, `Gave up on ${name}'s reply after Fabs Bot stopped during it ${MAX_TRIES} times. Send a message to try again.`);
 }
 
-async function teammateReplies(asked: { botId: string; reply: Promise<Message | null> }[]) {
+async function teammateReplies(asked: Asked[]) {
   const replies: string[] = [];
-  for (const { botId, reply } of asked) replies.push(`${db.getBot(botId)?.name ?? "Your teammate"} replied:\n\n${readReply(await reply)}`);
+  for (const { botId, threadId, reply } of asked) {
+    const name = db.getBot(botId)?.name ?? "Your teammate";
+    replies.push(
+      `You were waiting on ${name} when it stopped. ${name} has answered you since in your backchannel with them (thread ${threadId}, read_thread shows it), so don't ask again. Their reply:\n\n${readReply(await reply)}`,
+    );
+  }
   return replies;
 }
 
 function cutOffNote(replies: string[]) {
-  const note =
-    "Fabs Bot restarted while you were working on this, so your last turn was cut off. Some steps may already be done: check what's finished (files, messages, anything you sent or changed) before you go on, and don't repeat them.";
-  return replies.length ? `${note}\n\nYou were waiting on a teammate when it stopped. ${replies.join("\n\n")}` : note;
+  return [
+    "A note from Fabs Bot, not from the user: Fabs Bot restarted while you were working on this, so your last turn was cut off. Some steps may already be done. Check what's finished (files, messages, anything you sent or changed) before you go on, and don't repeat them.",
+    ...replies,
+  ].join("\n\n");
 }
 
 /** Edit a message's parts through its running turn when it is still streaming, so the turn's next flush keeps the edit. */

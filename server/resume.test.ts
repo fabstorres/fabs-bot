@@ -89,7 +89,7 @@ test("an asker cut off while waiting gets its teammate's reply in its note, and 
   expect(prompts.get("Design")![0]).toContain("draft the logo");
   expect(prompts.get("Chief")).toHaveLength(1);
   expect(prompts.get("Chief")![0]).toContain("your last turn was cut off");
-  expect(prompts.get("Chief")![0]).toContain("Design replied:\n\nLogo drafted.");
+  expect(prompts.get("Chief")![0]).toContain(`answered you since in your backchannel with them (thread ${backchannel.id}, read_thread shows it), so don't ask again. Their reply:\n\nLogo drafted.`);
   expect(db.savedTurns()).toEqual([]);
 });
 
