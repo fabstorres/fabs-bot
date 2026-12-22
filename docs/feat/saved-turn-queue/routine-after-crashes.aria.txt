@@ -1,0 +1,22 @@
+# http://127.0.0.1:5252/  viewport=1440x900
+- region "Thread with Routine SIGKILL":
+  - button "Collapse sidebar" [expanded]
+  - button "Open desk": Routine SIGKILL
+  - button "More"
+  - log "Conversation":
+    - paragraph:
+      - text: Run
+      - code: sleep 30
+      - text: with bash, then reply "slept".
+    - paragraph: Interrupted when Fabs Bot restarted.
+    - paragraph: slept
+    - paragraph: "⏰ Scheduled run of \"PingKill\":"
+    - paragraph: pong
+    - paragraph: "⏰ Scheduled run of \"PingKill\":"
+    - paragraph: Interrupted when Fabs Bot restarted.
+    - paragraph: pong
+  - button "Attach"
+  - textbox "Message":
+    - paragraph
+  - button "Dictate"
+  - button "Send" [disabled]

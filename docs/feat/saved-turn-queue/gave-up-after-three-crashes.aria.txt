@@ -1,0 +1,18 @@
+# http://127.0.0.1:5252/  viewport=1440x900
+- region "Thread with Crasher":
+  - button "Collapse sidebar" [expanded]
+  - button "Open desk": Crasher
+  - button "More"
+  - log "Conversation":
+    - paragraph: Hey, I'm Crasher. What's the main thing you want me on?
+    - 'group "Question: What should I own for you?"': What should I own for you?
+    - paragraph: "Reply with just: hi"
+    - paragraph: Interrupted when Fabs Bot restarted.
+    - paragraph: Interrupted when Fabs Bot restarted.
+    - paragraph: Interrupted when Fabs Bot restarted.
+    - paragraph: Gave up on Crasher's reply after Fabs Bot stopped during it 3 times. Send a message to try again.
+  - button "Attach"
+  - textbox "Message":
+    - paragraph
+  - button "Dictate"
+  - button "Send" [disabled]

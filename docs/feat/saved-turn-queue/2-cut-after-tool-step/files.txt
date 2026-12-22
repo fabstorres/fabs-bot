@@ -1,0 +1,2 @@
+steps-a.txt (SIGTERM): 1 line(s)
+steps-b.txt (SIGKILL): 1 line(s)

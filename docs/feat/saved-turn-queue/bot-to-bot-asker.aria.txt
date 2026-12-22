@@ -1,0 +1,35 @@
+# http://127.0.0.1:5252/  viewport=1440x900
+- region "Thread with Handoff stop":
+  - button "Collapse sidebar" [expanded]
+  - button "Open desk": Handoff stop
+  - button "More"
+  - log "Conversation":
+    - paragraph:
+      - text: "Use message_bot to ask Clerk to do this: run"
+      - code: echo hi >> handoff.txt
+      - text: with bash, then run
+      - code: sleep 30
+      - text: as a separate bash command, then reply "logged". When Clerk answers, tell me exactly what Clerk said.
+    - paragraph: Interrupted when Fabs Bot restarted.
+    - paragraph:
+      - text: Clerk replied
+      - strong: "\"logged\""
+      - text: .
+    - paragraph: "The backchannel thread (21a25b2f-…) has two Clerk messages after my request:"
+    - list:
+      - listitem: "\"Interrupted when Fabs Bot restarted.\" This is a restart notice, not part of the task reply."
+      - listitem: "\"logged\""
+    - paragraph:
+      - text: "So Clerk's answer to the task is exactly:"
+      - code: logged
+    - paragraph:
+      - text: I haven't checked
+      - code: handoff.txt
+      - text: myself, so I can't confirm the
+      - code: echo
+      - text: line was written. Clerk reported the task as logged, and I can look at the file if you want.
+  - button "Attach"
+  - textbox "Message":
+    - paragraph
+  - button "Dictate"
+  - button "Send" [disabled]

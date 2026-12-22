@@ -1,0 +1,8 @@
+#1 user (done): "Reply with exactly the word FINISHED and nothing else."
+#2 Chief (done): "FINISHED"
+#3 user (done): "Reply with exactly the word FINISHED and nothing else."
+#4 Chief (done): "FINISHED"
+#5 user (done): "Reply with exactly the word FINISHED and nothing else."
+#6 Chief (done): "FINISHED"
+#7 user (done): "Reply with exactly the word FINISHED and nothing else."
+#8 Chief (done): "FINISHED"

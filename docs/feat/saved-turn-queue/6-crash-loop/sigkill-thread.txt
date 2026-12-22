@@ -1,0 +1,6 @@
+#1 Crasher (done): "Hey, I'm Crasher. What's the main thing you want me on?" [question "What should I own for you?" options=4 answered=-1]
+#2 user (done): "Reply with just: hi"
+#3 Crasher (error): "Interrupted when Fabs Bot restarted."
+#4 Crasher (error): "Interrupted when Fabs Bot restarted."
+#5 Crasher (error): "Interrupted when Fabs Bot restarted."
+#6 system (done): "Gave up on Crasher's reply after Fabs Bot stopped during it 3 times. Send a message to try again."

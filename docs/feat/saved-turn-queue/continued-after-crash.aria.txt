@@ -1,0 +1,35 @@
+# http://127.0.0.1:5252/  viewport=1440x900
+- region "Thread with Writer":
+  - button "Collapse sidebar" [expanded]
+  - button "Open desk": Writer
+  - button "More"
+  - log "Conversation":
+    - paragraph: Hey, I'm Writer. What's the main thing you want me on?
+    - 'group "Question: What should I own for you?"':
+      - text: What should I own for you?
+      - list "Your answer":
+        - listitem: "D Run these as two separate bash tool calls, one after the other: first `echo one >> notes.txt`, then `sleep 20`. After both, reply with the output of `wc -l < notes.txt`."
+    - paragraph: Interrupted when Fabs Bot restarted.
+    - paragraph:
+      - text: The
+      - code: echo
+      - text: already landed (notes.txt has one "one" line), so I won't repeat it. The interrupted
+      - code: sleep
+      - text: has no side effects, so I'm re-running it.
+    - paragraph:
+      - text: The output of
+      - code: wc -l < notes.txt
+      - text: is
+      - strong: "1"
+      - text: .
+    - paragraph:
+      - text: The restart cut off the
+      - code: sleep 20
+      - text: call, so I checked the file first. The
+      - code: echo one >> notes.txt
+      - text: had already run once, so I didn't repeat it. I then re-ran the 20-second sleep, which completed.
+  - button "Attach"
+  - textbox "Message":
+    - paragraph
+  - button "Dictate"
+  - button "Send" [disabled]
