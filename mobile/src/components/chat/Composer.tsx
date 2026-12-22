@@ -119,7 +119,7 @@ export function Composer({ thread, name, card, working, input }: { thread: Threa
         </Text>
       )}
       {draft.photos.length > 0 && (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-3 px-1 pt-2">
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} className="grow-0" contentContainerClassName="gap-3 px-1 pt-2">
           {draft.photos.map((photo) => (
             <Thumbnail key={photo.key} threadId={thread.id} photo={photo} disabled={sending} />
           ))}

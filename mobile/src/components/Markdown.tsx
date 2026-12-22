@@ -114,7 +114,7 @@ function Table({ token, tone, bots, text }: { token: Tokens.Table; tone: Tone; b
     </View>
   );
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} className="-mx-1 rounded-xl border border-border">
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} className="-mx-1 grow-0 rounded-xl border border-border">
       <View>
         {row(token.header, true, -1)}
         {token.rows.map((cells, i) => row(cells, false, i))}
@@ -154,7 +154,7 @@ function block(t: Token, tone: Tone, bots: Bot[], text: string): ReactNode {
       );
     case "code":
       return (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} className={cn("-mx-1 rounded-xl", tone === "user" ? "bg-primary-foreground/10" : "bg-background")}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} className={cn("-mx-1 grow-0 rounded-xl", tone === "user" ? "bg-primary-foreground/10" : "bg-background")}>
           <Text selectable style={MONO} className={cn("p-3 text-[13px]", text)}>
             {(t as Tokens.Code).text}
           </Text>
