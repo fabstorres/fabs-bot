@@ -1,0 +1,18 @@
+good code
+  HTTP 200  content-type: application/json;charset=utf-8; cache-control: no-store; set-cookie: (none)
+  {"token":"<redacted>"}
+same code again
+  HTTP 403  content-type: application/json;charset=utf-8; cache-control: (none); set-cookie: (none)
+  {"error":"This pairing link expired or was already used. On your PC, open This PC and choose Pair a device to get a new one."}
+wrong code
+  HTTP 403  content-type: application/json;charset=utf-8; cache-control: (none); set-cookie: (none)
+  {"error":"This pairing link expired or was already used. On your PC, open This PC and choose Pair a device to get a new one."}
+no code
+  HTTP 403  content-type: application/json;charset=utf-8; cache-control: (none); set-cookie: (none)
+  {"error":"This pairing link expired or was already used. On your PC, open This PC and choose Pair a device to get a new one."}
+not JSON
+  HTTP 415  content-type: application/json;charset=utf-8; cache-control: (none); set-cookie: (none)
+  {"error":"expected application/json"}
+cross-origin
+  HTTP 403  content-type: application/json;charset=utf-8; cache-control: (none); set-cookie: (none)
+  {"error":"cross-origin request refused"}
