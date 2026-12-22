@@ -1,8 +1,8 @@
 import { ShieldQuestionMark } from "lucide-react-native";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { View } from "react-native";
 import type { MessagePart } from "../../../../shared/types";
-import { decide } from "@/chat";
+import { ANSWERED_ELSEWHERE, decide } from "@/chat";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
 import { useStore } from "@/store";
@@ -14,10 +14,15 @@ export function ApprovalCard({ part }: { part: Extract<MessagePart, { type: "app
   const connected = useStore((s) => s.connection === "connected");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const deciding = useRef(false);
+  const shownProblem = part.decision && problem !== ANSWERED_ELSEWHERE ? null : problem;
 
   const choose = async (decision: "allow" | "deny") => {
+    if (deciding.current) return;
+    deciding.current = true;
     setBusy(true);
     const answer = await decide(part.requestId, decision);
+    deciding.current = false;
     setProblem(answer);
     if (answer) setBusy(false);
   };
@@ -50,9 +55,9 @@ export function ApprovalCard({ part }: { part: Extract<MessagePart, { type: "app
           </Button>
         </View>
       )}
-      {problem && (
+      {shownProblem && (
         <Text role="alert" className="mt-2 text-sm text-failing">
-          {problem}
+          {shownProblem}
         </Text>
       )}
     </View>

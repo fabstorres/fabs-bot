@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import { chosenOptions, customAnswerIndex, isSomethingElse, letterOf, type QuestionPart } from "../../../../shared/questions";
 import type { Message } from "../../../../shared/types";
-import { answer } from "@/chat";
+import { ALREADY_ANSWERED, answer } from "@/chat";
 import { Mentions } from "@/components/Markdown";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
@@ -25,13 +25,19 @@ export function QuestionCard({ part, index, message, onSomethingElse }: { part: 
   const [busy, setBusy] = useState(false);
   const [picked, setPicked] = useState<number[]>([]);
   const [problem, setProblem] = useState<string | null>(null);
+  const answering = useRef(false);
   const answered = part.answered !== undefined;
   const options = Array.isArray(part.options) ? part.options : [];
+  const shownProblem = answered && problem !== ALREADY_ANSWERED ? null : problem;
 
   const submit = async (input: { option?: number; options?: number[] }) => {
+    if (answering.current) return;
+    answering.current = true;
     setBusy(true);
-    setProblem(await answer(message.id, index, input));
-    setBusy(false);
+    const result = await answer(message.id, index, input);
+    answering.current = false;
+    setProblem(result);
+    if (result) setBusy(false);
   };
 
   const choose = (i: number) => {
@@ -92,9 +98,9 @@ export function QuestionCard({ part, index, message, onSomethingElse }: { part: 
           </Button>
         </View>
       )}
-      {problem && (
+      {shownProblem && (
         <Text role="alert" className="mt-2 text-sm text-failing">
-          {problem}
+          {shownProblem}
         </Text>
       )}
     </View>
