@@ -226,6 +226,15 @@ export function removeBot(botId: string) {
   db.deleteBot(botId);
 }
 
+export function settleStatusesIn(threadId: string) {
+  for (const bot of db.listBots()) {
+    if (getStatus(bot.id).threadId !== threadId) continue;
+    const other = [...live.keys()].find((k) => k.endsWith(`:${bot.id}`) && !k.startsWith(`${threadId}:`));
+    if (other) setStatus(bot.id, { state: "thinking", text: "Thinking…", threadId: other.slice(0, other.indexOf(":")) });
+    else settle(bot.id);
+  }
+}
+
 const MAX_TRIES = 3;
 
 export function resumeSavedTurns() {

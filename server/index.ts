@@ -19,7 +19,7 @@ import { handleMcp, decideApproval } from "./mcp";
 import { ensureBotMemory, ensureSharedUserMemory } from "./memory";
 import { SignInError, access, configureClient, forget, signOut, startSignIn, usesConfiguredClient } from "./oauth";
 import { realPathWithin, within } from "./paths";
-import { bringInBot, directThread, editMessageParts, greet, isPendingSecret, noteRename, postUserMessage, removeBot, replyToCard, resumeSavedTurns, stopStartingTurns, stopTurns, turnsEnded } from "./orchestrator";
+import { bringInBot, directThread, editMessageParts, greet, isPendingSecret, noteRename, postUserMessage, removeBot, replyToCard, resumeSavedTurns, settleStatusesIn, stopStartingTurns, stopTurns, turnsEnded } from "./orchestrator";
 import { isProviderId, launchFor, providerInfo, providerSettings, updateProvider } from "./providers";
 import { scanClaudeInventory } from "./providers/claude";
 import { scanCodexInventory } from "./providers/codex";
@@ -356,6 +356,7 @@ route("PATCH", "/api/threads/:id", async (req, p) => {
 route("DELETE", "/api/threads/:id", (_r, p) => {
   stopTurns(p.id!);
   db.deleteThread(p.id!, API);
+  settleStatusesIn(p.id!);
   publish({ type: "thread.deleted", threadId: p.id! });
   return json({ ok: true });
 });
