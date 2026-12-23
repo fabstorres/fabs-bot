@@ -1,0 +1,31 @@
+# Asker asks Helper (stand-in CLI), Helper is deleted while it works, then a normal stop (SIGTERM to the server) and a start
+
+== before delete
+saved_turns: Asker in direct chat, asked_by=-, id=776b4490, tries=1, notes=[]
+saved_turns: Helper in backchannel chat, asked_by=776b4490, id=7ede4131, tries=1, notes=[]
+{
+  "ok": true
+}
+
+== after DELETE /api/bots/<Helper>
+saved_turns: Asker in direct chat, asked_by=-, id=776b4490, tries=1, notes=["Helper didn't answer you: it or your backchannel with it was removed. Don't ask again."]
+
+== stand-in CLI calls
+03:39:52.002 pid=464819 asker turn start
+03:39:52.025 pid=464819 asker calls message_bot
+03:39:52.057 pid=464826 helper turn start
+03:40:00.630 pid=464819 asker got SIGTERM
+03:40:00.630 pid=464826 helper got SIGTERM
+03:40:01.523 pid=465036 asker turn start (resumed)
+03:40:01.533 pid=465036 asker exits
+
+== Asker's resumed prompt, from the cut-off note on
+A note from Fabs Bot, not from the user: Fabs Bot restarted while you were working on this, so your last turn was cut off. Some steps may already be done. Check what's finished (files, messages, anything you sent or changed) before you go on, and don't repeat them.
+
+Helper didn't answer you: it or your backchannel with it was removed. Don't ask again.
+
+== Asker's chat after the start
+#1 Asker (done): "Hey, I'm Asker. What's the main thing you want me on?" [question "What should I own for you?" options=4 answered=-1]
+#2 user (done): "Ask Helper to run the long job, then tell me what it said."
+#3 Asker (error): [tool fabsbot · message_bot error "Helper: Run the long job and tell me when it's done."] "Interrupted when Fabs Bot restarted."
+#4 Asker (done): "Not asking Helper again. Notes I got (1): Helper didn't answer you: it or your backchannel with it was removed. Don't ask again."

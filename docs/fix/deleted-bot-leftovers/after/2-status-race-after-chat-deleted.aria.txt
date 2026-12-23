@@ -1,0 +1,15 @@
+# http://127.0.0.1:5220/  viewport=1440x900
+- complementary "Bots":
+  - heading "Fabs Bot" [level=1]
+  - button "Limits"
+  - button "New bot"
+  - textbox "Search bots":
+    - /placeholder: Search
+  - navigation "Chats":
+    - button "Bot Asker": "Asker 10:40 PM Not asking Helper again. Notes I got (1): Helper didn't answer you: it or your backchannel with it was removed. Don't ask again."
+    - button "Bot Carder": Carder
+    - button "Bot Chief of Staff":
+      - text: Chief of Staff 10:39 PM Hey, I'm Chief of Staff. What's the main thing you want me on?
+      - img "Unread"
+  - button "PC <pc>": <pc>
+  - button "Settings"
