@@ -60,6 +60,12 @@ export function claudeUsage(ev: any): TurnUsage {
   };
 }
 
+export function claudeLimitReset(info: any): number | null {
+  const rejected = Object.values(info?.unifiedWindows ?? {}).filter((w: any) => w?.status === "rejected" && typeof w.resetsAt === "number");
+  const seconds = rejected.length ? Math.max(...rejected.map((w: any) => w.resetsAt)) : info?.resetsAt;
+  return typeof seconds === "number" && seconds > 0 ? seconds * 1000 : null;
+}
+
 export const claude: Provider = {
   id: "claude",
   label: "Claude Code",
@@ -145,6 +151,11 @@ export const claude: Provider = {
               }
             }
             break;
+          case "rate_limit_event": {
+            const resetsAt = ev.rate_limit_info?.status === "rejected" ? claudeLimitReset(ev.rate_limit_info) : null;
+            if (resetsAt) emit({ type: "limit", resetsAt });
+            break;
+          }
           case "result":
             gotResult = true;
             if (ev.session_id) emit({ type: "session", id: ev.session_id });

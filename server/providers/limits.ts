@@ -217,6 +217,20 @@ async function check(id: LimitsProviderId, key: string): Promise<ProviderLimits>
   }
 }
 
+const scopedModel = (w: UsageWindow) => (w.id.startsWith("seven_day_") ? w.id.slice("seven_day_".length).toLowerCase() : "");
+const appliesTo = (w: UsageWindow, model: string) => !scopedModel(w) || !model || model.toLowerCase().includes(scopedModel(w));
+
+export function blockedUntil(limits: ProviderLimits, model: string, now = Date.now()): number | null {
+  if (limits.status !== "ok" || limits.error) return null;
+  if (limits.windows.some((w) => w.id === "extra_usage" && w.usedPercent < 100)) return null;
+  const resets = limits.windows.filter((w) => w.usedPercent >= 100 && w.resetsAt && w.resetsAt > now && appliesTo(w, model)).map((w) => w.resetsAt!);
+  return resets.length ? Math.max(...resets) : null;
+}
+
+export async function limitResetsAt(provider: string, model: string): Promise<number | null> {
+  return isLimitsProviderId(provider) ? blockedUntil(await providerLimits(provider, true), model) : null;
+}
+
 export function providerLimits(id: LimitsProviderId, refresh = false): Promise<ProviderLimits> {
   const key = configKey(id);
   const cached = cache.get(key);

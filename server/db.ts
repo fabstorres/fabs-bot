@@ -519,6 +519,9 @@ export function startSavedTurn(id: string, messageIds: string[], opts: object) {
 export function holdParts(id: string, parts: MessagePart[]) {
   db.query("UPDATE saved_turns SET held = ? WHERE id = ?").run(JSON.stringify(parts), id);
 }
+export function waitSavedTurn(id: string, opts: object) {
+  db.query("UPDATE saved_turns SET opts = ?, message_ids = '[]' WHERE id = ?").run(JSON.stringify(opts), id);
+}
 export function uncountTry(id: string) {
   db.query("UPDATE saved_turns SET tries = tries - 1 WHERE id = ?").run(id);
 }

@@ -6,7 +6,8 @@ import { join } from "node:path";
 const scratch = mkdtempSync(join(tmpdir(), "fabs-limits-test-"));
 process.env.FABS_DATA_DIR = join(scratch, "data");
 process.env.FABS_WORK_ROOT = join(scratch, "work");
-const { claudeUsage, codexUsage } = await import("./limits");
+const { blockedUntil, claudeUsage, codexUsage } = await import("./limits");
+const { claudeLimitReset } = await import("./claude");
 
 test("a Claude window without utilization is left out instead of reading as 0% used", () => {
   const usage = claudeUsage({
@@ -27,4 +28,32 @@ test("Codex prefers the codex limit over the top-level snapshot", () => {
     rateLimitsByLimitId: { codex: { limitId: "codex", primary: { usedPercent: 20, windowDurationMins: 300 } } },
   });
   expect(usage.windows.map((w) => w.usedPercent)).toEqual([20]);
+});
+
+test("a bot waits for the latest used-up window that applies to its model, and not at all while extra usage is left", () => {
+  const now = Date.parse("2026-12-22T12:00:00Z");
+  const hours = (n: number) => now + n * 3_600_000;
+  const windows = [
+    { id: "five_hour", label: "Session", usedPercent: 100, resetsAt: hours(2) },
+    { id: "seven_day", label: "Weekly", usedPercent: 100, resetsAt: hours(30) },
+    { id: "seven_day_Opus", label: "Weekly · Opus", usedPercent: 100, resetsAt: hours(50) },
+  ];
+  const limits = { provider: "claude" as const, status: "ok" as const, checkedAt: now, windows };
+  expect(blockedUntil(limits, "claude-haiku-5-5", now)).toBe(hours(30));
+  expect(blockedUntil(limits, "claude-opus-5-5", now)).toBe(hours(50));
+  expect(blockedUntil({ ...limits, windows: [...windows, { id: "extra_usage", label: "Extra usage", usedPercent: 40 }] }, "claude-haiku-5-5", now)).toBeNull();
+});
+
+test("Claude's rejected limit resets with the latest window it rejected, not the one it names on top", () => {
+  const info = {
+    status: "rejected",
+    resetsAt: 1_798_012_800,
+    rateLimitType: "five_hour",
+    unifiedWindows: {
+      five_hour: { utilization: 1, resetsAt: 1_798_012_800, status: "rejected" },
+      seven_day: { utilization: 1, resetsAt: 1_798_545_600, status: "rejected" },
+    },
+  };
+  expect(claudeLimitReset(info)).toBe(1_798_545_600_000);
+  expect(claudeLimitReset({ ...info, unifiedWindows: { ...info.unifiedWindows, seven_day: { utilization: 0.4, resetsAt: 1_798_545_600, status: "allowed" } } })).toBe(1_798_012_800_000);
 });

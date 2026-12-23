@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { hostname, userInfo } from "node:os";
+import { clockTime } from "../shared/clock";
 import { handleOf, linkHandles, mentionedBots, mentionOf, readable } from "../shared/mentions";
 import { SOMETHING_ELSE } from "../shared/questions";
 import { scanVisualMarkers, stripVisualMarkers, VISUAL_LOAD_ERROR, type VisualSegment } from "../shared/visuals";
@@ -13,6 +14,7 @@ import { connectorsForRun, scrubSecrets } from "./connectors";
 import { includesApprove, offeredToolSchemas } from "./mcp";
 import { botMemoryDir, ensureBotMemory } from "./memory";
 import { launchFor, providers } from "./providers";
+import { limitResetsAt } from "./providers/limits";
 import type { ProviderEvent } from "./providers/types";
 import { clip, ServerStopping } from "./providers/spawn";
 import { listSecrets, scrubBotSecrets, scrubbable, secretEnv } from "./secrets";
@@ -40,6 +42,7 @@ interface Saved {
   id: string;
   askedBy?: string | null;
   cutOff?: { messageIds: string[]; helpers: Promise<unknown>[] };
+  afterLimit?: boolean;
 }
 interface QueuedTurn {
   opts: TurnOptions;
@@ -64,6 +67,8 @@ interface RoutineRun {
   prevUpdatedAt: number;
 }
 const routineRuns = new Set<RoutineRun>();
+const waits = new Map<string, ReturnType<typeof setTimeout> | undefined>();
+const lastWake = new Map<string, number>();
 /** Running turn count per bot. */
 const activeTurns = new Map<string, number>();
 
@@ -106,6 +111,7 @@ export interface TurnOptions {
   priority?: "user" | "background";
   triggerMessageId?: string;
   round?: { afterSeq: number; next: string[] };
+  wait?: Wait;
 }
 
 export const PASS = "[pass]";
@@ -170,11 +176,18 @@ async function drain(threadId: string, botId: string) {
   const k = key(threadId, botId);
   for (let turn = queues.get(k)?.shift(); turn; turn = queues.get(k)?.shift()) {
     try {
-      const note = turn.saved.cutOff && stopCount(threadId) === turn.stopAt ? await cutOffNote(threadId, turn.saved) : "";
+      const waiting = waitsIn(threadId, botId).filter((t) => t.id !== turn.saved.id);
+      if (turn.opts.routine && waiting.length) {
+        db.forgetTurn(turn.saved.id);
+        turn.done.resolve(null);
+        continue;
+      }
+      for (const t of waiting) cancelWait(t.id);
+      const note = turn.saved.afterLimit ? AFTER_LIMIT : turn.saved.cutOff && stopCount(threadId) === turn.stopAt ? await cutOffNote(threadId, turn.saved) : "";
       if (!startsTurns) throw new ServerStopping("Fabs Bot is stopping.");
       const reply = stopCount(threadId) === turn.stopAt ? await executeTurn(threadId, botId, turn.opts, turn.saved, note) : null;
       if (turn.saved.askedBy && stopCount(threadId) === turn.stopAt) db.noteSavedTurn(turn.saved.askedBy, helperNote(botId, threadId, reply));
-      db.forgetTurn(turn.saved.id);
+      if (!waits.has(turn.saved.id)) db.forgetTurn(turn.saved.id);
       turn.done.resolve(reply);
     } catch (err) {
       if (err instanceof ServerStopping) turn.done.resolve(null);
@@ -212,6 +225,7 @@ export function stopTurns(threadId: string) {
   stopWaits.get(threadId)?.resolve();
   stopWaits.delete(threadId);
   for (const turn of db.savedTurns()) if (turn.threadId === threadId && turn.askedBy) db.noteSavedTurn(turn.askedBy, helperNote(turn.botId, threadId, "stopped"));
+  for (const turn of waitsIn(threadId)) dropWait(turn);
   db.forgetTurns(threadId);
   for (const [k, waiting] of batching) {
     if (!k.startsWith(threadId + ":")) continue;
@@ -230,6 +244,10 @@ export function resumeSavedTurns() {
   const ended = new Map(turns.map((t) => [t.id, Promise.withResolvers<unknown>()]));
   for (const turn of turns) {
     const opts = turn.opts as TurnOptions;
+    if (opts.wait) {
+      holdWait({ ...turn, opts }, opts.wait);
+      continue;
+    }
     const helpers = turns.filter((t) => t.askedBy === turn.id).map((t) => ended.get(t.id)!.promise);
     const saved: Saved = { id: turn.id, askedBy: turn.askedBy, cutOff: turn.messageIds.length ? { messageIds: turn.messageIds, helpers } : undefined };
     const done = ended.get(turn.id)!;
@@ -250,6 +268,92 @@ function giveUp(turn: db.SavedTurn) {
     db.noteSavedTurn(turn.askedBy, `Fabs Bot gave up on ${name}'s reply in ${backchannelWith(name, turn.threadId)} after Fabs Bot stopped during it ${MAX_TRIES} times. Don't ask ${name} again; tell the user it didn't finish.`);
   }
   return true;
+}
+
+interface Wait {
+  resetsAt: number;
+  auto: boolean;
+  messageId: string;
+}
+type WaitingTurn = Pick<db.SavedTurn, "id" | "threadId" | "botId" | "askedBy"> & { opts: TurnOptions };
+
+export const AUTO_CONTINUE = "limits.autoContinue";
+export const autoContinue = () => db.getSetting(AUTO_CONTINUE) === "1";
+const WAKE_GAP_MS = 30_000;
+const DAY_MS = 86_400_000;
+const AFTER_LIMIT =
+  "A note from Fabs Bot, not from the user: your last turn stopped because you reached your usage limit. It has reset now, so go on with the work. Some steps may already be done. Check what's finished before you go on, and don't repeat them.";
+
+function waitsIn(threadId: string, botId?: string) {
+  return [...waits.keys()].map((id) => db.savedTurn(id)).filter((t): t is db.SavedTurn => !!t && t.threadId === threadId && (!botId || t.botId === botId));
+}
+
+function wakeSlot(provider: string, resetsAt: number) {
+  const slot = Math.max(resetsAt, Date.now(), lastWake.get(provider) ?? 0) + WAKE_GAP_MS;
+  lastWake.set(provider, slot);
+  return slot;
+}
+
+function setLimitPart(messageId: string, patch: { until?: number; ended?: boolean }) {
+  editMessageParts(messageId, (parts) => {
+    for (const p of parts) if (p.type === "limit") Object.assign(p, patch);
+  });
+}
+
+function holdWait(turn: WaitingTurn, wait: Wait) {
+  const bot = db.getBot(turn.botId);
+  const until = wait.auto && bot ? wakeSlot(bot.provider, wait.resetsAt) : wait.resetsAt;
+  db.waitSavedTurn(turn.id, { ...turn.opts, round: undefined, wait });
+  setLimitPart(wait.messageId, { until });
+  clearTimeout(waits.get(turn.id));
+  waits.set(turn.id, wait.auto ? setTimeout(() => void wake(turn.id), Math.min(until - Date.now(), DAY_MS)) : undefined);
+  setStatus(turn.botId, { state: "waiting", text: `${wait.auto ? "Continues" : "Limit resets"} at ${clockTime(until)}`, threadId: turn.threadId });
+}
+
+async function wake(id: string) {
+  const turn = db.savedTurn(id);
+  const opts = turn?.opts as TurnOptions | undefined;
+  const bot = turn && db.getBot(turn.botId);
+  if (!turn || !opts?.wait || !bot || !waits.has(id)) return void waits.delete(id);
+  const resetsAt = await limitResetsAt(bot.provider, bot.model);
+  if (!waits.has(id)) return;
+  if (resetsAt) return holdWait({ ...turn, opts }, { ...opts.wait, resetsAt });
+  endWait(id);
+  const saved: Saved = { id, askedBy: turn.askedBy, cutOff: { messageIds: [opts.wait.messageId], helpers: [] }, afterLimit: true };
+  void runTurn(turn.threadId, turn.botId, { ...opts, wait: undefined }, saved);
+}
+
+function endWait(id: string) {
+  clearTimeout(waits.get(id));
+  if (!waits.delete(id)) return;
+  const turn = db.savedTurn(id);
+  const wait = (turn?.opts as TurnOptions | undefined)?.wait;
+  if (!turn || !wait) return;
+  setLimitPart(wait.messageId, { until: wait.resetsAt, ended: true });
+  const status = getStatus(turn.botId);
+  if (status.state === "waiting" && status.threadId === turn.threadId) setStatus(turn.botId, { state: "idle", text: "", threadId: null });
+}
+
+function cancelWait(id: string) {
+  endWait(id);
+  db.forgetTurn(id);
+}
+
+function dropWait(turn: db.SavedTurn) {
+  endWait(turn.id);
+  const seq = db.getMessage((turn.opts as TurnOptions).wait?.messageId ?? "")?.seq;
+  const member = db.getMember(turn.threadId, turn.botId);
+  if (seq && member && member.last_seen_seq < seq) db.setMemberSession(turn.threadId, turn.botId, member.session_id, seq, member.context_hash);
+}
+
+export function settleWait(messageId: string, go: boolean) {
+  const turn = [...waits.keys()].map((id) => db.savedTurn(id)).find((t) => (t?.opts as TurnOptions | undefined)?.wait?.messageId === messageId);
+  if (!turn) setLimitPart(messageId, { ended: true });
+  else if (go) void wake(turn.id);
+  else {
+    dropWait(turn);
+    db.forgetTurn(turn.id);
+  }
 }
 
 const backchannelWith = (name: string, threadId: string) => `your backchannel with ${name} (thread ${threadId}, read_thread shows it)`;
@@ -475,6 +579,8 @@ function describeMessage(m: Message, self: Bot): string {
           return `[asked the user to connect ${p.name}: ${p.connected ? "connected" : "not connected yet"}]`;
         case "secret":
           return `[asked the user for ${p.name} as $${p.envKey}: ${p.status === "saved" ? "saved" : p.status === "cancelled" ? "declined" : "waiting"}]`;
+        case "limit":
+          return "[stopped: reached its usage limit]";
         default:
           return "";
       }
@@ -773,6 +879,7 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions, s
   let cumulativeUsage = false;
   let cumulativeCost = false;
   let error: string | null = null;
+  let limitAt: number | null = null;
   let breakNext = false;
   const toolIndex = new Map<string, number>();
 
@@ -819,6 +926,9 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions, s
       }
       case "error":
         error = e.message;
+        break;
+      case "limit":
+        limitAt = e.resetsAt;
         break;
       case "done":
         if (!usage && e.usage) {
@@ -876,6 +986,11 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions, s
   const steered = ctrl.signal.reason === STEER;
   if (steered) error = null;
   if (error) error = scrubSecrets(error, plugins?.connectors ?? [], [...Object.values(plugins?.env ?? {}), ...hidden]);
+  const resetsAt = error && !ctrl.signal.aborted ? limitAt : null;
+  const waiting = !!resetsAt && !opts.depth && !!db.savedTurn(saved.id);
+  const auto = waiting && autoContinue();
+  const limit: MessagePart | null = resetsAt ? { type: "limit", until: resetsAt, auto, ...(!waiting && { ended: true }) } : null;
+  if (limit) db.uncountTry(saved.id);
   if (harness) {
     const prev = db.lastTurnUsage(threadId, botId);
     let turnUsage: TurnUsage | null | undefined = usage;
@@ -915,7 +1030,7 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions, s
   const passed = !!opts.canPass && !error && isPass(parts);
   const quiet = !passed && !!opts.canQuiet && !error && isQuiet(parts);
   if (sessionId || !provider.resumable) {
-    db.setMemberSession(threadId, botId, sessionId, steered || quiet ? member.last_seen_seq : snapshotSeq, error || ctrl.signal.aborted ? member.context_hash : contextHash);
+    db.setMemberSession(threadId, botId, sessionId, steered || quiet || limit ? member.last_seen_seq : snapshotSeq, error || ctrl.signal.aborted ? member.context_hash : contextHash);
   }
   if (routineRun) routineRuns.delete(routineRun);
   const dropped =
@@ -938,13 +1053,14 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions, s
     endQuietRun(thread, msg.id, routineRun, ctx.turnId);
   } else {
     for (const p of parts) if (p.type === "tool" && p.status === "running") p.status = error ? "error" : "done";
-    if (error) parts.push({ type: "text", text: error });
+    if (limit) parts.push(limit);
+    else if (error) parts.push({ type: "text", text: error });
     const hasContent = parts.some((p) => p.type !== "text" || p.text.trim());
     if (!hasContent) parts.push({ type: "text", text: "_(no reply)_" });
     const bots = db.listBots();
     for (const p of parts) if (p.type === "text") p.text = linkHandles(p.text, bots);
     const safeParts = hide(parts);
-    const updated = db.updateMessage(msg.id, safeParts, error ? "error" : "done");
+    const updated = db.updateMessage(msg.id, safeParts, error && !limit ? "error" : "done");
     gone = !updated;
     if (updated) {
       msg = updated;
@@ -960,12 +1076,13 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions, s
 
   const remaining = (activeTurns.get(botId) ?? 1) - 1;
   activeTurns.set(botId, remaining);
+  if (resetsAt && waiting && !gone) holdWait({ id: saved.id, threadId, botId, askedBy: saved.askedBy ?? null, opts }, { resetsAt, auto, messageId: msg.id });
   const asked = parts.some((p) => p.type === "question" && p.answered === undefined);
   const handedOver = parts.findLast((p) => p.type === "screen" && !p.outcome);
   const connecting = parts.findLast((p) => p.type === "connector" && !p.connected);
   const wantsSecret = parts.findLast((p) => p.type === "secret" && isPendingSecret(p));
-  if (remaining <= 0) {
-    if (error) setStatus(botId, { state: "error", text: clip(error, 60), threadId: null });
+  if (remaining <= 0 && !waiting) {
+    if (error && !limit) setStatus(botId, { state: "error", text: clip(error, 60), threadId: null });
     else if (wantsSecret?.type === "secret") setStatus(botId, { state: "blocked", text: needsSecret(wantsSecret.name), threadId });
     else if (handedOver?.type === "screen") setStatus(botId, { state: "blocked", text: `Needs you on its ${handedOver.surface === "computer" ? "computer" : "screen"}`, threadId });
     else if (asked) setStatus(botId, { state: "blocked", text: "Waiting for your answer", threadId });
@@ -974,7 +1091,7 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions, s
   }
 
   const later = db.listMessages(threadId, snapshotSeq).filter((m) => m.author === "user" && meantFor(m, db.getThread(threadId) ?? thread, botId));
-  if (later.length && !ctrl.signal.aborted) {
+  if (later.length && !ctrl.signal.aborted && !limit) {
     void runTurn(threadId, botId, { ...opts, triggerMessageId: undefined, priority: "user", canQuiet: false, routine: undefined, round: undefined });
   }
 
@@ -1039,6 +1156,7 @@ export function lastPartSummary(parts: MessagePart[], bots: Pick<Bot, "name">[] 
     if (p.type === "approval") return "Waiting for your approval";
     if (p.type === "connector") return `Connect ${p.name}`;
     if (p.type === "secret") return needsSecret(p.name);
+    if (p.type === "limit") return "Reached its usage limit";
     if (p.type === "tool" && p.status !== "error" && /message_bot$/.test(p.name)) {
       const target = bots.find((b) => p.summary.startsWith(`${b.name}: `));
       if (target) return `Talked with ${target.name}`;
@@ -1099,7 +1217,7 @@ async function groupRound(threadId: string, afterSeq: number, botIds: string[], 
     const opts: TurnOptions = { canPass: true, round: { afterSeq, next: botIds.slice(i + 1) } };
     const saved = i === 0 && first ? first : { id: db.saveTurn(threadId, botId, opts) };
     await runTurn(threadId, botId, opts, saved);
-    if (db.savedTurn(saved.id)) return;
+    if (db.savedTurn(saved.id) && !waits.has(saved.id)) return;
   }
   if (stopCount(threadId) === queuedAt && !db.listMessages(threadId, afterSeq).some((r) => r.author === "bot" && r.status !== "streaming")) {
     systemNote(threadId, "Nobody took this one. @mention a bot to ask them directly.");
@@ -1150,11 +1268,13 @@ export async function messageBot(from: Bot, to: Bot, text: string, depth: number
   }
 }
 
+const limitNote = (until: number) => `[Reached its usage limit before it finished. The limit resets at ${new Date(until).toLocaleString()}. Don't wait for it.]`;
+
 function readReply(reply: Message | null) {
   if (!reply) return "(no reply)";
   const bots = db.listBots();
   const out = reply.parts
-    .map((p) => (p.type === "text" ? readable(p.text, bots) : p.type === "html" ? formatVisualPart(p) : ""))
+    .map((p) => (p.type === "text" ? readable(p.text, bots) : p.type === "html" ? formatVisualPart(p) : p.type === "limit" ? limitNote(p.until) : ""))
     .filter(Boolean)
     .join("\n\n")
     .trim();
