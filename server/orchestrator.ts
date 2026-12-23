@@ -257,7 +257,9 @@ export function resumeSavedTurns() {
   for (const turn of db.savedTurns()) if (turn.tries >= MAX_TRIES && giveUp(turn)) gaveUp.push(turn);
   const turns = db.savedTurns();
   const ended = new Map(turns.map((t) => [t.id, Promise.withResolvers<unknown>()]));
-  for (const turn of turns) {
+  const now = Date.now();
+  const later = (turn: db.SavedTurn) => ((turn.opts as TurnOptions).wait?.until ?? 0) > now;
+  for (const turn of [...turns.filter(later), ...turns.filter((t) => !later(t))]) {
     const opts = turn.opts as TurnOptions;
     if (opts.wait) {
       holdWait({ ...turn, opts }, opts.wait);
@@ -338,7 +340,7 @@ async function wake(id: string) {
   const turn = waitingTurns().find((t) => t.id === id);
   const bot = turn && db.getBot(turn.botId);
   if (!turn || !bot) return void waits.delete(id);
-  if (waking.has(id)) return;
+  if (!startsTurns || waking.has(id)) return;
   waking.add(id);
   const resetsAt = await limitResetsAt(bot.provider, bot.model).finally(() => waking.delete(id));
   if (!startsTurns || !waits.has(id)) return;
@@ -353,7 +355,7 @@ function endWait(id: string) {
   waits.get(id)?.();
   if (!waits.delete(id) || !turn) return;
   setLimitPart(turn.wait.messageId, { until: turn.wait.resetsAt, ended: true });
-  if (getStatus(turn.botId).state === "waiting") rest(turn.botId);
+  if (!activeTurns.get(turn.botId) && getStatus(turn.botId).state === "waiting") rest(turn.botId);
 }
 
 function cancelWait(id: string) {
