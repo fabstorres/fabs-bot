@@ -275,6 +275,7 @@ route("PUT", "/api/bots/:id", async (req, p) => {
   return json(bot);
 });
 route("DELETE", "/api/bots/:id", async (_r, p) => {
+  removeBot(p.id!);
   await forgetScreen(p.id!);
   await forgetComputer(p.id!);
   for (const thread of db.listThreads()) {
@@ -287,7 +288,6 @@ route("DELETE", "/api/bots/:id", async (_r, p) => {
     }
   }
   forgetSecrets(p.id!);
-  removeBot(p.id!);
   publish({ type: "bot.deleted", botId: p.id! });
   reschedule();
   return json({ ok: true });

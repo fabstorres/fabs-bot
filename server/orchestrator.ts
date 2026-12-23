@@ -238,6 +238,14 @@ export function stopTurns(threadId: string) {
 export function removeBot(botId: string) {
   for (const turn of db.savedTurns()) if (turn.botId === botId && turn.askedBy) db.noteSavedTurn(turn.askedBy, helperNote(botId, turn.threadId, "removed"));
   for (const turn of waitingTurns()) if (turn.botId === botId) endWait(turn.id);
+  const ofBot = (k: string) => k.endsWith(`:${botId}`);
+  for (const [k, waiting] of batching) {
+    if (!ofBot(k)) continue;
+    clearTimeout(waiting.timer);
+    batching.delete(k);
+  }
+  for (const [k, queue] of queues) if (ofBot(k)) for (const turn of queue.splice(0)) turn.done.resolve(null);
+  for (const [k, turn] of live) if (ofBot(k)) turn.ctrl.abort();
   db.deleteBot(botId);
 }
 
@@ -381,12 +389,13 @@ export async function settleWait(messageId: string, go: boolean) {
 }
 
 const backchannelWith = (name: string, threadId: string) => `your backchannel with ${name} (thread ${threadId}, read_thread shows it)`;
+export const removedNote = (name: string) => `${name} didn't answer you: it or your backchannel with it was removed. Don't ask again.`;
 
 function helperNote(botId: string, threadId: string, reply: Message | null | "stopped" | "removed") {
   const bot = db.getBot(botId);
   const name = bot?.name ?? "Your teammate";
   if (reply === "stopped") return `The user stopped ${name} before it answered you in ${backchannelWith(name, threadId)}. Don't ask ${name} again.`;
-  if (reply === "removed" || (!reply && (!bot || !db.getThread(threadId)))) return `${name} didn't answer you: it or your backchannel with it was removed. Don't ask again.`;
+  if (reply === "removed" || (!reply && (!bot || !db.getThread(threadId)))) return removedNote(name);
   if (reply?.status === "error") return `${name} hit an error before it answered you in ${backchannelWith(name, threadId)}:\n\n${readReply(reply)}`;
   return `${name} answered you in ${backchannelWith(name, threadId)}, so don't ask again. Their reply:\n\n${readReply(reply)}`;
 }
