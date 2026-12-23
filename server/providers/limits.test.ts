@@ -6,7 +6,7 @@ import { join } from "node:path";
 const scratch = mkdtempSync(join(tmpdir(), "fabs-limits-test-"));
 process.env.FABS_DATA_DIR = join(scratch, "data");
 process.env.FABS_WORK_ROOT = join(scratch, "work");
-const { blockedUntil, claudeUsage, codexUsage, wakeSlot } = await import("./limits");
+const { agyLimits, blockedUntil, claudeUsage, codexUsage, wakeSlot } = await import("./limits");
 const { claudeLimitReset } = await import("./claude");
 
 test("a Claude window without utilization is left out instead of reading as 0% used", () => {
@@ -28,6 +28,26 @@ test("Codex prefers the codex limit over the top-level snapshot", () => {
     rateLimitsByLimitId: { codex: { limitId: "codex", primary: { usedPercent: 20, windowDurationMins: 300 } } },
   });
   expect(usage.windows.map((w) => w.usedPercent)).toEqual([20]);
+});
+
+test("agy's share left turns into the share used, clamped to 0-100, and a window without a number is left out", () => {
+  const bucket = (window: string, remaining_fraction?: unknown) => ({ window, remaining_fraction, reset_time: "2026-12-29T16:01:18Z" });
+  const usage = agyLimits({
+    command: {
+      data: {
+        groups: [
+          { name: "Gemini Models", buckets: [bucket("weekly", 0.25), bucket("5h", 1.4)] },
+          { name: "Claude and GPT models", buckets: [bucket("weekly", -0.2), bucket("5h")] },
+          { name: "Other", buckets: [bucket("weekly", "0.5"), bucket("daily", 0.5)] },
+        ],
+      },
+    },
+  });
+  expect(usage.windows.map((w) => [w.group, w.label, w.usedPercent])).toEqual([
+    ["Gemini Models", "Session", 0],
+    ["Gemini Models", "Weekly", 75],
+    ["Claude and GPT models", "Weekly", 100],
+  ]);
 });
 
 test("a bot waits for the latest used-up window that applies to its model, and not at all while extra usage or credits are left", () => {

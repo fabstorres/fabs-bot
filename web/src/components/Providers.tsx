@@ -101,7 +101,7 @@ function AutoContinue() {
       <div className="flex flex-col gap-1">
         <Label htmlFor="auto-continue">Continue after usage limits</Label>
         <span id="auto-continue-note" className="text-sm text-muted-foreground">
-          When a Claude Code or Codex bot reaches its usage limit, it goes on by itself once the limit resets, in every chat. Off by default, because that uses up part of the new limit right away. Other CLIs don't say when their limit resets, so their bots stop with an error as before.
+          When a bot reaches its usage limit, it goes on by itself once the limit resets, in every chat. Off by default, because that uses up part of the new limit right away. This works for Claude Code and Codex bots. Bots on other CLIs stop with an error as before.
         </span>
       </div>
       <Switch id="auto-continue" aria-describedby="auto-continue-note" checked={!!setting.data?.enabled} disabled={!setting.data} onCheckedChange={toggle} />

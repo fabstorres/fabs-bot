@@ -1,0 +1,4 @@
+# http://127.0.0.1:5260/  viewport=1440x900
+- region "Antigravity CLI":
+  - heading "Antigravity CLI" [level=3]
+  - paragraph: "Antigravity CLI stopped: couldn't reach the quota service for your account"

@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from "react";
+import { Fragment, useRef, useState, type ReactNode } from "react";
 import { Clock, Gauge, RefreshCw, RotateCcw, TrendingDown, TrendingUp, X } from "lucide-react";
 import type { LimitsProviderId, ProviderLimits, UsageWindow } from "../../../shared/types";
 import { api } from "../api";
@@ -23,6 +23,12 @@ const PROVIDERS: { id: LimitsProviderId; label: string; color: string; unavailab
     label: "Codex",
     color: "var(--muted-foreground)",
     unavailable: "Codex doesn't report usage limits for this login. Sign in with ChatGPT to see them.",
+  },
+  {
+    id: "agy",
+    label: "Antigravity CLI",
+    color: "#3b82f6",
+    unavailable: `Antigravity CLI isn't signed in on this PC. Run "agy login" in a terminal to see its limits.`,
   },
 ];
 
@@ -58,11 +64,13 @@ type Loaded = ReturnType<typeof useLimits>;
 export function LimitsDialog() {
   const claude = useLimits("claude");
   const codex = useLimits("codex");
-  const loaded = { claude, codex };
+  const agy = useLimits("agy");
+  const loaded = { claude, codex, agy };
+  const all = [claude, codex, agy];
   const now = useNow(30_000);
   const title = useRef<HTMLHeadingElement>(null);
-  const checking = claude.checking || codex.checking;
-  const checkedAt = Math.min(...[claude, codex].flatMap((p) => (p.limits ? [p.limits.checkedAt] : [])));
+  const checking = all.some((p) => p.checking);
+  const checkedAt = Math.min(...all.flatMap((p) => (p.limits ? [p.limits.checkedAt] : [])));
 
   return (
     <Dialog open onOpenChange={(open) => !open && closeLimits()}>
@@ -82,7 +90,7 @@ export function LimitsDialog() {
           <DialogTitle ref={title} tabIndex={-1} className="flex-1 text-lg font-semibold tracking-tight outline-none">
             Limits
           </DialogTitle>
-          <DialogDescription className="sr-only">Usage left on this PC's Claude Code and Codex logins.</DialogDescription>
+          <DialogDescription className="sr-only">Usage left on this PC's Claude Code, Codex and Antigravity CLI logins.</DialogDescription>
           <span role="status" className="min-w-0 truncate text-sm text-muted-foreground">
             {checking ? "Checking…" : Number.isFinite(checkedAt) && `Checked ${ago(checkedAt, now)}`}
           </span>
@@ -90,7 +98,7 @@ export function LimitsDialog() {
             variant="ghost"
             size="icon"
             className="rounded-full"
-            onClick={() => [claude, codex].forEach((p) => p.refresh())}
+            onClick={() => all.forEach((p) => p.refresh())}
             disabled={checking}
             aria-label="Refresh"
             title="Refresh"
@@ -142,10 +150,13 @@ function Usage({ limits, provider, now }: { limits: ProviderLimits; provider: Pr
   const creditsUnder = windows.find((w) => w.label === "Weekly") ?? windows.at(-1);
   return (
     <>
-      {windows.map((w) => (
-        <WindowCard key={w.id} window={w} color={provider.color} now={now}>
-          {w === creditsUnder && limits.resetCredits && <ResetCredits {...limits.resetCredits} now={now} />}
-        </WindowCard>
+      {windows.map((w, i) => (
+        <Fragment key={w.id}>
+          {w.group && w.group !== windows[i - 1]?.group && <h4 className="px-1 pt-2 text-sm text-muted-foreground">{w.group}</h4>}
+          <WindowCard window={w} color={provider.color} now={now}>
+            {w === creditsUnder && limits.resetCredits && <ResetCredits {...limits.resetCredits} now={now} />}
+          </WindowCard>
+        </Fragment>
       ))}
       {windows.length === 0 && <Note>{provider.label} didn't report any usage windows.</Note>}
       {(extra || limits.credits) && (
@@ -163,7 +174,7 @@ function WindowCard({ window: w, color, now, children }: { window: UsageWindow; 
   const timeLeft = w.resetsAt && w.durationMins ? Math.round(clamp(((w.resetsAt - now) / (w.durationMins * 60_000)) * 100)) : undefined;
   const pace = timeLeft === undefined ? undefined : left < timeLeft - 5 ? PACE.ahead : left > timeLeft + 5 ? PACE.under : PACE.on;
   return (
-    <div role="group" aria-label={w.label} className="grid items-center gap-x-6 gap-y-3 rounded-xl border p-4 md:grid-cols-[11rem_minmax(0,1fr)]">
+    <div role="group" aria-label={w.group ? `${w.group} · ${w.label}` : w.label} className="grid items-center gap-x-6 gap-y-3 rounded-xl border p-4 md:grid-cols-[11rem_minmax(0,1fr)]">
       <div className="flex flex-col gap-0.5">
         <span className="text-sm font-medium">{w.label}</span>
         <span className="flex items-baseline gap-1.5">
