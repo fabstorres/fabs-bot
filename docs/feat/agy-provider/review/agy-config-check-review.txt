@@ -4,3 +4,9 @@ agy config check, review round (before and after every agy run above)
   changed:   two new journal files next to agy's conversation summary database (agy's own runtime files)
   agy server status: inactive before and after
   agy processes left: none from these tests
+
+Third round (hook probes and the leftover wait), before and after
+  unchanged: settings.json (still 2 trusted folders), config.json, mcp_config.json, the default project
+             file, GEMINI.md, the credential file, the list of config files, `agy mcp list`
+  changed:   the sign-in token, which agy refreshed by itself before the first probe
+  agy server status: inactive throughout
