@@ -43,10 +43,10 @@ test("agy's share left turns into the share used, clamped to 0-100, and a window
       },
     },
   });
-  expect(usage.windows.map((w) => [w.label, w.usedPercent])).toEqual([
-    ["Gemini Models · Session", 0],
-    ["Gemini Models · Weekly", 75],
-    ["Claude and GPT models · Weekly", 100],
+  expect(usage.windows.map((w) => [w.group, w.label, w.usedPercent])).toEqual([
+    ["Gemini Models", "Session", 0],
+    ["Gemini Models", "Weekly", 75],
+    ["Claude and GPT models", "Weekly", 100],
   ]);
 });
 

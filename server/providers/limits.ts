@@ -171,7 +171,8 @@ export function agyLimits(report: any): Probe {
       Object.entries(AGY_WINDOWS).flatMap(([window, { label, mins }]) => {
         const bucket = Array.isArray(g?.buckets) ? g.buckets.find((b: any) => b?.window === window) : undefined;
         if (typeof g?.name !== "string" || !bucket) return [];
-        return usageWindow(`${g.name}:${window}`, `${g.name} · ${label}`, usedFromLeft(bucket.remaining_fraction), fromIso(bucket.reset_time), mins);
+        const used = usedFromLeft(bucket.remaining_fraction);
+        return usageWindow(`${g.name}:${window}`, label, used, fromIso(bucket.reset_time), mins).map((w) => ({ ...w, group: g.name }));
       }),
     ),
   };

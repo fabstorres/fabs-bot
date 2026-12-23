@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from "react";
+import { Fragment, useRef, useState, type ReactNode } from "react";
 import { Clock, Gauge, RefreshCw, RotateCcw, TrendingDown, TrendingUp, X } from "lucide-react";
 import type { LimitsProviderId, ProviderLimits, UsageWindow } from "../../../shared/types";
 import { api } from "../api";
@@ -150,10 +150,13 @@ function Usage({ limits, provider, now }: { limits: ProviderLimits; provider: Pr
   const creditsUnder = windows.find((w) => w.label === "Weekly") ?? windows.at(-1);
   return (
     <>
-      {windows.map((w) => (
-        <WindowCard key={w.id} window={w} color={provider.color} now={now}>
-          {w === creditsUnder && limits.resetCredits && <ResetCredits {...limits.resetCredits} now={now} />}
-        </WindowCard>
+      {windows.map((w, i) => (
+        <Fragment key={w.id}>
+          {w.group && w.group !== windows[i - 1]?.group && <h4 className="px-1 pt-2 text-sm text-muted-foreground">{w.group}</h4>}
+          <WindowCard window={w} color={provider.color} now={now}>
+            {w === creditsUnder && limits.resetCredits && <ResetCredits {...limits.resetCredits} now={now} />}
+          </WindowCard>
+        </Fragment>
       ))}
       {windows.length === 0 && <Note>{provider.label} didn't report any usage windows.</Note>}
       {(extra || limits.credits) && (
@@ -171,7 +174,7 @@ function WindowCard({ window: w, color, now, children }: { window: UsageWindow; 
   const timeLeft = w.resetsAt && w.durationMins ? Math.round(clamp(((w.resetsAt - now) / (w.durationMins * 60_000)) * 100)) : undefined;
   const pace = timeLeft === undefined ? undefined : left < timeLeft - 5 ? PACE.ahead : left > timeLeft + 5 ? PACE.under : PACE.on;
   return (
-    <div role="group" aria-label={w.label} className="grid items-center gap-x-6 gap-y-3 rounded-xl border p-4 md:grid-cols-[11rem_minmax(0,1fr)]">
+    <div role="group" aria-label={w.group ? `${w.group} · ${w.label}` : w.label} className="grid items-center gap-x-6 gap-y-3 rounded-xl border p-4 md:grid-cols-[11rem_minmax(0,1fr)]">
       <div className="flex flex-col gap-0.5">
         <span className="text-sm font-medium">{w.label}</span>
         <span className="flex items-baseline gap-1.5">
