@@ -643,7 +643,7 @@ route("GET", "/api/connectors/inherited", async (_r, _p, url) => {
     scanCodexInventory(SHARED_DIR, launchFor("codex")).catch(() => []),
   ]);
   const value = { scannedAt: Date.now(), servers: scans.flat() };
-  db.setSetting("plugins.inherited", JSON.stringify(value));
+  if (!stopping) db.setSetting("plugins.inherited", JSON.stringify(value));
   return json(value);
 });
 
