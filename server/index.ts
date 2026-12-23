@@ -1,4 +1,5 @@
 import "./data-lock";
+import { stopLeftovers } from "./leftovers";
 import { isUtf8 } from "node:buffer";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { hostname } from "node:os";
@@ -18,12 +19,12 @@ import { handleMcp, decideApproval } from "./mcp";
 import { ensureBotMemory, ensureSharedUserMemory } from "./memory";
 import { SignInError, access, configureClient, forget, signOut, startSignIn, usesConfiguredClient } from "./oauth";
 import { realPathWithin, within } from "./paths";
-import { bringInBot, directThread, editMessageParts, greet, isPendingSecret, noteRename, postUserMessage, replyToCard, stopStartingTurns, stopTurns } from "./orchestrator";
+import { bringInBot, directThread, editMessageParts, greet, isPendingSecret, noteRename, postUserMessage, replyToCard, resumeSavedTurns, stopStartingTurns, stopTurns, turnsEnded } from "./orchestrator";
 import { isProviderId, launchFor, providerInfo, providerSettings, updateProvider } from "./providers";
 import { scanClaudeInventory } from "./providers/claude";
 import { scanCodexInventory } from "./providers/codex";
 import { isLimitsProviderId, providerLimits } from "./providers/limits";
-import { killClis } from "./providers/spawn";
+import { killClis, startClisAfter } from "./providers/spawn";
 import { fireRoutine, reschedule, stopRoutines, withNextRun } from "./scheduler";
 import { deleteSecret, forgetSecrets, listSecrets, saveSecret, SECRET_MAX, SECRET_MIN } from "./secrets";
 import { closeAllScreens, findChromium, forgetScreen, listScreens, releaseScreen, unwatchScreen, viewerMessage, watchScreen, type Viewer } from "./screen";
@@ -31,8 +32,10 @@ import { disableServe, enableServe, killRunningCommands, tailscaleState, type Se
 import { isHtmlFilename, VISUAL_MAX_BYTES, visualHeaders, wrapVisualHtml } from "./visuals";
 import { isSignatureHeader, isSignaturePrefix, isWebhookUrl } from "./webhook";
 
+startClisAfter(stopLeftovers().catch(console.error));
 db.closeDanglingMessages();
 db.pruneEvents();
+resumeSavedTurns();
 reschedule();
 
 const refreshTailscale = () => tailscaleState(SERVE_TARGET_PORT);
@@ -77,7 +80,7 @@ function shutdown() {
   stopRoutines();
   stopStartingTurns();
   const off = serveQueue.then(() => (serveEnabled() ? disableServe(SERVE_TARGET_PORT, TAILSCALE_SERVE_PORT) : null));
-  Promise.race([Promise.all([off, killClis("SIGTERM"), closeAllScreens(), closeAllComputers()]), Bun.sleep(5_000)]).finally(() => {
+  Promise.race([Promise.all([off, killClis("SIGTERM").then(turnsEnded), closeAllScreens(), closeAllComputers()]), Bun.sleep(5_000)]).finally(() => {
     killRunningCommands();
     void killClis("SIGKILL");
     process.exit(0);

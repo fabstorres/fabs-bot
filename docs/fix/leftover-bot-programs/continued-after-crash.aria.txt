@@ -1,0 +1,50 @@
+# http://127.0.0.1:5270/  viewport=1440x900
+- region "Thread with Chief":
+  - button "Collapse sidebar" [expanded]
+  - button "Open desk": Chief
+  - button "More"
+  - log "Conversation":
+    - paragraph: Hey, I'm Chief. What's the main thing you want me on?
+    - 'group "Question: What should I own for you?"':
+      - text: What should I own for you?
+      - list "Your answer":
+        - listitem: D Use screen_open to open 127.0.0.1:5270 on your screen, then reply with just the page title. Leave the screen open.
+    - paragraph: Fabs Bot
+    - paragraph:
+      - text: "Run these as two separate bash tool calls, one after the other. First:"
+      - code: setsid bash -c 'trap "" TERM; sleep 921' > /dev/null 2>&1 < /dev/null &
+      - text: "(a background program in its own process group that ignores SIGTERM; it returns right away). Second:"
+      - code: echo one >> steps.txt; sleep 100
+      - text: . After both, reply with the output of
+      - code: wc -l < steps.txt
+      - text: .
+    - paragraph: Interrupted when Fabs Bot restarted.
+    - paragraph: Before rerunning anything, I'll check what the cut-off turn already did.
+    - paragraph:
+      - text: The earlier
+      - code: echo one
+      - text: "already ran:"
+      - code: steps.txt
+      - text: holds one line. The background
+      - code: sleep 921
+      - text: isn't running anymore, so I'll start it again and only finish the remaining
+      - code: sleep 100
+      - text: ", without appending a second line."
+    - paragraph:
+      - code: wc -l < steps.txt
+      - text: returns
+      - strong: "1"
+      - text: .
+    - paragraph:
+      - text: The cut-off turn had already run the
+      - code: echo one >> steps.txt
+      - text: step, so I didn't append again. I restarted the background
+      - code: sleep 921
+      - text: process, which had stopped, and ran the remaining
+      - code: sleep 100
+      - text: .
+  - button "Attach"
+  - textbox "Message":
+    - paragraph
+  - button "Dictate"
+  - button "Send" [disabled]

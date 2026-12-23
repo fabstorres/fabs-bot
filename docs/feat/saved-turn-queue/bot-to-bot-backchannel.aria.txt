@@ -1,0 +1,62 @@
+# http://127.0.0.1:5252/  viewport=1440x900
+- complementary "Bots":
+  - heading "Fabs Bot" [level=1]
+  - button "Limits"
+  - button "New bot"
+  - textbox "Search bots":
+    - /placeholder: Search
+  - navigation "Chats":
+    - button "Bot Writer": Writer 8:02 AM The echo already landed (notes.txt has one "one" line), so I won't repeat it. The interrupted sleep has no side effects, so I'm re-running …
+    - button "Bot Chief":
+      - text: "Chief 8:01 AM Clerk replied \"logged\". The backchannel thread (21a25b2f-…) has two Clerk messages after my request: 1. \"Interrupted when Fabs Bot restarte…"
+      - img "Unread"
+    - button "Bot Clerk":
+      - text: Clerk 7:59 AM Hey, I'm Clerk. What's the main thing you want me on?
+      - img "Unread"
+    - button "Bot Runner":
+      - text: Runner 7:59 AM Hey, I'm Runner. What's the main thing you want me on?
+      - img "Unread"
+    - button "Bot Scribe":
+      - text: Scribe 7:56 AM Hey, I'm Scribe. What's the main thing you want me on?
+      - img "Unread"
+    - button "Bot Crasher": Crasher 7:55 AM Gave up on Crasher's reply after Fabs Bot stopped during it 3 times. Send a message to try again.
+    - button "Bot Careful": "Careful 7:51 AM Reply with just: this should not appear"
+    - button "Bot Design":
+      - text: Design 7:49 AM pong
+      - img "Unread"
+    - button "Bot Engineer":
+      - text: Engineer 7:40 AM Hey, I'm Engineer. What's the main thing you want me on?
+      - img "Unread"
+    - button "Bot Chief of Staff":
+      - text: Chief of Staff 7:40 AM Hey, I'm Chief of Staff. What's the main thing you want me on?
+      - img "Unread"
+  - button "PC <pc>": <pc>
+  - button "Settings"
+- main:
+  - region "Thread with Chief ↔ Clerk":
+    - button "Collapse sidebar" [expanded]
+    - button "Back"
+    - text: Chief ↔ Clerk
+    - button "More"
+    - log "Conversation":
+      - paragraph: Private channel between Chief and Clerk. You can read along or step in.
+      - text: Chief
+      - time: 8:00 AM
+      - paragraph:
+        - text: "Please do this in order: (1) run"
+        - code: echo hi >> handoff.txt
+        - text: with bash. (2) Then, as a separate bash command, run
+        - code: sleep 30
+        - text: ". (3) Then reply with exactly: logged"
+      - text: Clerk
+      - time: 8:00 AM
+      - paragraph: Interrupted when Fabs Bot restarted.
+      - text: Clerk
+      - time: 8:00 AM
+      - paragraph: logged
+    - button "Attach"
+    - textbox "Message":
+      - paragraph
+    - button "Dictate"
+    - button "Send" [disabled]
+- region "Notifications alt+T"

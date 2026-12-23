@@ -1,0 +1,4 @@
+1 user done Run `sleep 30` with bash, then reply "this should not appear (term)".
+2 bot error [tool Bash error] sleep 30 | Stopped.
+3 user done Run `sleep 30` with bash, then reply "this should not appear (crash)".
+4 bot error [tool Bash error] sleep 30 | Interrupted when Fabs Bot restarted.

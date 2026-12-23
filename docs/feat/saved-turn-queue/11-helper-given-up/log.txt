@@ -1,0 +1,13 @@
+crash 1 (server 186933 died)
+Chief in "Helper given up" (5b820807) tries=1
+Crasher in "Chief ↔ Crasher" (10c83d17) tries=1 asked-by-another-turn
+ready  run=sqfix  url=http://127.0.0.1:5252  pid=193322
+crash 2 (server 193322 died)
+Chief in "Helper given up" (5b820807) tries=1
+Crasher in "Chief ↔ Crasher" (10c83d17) tries=2 asked-by-another-turn
+ready  run=sqfix  url=http://127.0.0.1:5252  pid=193435
+crash 3 (server 193435 died)
+Chief in "Helper given up" (5b820807) tries=1
+Crasher in "Chief ↔ Crasher" (10c83d17) tries=3 asked-by-another-turn
+ready  run=sqfix  url=http://127.0.0.1:5252  pid=193545
+crashes: 3

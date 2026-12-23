@@ -1,0 +1,5 @@
+#1 user (done): "Run `sleep 30` with bash, then reply \"slept\"."
+#2 Chief (error): [tool Bash error "sleep 30"] "Interrupted when Fabs Bot restarted."
+#3 Chief (done): [tool Bash done] "slept"
+#4 system (done): "⏰ Scheduled run of \"PingTerm\":\nWrite the word pong. This always needs the user's attention, so never stay quiet."
+#5 Chief (done): "pong"

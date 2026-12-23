@@ -1,0 +1,63 @@
+stopLeftovers() from server/leftovers.ts, run in a script on its own scratch data folder. The script starts its own marked programs and wraps process.kill:
+one program loses its first SIGKILL (like a process that takes a moment to die), the other loses every SIGKILL (like a process stuck in the kernel).
+Before the stop, a dry run of the same check listed exactly the programs the script had started.
+
+# Before (d4f1cad)
+## A program that stops on SIGTERM
+dry run before stopping: exactly the 1 program(s) this script started
+  stopping 1 program the bots left running before this start
+stopLeftovers returned after 0.05 s
+signals sent:
+  +0.04s SIGTERM -> sleep 960 (stops on SIGTERM)
+  sleep 960 (stops on SIGTERM): gone when it returned
+
+## Programs that ignore SIGTERM; one only dies on the second SIGKILL, one never does
+dry run before stopping: exactly the 2 program(s) this script started
+  stopping 2 programs the bots left running before this start
+stopLeftovers returned after 3.03 s
+signals sent:
+  +0.00s SIGTERM -> sleep 961 (ignores SIGTERM, first SIGKILL is lost)
+  +0.00s SIGTERM -> sleep 962 (ignores SIGTERM, every SIGKILL is lost)
+  +3.03s SIGKILL -> sleep 961 (ignores SIGTERM, first SIGKILL is lost)
+  +3.03s SIGKILL -> sleep 962 (ignores SIGTERM, every SIGKILL is lost)
+  sleep 961 (ignores SIGTERM, first SIGKILL is lost): running when it returned
+  sleep 962 (ignores SIGTERM, every SIGKILL is lost): running when it returned
+
+# After (aeb1afd; the merge didn't change server/leftovers.ts)
+## A program that stops on SIGTERM
+dry run before stopping: exactly the 1 program(s) this script started
+  stopping 1 program the bots left running before this start
+stopLeftovers returned after 0.01 s
+signals sent:
+  +0.01s SIGTERM -> sleep 960 (stops on SIGTERM)
+  sleep 960 (stops on SIGTERM): gone when it returned
+
+## Programs that ignore SIGTERM; one only dies on the second SIGKILL, one never does
+dry run before stopping: exactly the 2 program(s) this script started
+  stopping 2 programs the bots left running before this start
+stopLeftovers returned after 7.09 s
+signals sent:
+  +0.01s SIGTERM -> sleep 961 (ignores SIGTERM, first SIGKILL is lost)
+  +0.01s SIGTERM -> sleep 962 (ignores SIGTERM, every SIGKILL is lost)
+  +6.03s SIGKILL -> sleep 961 (ignores SIGTERM, first SIGKILL is lost)
+  +6.03s SIGKILL -> sleep 962 (ignores SIGTERM, every SIGKILL is lost)
+  +6.09s SIGKILL -> sleep 961 (ignores SIGTERM, first SIGKILL is lost)
+  +6.09s SIGKILL -> sleep 962 (ignores SIGTERM, every SIGKILL is lost)
+  +6.15s SIGKILL -> sleep 962 (ignores SIGTERM, every SIGKILL is lost)
+  +6.21s SIGKILL -> sleep 962 (ignores SIGTERM, every SIGKILL is lost)
+  +6.26s SIGKILL -> sleep 962 (ignores SIGTERM, every SIGKILL is lost)
+  +6.32s SIGKILL -> sleep 962 (ignores SIGTERM, every SIGKILL is lost)
+  +6.38s SIGKILL -> sleep 962 (ignores SIGTERM, every SIGKILL is lost)
+  +6.44s SIGKILL -> sleep 962 (ignores SIGTERM, every SIGKILL is lost)
+  +6.51s SIGKILL -> sleep 962 (ignores SIGTERM, every SIGKILL is lost)
+  +6.58s SIGKILL -> sleep 962 (ignores SIGTERM, every SIGKILL is lost)
+  +6.66s SIGKILL -> sleep 962 (ignores SIGTERM, every SIGKILL is lost)
+  +6.72s SIGKILL -> sleep 962 (ignores SIGTERM, every SIGKILL is lost)
+  +6.79s SIGKILL -> sleep 962 (ignores SIGTERM, every SIGKILL is lost)
+  +6.85s SIGKILL -> sleep 962 (ignores SIGTERM, every SIGKILL is lost)
+  +6.91s SIGKILL -> sleep 962 (ignores SIGTERM, every SIGKILL is lost)
+  +6.96s SIGKILL -> sleep 962 (ignores SIGTERM, every SIGKILL is lost)
+  +7.03s SIGKILL -> sleep 962 (ignores SIGTERM, every SIGKILL is lost)
+  sleep 961 (ignores SIGTERM, first SIGKILL is lost): gone when it returned
+  sleep 962 (ignores SIGTERM, every SIGKILL is lost): running when it returned
+
