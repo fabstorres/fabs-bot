@@ -27,12 +27,12 @@ const SYSTEM_PATH = `/usr/bin:/bin:${process.env.PATH ?? ""}`;
 const KWINRC = "[Wayland]\nInputMethod=\nVirtualKeyboardEnabled=false\n";
 const XFCE_START = `#!/bin/sh
 cd "$XDG_RUNTIME_DIR" || exit 1
-("$1" --backend=headless --width=${COMPUTER_SIZE.width} --height=${COMPUTER_SIZE.height} --socket=weston --idle-time=0 --no-config --shell=kiosk; kill $$) &
+("$1" --backend=headless --width=${COMPUTER_SIZE.width} --height=${COMPUTER_SIZE.height} --socket=weston --idle-time=0 --no-config --shell=kiosk; kill -TERM 0) &
 until [ -S weston ]; do kill -0 $! 2>/dev/null || exit 1; sleep 0.1; done
-(WAYLAND_DISPLAY=weston "$2" -geometry ${COMPUTER_SIZE.width}x${COMPUTER_SIZE.height} -displayfd 3 -nolisten tcp -auth "$XAUTHORITY" 3>display; kill $$) &
+(WAYLAND_DISPLAY=weston "$2" -geometry ${COMPUTER_SIZE.width}x${COMPUTER_SIZE.height} -displayfd 3 -nolisten tcp -auth "$XAUTHORITY" 3>display; kill -TERM 0) &
 until [ -s display ]; do kill -0 $! 2>/dev/null || exit 1; sleep 0.1; done
 export DISPLAY=":$(cat display)"
-("$3" --compositor=off --sm-client-disable; kill $$) &
+("$3" --compositor=off --sm-client-disable; kill -TERM 0) &
 exec ./watchdog
 `;
 const NO_DESKTOP = "This PC has neither KDE's KWin nor Xfce, so your computer can't start. Ask the user to install KDE's kwin_wayland, or Xfce's xfwm4 together with weston and Xwayland.";
