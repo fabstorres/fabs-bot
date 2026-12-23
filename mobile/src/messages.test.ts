@@ -80,4 +80,6 @@ test("a live edit to a message above the loaded page waits until scrolling up, s
   const loading = mergeNewest(upsertLive(EMPTY_WINDOW, msg("a", 1, "edited"), 1), page, 0, 3);
   expect(ids(loading.messages)).toEqual(["d", "e", "f"]);
   expect(ids(mergeOlder(loading, [msg("a", 1, "edited"), msg("b", 2), msg("c", 3)], 3).messages)).toEqual(["a", "b", "c", "d", "e", "f"]);
+  const neverLoaded = upsertLive(upsertLive(EMPTY_WINDOW, msg("f", 6), 1), msg("a", 1, "edited"), 2);
+  expect(ids(mergeNewest(neverLoaded, page, 3, 3).messages)).toEqual(["d", "e", "f"]);
 });

@@ -36,7 +36,7 @@ export function mergeNewest(w: Window, page: Message[], startedAt: number, size 
   const inPage = new Set(shown.map((m) => m.id));
   const oldest = page[0]?.seq ?? Number.POSITIVE_INFINITY;
   const newer = (m: Message) => (w.liveAt[m.id] ?? -1) > startedAt;
-  const overlaps = !w.stale && w.messages.some((m) => !newer(m) && inPage.has(m.id));
+  const overlaps = w.loaded && !w.stale && w.messages.some((m) => !newer(m) && inPage.has(m.id));
   const kept = w.messages.filter((m) => !gone.has(m.id) && (full && m.seq < oldest ? overlaps : newer(m)));
   const keptIds = new Set(kept.map((m) => m.id));
   const messages = [...kept, ...shown.filter((m) => !keptIds.has(m.id))].sort(bySeq);
