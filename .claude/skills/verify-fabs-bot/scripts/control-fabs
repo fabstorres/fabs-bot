@@ -410,7 +410,9 @@ const commands: Record<string, () => Promise<void>> = {
                           ? `[connector ${JSON.stringify(p.name)} ${p.connected ? "connected" : p.closed ? "closed" : "pending"}]`
                           : p.type === "secret"
                             ? `[secret ${p.envKey} ${JSON.stringify(p.name)} ${p.status ?? "pending"}]`
-                            : `[approval ${p.tool} ${p.decision ?? "pending"} id=${p.requestId}]`,
+                            : p.type === "limit"
+                              ? `[limit ${p.auto && !p.ended ? "continues" : "resets"} ${new Date(p.until).toLocaleTimeString()} ${p.ended ? "ended" : p.auto ? "waiting" : "continue-button"}]`
+                              : `[approval ${p.tool} ${p.decision ?? "pending"} id=${p.requestId}]`,
         )
         .join(" ");
       console.log(redact(`#${m.seq} ${who} (${m.status}): ${parts}`));
@@ -419,7 +421,7 @@ const commands: Record<string, () => Promise<void>> = {
 
   async wait() {
     const s = loadState()!;
-    const id = positional[1] ?? die("usage: control-fabs wait <threadId> --for idle|blocked|question|approval|screen|connector|secret|file|text:<substring>");
+    const id = positional[1] ?? die("usage: control-fabs wait <threadId> --for idle|blocked|question|approval|screen|connector|secret|limit|file|text:<substring>");
     const want = flag("for") ?? "idle";
     const timeout = Number(flag("timeout") ?? 180) * 1000;
     const deadline = Date.now() + timeout;
@@ -455,6 +457,7 @@ const commands: Record<string, () => Promise<void>> = {
       else if (want === "screen") hit = parts.some((p) => p.type === "screen" && !p.outcome);
       else if (want === "connector") hit = parts.some((p) => p.type === "connector" && !p.connected && !p.closed);
       else if (want === "secret") hit = parts.some((p) => p.type === "secret" && (p.status ?? "pending") === "pending");
+      else if (want === "limit") hit = parts.some((p) => p.type === "limit" && !p.ended);
       else if (want === "file") hit = parts.some((p) => p.type === "file");
       else if (want === "html") hit = parts.some((p) => p.type === "html");
       else if (want.startsWith("text:")) hit = parts.some((p) => p.type === "text" && p.text.toLowerCase().includes(want.slice(5).toLowerCase()));
@@ -902,7 +905,7 @@ const commands: Record<string, () => Promise<void>> = {
   api <METHOD> <path> [json]                                   call the instance's HTTP API
   threads | thread <id>                                        list threads / dump one thread compactly
   usage [--thread <id>] [--bot <id>] [--json]                  per-turn prompt-cache and token telemetry (GET /api/usage)
-  wait <threadId> --for idle|blocked|question|approval|screen|connector|secret|file|text:<s> [--timeout 180]   idle/blocked exit 1 when the turn ends otherwise
+  wait <threadId> --for idle|blocked|question|approval|screen|connector|secret|limit|file|text:<s> [--timeout 180]   idle/blocked exit 1 when the turn ends otherwise
   paths                                                        print run, data, work-root and artifacts dirs (for side-effect checks)
   logs [--n 60]                                                tail the server log (redacted)
   server stop|start                                            stop this run's server (and any bot CLI mid-turn) or start it again on the same port and data

@@ -1,0 +1,164 @@
+#!/usr/bin/env bun
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { basename } from "node:path";
+
+const statePath = process.env.FABS_LIMIT_STATE ?? "";
+const args = process.argv.slice(2);
+const codexMode = process.env.FABS_LIMIT_CLI === "codex" || args.includes("exec") || args.includes("app-server");
+const WINDOWS = { five_hour: 5 * 3600_000, seven_day: 7 * 86_400_000 } as const;
+type WindowId = keyof typeof WINDOWS;
+
+const readState = (): Partial<Record<WindowId, number>> => (statePath && existsSync(statePath) ? JSON.parse(readFileSync(statePath, "utf8")) : {});
+const log = (entry: object) => statePath && appendFileSync(`${statePath}.log`, JSON.stringify({ at: new Date().toISOString(), ...entry }) + "\n");
+const out = (message: object) => process.stdout.write(JSON.stringify(message) + "\n");
+
+function windows(now = Date.now()) {
+  const state = readState();
+  return (Object.keys(WINDOWS) as WindowId[]).map((id) => {
+    const until = state[id] ?? 0;
+    const usedUp = until > now;
+    return { id, usedUp, resetsAt: usedUp ? until : now + WINDOWS[id], percent: usedUp ? 100 : 20 };
+  });
+}
+
+if (args[0] === "set") {
+  const next = { ...readState() };
+  for (const pair of args.slice(1)) {
+    const [id, value] = pair.split("=") as [WindowId, string];
+    next[id] = value.startsWith("+") ? Date.now() + Number(value.slice(1)) * 1000 : Number(value);
+  }
+  writeFileSync(statePath, JSON.stringify(next));
+  console.log(JSON.stringify(windows()));
+  process.exit(0);
+}
+
+if (args.includes("--version")) {
+  console.log(codexMode ? "codex-cli 0.179.0 (limit stand-in)" : "2.1.354 (Claude Code, limit stand-in)");
+  process.exit(0);
+}
+
+const lines = async function* () {
+  let buf = "";
+  for await (const chunk of process.stdin) {
+    buf += Buffer.from(chunk).toString();
+    let nl: number;
+    while ((nl = buf.indexOf("\n")) >= 0) {
+      const line = buf.slice(0, nl).trim();
+      buf = buf.slice(nl + 1);
+      if (line) yield JSON.parse(line);
+    }
+  }
+};
+
+const readPrompt = async () => {
+  let text = "";
+  for await (const chunk of process.stdin) text += Buffer.from(chunk).toString();
+  return text;
+};
+
+function reply(prompt: string) {
+  const task = prompt.split("\n").find((l) => l.trim() && !l.startsWith("Thread so far") && !l.startsWith("New in this thread"))?.trim() ?? "the task";
+  const resumed = prompt.includes("reached your usage limit");
+  const plain = task.replace(/<@[^>]+>|@\w+/g, "").replace(/\s+/g, " ").trim();
+  return `${resumed ? "Picked up after the limit reset. " : ""}Finished: ${plain.slice(0, 80)}`;
+}
+
+const localTime = (ms: number) => new Date(ms).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
+
+async function claudeUsageServer() {
+  for await (const m of lines()) {
+    if (m.type !== "control_request") continue;
+    const subtype = m.request?.subtype;
+    let response: object = {};
+    if (subtype === "get_usage") {
+      const rate_limits: Record<string, object> = { extra_usage: { is_enabled: false, user_disabled: false, spend_limit_reached: false } };
+      for (const w of windows()) rate_limits[w.id] = { utilization: w.percent, utilization_precise: w.percent, resets_at: new Date(w.resetsAt).toISOString(), locked_reason: null };
+      response = { subscription_type: "max", rate_limits_available: true, rate_limits };
+      log({ mode: "claude-usage", windows: windows() });
+    } else if (subtype === "mcp_status") response = { mcpServers: [] };
+    out({ type: "control_response", response: { subtype: "success", request_id: m.request_id, response } });
+  }
+}
+
+async function claudeTurn() {
+  const prompt = await readPrompt();
+  const resume = args[args.indexOf("--resume") + 1];
+  const session = args.includes("--resume") && resume ? resume : crypto.randomUUID();
+  const model = args.includes("--model") ? args[args.indexOf("--model") + 1] : "claude-haiku-5-5";
+  const all = windows();
+  const blocked = all.filter((w) => w.usedUp);
+  const named = blocked[0] ?? all[0]!;
+  log({ mode: "claude-turn", bot: basename(process.cwd()), resume: !!resume && args.includes("--resume"), limited: blocked.length > 0 });
+  out({ type: "system", subtype: "init", session_id: session, cwd: process.cwd(), model, tools: [], mcp_servers: [], permissionMode: "bypassPermissions" });
+  const unifiedWindows = Object.fromEntries(all.map((w) => [w.id, { utilization: w.percent / 100, resetsAt: Math.floor(w.resetsAt / 1000), status: w.usedUp ? "rejected" : "allowed" }]));
+  out({
+    type: "rate_limit_event",
+    rate_limit_info: {
+      status: blocked.length ? "rejected" : "allowed",
+      resetsAt: Math.floor(named.resetsAt / 1000),
+      rateLimitType: named.id,
+      overageStatus: "rejected",
+      overageDisabledReason: "org_level_disabled",
+      isUsingOverage: false,
+      unifiedWindows,
+    },
+    uuid: crypto.randomUUID(),
+    session_id: session,
+  });
+  const usage = { input_tokens: 0, output_tokens: 0, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 };
+  if (blocked.length) {
+    await Bun.sleep(Number(process.env.FABS_LIMIT_SLOW_MS) || 0);
+    const text = `You've hit your limit · resets ${new Date(named.resetsAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}`;
+    out({ type: "assistant", message: { id: crypto.randomUUID(), model: "<synthetic>", role: "assistant", type: "message", content: [{ type: "text", text }], stop_reason: "stop_sequence", usage }, error: "rate_limit", session_id: session });
+    out({ type: "result", subtype: "success", is_error: true, result: text, session_id: session, total_cost_usd: 0, usage });
+    process.exit(1);
+  }
+  const text = reply(prompt);
+  out({ type: "stream_event", event: { type: "content_block_start", index: 0, content_block: { type: "text", text: "" } }, session_id: session });
+  for (const word of text.split(/(?<= )/)) {
+    out({ type: "stream_event", event: { type: "content_block_delta", index: 0, delta: { type: "text_delta", text: word } }, session_id: session });
+    await Bun.sleep(150);
+  }
+  out({ type: "assistant", message: { id: crypto.randomUUID(), model, role: "assistant", type: "message", content: [{ type: "text", text }], usage: { ...usage, input_tokens: 40, output_tokens: 12 } }, session_id: session });
+  out({ type: "result", subtype: "success", is_error: false, result: text, session_id: session, total_cost_usd: 0.0001, usage: { ...usage, input_tokens: 40, output_tokens: 12 } });
+}
+
+async function codexAppServer() {
+  for await (const m of lines()) {
+    if (m.id === undefined) continue;
+    let result: object = {};
+    if (m.method === "initialize") result = { userAgent: "codex-limit-stand-in/0.179.0" };
+    else if (m.method === "account/read") result = { account: { type: "chatgpt", planType: "plus" }, requiresOpenaiAuth: true };
+    else if (m.method === "account/rateLimits/read") {
+      const [primary, secondary] = windows().map((w) => ({ usedPercent: w.percent, windowDurationMins: WINDOWS[w.id] / 60_000, resetsAt: Math.floor(w.resetsAt / 1000) }));
+      const snapshot = { limitId: "codex", limitName: null, primary, secondary, credits: { hasCredits: false, unlimited: false, balance: "0" }, planType: "plus" };
+      result = { rateLimits: snapshot, rateLimitsByLimitId: { codex: snapshot } };
+      log({ mode: "codex-usage", windows: windows() });
+    }
+    out({ jsonrpc: "2.0", id: m.id, result });
+  }
+}
+
+async function codexTurn() {
+  const prompt = await readPrompt();
+  const blocked = windows().filter((w) => w.usedUp);
+  const resume = args.includes("resume");
+  log({ mode: "codex-turn", bot: basename(process.cwd()), resume, limited: blocked.length > 0 });
+  const thread = resume ? args[args.indexOf("resume") + 1] : crypto.randomUUID();
+  out({ type: "thread.started", thread_id: thread });
+  out({ type: "turn.started" });
+  if (blocked.length) {
+    const at = Math.max(...blocked.map((w) => w.resetsAt));
+    const message = `You've hit your usage limit. Visit https://chatgpt.com/codex/settings/usage to purchase more credits or try again at ${localTime(at)}.`;
+    out({ type: "error", message });
+    out({ type: "turn.failed", error: { message } });
+    process.exit(1);
+  }
+  await Bun.sleep(1500);
+  out({ type: "item.completed", item: { id: "item_0", type: "agent_message", text: reply(prompt) } });
+  out({ type: "turn.completed", usage: { input_tokens: 40, cached_input_tokens: 0, output_tokens: 12 } });
+}
+
+if (codexMode) await (args.includes("app-server") ? codexAppServer() : codexTurn());
+else if (args.includes("mcp")) process.exit(0);
+else await (args.includes("--input-format") ? claudeUsageServer() : claudeTurn());
