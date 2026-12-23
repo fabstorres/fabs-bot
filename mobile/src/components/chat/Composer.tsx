@@ -75,7 +75,7 @@ function Thumbnail({ threadId, photo, disabled }: { threadId: string; photo: Pho
   const { colors } = useTheme();
   return (
     <View className="size-16">
-      <Image source={{ uri: photo.uri }} accessible accessibilityLabel={photo.name} className="size-16 rounded-xl bg-muted" />
+      <Image source={{ uri: photo.uri }} accessible accessibilityLabel={photo.name} className="size-16 rounded-xl border border-border bg-muted" />
       {!disabled && (
         <Pressable
           accessibilityRole="button"

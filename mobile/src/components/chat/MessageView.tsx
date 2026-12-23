@@ -120,7 +120,7 @@ function Picture({ file, width, square }: { file: FilePart; width: number; squar
         onLoad={(e) => setRatio(Math.min(2, Math.max(0.5, e.nativeEvent.source.width / e.nativeEvent.source.height)))}
         onError={() => setFailed(true)}
         style={{ width, aspectRatio: square ? 1 : ratio }}
-        className="rounded-2xl bg-muted"
+        className="rounded-2xl border border-border bg-muted"
       />
     </Pressable>
   );
