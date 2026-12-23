@@ -1,0 +1,27 @@
+Before the fix, desktop app case. The app's own server launcher (desktop/linux/server.ts: detached, stdin pipe, --headless --stop-with-app) started the server; then only the app process got SIGKILL, and the app was opened again.
+
+## app case: before killing the app  (2026-12-22T17:19:28.987Z)
+pid	ppid	pgid	sid	st	comm	FABS_BOT_RUN	note	args
+169470	980	169470	169470	S	fabs-bot-app	-		fabs-bot-app …
+169480	169470	169480	169480	S	bun	-		bun …
+170560	169480	169480	169480	S	claude	-		claude …
+170690	980	170690	170690	S	sleep	-		sleep 911
+170698	170560	170698	170698	S	bash	-		/bin/bash -c source <shell snapshot>
+170720	170698	170720	170698	S	sleep	-		sleep 100
+6 process(es)
+
+## app case: 6 s after SIGKILL of the app  (2026-12-22T17:19:40.665Z)
+pid	ppid	pgid	sid	st	comm	FABS_BOT_RUN	note	args
+170690	980	170690	170690	S	sleep	-		sleep 911
+1 process(es)
+
+## app case: app reopened on the old code  (2026-12-22T17:19:58.195Z)
+pid	ppid	pgid	sid	st	comm	FABS_BOT_RUN	note	args
+170690	980	170690	170690	S	sleep	-		sleep 911
+171074	980	171074	171074	S	fabs-bot-app	-		fabs-bot-app …
+171081	171074	171081	171081	S	bun	-		bun …
+171127	171081	171081	171081	S	claude	-		claude …
+171264	171127	171264	171264	S	bash	-		/bin/bash -c source <shell snapshot>
+171286	171264	171286	171264	S	sleep	-		sleep 100
+6 process(es)
+

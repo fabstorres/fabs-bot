@@ -1,0 +1,9 @@
+readLoginShellPath() from the old (d4f1cad) and the new server/providers/login-shell.ts, run with FABS_BOT_RUN set in process.env, as in the server.
+The fake shell's rc file starts `sleep 971` in the background and then prints PATH.
+Bun 1.5.0's spawnSync without env uses the environment the process started with, not later process.env changes, so the old code didn't pass the mark on either.
+The new code says so explicitly. The last line shows what a login shell would pass on if it got process.env.
+
+real login shell (bash): PATH read by the old and the new code is the same (13 entries)
+old code: a program the login shell's rc file starts in the background has no FABS_BOT_RUN
+new code: a program the login shell's rc file starts in the background has no FABS_BOT_RUN
+with env: process.env (what spawn.ts gives the bots' CLIs): a program the login shell's rc file starts in the background carries FABS_BOT_RUN=0000000000000000.login-shell-check
