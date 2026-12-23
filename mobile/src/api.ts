@@ -25,8 +25,8 @@ export async function api<T>(path: string, { method = "GET", body, form, timeout
     throw new ApiError(0, isFetchFailure(e) ? UNREACHABLE : NOT_SENT);
   });
   if (res.status === 401) void reconnect();
-  const data = (await res.json().catch(() => ({}))) as { error?: string };
-  if (!res.ok) throw new ApiError(res.status, data.error || `Your PC answered ${res.status}.`);
+  const data: unknown = await res.json().catch(() => ({}));
+  if (!res.ok) throw new ApiError(res.status, (data as { error?: string }).error || `Your PC answered ${res.status}.`);
   return data as T;
 }
 
