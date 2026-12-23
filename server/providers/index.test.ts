@@ -17,7 +17,7 @@ test("a save made while a check runs survives that check's older result", async 
   const slow = join(scratch, "slow-cli");
   writeFileSync(slow, "#!/bin/sh\nsleep 0.3\necho 1.0.0\n");
   chmodSync(slow, 0o755);
-  await updateProvider("gemini", { binaryPath: slow });
+  await updateProvider("agy", { binaryPath: slow });
 
   const check = providerInfo(true);
   await updateProvider("claude", { enabled: false });

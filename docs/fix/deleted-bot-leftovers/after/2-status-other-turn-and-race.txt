@@ -1,0 +1,18 @@
+# Carder works in its 1:1 chat while it posts a card in the group chat "Logo", then "Logo" is deleted through the UI. Bot statuses from the server's WebSocket hello:
+status Carder: thinking "Thinking…" -> direct chat a2b291fd
+status Chief of Staff: idle "" -> no chat
+
+# Mid-turn race: the CLI prints its result, then the chat is deleted before the CLI exits (DELETE /api/threads/<chat>).
+## With the fix
+== card posted, CLI printed its result and is still exiting
+status Carder: blocked "Waiting for your answer" -> direct "Race" chat c74ad4de
+== 2 s after DELETE /api/threads/<chat>, the turn has ended without an error
+04:16:31.277 pid=510547 carder got SIGTERM
+status Carder: done "" -> no chat
+
+## Same, with the 'else if (gone) settle(botId)' line in executeTurn() removed for this run only: still needed
+== card posted, CLI printed its result and is still exiting
+status Carder: blocked "Waiting for your answer" -> direct "Race" chat 4123a57b
+== 2 s after DELETE /api/threads/<chat>, the turn has ended without an error
+04:16:44.186 pid=510757 carder got SIGTERM
+status Carder: blocked "Waiting for your answer" -> DELETED chat 4123a57b

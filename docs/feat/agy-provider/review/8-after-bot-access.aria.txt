@@ -1,0 +1,15 @@
+# http://127.0.0.1:5295/  viewport=1440x900
+- table "Bot access":
+  - rowgroup:
+    - row "Bot Plugin Status Actions":
+      - columnheader "Bot"
+      - columnheader "Plugin"
+      - columnheader "Status"
+      - columnheader "Actions"
+  - rowgroup:
+    - row "Quill Antigravity CLI Notes Fabs Bot can't check this CLI's plugins yet Check Quill with Notes":
+      - cell "Quill Antigravity CLI"
+      - cell "Notes"
+      - cell "Fabs Bot can't check this CLI's plugins yet"
+      - cell "Check Quill with Notes":
+        - button "Check Quill with Notes" [disabled]

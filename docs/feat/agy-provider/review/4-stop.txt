@@ -1,0 +1,81 @@
+Finding 4: Stop
+Stand-in only. The real agy answers session/cancel, so these two cases were run against a stand-in
+agy that speaks ACP: agy.run() from 589ad7f and from d339542, driven by the same script.
+
+Case A: the stand-in never answers session/prompt, ignores session/cancel and SIGTERM, and stays up
+after its input closes. Stop is pressed 1.5 s in.
+Case B: the chat has a saved session, the stand-in takes 3 s to answer session/resume, and Stop is
+pressed 0.5 s in.
+
+--- Case A, before (589ad7f)
+15005ms run() still waiting after 15 s
+33ms emit session
+1502ms Stop pressed
+stand-in: 16ms started pid 381280
+stand-in: 16ms token variables in my environment: FABS_MCP_TOKEN_DEMO
+stand-in: 17ms got initialize
+stand-in: 26ms got session/new
+stand-in: 27ms   mcp server fabsbot: headers none
+stand-in: 27ms   mcp server demo: headers Authorization
+stand-in: 32ms got session/set_model
+stand-in: 33ms got session/prompt
+stand-in: 1503ms got session/cancel
+stand-in: 4507ms got SIGTERM, ignoring it
+stand-in process 381280 STILL RUNNING
+--- Case A, after (d339542)
+7515ms run() finished
+36ms emit session
+1503ms Stop pressed
+7515ms emit error: Stopped.
+7515ms emit done
+stand-in: 22ms started pid 381544
+stand-in: 22ms token variables in my environment: none
+stand-in: 23ms got initialize
+stand-in: 35ms got session/new
+stand-in: 35ms   mcp server fabsbot: headers none
+stand-in: 35ms   mcp server demo: headers Authorization
+stand-in: 36ms got session/set_model
+stand-in: 36ms got session/prompt
+stand-in: 1505ms got session/cancel
+stand-in: 4508ms got SIGTERM, ignoring it
+stand-in: 4510ms stdin closed
+stand-in process 381544 gone
+
+--- Case B, before (589ad7f)
+3514ms run() finished
+509ms Stop pressed
+3028ms emit session
+3512ms emit error: Stopped.
+3512ms emit done
+stand-in: 11ms started pid 380273
+stand-in: 11ms token variables in my environment: FABS_MCP_TOKEN_DEMO
+stand-in: 11ms got initialize
+stand-in: 23ms got session/resume
+stand-in: 23ms   mcp server fabsbot: headers none
+stand-in: 23ms   mcp server demo: headers Authorization
+stand-in: 509ms got session/cancel
+stand-in: 3026ms got session/set_model
+stand-in: 3037ms got session/prompt
+stand-in process 380273 gone
+--- Case B, after (d339542)
+3067ms run() finished
+502ms Stop pressed
+3062ms emit error: Stopped.
+3062ms emit done
+stand-in: 43ms started pid 380392
+stand-in: 46ms token variables in my environment: none
+stand-in: 49ms got initialize
+stand-in: 59ms got session/resume
+stand-in: 59ms   mcp server fabsbot: headers none
+stand-in: 59ms   mcp server demo: headers Authorization
+stand-in: 504ms got session/cancel
+stand-in process 380392 gone
+
+Reading it
+  A before: run() never returns and the stand-in is still running 15 s later.
+  A after: cancel at Stop, stdin closed and SIGTERM 3 s later, SIGKILL 3 s after that; the turn ends
+           "Stopped." and the process is gone.
+  B before: set_model and the prompt are still sent after Stop.
+  B after: nothing is sent after session/cancel.
+The real agy's Stop (cancel, then the turn ends "Stopped." with no agy or child process left) is in
+../stop-1-running.png, ../stop-2-stopped.png and ../stop-processes.txt from the first round.

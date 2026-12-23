@@ -13,6 +13,7 @@ import { AvatarStack, BotAvatar, LiveAvatar } from "./BotAvatar";
 import { MentionInput, type MentionInputHandle } from "./MentionInput";
 import { MessageList } from "./Messages";
 import { Modal } from "./Modal";
+import { ModelBanner } from "./ModelBanner";
 import { OfflineBanner } from "./OfflineBanner";
 import { WebhookDialog } from "./Webhook";
 import { Badge } from "@/components/ui/badge";
@@ -41,7 +42,7 @@ export function Chat({ thread, side = false }: { thread: Thread; side?: boolean 
   const accent = useTheme((s) => s.accent);
   const members = thread.memberIds.map((id) => bots.find((b) => b.id === id)).filter((b): b is Bot => !!b);
 
-  const working = !!messages?.some((m) => m.status === "streaming");
+  const working = !!messages?.some((m) => m.status === "streaming" || m.parts.some((p) => p.type === "limit" && p.auto && !p.ended));
   const multi = members.length > 1 || thread.kind === "backchannel";
   const title = threadTitle(thread, bots);
   const tint = accent === "bot" && thread.kind === "direct" && members[0] ? accentStyle(members[0].color) : undefined;
@@ -429,6 +430,7 @@ function Composer({ thread, members, working, card, onClearCard }: { thread: Thr
       onDrop={(e) => (e.preventDefault(), attach(e.dataTransfer.files))}
     >
       <OfflineBanner />
+      <ModelBanner members={members} />
       <div className="mx-auto max-w-3xl rounded-3xl border bg-muted/50 p-1.5 shadow-[0_2px_12px_-4px_rgba(0,0,0,0.12)] transition-[color,box-shadow] has-[.ProseMirror-focused]:border-ring has-[.ProseMirror-focused]:ring-[3px] has-[.ProseMirror-focused]:ring-ring/50">
         {(files.length > 0 || uploading) && (
           <div className="flex flex-wrap items-center gap-2 px-2 pt-2 pb-2">

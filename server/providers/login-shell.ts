@@ -6,6 +6,7 @@ const PATH_LINE = new RegExp(`${MARKER}\\n(.*)\\n${MARKER}`);
 export function readLoginShellPath(shell: string, timeout = 5000): string | undefined {
   try {
     const { stdout } = Bun.spawnSync([shell, "-ilc", `printf '%s\\n' ${MARKER}; printenv PATH; printf '%s\\n' ${MARKER}`], {
+      env: { ...process.env, FABS_BOT_RUN: undefined },
       stdin: "ignore",
       stdout: "pipe",
       stderr: "ignore",

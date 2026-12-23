@@ -1,0 +1,21 @@
+
+== reconnect with Account B while the old renewal is held, then it works
+{"label":"signed in as A","auth":"signed-in","problem":"","check":"ready notes_of_account_a","lastMcpAccount":"A","refreshed":0,"refreshRefused":0,"revoked":0}
+{"label":"reconnected as B, old renewal still held","auth":"signed-in","problem":"","check":"checking ","lastMcpAccount":"A","refreshed":0,"refreshRefused":0,"revoked":0}
+old renewal finished after 1.4 s
+{"label":"old renewal finished","auth":"signed-in","problem":"","check":"ready notes_of_account_a","lastMcpAccount":"A","refreshed":1,"refreshRefused":0,"revoked":0}
+{"label":"next check","auth":"signed-in","problem":"","check":"ready notes_of_account_a","lastMcpAccount":"A","refreshed":1,"refreshRefused":0,"revoked":0}
+
+== reconnect with Account B while the old renewal is held, then it gets no answer
+{"label":"signed in as A","auth":"signed-in","problem":"","check":"ready notes_of_account_a","lastMcpAccount":"A","refreshed":1,"refreshRefused":0,"revoked":0}
+{"label":"reconnected as B, old renewal still held","auth":"signed-in","problem":"","check":"checking ","lastMcpAccount":"A","refreshed":1,"refreshRefused":0,"revoked":0}
+old renewal finished after 11.1 s
+{"label":"old renewal finished","auth":"signed-in","problem":"Couldn't renew the sign-in to Test MCP: <stand-in> didn't answer. Fabs Bot will try again on the next turn.","check":"ready notes_of_account_b,files_of_account_b","lastMcpAccount":"B","refreshed":1,"refreshRefused":0,"revoked":0}
+{"label":"next check","auth":"signed-in","problem":"Couldn't renew the sign-in to Test MCP: <stand-in> didn't answer. Fabs Bot will try again on the next turn.","check":"ready notes_of_account_b,files_of_account_b","lastMcpAccount":"B","refreshed":1,"refreshRefused":0,"revoked":0}
+
+== reconnect with Account B while the old renewal is held, then it is refused
+{"label":"signed in as A","auth":"signed-in","problem":"","check":"ready notes_of_account_a","lastMcpAccount":"A","refreshed":1,"refreshRefused":0,"revoked":0}
+{"label":"reconnected as B, old renewal still held","auth":"signed-in","problem":"","check":"checking ","lastMcpAccount":"A","refreshed":1,"refreshRefused":0,"revoked":0}
+old renewal finished after 0.2 s
+{"label":"old renewal finished","auth":"expired","problem":"","check":"auth ","lastMcpAccount":"A","refreshed":1,"refreshRefused":1,"revoked":0}
+{"label":"next check","auth":"expired","problem":"","check":"auth ","lastMcpAccount":"A","refreshed":1,"refreshRefused":1,"revoked":0}

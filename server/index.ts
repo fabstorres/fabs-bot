@@ -1,4 +1,5 @@
 import "./data-lock";
+import { stopLeftovers } from "./leftovers";
 import { isUtf8 } from "node:buffer";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { hostname } from "node:os";
@@ -8,7 +9,7 @@ import { ENV_NAME, type Bot, type HostInfo, type MessagePart, type PairingLink, 
 import { duplicateName, sameDestination } from "../shared/connectors";
 import { type AnswerInput, cardAnswer } from "../shared/questions";
 import { BOT_TEMPLATES, CONNECTOR_PRESETS } from "../shared/templates";
-import { FILES_DIR, LOCAL_BASE, PORT, SERVE_TARGET_PORT, SHARED_DIR, TAILSCALE_SERVE_PORT, VERSION, WEB_DIST, WORK_ROOT } from "./config";
+import { DATA_DIR, FILES_DIR, LOCAL_BASE, PORT, SERVE_TARGET_PORT, SHARED_DIR, TAILSCALE_SERVE_PORT, VERSION, WEB_DIST, WORK_ROOT } from "./config";
 import * as db from "./db";
 import { authorized, deviceId, isLoopback, listDevices, localOwner, ownerOnly, newPairingCode, pairCookie, pairDevice, redeemPairingCode, removeDevice, sameOrigin } from "./auth";
 import { botSaved, checkConnector, connectorSaved, connectorStatus, findConnector, finishConnectorSignIn, keepSaved, withoutValues } from "./connectors";
@@ -18,12 +19,13 @@ import { handleMcp, decideApproval } from "./mcp";
 import { ensureBotMemory, ensureSharedUserMemory } from "./memory";
 import { SignInError, access, configureClient, forget, signOut, startSignIn, usesConfiguredClient } from "./oauth";
 import { realPathWithin, within } from "./paths";
-import { bringInBot, directThread, editMessageParts, greet, isPendingSecret, noteRename, postUserMessage, replyToCard, stopStartingTurns, stopTurns } from "./orchestrator";
+import { AUTO_CONTINUE, autoContinue, bringInBot, directThread, editMessageParts, greet, isPendingSecret, noteRename, postUserMessage, removeBot, replyToCard, resumeSavedTurns, settleStatusesIn, settleWait, stopStartingTurns, stopTurns, turnsEnded } from "./orchestrator";
 import { isProviderId, launchFor, providerInfo, providerSettings, updateProvider } from "./providers";
+import { clearAskHooks } from "./providers/agy";
 import { scanClaudeInventory } from "./providers/claude";
 import { scanCodexInventory } from "./providers/codex";
 import { isLimitsProviderId, providerLimits } from "./providers/limits";
-import { killClis } from "./providers/spawn";
+import { killClis, startClisAfter } from "./providers/spawn";
 import { fireRoutine, reschedule, stopRoutines, withNextRun } from "./scheduler";
 import { deleteSecret, forgetSecrets, listSecrets, saveSecret, SECRET_MAX, SECRET_MIN } from "./secrets";
 import { closeAllScreens, findChromium, forgetScreen, listScreens, releaseScreen, unwatchScreen, viewerMessage, watchScreen, type Viewer } from "./screen";
@@ -31,8 +33,11 @@ import { disableServe, enableServe, killRunningCommands, tailscaleState, type Se
 import { isHtmlFilename, VISUAL_MAX_BYTES, visualHeaders, wrapVisualHtml } from "./visuals";
 import { isSignatureHeader, isSignaturePrefix, isWebhookUrl } from "./webhook";
 
+startClisAfter(stopLeftovers().catch(console.error));
+clearAskHooks(DATA_DIR);
 db.closeDanglingMessages();
 db.pruneEvents();
+resumeSavedTurns();
 reschedule();
 
 const refreshTailscale = () => tailscaleState(SERVE_TARGET_PORT);
@@ -77,7 +82,7 @@ function shutdown() {
   stopRoutines();
   stopStartingTurns();
   const off = serveQueue.then(() => (serveEnabled() ? disableServe(SERVE_TARGET_PORT, TAILSCALE_SERVE_PORT) : null));
-  Promise.race([Promise.all([off, killClis("SIGTERM"), closeAllScreens(), closeAllComputers()]), Bun.sleep(5_000)]).finally(() => {
+  Promise.race([Promise.all([off, killClis("SIGTERM").then(turnsEnded), closeAllScreens(), closeAllComputers()]), Bun.sleep(5_000)]).finally(() => {
     killRunningCommands();
     void killClis("SIGKILL");
     process.exit(0);
@@ -244,6 +249,12 @@ route("GET", "/api/providers/:id/limits", (_r, p, url) => {
   if (!isLimitsProviderId(id)) return bad("not found", 404);
   return providerLimits(id, url.searchParams.has("refresh")).then(json);
 });
+route("GET", "/api/auto-continue", () => json({ enabled: autoContinue() }));
+route("PUT", "/api/auto-continue", async (req) => {
+  const { enabled } = await body<{ enabled: boolean }>(req);
+  db.setSetting(AUTO_CONTINUE, enabled === true ? "1" : "0");
+  return json({ enabled: autoContinue() });
+});
 route("PUT", "/api/providers/:id", async (req, p) => {
   const id = p.id!;
   if (!isProviderId(id)) return bad("not found", 404);
@@ -266,6 +277,7 @@ route("PUT", "/api/bots/:id", async (req, p) => {
   return json(bot);
 });
 route("DELETE", "/api/bots/:id", async (_r, p) => {
+  removeBot(p.id!);
   await forgetScreen(p.id!);
   await forgetComputer(p.id!);
   for (const thread of db.listThreads()) {
@@ -278,7 +290,6 @@ route("DELETE", "/api/bots/:id", async (_r, p) => {
     }
   }
   forgetSecrets(p.id!);
-  db.deleteBot(p.id!);
   publish({ type: "bot.deleted", botId: p.id! });
   reschedule();
   return json({ ok: true });
@@ -353,6 +364,7 @@ route("PATCH", "/api/threads/:id", async (req, p) => {
 route("DELETE", "/api/threads/:id", (_r, p) => {
   stopTurns(p.id!);
   db.deleteThread(p.id!, API);
+  settleStatusesIn(p.id!);
   publish({ type: "thread.deleted", threadId: p.id! });
   return json({ ok: true });
 });
@@ -517,6 +529,11 @@ route("POST", "/api/messages/:id/secret", async (req, p) => {
   await replyToCard(m, text);
   return json({ ok: true });
 });
+route("POST", "/api/messages/:id/limit", async (req, p) => {
+  const { action } = await body<{ action: "continue" | "cancel" }>(req);
+  await settleWait(p.id!, action === "continue");
+  return json({ ok: true });
+});
 route("POST", "/api/approvals/:id", async (req, p) => {
   const { decision } = await body(req);
   return decideApproval(p.id!, decision === "allow" ? "allow" : "deny") ? json({ ok: true }) : bad("already decided", 409);
@@ -639,8 +656,8 @@ route("GET", "/api/connectors/inherited", async (_r, _p, url) => {
     scanClaudeInventory(SHARED_DIR, launchFor("claude")).catch(() => []),
     scanCodexInventory(SHARED_DIR, launchFor("codex")).catch(() => []),
   ]);
-  const value = { scannedAt: Date.now(), servers: scans.flat() };
-  db.setSetting("plugins.inherited", JSON.stringify(value));
+  const value = { scannedAt: Date.now(), servers: scans.flatMap((s) => s ?? []) };
+  if (!stopping && !scans.includes(null)) db.setSetting("plugins.inherited", JSON.stringify(value));
   return json(value);
 });
 

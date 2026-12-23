@@ -61,6 +61,7 @@ export function ProvidersSettings() {
           {checking ? "Checking…" : checkedAt ? `Checked ${formatTime(checkedAt)}` : "Check"}
         </Button>
       </div>
+      <AutoContinue />
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {error}
@@ -82,6 +83,28 @@ export function ProvidersSettings() {
           {selected && <ProviderDetail key={selected.id} provider={selected} onSave={(patch) => save(selected.id, patch)} />}
         </div>
       )}
+    </div>
+  );
+}
+
+function AutoContinue() {
+  const setting = useLoad(() => api.get<{ enabled: boolean }>("/api/auto-continue"), []);
+  const toggle = (enabled: boolean) => {
+    setting.update(() => ({ enabled }));
+    api.put<{ enabled: boolean }>("/api/auto-continue", { enabled }).then(
+      (saved) => setting.update(() => saved),
+      () => setting.update(() => ({ enabled: !enabled })),
+    );
+  };
+  return (
+    <div className="flex items-center justify-between gap-4 rounded-2xl border p-4">
+      <div className="flex flex-col gap-1">
+        <Label htmlFor="auto-continue">Continue after usage limits</Label>
+        <span id="auto-continue-note" className="text-sm text-muted-foreground">
+          When a bot reaches its usage limit, it goes on by itself once the limit resets, in every chat. Off by default, because that uses up part of the new limit right away. This works for Claude Code and Codex bots. Bots on other CLIs stop with an error as before.
+        </span>
+      </div>
+      <Switch id="auto-continue" aria-describedby="auto-continue-note" checked={!!setting.data?.enabled} disabled={!setting.data} onCheckedChange={toggle} />
     </div>
   );
 }
@@ -220,6 +243,7 @@ function ProviderDetail({ provider: p, onSave }: { provider: ProviderInfo; onSav
           label="Default model"
           models={p.models}
           value={p.settings.defaultModel}
+          required={p.requiresModel}
           onChange={(defaultModel) => commit({ defaultModel })}
         />
       </Row>

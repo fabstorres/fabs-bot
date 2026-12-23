@@ -1,0 +1,8 @@
+after (26f625a): Careful waits in a group (reset 15 s away), then is deleted
+#1 user (done): "Draft the hiring plan"
+#2 bot (done): [limit resets 3:02:23 AM ended]
+#3 Engineer (done): "Finished: [User]: Draft the hiring plan"
+saved rows:
+buttons: Stop 0, Cancel 0
+50 s later (past the reset + 30 s), stand-in log:
+{"at":"2026-12-23T08:02:08.650Z","mode":"claude-turn","bot":"careful","resume":false,"limited":true}

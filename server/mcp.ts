@@ -14,7 +14,7 @@ import type { Bot, Message, MessagePart, Thread } from "../shared/types";
 import { FILES_DIR, VERSION } from "./config";
 import * as db from "./db";
 import { getStatus, publish, setStatus } from "./bus";
-import { bringInBot, directThread, kickoff, messageBot, needsSecret, turnsByToken, type TurnContext } from "./orchestrator";
+import { bringInBot, directThread, kickoff, messageBot, needsSecret, removedNote, turnsByToken, type TurnContext } from "./orchestrator";
 import { reschedule } from "./scheduler";
 import { envKeyProblem, scrubBotSecrets } from "./secrets";
 import { clip } from "./providers/spawn";
@@ -173,7 +173,7 @@ function describeMessage(m: Message, bots: Bot[]): string {
   return `#${m.seq} · ${isoTime(m.createdAt)} · ${author}:\n${text || "(no text)"}${attachments}`;
 }
 
-async function askApproval(ctx: TurnContext, callId: string, tool: string, summary: string): Promise<"allow" | "deny"> {
+export async function askApproval(ctx: TurnContext, callId: string, tool: string, summary: string): Promise<"allow" | "deny"> {
   const requestId = crypto.randomUUID();
   const part: MessagePart = { type: "approval", requestId, tool, summary: scrubBotSecrets(ctx.botId, summary) };
   logTurnEvent(ctx, callId, { type: "approval.request", approvalId: requestId, toolName: tool });
@@ -181,18 +181,24 @@ async function askApproval(ctx: TurnContext, callId: string, tool: string, summa
   publishThread(ctx.threadId);
   const prev = getStatus(ctx.botId);
   setStatus(ctx.botId, { state: "blocked", text: "Waiting for your approval", threadId: ctx.threadId });
+  const settle = (outcome: ApprovalOutcome) => {
+    const actor = outcome === "cancelled" ? "system" : "api";
+    logTurnEvent(ctx, callId, { type: "approval.decision", actor, approvalId: requestId, toolName: tool, outcome });
+    ctx.updatePart(index, { ...part, decision: outcome === "approved" ? "allow" : "deny" });
+    publishThread(ctx.threadId);
+    return outcome;
+  };
   const outcome = await new Promise<ApprovalOutcome>((res) => {
-    pendingApprovals.set(requestId, { resolve: res, ctx, index });
+    pendingApprovals.set(requestId, { resolve: (o) => res(settle(o)), ctx, index });
     if (ctx.signal.aborted) decideApproval(requestId, "cancel");
     else ctx.signal.addEventListener("abort", () => decideApproval(requestId, "cancel"), { once: true });
   });
-  const actor = outcome === "cancelled" ? "system" : "api";
-  logTurnEvent(ctx, callId, { type: "approval.decision", actor, approvalId: requestId, toolName: tool, outcome });
-  const decision = outcome === "approved" ? "allow" : "deny";
-  ctx.updatePart(index, { ...part, decision });
-  publishThread(ctx.threadId);
   if (isLive(ctx)) setStatus(ctx.botId, { state: "working", text: ctx.statusText ?? prev.text, threadId: ctx.threadId });
-  return decision;
+  return outcome === "approved" ? "allow" : "deny";
+}
+
+export function cancelApprovals(ctx: TurnContext) {
+  for (const [requestId, p] of pendingApprovals) if (p.ctx === ctx) decideApproval(requestId, "cancel");
 }
 
 async function leadOrApproved(ctx: TurnContext, callId: string, tool: string, summary: string): Promise<boolean> {
@@ -262,11 +268,12 @@ const tools: ToolDef[] = [
       if (!to) return reject("unknown_bot", `No teammate named "${name}". Call list_bots to see who exists.`);
       if (to.id === from.id) return reject("self", "That's you.");
       setStatus(from.id, { state: "waiting", text: `Waiting on ${to.name}`, threadId: ctx.threadId });
-      const reply = await messageBot(from, to, message, ctx.depth, ctx.hops);
+      const reply = await messageBot(from, to, message, ctx.depth, ctx.hops, ctx.savedTurnId);
+      const removed = !db.getBot(to.id);
       if (isLive(ctx) && !ctx.signal.aborted) {
-        setStatus(from.id, { state: "working", text: `Got reply from ${to.name}`, threadId: ctx.threadId });
+        setStatus(from.id, { state: "working", text: removed ? `${to.name} was removed` : `Got reply from ${to.name}`, threadId: ctx.threadId });
       }
-      return `${to.name} replied:\n\n${reply}`;
+      return removed ? removedNote(to.name) : `${to.name} replied:\n\n${reply}`;
     },
   },
   {
@@ -999,7 +1006,7 @@ export async function handleMcp(req: Request, token: string): Promise<Response> 
   if (req.method === "GET") return new Response("SSE not supported", { status: 405 });
   if (req.method === "DELETE") return new Response(null, { status: 204 });
   const ctx = turnsByToken.get(token);
-  if (!ctx) return new Response("turn is over", { status: 404 });
+  if (!ctx || ctx.signal.aborted) return new Response("turn is over", { status: 404 });
 
   const body = (await req.json()) as RpcRequest | RpcRequest[];
   const batch = Array.isArray(body) ? body : [body];

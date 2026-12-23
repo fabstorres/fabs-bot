@@ -1,0 +1,25 @@
+== try 1 held (saved_turns, server-only)
+Chief | 1 | {"canPass":true,"round":{"afterSeq":1,"next":["69b6d9c9-e595-4bff-9557-0df155759c5b"]}} | [{"type":"tool","id":"toolu_01PW91nWEvx6pCWQmyYZ2BPj","name":"Bash","summary":"sleep 47","status":"running"}]
+== GET /api/threads/1df8b8cc-6ff6-4f5c-b1c9-109d7305b47e/messages while held
+2 bot streaming []
+== GET /api/threads/1df8b8cc-6ff6-4f5c-b1c9-109d7305b47e/messages?limit=10&before=99 while held
+2 bot streaming []
+== database while the server is down after SIGTERM
+2 | streaming | []
+0 | [{"type":"tool","id":"toolu_01PW91nWEvx6pCWQmyYZ2BPj","name":"Bash","summary":"sleep 47","status":"error"}]
+== after SIGTERM and start
+#1 user (done): "Chief, this one is yours: run `sleep 47` with bash, then reply with the word slept. If you are told your last turn was cut off, run `sleep 47` again anyway befo"
+#2 Chief (error): [tool Bash error "sleep 47"] "Interrupted when Fabs Bot restarted."
+#3 Chief (streaming): 
+== try 2 held, then SIGKILL
+Chief | 1 | [{"type":"tool","id":"toolu_01CYANgiCb84jnscTjFAtUhB","name":"Bash","summary":"sleep 47","status":"running"}]
+== after SIGKILL and start
+#1 user (done): "Chief, this one is yours: run `sleep 47` with bash, then reply with the word slept. If you are told your last turn was cut off, run `sleep 47` again anyway befo"
+#2 Chief (error): [tool Bash error "sleep 47"] "Interrupted when Fabs Bot restarted."
+#3 Chief (error): [tool Bash error "sleep 47"] "Interrupted when Fabs Bot restarted."
+#4 Chief (streaming): 
+== after the round finished
+#1 user (done): "Chief, this one is yours: run `sleep 47` with bash, then reply with the word slept. If you are told your last turn was cut off, run `sleep 47` again anyway befo"
+#2 Chief (error): [tool Bash error "sleep 47"] "Interrupted when Fabs Bot restarted."
+#3 Chief (error): [tool Bash error "sleep 47"] "Interrupted when Fabs Bot restarted."
+#4 Chief (done): [tool Bash done] "slept"

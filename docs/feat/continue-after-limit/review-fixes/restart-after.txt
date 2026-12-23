@@ -1,0 +1,27 @@
+after (5c69c91): same steps. Design keeps its time and Chief continues 30 s after it.
+== limit both bots on the same Claude login (five_hour used up for 10 s)
+Chief  until 2026-12-23T08:33:18.000Z  (37.1 s from now)
+Design  until 2026-12-23T08:33:48.000Z  (67.1 s from now)
+gap between the two waits: 30.00 s
+== stop the server, let Chief's time pass while it's down
+stopped server 578809; run data kept
+== start at 08:33:20 (Chief's time has passed, Design's hasn't)
+ready  run=lim181g  url=http://127.0.0.1:5240  pid=579422
+Chief  until 2026-12-23T08:34:18.000Z  (57.2 s from now)
+Design  until 2026-12-23T08:33:48.000Z  (27.2 s from now)
+gap between the two waits: 30.00 s
+== wait for both continued turns
+== stand-in log (Claude login)
+08:32:39.418 {"mode":"claude-turn","bot":"chief","resume":false,"limited":true}
+08:32:40.461 {"mode":"claude-turn","bot":"design","resume":false,"limited":true}
+08:33:48.034 {"mode":"claude-usage","windows":[{"id":"five_hour","usedUp":false,"resetsAt":1798032828034,"percent":20},{"id":"seven_day","usedUp":false,"
+08:33:48.059 {"mode":"claude-turn","bot":"design","resume":true,"limited":false}
+08:34:18.041 {"mode":"claude-usage","windows":[{"id":"five_hour","usedUp":false,"resetsAt":1798032858041,"percent":20},{"id":"seven_day","usedUp":false,"
+08:34:18.061 {"mode":"claude-turn","bot":"chief","resume":true,"limited":false}
+continued turns 30.00 s apart
+#2 user (done): "Write the plan"
+#3 Chief (done): [limit resets 3:32:48 AM ended]
+#4 Chief (done): "Picked up after the limit reset. Finished: Write the plan"
+#2 user (done): "Write the design"
+#3 Design (done): [limit resets 3:32:48 AM ended]
+#4 Design (done): "Picked up after the limit reset. Finished: Write the design"

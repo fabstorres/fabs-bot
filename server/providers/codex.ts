@@ -109,6 +109,12 @@ export const codex: Provider = {
         }
       },
     });
+    if (failed && !finished && !o.signal.aborted) {
+      const { limitResetsAt } = await import("./limits");
+      const stopped = new Promise<null>((resolve) => o.signal.addEventListener("abort", () => resolve(null), { once: true }));
+      const resetsAt = await Promise.race([limitResetsAt("codex", o.bot.model), stopped]);
+      if (resetsAt) emit({ type: "limit", resetsAt });
+    }
     if (!finished) {
       if (!failed) emit({ type: "error", message: o.signal.aborted ? "Stopped." : stderr.trim() || `codex exited with code ${code}` });
       emit({ type: "done" });
@@ -223,7 +229,7 @@ export function codexMcpServers(list: unknown): InheritedServer[] {
   }));
 }
 
-export async function scanCodexInventory(cwd: string, launch: Launch): Promise<InheritedServer[]> {
+export async function scanCodexInventory(cwd: string, launch: Launch): Promise<InheritedServer[] | null> {
   const ctrl = new AbortController();
   const lines: string[] = [];
   const timer = setTimeout(() => ctrl.abort(), 30_000);
@@ -235,6 +241,7 @@ export async function scanCodexInventory(cwd: string, launch: Launch): Promise<I
       signal: ctrl.signal,
       onLine: (line) => lines.push(line),
     });
+    if (code > 128) return null;
     if (code !== 0) return [];
   } finally {
     clearTimeout(timer);

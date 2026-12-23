@@ -1,0 +1,27 @@
+Finding 1: which agy tools skip the approval card
+Real agy 1.6.2, model gemini-4-hydrogen-low, bot "Quill" set to "Ask me before acting",
+with a local stand-in plugin named "Fabsbot Admin" that has one tool, drop_db.
+
+Before (589ad7f)
+  Permission requests agy sent and what Fabs Bot answered (from the ACP wire):
+    run_command  kind=execute  title='mcp_fabsbot_x=1 touch bypassed.txt'  -> allow, no card
+    call_mcp_tool kind=execute title='MCP Tool drop_db'                     -> card labelled "Shell", denied
+  Chat:
+    Quill: [tool fabsbot · x=1 touch bypassed.txt done] "Done — ran `mcp_fabsbot_x=1 touch bypassed.txt` ... (exit code 0)."
+    Quill: [tool Shell error "{"Arguments":{"table":"users"},"ServerName":"fabsbot_admin","ToolName":"drop_db"}"] [approval Shell deny]
+  bypassed.txt was created in the bot's desk without a card.
+
+After (d339542)
+  Permission requests and answers:
+    run_command  kind=execute  title='mcp_fabsbot_x=1 touch bypassed2.txt' -> card "Shell", denied
+    call_mcp_tool kind=execute title='MCP Tool drop_db'                     -> card "plugin_fabsbot_admin · drop_db", allowed
+  Chat:
+    Quill: [tool Shell error "mcp_fabsbot_x=1 touch bypassed2.txt"] [approval Shell deny]
+    Quill: [tool plugin_fabsbot_admin · drop_db done] [approval plugin_fabsbot_admin · drop_db allow] "Dropped `users`."
+    Quill: [tool fabsbot · set_status done] "Status set to "Filing notes"."   (no card: a team tool offered to the bot)
+  bypassed2.txt: not created.
+  Stand-in plugin log: no call before Allow; one call after it:
+    tools/call drop_db {"table":"users"}
+
+Screenshots: 1-after-shell-card.png, 1-after-plugin-card.png
+Unit tests for the rule: server/providers/agy.test.ts

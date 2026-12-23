@@ -1,0 +1,76 @@
+After the fix (dacf468), two copies on one data folder. A runs a turn (`setsid sleep 941 &`, then `sleep 90`) while a second server starts on A's data folder on another port.
+
+## A while a second copy starts  (2026-12-22T18:05:57.208Z)
+pid	ppid	pgid	sid	st	comm	FABS_BOT_RUN	note	args
+211733	980	211733	211733	S	bun	-		bun …
+211816	211733	211733	211733	S	claude	e2265956d6f3f65e.9c57cc22…		claude …
+211880	980	211880	211880	S	sleep	e2265956d6f3f65e.9c57cc22…		sleep 941
+211881	211816	211881	211881	S	bash	e2265956d6f3f65e.9c57cc22…		/bin/bash -c source <shell snapshot>
+211883	211881	211883	211881	S	sleep	e2265956d6f3f65e.9c57cc22…		sleep 90
+5 process(es)
+
+## second copy, plain start, same data folder, port 5273
+Fabs Bot is already running with the data in <runtime>/fabs-verify-lbp185a/lbpcopies/data.
+exit code 75
+
+## A right after the second copy exited  (2026-12-22T18:05:57.521Z)
+pid	ppid	pgid	sid	st	comm	FABS_BOT_RUN	note	args
+211733	980	211733	211733	S	bun	-		bun …
+211816	211733	211733	211733	S	claude	e2265956d6f3f65e.9c57cc22…		claude …
+211880	980	211880	211880	S	sleep	e2265956d6f3f65e.9c57cc22…		sleep 941
+211881	211816	211881	211881	S	bash	e2265956d6f3f65e.9c57cc22…		/bin/bash -c source <shell snapshot>
+211883	211881	211883	211881	S	sleep	e2265956d6f3f65e.9c57cc22…		sleep 90
+5 process(es)
+
+## second copy with --wait-for-app (the always-on service's mode)
+Fabs Bot is already open on this PC. This one takes over when you quit it.
+
+## A 8 s after a --wait-for-app copy started on the same folder  (2026-12-22T18:06:05.548Z)
+pid	ppid	pgid	sid	st	comm	FABS_BOT_RUN	note	args
+211733	980	211733	211733	S	bun	-		bun …
+211816	211733	211733	211733	S	claude	e2265956d6f3f65e.9c57cc22…		claude …
+211880	980	211880	211880	S	sleep	e2265956d6f3f65e.9c57cc22…		sleep 941
+211881	211816	211881	211881	S	bash	e2265956d6f3f65e.9c57cc22…		/bin/bash -c source <shell snapshot>
+211883	211881	211883	211881	S	sleep	e2265956d6f3f65e.9c57cc22…		sleep 90
+211913	980	211913	211913	S	bun	-		bun …
+6 process(es)
+
+## A's server alone gets SIGTERM (a normal stop, like quitting the app). The waiting copy takes over:
+SIGTERM sent to A's server 211733 only
+Fabs Bot is already open on this PC. This one takes over when you quit it.
+  stopping 1 program the bots left running before this start
+fabs-bot 0.1.0-alpha.14
+  ↳ listening on http://127.0.0.1:5273
+
+## after A stopped and the waiting copy took over  (2026-12-22T18:06:19.711Z)
+pid	ppid	pgid	sid	st	comm	FABS_BOT_RUN	note	args
+211913	980	211913	211913	S	bun	-		bun …
+211980	211913	211913	211913	S	claude	e2265956d6f3f65e.421be310…		claude …
+212048	980	212048	212048	S	sleep	e2265956d6f3f65e.421be310…		sleep 941
+212049	211980	212049	212049	S	bash	e2265956d6f3f65e.421be310…		/bin/bash -c source <shell snapshot>
+212051	212049	212051	212049	S	sleep	e2265956d6f3f65e.421be310…		sleep 90
+5 process(es)
+
+## Timeline of the takeover, sampled every 100 ms (server = the second copy)
++0.0s  server down      | chrome with this profile: 0 | run 9c57cc22…: bash,claude,sleep,sleep
++0.3s  server down      | chrome with this profile: 0 | run 9c57cc22…: claude,sleep
++0.8s  server down      | chrome with this profile: 0 | run 9c57cc22…: sleep
++1.0s  server answering | chrome with this profile: 0 | run 421be310…: claude
++3.3s  server answering | chrome with this profile: 0 | run 421be310…: bash,claude
++3.4s  server answering | chrome with this profile: 0 | run 421be310…: claude
++5.7s  server answering | chrome with this profile: 0 | run 421be310…: claude,sleep
++6.4s  server answering | chrome with this profile: 0 | run 421be310…: bash,claude,sleep,sleep
+
+## The waiting copy continued A's turn; the turn was then stopped with Stop, the copy stopped, and A started again
+## after stopping the second copy  (2026-12-22T18:06:25.741Z)
+pid	ppid	pgid	sid	st	comm	FABS_BOT_RUN	note	args
+212048	980	212048	212048	S	sleep	e2265956d6f3f65e.421be310…		sleep 941
+1 process(es)
+## A started again  (2026-12-22T18:06:30.900Z)
+pid	ppid	pgid	sid	st	comm	FABS_BOT_RUN	note	args
+212111	980	212111	212111	S	bun	-		bun …
+1 process(es)
+
+#2 user (done): "Run these as two separate bash tool calls, one after the other. First: `setsid sleep 941 > /dev/null 2>&1 < /dev/null &` (it returns right away). Second: `sleep"
+#3 Chief (error): [tool Bash done] [tool Bash error "sleep 90"] "Interrupted when Fabs Bot restarted."
+#4 Chief (error): [tool Bash done] "The detached sleep isn't running, so the first step didn't survive the restart. I'll start it again, then run the 90-second sleep." [tool Bash done] [tool Bash error "sleep 90"] "Stopped."

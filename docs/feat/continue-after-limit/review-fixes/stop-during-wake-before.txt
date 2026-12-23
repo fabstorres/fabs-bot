@@ -1,0 +1,5 @@
+before (acb41e4): SIGTERM to the server group 2 s into the 8 s usage check at wake time, then start
+#7 Chief (done): [limit continues 12:04:22 AM waiting]
+{"tries":0,"message_ids":"[]","wait":"{\"resetsAt\":1798002167000,\"auto\":true,\"messageId\":\"0ae4671c-9abb-4f5c-a53e-ca45b67389fc\"}","round":null}
+Continues at 12:04 AM
+Not reproduced by timing: the server exited before the usage check returned, so the card was still right after the start. The fix is proven in stop-during-wake-after.txt by marking the card ended while the server was down.

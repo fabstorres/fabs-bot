@@ -1,0 +1,29 @@
+Finding 2: "Ask me before acting" agy bots write files without a card
+Confirmed on the real agy 1.6.2 with a small ACP client. Not fixed: nothing Fabs Bot can send per
+session makes agy ask before writing, and agy's own settings and permission rules on this PC were
+not changed.
+
+What session/new returns
+  modes: default ("Ask before edits and commands, per your permission settings."), accept-edits, auto, plan
+  configOptions: model, thought_level, mode
+  The PC's agy settings hold no permission rules, so "default" asks only for shell commands and MCP tools.
+
+What was tried
+  a. Per-session options
+     - Session modes: "default" is already what Fabs Bot uses; the others ask less.
+     - _meta.antigravity: the only keys agy reads are systemPrompt, eagerMcpServers and forceAllToolsEager.
+       None of them is about permissions.
+     - Flags of `agy acp`: none about permissions; `agy acp --settings <file>` is refused with the usage text.
+  b. clientCapabilities.fs.writeTextFile: true
+     - The agy binary has no fs/write_text_file client call.
+     - Live turn, mode default, writeTextFile true:
+         write_file created note.txt in the workspace: no permission request, no fs request.
+     - Second turn, every permission answered with deny:
+         edit_file changed "hello" to "world" in note.txt: no permission request.
+         write_file created a file outside the workspace, in a sibling folder: no permission request.
+     - Deleting: agy has no delete tool and uses the shell, and shell commands do ask.
+
+What would work but needs Fabiola's decision
+  agy's permission rules (settings.json "permissions" with write_file(<path>) entries, or a stricter
+  toolPermission mode) live in agy's own settings, per user or per project. Fabs Bot never writes
+  agy's settings, so this was not tested.

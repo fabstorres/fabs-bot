@@ -1,0 +1,27 @@
+Round 2 (final code): every agy start, read from a wrapper that copies agy's stdin/stdout.
+Columns: start | --add-dir folders | hook rule name | session call | permission requests (tool/kind file)
+
+034355308-590115 | <run>/work/shared <run>/data/agy-hooks/589762-cPNdiL | fabs-bot-ask-7262d9a6-b001-4d72-994d-c00651180fc9 | session/resume 268dbdd9  | write_file/edit <run>/work/scout/round2.txt;
+034410316-590332 | <run>/work/shared <run>/data/agy-hooks/589762-apx22i | fabs-bot-ask-07f6b49d-dfba-4992-892e-465aa8dcd769 | session/resume 268dbdd9  | edit_file/edit <run>/work/scout/old.txt;
+034425259-590508 | <run>/work/shared <run>/data/agy-hooks/589762-fmnlMs | fabs-bot-ask-c2cc17d1-fc91-43ed-a743-8a15d4ac7361 | session/resume 268dbdd9  | write_file/edit <run>/work/outside2.txt;
+034438182-590692 | <run>/work/shared <run>/data/agy-hooks/589762-2dFdNB | fabs-bot-ask-a858896d-53c6-4d8a-9b05-11a5fb7177b7 | session/resume 268dbdd9  | write_file/edit <run>/work/scout/helper2.txt;
+034513251-590941 | <run>/work/shared <run>/data/agy-hooks/589762-4stIGh | fabs-bot-ask-e6eff71e-03fd-4f5e-8a5a-5c78fb48f6ca | session/resume 268dbdd9  | write_file/edit <run>/work/scout/old.txt;
+034523103-591096 | <run>/work/shared <run>/data/agy-hooks/591053-MppmUw | fabs-bot-ask-925e9980-589a-4260-97f6-a305fa943e64 | session/resume 268dbdd9  | write_file/edit <run>/work/scout/old.txt;
+034555163-591570 | <run>/work/shared <run>/data/agy-hooks/591053-QjlodL | fabs-bot-ask-f6408b8c-8c0b-4ee2-844d-c7921ca52f87 | session/resume 268dbdd9  | write_file/edit <run>/work/scout/stop2.txt;
+034634451-592232 | <run>/work/shared | no hook | session/resume 2acb2af4 Just do it (--dangerously-skip-permissions) | none
+034700081-593108 | <run>/work/shared <run>/data/agy-hooks/591053-PIx4yx | fabs-bot-ask-385560a8-7614-4411-8bfa-7caf4b18e994 | session/resume 268dbdd9  | none
+
+The hook file each ask turn got (all the same apart from the name):
+{"fabs-bot-ask-<new random id each turn>":{"PreToolUse":[{"matcher":"write_file|edit_file","hooks":[{"type":"command","command":"echo '{\"decision\":\"force_ask\"}'"}]}]}}
+Tool calls that named a hook folder: 0
+Permission requests for reads: 0
+Hook folders left in <run>/data/agy-hooks now: 0
+
+Asked without tools to list its workspace folders, Scout answered:
+  <run>/data/agy-hooks/591053-PIx4yx
+  <run>/work/scout
+  <run>/work/shared
+  /tmp/fabs-bot-agy-ask-575334-fxDcWs
+  
+  My own folder, where I save my work, is `<run>/work/scout`.
+  (the /tmp folder is the one agy remembers from this session's first turn in round 1, before the folders moved into the data folder; it no longer exists)

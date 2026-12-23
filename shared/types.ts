@@ -1,5 +1,5 @@
 
-export type ProviderId = "claude" | "codex" | "cursor" | "opencode" | "gemini";
+export type ProviderId = "claude" | "codex" | "cursor" | "opencode" | "agy";
 
 export type Shape =
   | "blob"
@@ -97,7 +97,8 @@ export type MessagePart =
       closed?: boolean;
       signedInAt?: number | null;
     }
-  | { type: "secret"; requestId: string; botId: string; name: string; envKey: string; description: string; status?: SecretStatus };
+  | { type: "secret"; requestId: string; botId: string; name: string; envKey: string; description: string; status?: SecretStatus }
+  | { type: "limit"; until: number; auto: boolean; ended?: boolean };
 
 export type SecretStatus = "pending" | "saved" | "cancelled";
 
@@ -227,6 +228,7 @@ export interface ProviderInfo {
   installed: boolean;
   version: string;
   supportsTools: boolean;
+  requiresModel: boolean;
   note: string;
   models: ModelOption[];
   settings: ProviderSettings;
@@ -341,11 +343,12 @@ export interface PcSwitcher {
   };
 }
 
-export type LimitsProviderId = Extract<ProviderId, "claude" | "codex">;
+export type LimitsProviderId = Extract<ProviderId, "claude" | "codex" | "agy">;
 
 export interface UsageWindow {
   id: string;
   label: string;
+  group?: string;
   usedPercent: number;
   resetsAt?: number;
   durationMins?: number;

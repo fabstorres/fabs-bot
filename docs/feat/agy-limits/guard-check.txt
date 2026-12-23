@@ -1,0 +1,4 @@
+isLimitsProviderId(agy): true
+agy windows: Gemini Models · Session 100% used, Gemini Models · Weekly 100% used
+blockedUntil(agy limits) would be a reset time: true
+limitResetsAt(agy) for an agy bot: null

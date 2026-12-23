@@ -1,0 +1,4 @@
+#1 Careful (done): "Hey, I'm Careful. What's the main thing you want me on?" [question "What should I own for you?" options=4 answered=-1]
+#2 user (done): "Reply with just: hello after SIGKILL"
+#3 Careful (done): "hello after SIGKILL"
+#4 user (done): "Reply with just: this should not appear"

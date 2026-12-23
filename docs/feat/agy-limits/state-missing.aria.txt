@@ -1,0 +1,4 @@
+# http://127.0.0.1:5260/  viewport=1440x900
+- region "Antigravity CLI":
+  - heading "Antigravity CLI" [level=3]
+  - paragraph: Antigravity CLI isn't installed on this PC. If it lives somewhere else, set its binary path in Settings → Providers.

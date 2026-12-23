@@ -1,0 +1,28 @@
+=== thread
+1 bot done Hey, I'm Chief. What's the main thing you want me on? | [question]
+2 user done Reply with just: OK
+3 bot done OK
+4 user done Use bash to run exactly: echo one >> steps.txt && sleep 40   Then reply "done".
+5 bot error [tool Bash error] echo one >> steps.txt && sleep 40 | Interrupted when Fabs Bot restarted.
+6 user done Reply with exactly the word FINISHED and nothing else.
+7 bot done [tool Bash done] cat steps.txt 2>/dev/null | wc -l; echo "---"; cat steps.txt 2>/dev/null | [tool Bash done] echo one >> steps.txt && sleep 40; echo "exit=$?"; wc -l < steps.txt | FINISHED
+8 user done Reply with exactly the word FINISHED and nothing else.
+9 bot done FINISHED
+10 user done Reply with exactly the word FINISHED and nothing else.
+11 bot error FINISHED
+12 user done Reply with exactly the word FINISHED and nothing else.
+13 bot error FINISHED
+14 user done Reply with exactly the word FINISHED and nothing else.
+15 bot error FINISHED
+=== thread
+1 bot done Hey, I'm Careful. What's the main thing you want me on? | [question]
+2 user done Reply with just: hello
+=== thread
+1 bot done Hey, I'm Design. What's the main thing you want me on? | [question]
+2 user done Reply with just: hello
+=== thread
+1 bot done Hey, I'm Engineer. What's the main thing you want me on? | [question]
+=== thread
+1 bot done Hey, I'm Chief of Staff. What's the main thing you want me on? | [question]
+=== routines
+Ping lastRunAt 1797943076318

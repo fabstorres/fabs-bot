@@ -1,0 +1,7 @@
+old app, fresh database: saved_turns columns = id, thread_id, bot_id, asked_by, opts, tries, message_ids, notes
+new app, old database: saved_turns columns = id, thread_id, bot_id, asked_by, opts, tries, message_ids, notes, held
+  old row reads as held = [], tries = 1
+  recovered: [{"type":"tool","id":"x","name":"Bash","summary":"sleep 1","status":"error"},{"type":"text","text":"Interrupted when Fabs Bot restarted."}]
+old app, migrated database: saved_turns columns = id, thread_id, bot_id, asked_by, opts, tries, message_ids, notes, held
+  old app reads the row: tries = 1, messages = 1
+  old app saves and starts a turn: 2 rows, forgets it: true

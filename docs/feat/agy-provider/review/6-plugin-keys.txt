@@ -1,0 +1,20 @@
+Finding 6: plugin keys
+1. Token variables are kept out of agy's environment (stand-in only)
+   A stand-in agy listed the FABS_MCP_TOKEN_* variables in its environment and the headers of the
+   MCP servers it was given. The run had one web plugin whose key is in FABS_MCP_TOKEN_DEMO.
+     before (589ad7f): token variables in my environment: FABS_MCP_TOKEN_DEMO
+                       mcp server demo: headers Authorization
+     after (d339542):  token variables in my environment: none
+                       mcp server demo: headers Authorization
+   The key still reaches the plugin in its Authorization header. Full output: 4-stop.txt.
+   Not run against the real agy: that needs a signed-in web plugin.
+
+2. agy keeps the keys it is given in its saved chats
+   Real agy 1.6.2. A short ACP probe gave agy two stand-in servers with made-up keys: a web server with
+   a Bearer header and a local server with an environment value, then ran one short turn. agy's own
+   conversation database then held:
+     the Bearer header value  4 times
+     the environment value    4 times
+     the server address       4 times
+   agy keeps them after the plugin is removed from Fabs Bot. Fabs Bot doesn't edit or delete agy's
+   files, so this is written in the README instead.

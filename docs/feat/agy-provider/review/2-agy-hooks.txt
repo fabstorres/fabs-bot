@@ -1,0 +1,48 @@
+Finding 2, second try: an agy PreToolUse hook that answers "force_ask"
+Real agy 1.6.2, small ACP client, model gemini-4-hydrogen-low, every permission answered with deny.
+Workspace: an empty bot folder. Hook: a separate folder passed with `agy acp --add-dir <hook folder>`,
+holding <hook folder>/.agents/hooks.json:
+
+  {
+    "fabs-bot-ask": {
+      "PreToolUse": [
+        { "matcher": "write_file|edit_file", "hooks": [ { "type": "command", "command": "printf '{\"decision\":\"force_ask\",\"reason\":\"Fabs Bot asks first.\"}'" } ] }
+      ]
+    }
+  }
+
+Result: not used. The hook works on the normal path, but agy lets the write through when the hook
+fails, and a hooks.json in the bot's own folder can switch it off.
+
+What agy did
+  Loads hooks from an added folder     yes: the hook ran, with both folders in workspacePaths
+  The question becomes a card          yes: agy sent session/request_permission (Allow / Deny)
+  write_file, new file in the folder   asked; Deny -> not created
+  edit_file                            asked; Deny -> file unchanged
+  write_file over an existing file     asked; Deny -> file unchanged
+  write_file outside the bot's folder  asked; Deny -> not created
+  a subagent's write_file              asked; Deny -> not created
+  moving or deleting                   agy has no tool for it; it uses run_command, which already asks
+  tools that change files              write_file and edit_file. agy's model lists: run_command, manage_task,
+                                       read_file, write_file, edit_file, ask_question, update_steps,
+                                       search_web, define_subagent, invoke_subagent, send_message,
+                                       manage_subagents, schedule, run_workflow, swarm
+  agy's settings                       unchanged: settings.json (and its trusted folders), config, MCP config,
+                                       sign-in and `agy mcp list` hash the same before and after
+  another hook in the bot's folder     .agents/hooks.json there answering "allow": still asked
+    answering "allow"
+  a hook with the same name in the     .agents/hooks.json there with {"fabs-bot-ask": {"enabled": false}}:
+    bot's folder, switched off         the write went through WITHOUT asking. Creating that file is itself
+                                       a write, so with the hook on it needs a card first; a project folder
+                                       that already has one would switch it off with no card.
+
+When the hook fails (agy's docs say user and workspace PreToolUse hooks "fail open"), tested in one turn:
+  hook exits 1 with no output          the write went through WITHOUT asking
+  hook runs past its timeout (2 s)     the write went through WITHOUT asking
+  hook prints something that isn't    the write went through WITHOUT asking
+    JSON
+agy only fails closed for "organization-required" hooks, which hooks.json can't declare. Its binary
+has no failClosed field for hooks.json.
+
+Not tested: "Just do it" bots and reads, since nothing was built (the hook would only be added for
+"ask" bots, and its matcher leaves reads and the team tools out).

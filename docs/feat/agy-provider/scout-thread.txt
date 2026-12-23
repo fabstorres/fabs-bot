@@ -1,0 +1,11 @@
+#1 Scout (done): "Hey, I'm Scout. What's the main thing you want me on?" [question "What should I own for you?" options=4 answered=-1]
+#2 user (done): "Note for later: the launch review is Friday at 10, and Mia owns the slides."
+#3 Scout (done): "Got it. The launch review is on Friday at 10 and Mia owns the slides."
+#4 user (done): "Who owns the slides for the launch review? One short sentence."
+#5 Scout (done): "Mia owns the slides for the launch review."
+#6 user (done): "What was the exact question I asked you just before this one?"
+#7 Scout (done): "\"Who owns the slides for the launch review? One short sentence.\""
+#8 user (done): "After my restart: what day and time is the launch review, per what I told you earlier?"
+#9 Scout (done): "Friday at 10."
+#10 user (done): "Use your message_bot tool to ask Echo for one color word. Then tell me what Echo said."
+#11 Scout (done): [tool fabsbot · message_bot done] "Echo said: Blue."

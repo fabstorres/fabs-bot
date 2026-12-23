@@ -178,7 +178,7 @@ function Editor({ existing, nameRef }: { existing: Bot; nameRef: RefObject<HTMLI
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Model">
             {provider ? (
-              <ModelPicker key={provider.id} label="Model" models={provider.models} value={draft.model} onChange={(model) => set({ model })} />
+              <ModelPicker key={provider.id} label="Model" models={provider.models} value={draft.model} required={provider.requiresModel} onChange={(model) => set({ model })} />
             ) : (
               <Skeleton className="h-9 w-full" />
             )}
@@ -211,7 +211,9 @@ function Editor({ existing, nameRef }: { existing: Bot; nameRef: RefObject<HTMLI
           <p className="text-xs text-muted-foreground">
             {draft.autonomy === "full"
               ? "Runs commands and edits files on this PC without asking. Best for trusted, well-scoped bots."
-              : "Reading is free; commands and edits show up as Allow / Deny cards on your phone."}
+              : draft.provider === "agy"
+                ? "Reading is free; commands and file changes show up as Allow / Deny cards on your phone. If the rule that makes agy ask fails, a file change can go through without a card."
+                : "Reading is free; commands and edits show up as Allow / Deny cards on your phone."}
           </p>
         </Field>
 

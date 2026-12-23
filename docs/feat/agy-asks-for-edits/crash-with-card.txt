@@ -1,0 +1,16 @@
+== message to Scout: Overwrite old.txt with the text bye, using your write_file tool.
+card open: [approval Edit pending id=bd1d1be8-65e6-4489-8f8d-75fffc5755d1]
+server pid 589762, process group 589762
+hook folders before the crash: [589762-4stIGh ]
+sent SIGKILL to the server's whole process group (a crash)
+hook folders right after the crash: [589762-4stIGh ]
+old.txt: hello
+server started again, pid 591053
+hook folders right after the start: [591053-MppmUw ]
+after the restart: #41 Scout (error): [tool Edit error "<run>/work/scout/old.txt"] [approval Edit deny id=bd1d1be8-65e6-4489-8f8d-75fffc5755d1] #42 Scout (streaming): [tool Edit running] [approval Edit pending id=612e1c0d-6745-42fa-ade7-5138ac82fa01] 
+hook folders with the new card open: [591053-MppmUw ]
+old.txt while the new card is open: hello
+clicked Deny on the new card
+final: #42 Scout (done): [tool Edit error "<run>/work/scout/old.txt"] [approval Edit deny id=612e1c0d-6745-42fa-ade7-5138ac82fa01]
+old.txt: hello
+hook folders after the turn: []

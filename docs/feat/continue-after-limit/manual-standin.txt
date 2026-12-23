@@ -1,0 +1,3 @@
+{"at":"2026-12-23T04:06:06.514Z","mode":"claude-turn","bot":"chief","resume":true,"limited":true}
+{"at":"2026-12-23T04:07:33.724Z","mode":"claude-usage","windows":[{"id":"five_hour","usedUp":false,"resetsAt":1798016853724,"percent":20},{"id":"seven_day","usedUp":false,"resetsAt":1798603653724,"per
+{"at":"2026-12-23T04:07:33.761Z","mode":"claude-turn","bot":"chief","resume":true,"limited":false}

@@ -1,0 +1,3 @@
+Account B's token has 45 s left, inside the 60 s renewal window; clicking Check Design with Test MCP
+after the check: token has 79 s left
+renewals at the stand-in: +1, last request used Account B

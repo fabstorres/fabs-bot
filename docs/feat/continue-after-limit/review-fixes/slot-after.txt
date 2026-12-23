@@ -1,0 +1,11 @@
+after (26f625a): Chief waits on a 24 h weekly limit (kept); then Design hits a session limit 5 s away
+checked at 12/23/26 12:09:16 AM
+#3 Chief (done): [limit continues 12/24/2026, 12:09:43 AM waiting]
+#3 Design (done): [limit continues 12:09:49 AM waiting]
+continued by 12:09:49 AM
+#4 Design (streaming): "Picked up after the limit "
+#3 Chief (done): [limit continues 12/24/2026, 12:09:43 AM waiting]
+{"at":"2026-12-23T05:09:14.048Z","mode":"claude-turn","bot":"chief","resume":false,"limited":true}
+{"at":"2026-12-23T05:09:15.102Z","mode":"claude-turn","bot":"design","resume":false,"limited":true}
+{"at":"2026-12-23T05:09:49.032Z","mode":"claude-usage","windows":[{"id":"five_hour","usedUp":false,"
+{"at":"2026-12-23T05:09:49.054Z","mode":"claude-turn","bot":"design","resume":true,"limited":false}

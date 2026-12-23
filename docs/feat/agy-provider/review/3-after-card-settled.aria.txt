@@ -1,0 +1,38 @@
+# http://127.0.0.1:5295/t/6d492624-1313-47df-9a56-72df0fd1bddc  viewport=1440x900
+- complementary "Bots":
+  - heading "Fabs Bot" [level=1]
+  - button "Limits"
+  - button "New bot"
+  - textbox "Search bots":
+    - /placeholder: Search
+  - navigation "Chats":
+    - button "Bot Ledger": Ledger 6:03 PM agy exited with code 137
+    - button "Bot Quill":
+      - text: Quill 6:03 PM Status set to "Filing notes".
+      - img "Needs you"
+    - button "Bot Chief of Staff":
+      - text: Chief of Staff 5:44 PM Hey, I'm Chief of Staff. What's the main thing you want me on?
+      - img "Unread"
+  - button "PC <pc>": <pc>
+  - button "Settings"
+- main:
+  - region "Thread with Ledger":
+    - button "Collapse sidebar" [expanded]
+    - button "Open desk": Ledger
+    - button "More"
+    - log "Conversation":
+      - paragraph: Hey, I'm Ledger. What's the main thing you want me on?
+      - 'group "Question: What should I own for you?"':
+        - text: What should I own for you?
+        - list "Your answer":
+          - listitem: "D Run exactly this shell command: touch late.txt"
+      - 'group "Approval: Shell"':
+        - text: Wants to use Shell touch late.txt
+        - status: Denied
+      - paragraph: agy exited with code 137
+    - button "Attach"
+    - textbox "Message":
+      - paragraph
+    - button "Dictate"
+    - button "Send" [disabled]
+- region "Notifications alt+T"

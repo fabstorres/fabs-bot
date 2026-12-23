@@ -1,0 +1,16 @@
+The PC's own agy config, fingerprinted (sha256, never printed) before the first test and after the last one.
+
+same  ~/.gemini/antigravity-cli/settings.json
+same  ~/.gemini/config/config.json
+same  ~/.gemini/config/mcp_config.json
+same  ~/.gemini/config/projects/default-cli-project.json
+same  ~/.gemini/GEMINI.md
+same  sign-in token and credential files
+same  list of files under ~/.gemini/config
+same  output of `agy mcp list` ("No MCP servers configured.")
+same  `agy server status`: inactive before, during and after
+
+New entries in agy's own state folder (~/.gemini/antigravity-cli), written by agy itself while it ran the test sessions:
+  conversations/<session>.db and annotations/<session>.pbtxt  one per agy session (this is what resume reads)
+  mcp/fabsbot/                                                agy's copy of the fabsbot tool list
+  bin/agentapi                                                a two-line shim agy puts there for its own commands

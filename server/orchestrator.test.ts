@@ -12,7 +12,7 @@ process.env.FABS_DATA_DIR = join(scratch, "data");
 process.env.FABS_WORK_ROOT = join(scratch, "work");
 const db = await import("./db");
 const { MAX_HOPS } = await import("./config");
-const { compactFreshHistory, harnessPrefix, isBusy, kickoff, lastPartSummary, messageBot, postUserMessage, replyToCard, runTurn, setBatchWindow, stopTurns, systemPrompt } = await import("./orchestrator");
+const { compactFreshHistory, harnessPrefix, isBusy, kickoff, lastPartSummary, messageBot, postUserMessage, removeBot, replyToCard, runTurn, setBatchWindow, stopTurns, systemPrompt } = await import("./orchestrator");
 const { providers } = await import("./providers");
 const { getStatus, subscribe } = await import("./bus");
 
@@ -712,6 +712,31 @@ test("Stop still shows Stopped and drops queued and batching turns", async () =>
   }
 });
 
+test("deleting a bot mid-turn stops only its own turns, so the group round goes on and a bot asking it hears back", async () => {
+  const leaver = bot("Leaver");
+  const stayer = bot("Stayer");
+  replies.set("Stayer", ["Here."]);
+  const { prompts, restore } = scripted(leaver, async (o, emit) => stoppedLikeClaude(o.signal, emit));
+  try {
+    const group = db.createThread("group", [leaver.id, stayer.id], "Roll");
+    await postUserMessage(group.id, [{ type: "text", text: "roll call" }]);
+    const asked = messageBot(bot("Seeker"), leaver, "help me", 0);
+    await until(() => prompts.length === 2);
+    removeBot(leaver.id);
+
+    expect(await asked).toBe("Stopped.");
+    await until(() => db.listMessages(group.id).some((m) => m.botId === stayer.id && m.status === "done"));
+    expect(db.listMessages(group.id).map((m) => [m.botId, m.status, m.parts])).toEqual([
+      [null, "done", [{ type: "text", text: "roll call" }]],
+      [leaver.id, "error", [{ type: "text", text: "Stopped." }]],
+      [stayer.id, "done", [{ type: "text", text: "Here." }]],
+    ]);
+  } finally {
+    restore();
+    replies.delete("Stayer");
+  }
+});
+
 test("a user turn runs ahead of a background routine queued for the same bot without starving it", async () => {
   const keeper = bot("Keeper");
   const gate = Promise.withResolvers<void>();
@@ -784,5 +809,23 @@ test("a bot request sent during the user batching window keeps its own reply", a
     expect(prompts[1]).toContain("draft the logo");
   } finally {
     restore();
+  }
+});
+
+test("an approval card still open when the CLI ends is settled as denied", async () => {
+  const run = providers.claude.run;
+  providers.claude.run = async (opts, emit) => {
+    void opts.approve?.("Shell", "touch late.txt");
+    emit({ type: "error", message: "agy exited with code 137" });
+  };
+  try {
+    const t = db.createThread("direct", [bot("Latecard").id], "Late card");
+    await postUserMessage(t.id, [{ type: "text", text: "go" }]);
+    await until(() => db.listMessages(t.id).some((m) => m.author === "bot" && m.status === "error"));
+    const reply = db.listMessages(t.id).find((m) => m.author === "bot")!;
+    expect(reply.parts.find((p) => p.type === "approval")).toMatchObject({ tool: "Shell", decision: "deny" });
+    expect(db.getThread(t.id)!.needsYou).toBe(false);
+  } finally {
+    providers.claude.run = run;
   }
 });

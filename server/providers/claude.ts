@@ -60,6 +60,12 @@ export function claudeUsage(ev: any): TurnUsage {
   };
 }
 
+export function claudeLimitReset(info: any): number | null {
+  const rejected = Object.values(info?.unifiedWindows ?? {}).filter((w: any) => w?.status === "rejected" && typeof w.resetsAt === "number");
+  const seconds = rejected.length ? Math.max(...rejected.map((w: any) => w.resetsAt)) : info?.resetsAt;
+  return typeof seconds === "number" && seconds > 0 ? seconds * 1000 : null;
+}
+
 export const claude: Provider = {
   id: "claude",
   label: "Claude Code",
@@ -145,6 +151,11 @@ export const claude: Provider = {
               }
             }
             break;
+          case "rate_limit_event": {
+            const resetsAt = ev.rate_limit_info?.status === "rejected" ? claudeLimitReset(ev.rate_limit_info) : null;
+            if (resetsAt) emit({ type: "limit", resetsAt });
+            break;
+          }
           case "result":
             gotResult = true;
             if (ev.session_id) emit({ type: "session", id: ev.session_id });
@@ -217,12 +228,12 @@ function mcpStatus(text: string) {
   return text.replace(/^[^A-Za-z]+/, "").toLowerCase();
 }
 
-export async function scanClaudeInventory(cwd: string, launch: Launch): Promise<InheritedServer[]> {
+export async function scanClaudeInventory(cwd: string, launch: Launch): Promise<InheritedServer[] | null> {
   const ctrl = new AbortController();
   const servers: InheritedServer[] = [];
   const timer = setTimeout(() => ctrl.abort(), 30_000);
   try {
-    await spawnLines({
+    const { code } = await spawnLines({
       cmd: [launch.bin, ...launch.args, "mcp", "list"],
       cwd,
       env: claudeEnv(launch.env),
@@ -232,6 +243,7 @@ export async function scanClaudeInventory(cwd: string, launch: Launch): Promise<
         if (m) servers.push({ name: m[1]!, status: mcpStatus(m[3]!), kind: /^https?:\/\//.test(m[2]!) ? "http" : "stdio", source: "claude" });
       },
     });
+    if (code > 128) return null;
   } finally {
     clearTimeout(timer);
   }

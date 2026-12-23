@@ -1,0 +1,4 @@
+# http://127.0.0.1:5260/  viewport=1440x900
+- region "Antigravity CLI":
+  - heading "Antigravity CLI" [level=3]
+  - paragraph: Antigravity CLI didn't report usage within 15s.

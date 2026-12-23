@@ -1,0 +1,19 @@
+agy's own config, fingerprinted with sha256 (hashes not printed) before the first test and after the last one.
+
+same    ~/.gemini/antigravity-cli/settings.json
+same    ~/.gemini/config/config.json
+same    ~/.gemini/config/mcp_config.json
+same    ~/.gemini/config/projects/default-cli-project.json
+same    ~/.gemini/GEMINI.md
+changed ~/.gemini/antigravity-cli/antigravity-oauth-token-unified
+same    ~/.gemini/antigravity-unified-session
+same    ~/.gemini/antigravity-cli/jetski_state.pbtxt
+same    ~/.gemini/antigravity-cli/installation_id
+same    list of files under ~/.gemini/config
+same    ~/.agents is still missing
+same    agy mcp list
+same    agy plugin list
+same    trusted folder count (settings.json)
+same    ~/.config/antigravity/credential-user-scope (not in the first fingerprint; last changed on 2026-12-21, before these tests, and the same between round 2's start and end: yes)
+
+The sign-in token changed: agy renews it by itself (features/agy.md says to expect that). The settings file, with its 2 trusted folders, the plugin list and the MCP list are unchanged.
