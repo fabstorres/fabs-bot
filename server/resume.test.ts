@@ -9,7 +9,7 @@ const scratch = mkdtempSync(join(tmpdir(), "fabs-resume-test-"));
 process.env.FABS_DATA_DIR = join(scratch, "data");
 process.env.FABS_WORK_ROOT = join(scratch, "work");
 const db = await import("./db");
-const { isBusy, resumeSavedTurns, runTurn, stopTurns } = await import("./orchestrator");
+const { isBusy, removeBot, resumeSavedTurns, runTurn, stopTurns } = await import("./orchestrator");
 const { providers } = await import("./providers");
 const { getStatus, subscribe } = await import("./bus");
 
@@ -188,6 +188,32 @@ test("deleting a teammate's backchannel while it works tells the asker and doesn
   expect(getStatus(drafter.id).state).not.toBe("thinking");
   expect(prompts.get("Planner")![0]).toContain("The user stopped Drafter before it answered you");
   expect(prompts.get("Planner")![0].match(/The user stopped Drafter/g)).toHaveLength(1);
+});
+
+test("deleting a teammate while it works tells the asker once, even when the teammate still answers", async () => {
+  prompts.clear();
+  const sketcher = bot("Sketcher");
+  scripts.set("Planner", reply("Sketcher is gone."));
+  scripts.set("Sketcher", async (emit) => {
+    await until(() => !db.getBot(sketcher.id));
+    emit({ type: "text", text: "Sketch done." });
+  });
+  const t = db.createThread("direct", [planner.id], "Sketch");
+  db.addMessage({ threadId: t.id, author: "user", parts: [{ type: "text", text: "get a sketch" }] });
+  const asker = cutOff(t.id, planner.id, { priority: "user" });
+  const backchannel = db.createThread("backchannel", [planner.id, sketcher.id], "Planner ↔ Sketcher", { actor: "bot" });
+  const ask = db.addMessage({ threadId: backchannel.id, author: "bot", botId: planner.id, fromBotId: planner.id, parts: [{ type: "text", text: "sketch it" }] });
+  db.saveTurn(backchannel.id, sketcher.id, { depth: 1, priority: "background", triggerMessageId: ask.id }, asker);
+
+  resumeSavedTurns();
+  await until(() => !!prompts.get("Sketcher"));
+  removeBot(sketcher.id);
+  await until(() => !db.savedTurn(asker) && !isBusy(t.id, planner.id));
+
+  const prompt = prompts.get("Planner")![0];
+  expect(prompt).toContain("Sketcher didn't answer you: it or your backchannel with it was removed. Don't ask again.");
+  expect(prompt.match(/didn't answer you/g)).toHaveLength(1);
+  expect(prompt).not.toContain("answered you");
 });
 
 test("a routine cut off twice that goes quiet leaves no trace and doesn't post its trigger twice", async () => {
