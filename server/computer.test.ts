@@ -111,3 +111,30 @@ test.skipIf(computer.desktopKind() !== "xfce")(
   },
   60_000,
 );
+
+test.skipIf(computer.desktopKind() !== "xfce")(
+  "when the Xfce computer's X server dies, a waiting action fails, the computer closes and cleans up, and computer_open starts a new one",
+  async () => {
+    const botId = crypto.randomUUID();
+    await computer.openProgram(botId, "echo $XDG_RUNTIME_DIR > runtime.txt", scratch);
+    const runtime = (await Bun.file(join(scratch, "runtime.txt")).text()).trim();
+    const ownXwayland = (pid: string) => {
+      try {
+        return readFileSync(`/proc/${pid}/comm`, "utf8") === "Xwayland\n" && readFileSync(`/proc/${pid}/environ`, "utf8").split("\0").includes(`XDG_RUNTIME_DIR=${runtime}`);
+      } catch {
+        return false;
+      }
+    };
+    const xwayland = readdirSync("/proc").find(ownXwayland);
+    const waiting = computer.openProgram(botId, "sleep 30", scratch);
+    process.kill(Number(xwayland), "SIGKILL");
+    await expect(waiting).rejects.toMatchObject({ code: "capture_failed" });
+    await Bun.sleep(2_000);
+    expect(computer.computerState(botId).status).toBe("closed");
+    await expect(computer.screenshot(botId)).rejects.toMatchObject({ code: "off" });
+    expect(existsSync(runtime)).toBe(false);
+    expect((await computer.openProgram(botId, "true", scratch)).exitCode).toBe(0);
+    await computer.closeComputer(botId);
+  },
+  60_000,
+);

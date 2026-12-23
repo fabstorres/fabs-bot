@@ -27,12 +27,17 @@ const KWINRC = "[Wayland]\nInputMethod=\nVirtualKeyboardEnabled=false\n";
 const XFCE_START = `#!/bin/sh
 cd "$XDG_RUNTIME_DIR" || exit 1
 "$1" --backend=headless --width=${COMPUTER_SIZE.width} --height=${COMPUTER_SIZE.height} --socket=weston --idle-time=0 --no-config --shell=kiosk &
-until [ -S weston ]; do kill -0 $! 2>/dev/null || exit 1; sleep 0.1; done
+weston=$!
+until [ -S weston ]; do kill -0 $weston 2>/dev/null || exit 1; sleep 0.1; done
 WAYLAND_DISPLAY=weston "$2" -geometry ${COMPUTER_SIZE.width}x${COMPUTER_SIZE.height} -displayfd 3 -nolisten tcp -auth "$XAUTHORITY" 3>display &
-until [ -s display ]; do kill -0 $! 2>/dev/null || exit 1; sleep 0.1; done
+xwayland=$!
+until [ -s display ]; do kill -0 $xwayland 2>/dev/null || exit 1; sleep 0.1; done
 export DISPLAY=":$(cat display)"
 "$3" --compositor=off --sm-client-disable &
-exec ./watchdog
+xfwm4=$!
+./watchdog &
+while kill -0 $weston && kill -0 $xwayland && kill -0 $xfwm4; do sleep 0.5; done 2>/dev/null
+kill -0 $xwayland 2>/dev/null || rm -f "/tmp/.X11-unix/X$(cat display)"
 `;
 const NO_DESKTOP = "This PC has neither KDE's KWin nor Xfce, so your computer can't start. Ask the user to install KDE's kwin_wayland, or Xfce's xfwm4 together with weston and Xwayland.";
 const INHERITED_SESSION_VARS = [
@@ -304,7 +309,7 @@ async function launch(botId: string): Promise<Computer> {
   const { input, picture } = await attach(desktop, runtime, session, cookie).catch((e) => abort(firstLine(e)));
   const wallpaperStep = stepAt(new Date());
   const wallpaper = session.display ? await showWallpaper(session.display, wallpaperStep, cookie) : null;
-  if (desktop.kind === "xfce" && wallpaper && !(await wallpaper.managed(START_TIMEOUT_MS))) return abort("xfwm4 didn't start in time.");
+  if (desktop.kind === "xfce" && wallpaper && !(await wallpaper.managed(START_TIMEOUT_MS).catch(() => false))) return abort("xfwm4 didn't start in time.");
   const appEnv = { ...env, DBUS_SESSION_BUS_ADDRESS: session.bus, ...(session.display ? { DISPLAY: session.display } : {}) };
   const c: Computer = {
     botId,

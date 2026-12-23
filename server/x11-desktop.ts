@@ -127,6 +127,7 @@ type Waiting = { resolve: (reply: Uint8Array) => void; reject: (error: Error) =>
 class Connection {
   private sequence = 0;
   private nextId = 0;
+  private open = true;
   private readonly waiting = new Map<number, Waiting>();
   private constructor(
     private readonly out: Writer,
@@ -182,11 +183,12 @@ class Connection {
 
   send(opcode: number, data: number, body?: Uint8Array) {
     this.sequence = (this.sequence + 1) & 0xffff;
-    this.out.write(request(opcode, data, body));
+    if (this.open) this.out.write(request(opcode, data, body));
     return this.sequence;
   }
 
   call(opcode: number, data: number, body?: Uint8Array): Promise<Uint8Array> {
+    if (!this.open) return Promise.reject(new Error("Xwayland closed the connection"));
     const sequence = this.send(opcode, data, body);
     return new Promise((resolve, reject) => this.waiting.set(sequence, { resolve, reject }));
   }
@@ -206,6 +208,7 @@ class Connection {
   }
 
   closed() {
+    this.open = false;
     for (const waiting of this.waiting.values()) waiting.reject(new Error("Xwayland closed the connection"));
     this.waiting.clear();
   }
