@@ -1,0 +1,63 @@
+After the fix (dacf468), desktop app case. The app's own server launcher (desktop/linux/server.ts: detached, stdin pipe, --headless --stop-with-app, through desktop/linux/fabs-bot) started the server from a scratch copy of the packaged layout. The bot (Chief of Staff) runs `setsid sleep 931 &`, then `echo one >> steps.txt; sleep 100`; only the app process gets SIGKILL, then the app is opened again.
+
+## app case: before killing the app  (2026-12-22T18:03:31.547Z)
+pid	ppid	pgid	sid	st	comm	FABS_BOT_RUN	note	args
+210714	980	210714	210714	S	fabs-bot-app	-		fabs-bot-app …
+210724	210714	210724	210724	S	bun	-		bun …
+210812	210724	210724	210724	S	claude	32e11a7f393a1056.b0ccba5b…		claude …
+210881	980	210881	210881	S	sleep	32e11a7f393a1056.b0ccba5b…		sleep 931
+210888	210812	210888	210888	S	bash	32e11a7f393a1056.b0ccba5b…		/bin/bash -c source <shell snapshot>
+210890	210888	210890	210888	S	sleep	32e11a7f393a1056.b0ccba5b…		sleep 100
+6 process(es)
+
+SIGKILL sent to the app 210714 only
+## app case: 6 s after SIGKILL of the app  (2026-12-22T18:03:37.568Z)
+pid	ppid	pgid	sid	st	comm	FABS_BOT_RUN	note	args
+210881	980	210881	210881	S	sleep	32e11a7f393a1056.b0ccba5b…		sleep 931
+1 process(es)
+
+## What the next start would stop (dry run)
+processes carrying any FABS_BOT_RUN mark: 1
+marked with this data folder (32e11a7f393a1056): 1
+210881	sleep	run b0ccba5b…	FABS_DATA_DIR=<scratch>/run3/app/data	sleep 931
+
+## Timeline of reopening the app, sampled every 100 ms
++0.0s  server down      | chrome with this profile: 0 | run b0ccba5b…: sleep
++0.8s  server answering | chrome with this profile: 0 | no marked processes
++0.9s  server answering | chrome with this profile: 0 | run 55ed6725…: claude
++3.1s  server answering | chrome with this profile: 0 | run 55ed6725…: bash,claude
++3.2s  server answering | chrome with this profile: 0 | run 55ed6725…: claude
++6.0s  server answering | chrome with this profile: 0 | run 55ed6725…: bash,claude
++6.1s  server answering | chrome with this profile: 0 | run 55ed6725…: bash,claude,sleep
+
+## server.log
+3:  stopping 1 program the bots left running before this start
+
+## app case: app reopened  (2026-12-22T18:03:51.686Z)
+pid	ppid	pgid	sid	st	comm	FABS_BOT_RUN	note	args
+210974	980	210974	210974	S	fabs-bot-app	-		fabs-bot-app …
+210984	210974	210984	210984	S	bun	-		bun …
+211030	210984	210984	210984	S	claude	32e11a7f393a1056.55ed6725…		claude …
+211134	211030	211134	211134	S	bash	32e11a7f393a1056.55ed6725…		/bin/bash -c source <shell snapshot>
+211136	211134	211136	211134	S	sleep	32e11a7f393a1056.55ed6725…		sleep 100
+5 process(es)
+
+## Chat
+#1 bot (done):  Hey, I'm Chief of Staff. What's the main thing you want me on?
+#2 user (done):  Run these as two separate bash tool calls, one after the other. First: `setsid sleep 931 > /dev/null 2>&1 < /dev/null &` (it returns right away). Second: `echo one >> steps.txt; sleep 100`. After both, reply with the output of `wc -l < steps.txt`.
+#3 bot (error): [tool Bash done] [tool Bash error] Interrupted when Fabs Bot restarted.
+#4 bot (done): [tool Bash error] [tool Bash done] [tool Bash done] The output of `wc -l < steps.txt` is **1**.  The restart cut off my last turn partway through, so I checked before repeating anything:  - **Background sleep (931s):** it had already been started, but it is no longer running. I did not start it again. - **`echo one >> steps.txt`:** this had already r
+steps.txt has 1 line.
+
+## Closing the app, opening it and closing it again leaves nothing behind
+## after closing  (2026-12-22T18:05:33.614Z)
+pid	ppid	pgid	sid	st	comm	FABS_BOT_RUN	note	args
+0 process(es)
+## after reopening  (2026-12-22T18:05:39.210Z)
+pid	ppid	pgid	sid	st	comm	FABS_BOT_RUN	note	args
+211553	980	211553	211553	S	fabs-bot-app	-		fabs-bot-app …
+211563	211553	211563	211563	S	bun	-		bun …
+2 process(es)
+## after closing again  (2026-12-22T18:05:45.239Z)
+pid	ppid	pgid	sid	st	comm	FABS_BOT_RUN	note	args
+0 process(es)

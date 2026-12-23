@@ -1,0 +1,100 @@
+The crash in 1-stopped-while-waiting.txt, as process lists. FABS_BOT_RUN is shown as <data folder id>.<first 8 characters of the run id>.
+The timeline samples every 100 ms from half a second before the start command. sleep 941 ignores SIGTERM: it gets SIGKILL 3 s after SIGTERM before, 6 s after.
+
+# Before (d4f1cad, 3 s wait)
+## running before the crash  (2026-12-22T22:29:58.871Z)
+pid	ppid	pgid	sid	st	comm	FABS_BOT_RUN	note	args
+311077	980	311077	311077	S	bun	-		bun …
+311232	311077	311077	311077	S	claude	35d8234cd3f78e30.c861f965…		claude …
+311234	311077	311077	311077	S	claude	35d8234cd3f78e30.c861f965…		claude …
+311322	311234	311322	311322	S	bash	35d8234cd3f78e30.c861f965…		/bin/bash -c source <shell snapshot>
+311324	311322	311324	311322	S	sleep	35d8234cd3f78e30.c861f965…		sleep 110
+311355	980	311355	311355	S	sleep	35d8234cd3f78e30.c861f965…		sleep 941
+311376	311232	311376	311376	S	bash	35d8234cd3f78e30.c861f965…		/bin/bash -c source <shell snapshot>
+311378	311376	311378	311376	S	sleep	35d8234cd3f78e30.c861f965…		sleep 100
+8 process(es)
+
+SIGKILL sent to the server 311077 only
+## 3 s after the crash  (2026-12-22T22:30:01.927Z)
+pid	ppid	pgid	sid	st	comm	FABS_BOT_RUN	note	args
+311232	980	311077	311077	S	claude	35d8234cd3f78e30.c861f965…		claude …
+311234	980	311077	311077	S	claude	35d8234cd3f78e30.c861f965…		claude …
+311322	311234	311322	311322	S	bash	35d8234cd3f78e30.c861f965…		/bin/bash -c source <shell snapshot>
+311324	311322	311324	311322	S	sleep	35d8234cd3f78e30.c861f965…		sleep 110
+311355	980	311355	311355	S	sleep	35d8234cd3f78e30.c861f965…		sleep 941
+311376	311232	311376	311376	S	bash	35d8234cd3f78e30.c861f965…		/bin/bash -c source <shell snapshot>
+311378	311376	311378	311376	S	sleep	35d8234cd3f78e30.c861f965…		sleep 100
+7 process(es)
+
+## dry run: what the restart would stop
+processes carrying any FABS_BOT_RUN mark: 7
+marked with this data folder (35d8234cd3f78e30): 7
+311232	claude	run c861f965…	FABS_DATA_DIR=<runtime>/fabs-verify-lbprev/lbprevbefore/data	claude …
+311234	claude	run c861f965…	FABS_DATA_DIR=<runtime>/fabs-verify-lbprev/lbprevbefore/data	claude …
+311322	bash	run c861f965…	FABS_DATA_DIR=<runtime>/fabs-verify-lbprev/lbprevbefore/data	/bin/bash -c source <shell snapshot>
+311324	sleep	run c861f965…	FABS_DATA_DIR=<runtime>/fabs-verify-lbprev/lbprevbefore/data	sleep 110
+311355	sleep	run c861f965…	FABS_DATA_DIR=<runtime>/fabs-verify-lbprev/lbprevbefore/data	sleep 941
+311376	bash	run c861f965…	FABS_DATA_DIR=<runtime>/fabs-verify-lbprev/lbprevbefore/data	/bin/bash -c source <shell snapshot>
+311378	sleep	run c861f965…	FABS_DATA_DIR=<runtime>/fabs-verify-lbprev/lbprevbefore/data	sleep 100
+
+## Timeline of the restart
++0.0s  server down      | chrome with this profile: 0 | run c861f965…: bash,bash,claude,claude,sleep,sleep,sleep
++0.4s  server down      | chrome with this profile: 0 | run c861f965…: claude,claude,ps,ps,sleep
++0.6s  server answering | chrome with this profile: 0 | run c861f965…: claude,claude,sleep
++2.9s  server answering | chrome with this profile: 0 | run c861f965…: claude,sleep
++3.0s  server answering | chrome with this profile: 0 | run c861f965…: sleep
++3.5s  server answering | chrome with this profile: 0 | run 6677ae18…: claude
++6.1s  server answering | chrome with this profile: 0 | run 6677ae18…: bash,claude
++6.2s  server answering | chrome with this profile: 0 | run 6677ae18…: bash,claude,sleep
+
+## server.log
+3:  stopping 7 programs the bots left running before this start
+
+# After (149745e, 6 s wait)
+## running before the crash  (2026-12-22T22:43:57.011Z)
+pid	ppid	pgid	sid	st	comm	FABS_BOT_RUN	note	args
+340941	980	340941	340941	S	bun	-		bun …
+341101	340941	340941	340941	S	claude	db520648dbb2de42.92f985d9…		claude …
+341103	340941	340941	340941	S	claude	db520648dbb2de42.92f985d9…		claude …
+341220	980	341220	341220	S	sleep	db520648dbb2de42.92f985d9…		sleep 941
+341226	341103	341226	341226	S	bash	db520648dbb2de42.92f985d9…		/bin/bash -c source <shell snapshot>
+341228	341226	341228	341226	S	sleep	db520648dbb2de42.92f985d9…		sleep 110
+341236	341101	341236	341236	S	bash	db520648dbb2de42.92f985d9…		/bin/bash -c source <shell snapshot>
+341238	341236	341238	341236	S	sleep	db520648dbb2de42.92f985d9…		sleep 100
+8 process(es)
+
+SIGKILL sent to the server 340941 only
+## 3 s after the crash  (2026-12-22T22:44:00.070Z)
+pid	ppid	pgid	sid	st	comm	FABS_BOT_RUN	note	args
+341101	980	340941	340941	S	claude	db520648dbb2de42.92f985d9…		claude …
+341103	980	340941	340941	S	claude	db520648dbb2de42.92f985d9…		claude …
+341220	980	341220	341220	S	sleep	db520648dbb2de42.92f985d9…		sleep 941
+341226	341103	341226	341226	S	bash	db520648dbb2de42.92f985d9…		/bin/bash -c source <shell snapshot>
+341228	341226	341228	341226	S	sleep	db520648dbb2de42.92f985d9…		sleep 110
+341236	341101	341236	341236	S	bash	db520648dbb2de42.92f985d9…		/bin/bash -c source <shell snapshot>
+341238	341236	341238	341236	S	sleep	db520648dbb2de42.92f985d9…		sleep 100
+7 process(es)
+
+## dry run: what the restart would stop
+processes carrying any FABS_BOT_RUN mark: 7
+marked with this data folder (db520648dbb2de42): 7
+341101	claude	run 92f985d9…	FABS_DATA_DIR=<runtime>/fabs-verify-lbprev/lbprevafter/data	claude …
+341103	claude	run 92f985d9…	FABS_DATA_DIR=<runtime>/fabs-verify-lbprev/lbprevafter/data	claude …
+341220	sleep	run 92f985d9…	FABS_DATA_DIR=<runtime>/fabs-verify-lbprev/lbprevafter/data	sleep 941
+341226	bash	run 92f985d9…	FABS_DATA_DIR=<runtime>/fabs-verify-lbprev/lbprevafter/data	/bin/bash -c source <shell snapshot>
+341228	sleep	run 92f985d9…	FABS_DATA_DIR=<runtime>/fabs-verify-lbprev/lbprevafter/data	sleep 110
+341236	bash	run 92f985d9…	FABS_DATA_DIR=<runtime>/fabs-verify-lbprev/lbprevafter/data	/bin/bash -c source <shell snapshot>
+341238	sleep	run 92f985d9…	FABS_DATA_DIR=<runtime>/fabs-verify-lbprev/lbprevafter/data	sleep 100
+
+## Timeline of the restart
++0.0s  server down      | chrome with this profile: 0 | run 92f985d9…: bash,bash,claude,claude,sleep,sleep,sleep
++0.6s  server down      | chrome with this profile: 0 | run 92f985d9…: claude,claude,ps,ps,sleep
++0.7s  server answering | chrome with this profile: 0 | run 92f985d9…: claude,claude,sleep
++3.0s  server answering | chrome with this profile: 0 | run 92f985d9…: sleep
++6.8s  server answering | chrome with this profile: 0 | no marked processes
++6.9s  server answering | chrome with this profile: 0 | run c6055838…: claude
++9.8s  server answering | chrome with this profile: 0 | run c6055838…: bash,claude
++10.0s  server answering | chrome with this profile: 0 | run c6055838…: bash,claude,sleep
+
+## server.log
+3:  stopping 7 programs the bots left running before this start

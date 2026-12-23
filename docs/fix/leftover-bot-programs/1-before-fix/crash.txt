@@ -1,0 +1,39 @@
+Before the fix (#198's code, a2e96b9). A bot ran `setsid sleep 902 &`, then `echo two >> steps.txt; sleep 100`. Only the server got SIGKILL, then it was started again.
+The listing finds processes by this test instance's FABS_DATA_DIR. sleep 901 is left from a turn that had already finished.
+
+## A before the crash  (2026-12-22T17:16:13.655Z)
+pid	ppid	pgid	sid	st	comm	FABS_BOT_RUN	note	args
+160979	980	160979	160979	S	bun	-		bun …
+162045	980	162045	162045	S	sleep	-		sleep 901
+165982	160979	160979	160979	S	claude	-		claude …
+166048	980	166048	166048	S	sleep	-		sleep 902
+166049	165982	166049	166049	S	bash	-		/bin/bash -c source <shell snapshot>
+166051	166049	166051	166049	S	sleep	-		sleep 100
+6 process(es)
+
+## A 3 s after SIGKILL of the server only  (2026-12-22T17:16:26.521Z)
+pid	ppid	pgid	sid	st	comm	FABS_BOT_RUN	note	args
+162045	980	162045	162045	S	sleep	-		sleep 901
+165982	980	160979	160979	S	claude	-		claude …
+166048	980	166048	166048	S	sleep	-		sleep 902
+166049	165982	166049	166049	S	bash	-		/bin/bash -c source <shell snapshot>
+166051	166049	166051	166049	S	sleep	-		sleep 100
+5 process(es)
+
+## A 6 s after restarting on the old code  (2026-12-22T17:16:41.626Z)
+pid	ppid	pgid	sid	st	comm	FABS_BOT_RUN	note	args
+162045	980	162045	162045	S	sleep	-		sleep 901
+165982	980	160979	160979	S	claude	-		claude …
+166048	980	166048	166048	S	sleep	-		sleep 902
+166049	165982	166049	166049	S	bash	-		/bin/bash -c source <shell snapshot>
+166051	166049	166051	166049	S	sleep	-		sleep 100
+167257	980	167257	167257	S	bun	-		bun …
+6 process(es)
+
+## A after the old sleep 100 ran out  (2026-12-22T17:18:18.776Z)
+pid	ppid	pgid	sid	st	comm	FABS_BOT_RUN	note	args
+162045	980	162045	162045	S	sleep	-		sleep 901
+166048	980	166048	166048	S	sleep	-		sleep 902
+167257	980	167257	167257	S	bun	-		bun …
+3 process(es)
+

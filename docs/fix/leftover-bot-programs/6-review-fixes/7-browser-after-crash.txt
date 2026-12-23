@@ -1,0 +1,36 @@
+Neon noted that Chromium writes over its own environment, so a bot's browser doesn't show FABS_BOT_RUN. This checks whether it closes by itself when the server dies.
+Chief opened its screen (a Chromium the server starts through Playwright); then SIGKILL went to the server only. The browser is found by its profile folder.
+
+# Before (716a5ba, main merged in)
+## running before the crash  (2026-12-22T23:05:25.516Z)
+pid	ppid	pgid	sid	st	comm	FABS_BOT_RUN	note	args
+374192	980	374192	374192	S	bun	-		bun …
+374299	374192	374192	374192	S	claude	f61a3d222228abfb.6a50b72b…		claude …
+374398	980	374397	374397	S	chrome_crashpad	f61a3d222228abfb.6a50b72b…		chrome_crashpad …
+374400	980	374399	374399	S	chrome_crashpad	f61a3d222228abfb.6a50b72b…		chrome_crashpad …
+374624	980	374624	374624	S	sleep	f61a3d222228abfb.6a50b72b…		sleep 951
+374625	374299	374625	374625	S	bash	f61a3d222228abfb.6a50b72b…		/bin/bash -c source <shell snapshot>
+374627	374625	374627	374625	S	sleep	f61a3d222228abfb.6a50b72b…		sleep 100
+7 process(es)
+
+bot's screen browser, found by its profile folder: 10 chrome processes, 0 of them show FABS_BOT_RUN in /proc/<pid>/environ
+
+SIGKILL sent to the server 374192 only
+bot's screen browser 3 s later: 0 chrome processes
+
+# After (551929a)
+## running before the crash  (2026-12-22T23:08:55.185Z)
+pid	ppid	pgid	sid	st	comm	FABS_BOT_RUN	note	args
+382666	980	382666	382666	R	bun	-		bun …
+382771	382666	382666	382666	S	claude	72ec1887c69b9d27.a27b817c…		claude …
+382894	980	382893	382893	S	chrome_crashpad	72ec1887c69b9d27.a27b817c…		chrome_crashpad …
+382896	980	382895	382895	S	chrome_crashpad	72ec1887c69b9d27.a27b817c…		chrome_crashpad …
+383124	980	383124	383124	S	sleep	72ec1887c69b9d27.a27b817c…		sleep 951
+383125	382771	383125	383125	S	bash	72ec1887c69b9d27.a27b817c…		/bin/bash -c source <shell snapshot>
+383127	383125	383127	383125	S	sleep	72ec1887c69b9d27.a27b817c…		sleep 100
+7 process(es)
+
+bot's screen browser, found by its profile folder: 10 chrome processes, 0 of them show FABS_BOT_RUN in /proc/<pid>/environ
+
+SIGKILL sent to the server 382666 only
+bot's screen browser 3 s later: 0 chrome processes
