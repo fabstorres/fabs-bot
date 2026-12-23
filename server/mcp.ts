@@ -778,7 +778,7 @@ const tools: ToolDef[] = [
   {
     name: "computer_open",
     description:
-      "Start a program on your computer: your own Linux desktop on the user's PC (1280x800, no taskbar), which the user can watch as your computer. Use it for desktop apps and native dialogs outside a web page; use screen_open for web pages. Pass a shell command, e.g. kwrite notes.txt or dolphin ~/Downloads. Starts the computer if it's off, closing your browser screen first (only one can be open at a time), and returns a screenshot.",
+      `Start a program on your computer: your own Linux desktop on the user's PC (1280x800, no taskbar), which the user can watch as your computer. Use it for desktop apps and native dialogs outside a web page; use screen_open for web pages. Pass a shell command, e.g. ${computer.programExamples().join(" or ")}. Starts the computer if it's off, closing your browser screen first (only one can be open at a time), and returns a screenshot.`,
     inputSchema: { type: "object", properties: { command: str("Shell command that starts the program, run in your workspace folder") }, required: ["command"] },
     async run(args, ctx) {
       const command = String(args.command ?? "");

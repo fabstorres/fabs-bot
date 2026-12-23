@@ -6,10 +6,10 @@ import type { Subprocess } from "bun";
 import type { ScreenState } from "../shared/types";
 import { publish } from "./bus";
 import { DATA_DIR } from "./config";
-import { type ButtonName, type Stroke, chordCodes, FakeInput, keyCode, strokeFor, strokesFor, TYPING_SHIFT } from "./fake-input";
+import { type ButtonName, type Stroke, chordCodes, FakeInput, keyCode, strokeFor, strokesFor, TYPING_SHIFT, WHEEL_STEP } from "./fake-input";
 import type { Viewer } from "./screen";
 import { renderWallpaper, stepAt } from "./wallpaper";
-import { DesktopWindow } from "./x11-desktop";
+import { DesktopWindow, xauthority, XScreen } from "./x11-desktop";
 
 export const COMPUTER_SIZE = { width: 1280, height: 800 };
 const IDLE_MS = 30 * 60_000;
@@ -20,13 +20,23 @@ const START_TIMEOUT_MS = 15_000;
 const WALLPAPER_TIMEOUT_MS = 5_000;
 const STOP_TIMEOUT_MS = 3_000;
 const KEY_GAP_MS = 8;
-const WHEEL_STEP = 15;
 const WHEEL_PER_PIXEL = 0.15;
 const TYPE_MAX = 5_000;
 const SYSTEM_PATH = `/usr/bin:/bin:${process.env.PATH ?? ""}`;
 const KWINRC = "[Wayland]\nInputMethod=\nVirtualKeyboardEnabled=false\n";
+const XFCE_START = `#!/bin/sh
+cd "$XDG_RUNTIME_DIR" || exit 1
+"$1" --backend=headless --width=${COMPUTER_SIZE.width} --height=${COMPUTER_SIZE.height} --socket=weston --idle-time=0 --no-config --shell=kiosk &
+until [ -S weston ]; do kill -0 $! 2>/dev/null || exit 1; sleep 0.1; done
+WAYLAND_DISPLAY=weston "$2" -geometry ${COMPUTER_SIZE.width}x${COMPUTER_SIZE.height} -displayfd 3 -nolisten tcp -auth "$XAUTHORITY" 3>display &
+until [ -s display ]; do kill -0 $! 2>/dev/null || exit 1; sleep 0.1; done
+export DISPLAY=":$(cat display)"
+"$3" --compositor=off --sm-client-disable &
+exec ./watchdog
+`;
+const NO_DESKTOP = "This PC has neither KDE's KWin nor Xfce, so your computer can't start. Ask the user to install KDE's kwin_wayland, or Xfce's xfwm4 together with weston and Xwayland.";
 const INHERITED_SESSION_VARS = [
-  "DISPLAY", "XAUTHORITY", "WAYLAND_SOCKET", "DBUS_SESSION_BUS_ADDRESS", "SESSION_MANAGER",
+  "DISPLAY", "XAUTHORITY", "WAYLAND_DISPLAY", "WAYLAND_SOCKET", "DBUS_SESSION_BUS_ADDRESS", "SESSION_MANAGER",
   "PULSE_SERVER", "PIPEWIRE_REMOTE", "DESKTOP_STARTUP_ID", "XDG_ACTIVATION_TOKEN", "ELECTRON_RUN_AS_NODE",
 ];
 
@@ -47,30 +57,51 @@ const firstLine = (e: unknown) => String((e as Error)?.message ?? e).split("\n")
 
 const which = (name: string) => Bun.which(name, { PATH: SYSTEM_PATH });
 
-export type ComputerSupport = "ready" | "not-linux" | "no-kwin";
+export type ComputerSupport = "ready" | "not-linux" | "no-desktop";
 
-function programs() {
-  const override = process.env.FABS_KWIN;
-  const kwin = override ? (existsSync(override) ? override : null) : which("kwin_wayland");
-  return { kwin, dbus: which("dbus-run-session"), busctl: which("busctl"), setsid: which("setsid") };
+type Desktop =
+  | { kind: "kwin"; kwin: string; busctl: string; dbus: string; setsid: string }
+  | { kind: "xfce"; xfwm4: string; weston: string; xwayland: string; dbus: string; setsid: string };
+
+const program = (override: string | undefined, name: string) => (override ? (existsSync(override) ? override : null) : which(name));
+
+function findDesktop(): Desktop | null {
+  const dbus = which("dbus-run-session");
+  const setsid = which("setsid");
+  if (platform() !== "linux" || !process.env.XDG_RUNTIME_DIR || !dbus || !setsid) return null;
+  const kwin = program(process.env.FABS_KWIN, "kwin_wayland");
+  const busctl = which("busctl");
+  if (kwin && busctl) return { kind: "kwin", kwin, busctl, dbus, setsid };
+  const xfwm4 = program(process.env.FABS_XFWM4, "xfwm4");
+  const weston = which("weston");
+  const xwayland = which("Xwayland");
+  if (xfwm4 && weston && xwayland) return { kind: "xfce", xfwm4, weston, xwayland, dbus, setsid };
+  return null;
 }
 
 export function computerSupport(): ComputerSupport {
   if (platform() !== "linux") return "not-linux";
-  return process.env.XDG_RUNTIME_DIR && Object.values(programs()).every(Boolean) ? "ready" : "no-kwin";
+  return findDesktop() ? "ready" : "no-desktop";
 }
 
+export const desktopKind = () => findDesktop()?.kind ?? null;
+
+export const programExamples = () => (desktopKind() === "xfce" ? ["mousepad notes.txt", "thunar ~/Downloads"] : ["kwrite notes.txt", "dolphin ~/Downloads"]);
+
 export const computerDir = (botId: string) => join(DATA_DIR, "computers", botId);
+
+type Input = Pick<FakeInput, "move" | "button" | "scroll" | "key" | "close">;
+type Shot = { pixels: Uint8Array; width: number; height: number; stride: number; hash: number | bigint };
+type Picture = Omit<Shot, "hash">;
 
 type Computer = {
   botId: string;
   tree: Subprocess;
   runtime: string;
   env: Record<string, string | undefined>;
-  bus: string;
-  busctl: string;
   setsid: string;
-  input: FakeInput;
+  input: Input;
+  picture: () => Promise<Picture>;
   apps: Set<number>;
   queue: Promise<unknown>;
   typing: Promise<unknown>;
@@ -137,25 +168,52 @@ for group in $apps; do kill -TERM -"$group" 2>/dev/null; done
 kill -TERM 0
 `;
 
-function sessionEnv(home: string, runtime: string): Record<string, string | undefined> {
+function sessionEnv(kind: Desktop["kind"], home: string, runtime: string): Record<string, string | undefined> {
   const env: Record<string, string | undefined> = { ...process.env };
   for (const name of INHERITED_SESSION_VARS) delete env[name];
-  return {
+  const shared = {
     ...env,
     XDG_RUNTIME_DIR: runtime,
-    WAYLAND_DISPLAY: "wayland-0",
-    XDG_SESSION_TYPE: "wayland",
-    XDG_CURRENT_DESKTOP: "KDE",
     XDG_CONFIG_HOME: join(home, "config"),
     XDG_DATA_HOME: join(home, "data"),
     XDG_CACHE_HOME: join(home, "cache"),
     XDG_STATE_HOME: join(home, "state"),
-    QT_QPA_PLATFORM: "wayland",
     XKB_DEFAULT_LAYOUT: "us",
     GVFS_DISABLE_FUSE: "1",
+  };
+  if (kind === "xfce") {
+    return { ...shared, XAUTHORITY: join(runtime, "xauth"), XDG_SESSION_TYPE: "x11", XDG_CURRENT_DESKTOP: "XFCE", QT_QPA_PLATFORM: "xcb", GDK_BACKEND: "x11" };
+  }
+  return {
+    ...shared,
+    WAYLAND_DISPLAY: "wayland-0",
+    XDG_SESSION_TYPE: "wayland",
+    XDG_CURRENT_DESKTOP: "KDE",
+    QT_QPA_PLATFORM: "wayland",
     KWIN_WAYLAND_NO_PERMISSION_CHECKS: "1",
     KWIN_SCREENSHOT_NO_PERMISSION_CHECKS: "1",
   };
+}
+
+function sessionCommand(desktop: Desktop, home: string, runtime: string) {
+  const { width, height } = COMPUTER_SIZE;
+  if (desktop.kind === "xfce") {
+    writeFileSync(join(runtime, "xfce"), XFCE_START);
+    return ["/bin/sh", join(runtime, "xfce"), desktop.weston, desktop.xwayland, desktop.xfwm4];
+  }
+  const kwinrc = join(home, "config", "kwinrc");
+  if (!existsSync(kwinrc)) writeFileSync(kwinrc, KWINRC);
+  return [desktop.kwin, "--virtual", "--xwayland", "--no-lockscreen", "--no-kactivities", "--width", String(width), "--height", String(height), "--socket", "wayland-0", "--exit-with-session", join(runtime, "watchdog")];
+}
+
+async function attach(desktop: Desktop, runtime: string, session: { display: string; bus: string }, cookie?: Uint8Array) {
+  if (desktop.kind === "kwin") {
+    const input = await FakeInput.connect(join(runtime, "wayland-0"));
+    return { input, picture: () => kwinPicture(desktop.busctl, session.bus) };
+  }
+  const screen = await XScreen.open(session.display, cookie);
+  const picture = () => screen.capture().catch((e) => fail("capture_failed", `Couldn't see your computer's screen: ${firstLine(e)}`));
+  return { input: screen, picture };
 }
 
 const killTree = (pid: number, signal: NodeJS.Signals) => {
@@ -208,9 +266,9 @@ async function waitForSession(tree: Subprocess, file: string) {
   return null;
 }
 
-async function showWallpaper(display: string, step: number) {
+async function showWallpaper(display: string, step: number, cookie?: Uint8Array) {
   const { width, height } = COMPUTER_SIZE;
-  const opening = DesktopWindow.open(display, width, height).catch(() => null);
+  const opening = DesktopWindow.open(display, width, height, cookie).catch(() => null);
   const wallpaper = await Promise.race([opening, Bun.sleep(WALLPAPER_TIMEOUT_MS).then(() => null)]);
   if (!wallpaper) void opening.then((late) => late?.close());
   if (wallpaper) await Promise.race([wallpaper.paint(renderWallpaper(width, height, step)), Bun.sleep(WALLPAPER_TIMEOUT_MS)]);
@@ -219,28 +277,21 @@ async function showWallpaper(display: string, step: number) {
 }
 
 async function launch(botId: string): Promise<Computer> {
-  const support = computerSupport();
-  if (support === "not-linux") return fail("unsupported", "Computer use only works when Fabs Bot runs on Linux.");
-  const { kwin, dbus, busctl, setsid } = programs();
-  if (support !== "ready" || !kwin || !dbus || !busctl || !setsid) {
-    return fail("no_kwin", "KWin isn't installed on this PC, so your computer can't start. Ask the user to install KDE's kwin_wayland.");
-  }
+  if (platform() !== "linux") return fail("unsupported", "Computer use only works when Fabs Bot runs on Linux.");
+  const desktop = findDesktop();
+  if (!desktop) return fail("no_desktop", NO_DESKTOP);
   const home = computerDir(botId);
   for (const dir of ["config", "data", "cache", "state"]) mkdirSync(join(home, dir), { recursive: true });
-  const kwinrc = join(home, "config", "kwinrc");
-  if (!existsSync(kwinrc)) writeFileSync(kwinrc, KWINRC);
   const runtime = mkdtempSync(join(process.env.XDG_RUNTIME_DIR!, "fabs-computer-"));
-  const script = join(runtime, "watchdog");
-  writeFileSync(script, watchdog(process.pid), { mode: 0o755 });
-  const env = sessionEnv(home, runtime);
+  writeFileSync(join(runtime, "watchdog"), watchdog(process.pid), { mode: 0o755 });
+  const cookie = desktop.kind === "xfce" ? crypto.getRandomValues(new Uint8Array(16)) : undefined;
+  if (cookie) writeFileSync(join(runtime, "xauth"), xauthority(cookie), { mode: 0o600 });
+  const command = sessionCommand(desktop, home, runtime);
+  const env = sessionEnv(desktop.kind, home, runtime);
   const logPath = join(home, "session.log");
   const log = openSync(logPath, "w");
   update(botId, { status: "loading", controller: "bot" });
-  const { width, height } = COMPUTER_SIZE;
-  const tree = Bun.spawn(
-    [setsid, dbus, "--", kwin, "--virtual", "--xwayland", "--no-lockscreen", "--no-kactivities", "--width", String(width), "--height", String(height), "--socket", "wayland-0", "--exit-with-session", script],
-    { env, stdio: ["ignore", log, log] },
-  );
+  const tree = Bun.spawn([desktop.setsid, desktop.dbus, "--", ...command], { env, stdio: ["ignore", log, log] });
   closeSync(log);
   const abort = (detail: string): never => {
     killTree(tree.pid, "SIGKILL");
@@ -249,20 +300,20 @@ async function launch(botId: string): Promise<Computer> {
     return fail("start_failed", `Your computer didn't start: ${detail}`);
   };
   const session = await waitForSession(tree, join(runtime, "session"));
-  if (!session) return abort(logTail(logPath) || "KWin didn't open its display in time.");
-  const input = await FakeInput.connect(join(runtime, "wayland-0")).catch((e) => abort(firstLine(e)));
+  if (!session) return abort(logTail(logPath) || `${desktop.kind === "kwin" ? "KWin" : "Xfce"} didn't open its display in time.`);
+  const { input, picture } = await attach(desktop, runtime, session, cookie).catch((e) => abort(firstLine(e)));
   const wallpaperStep = stepAt(new Date());
-  const wallpaper = session.display ? await showWallpaper(session.display, wallpaperStep) : null;
+  const wallpaper = session.display ? await showWallpaper(session.display, wallpaperStep, cookie) : null;
+  if (desktop.kind === "xfce" && wallpaper && !(await wallpaper.managed(START_TIMEOUT_MS))) return abort("xfwm4 didn't start in time.");
   const appEnv = { ...env, DBUS_SESSION_BUS_ADDRESS: session.bus, ...(session.display ? { DISPLAY: session.display } : {}) };
   const c: Computer = {
     botId,
     tree,
     runtime,
     env: appEnv,
-    bus: session.bus,
-    busctl,
-    setsid,
+    setsid: desktop.setsid,
     input,
+    picture,
     apps: new Set(),
     queue: Promise.resolve(),
     typing: Promise.resolve(),
@@ -306,15 +357,18 @@ async function stop(c: Computer) {
   if (!computers.has(c.botId) && !starting.has(c.botId)) update(c.botId, { status: "closed", controller: "bot" });
 }
 
-type Shot = { pixels: Uint8Array; width: number; height: number; stride: number; hash: number | bigint };
-
-async function capture(c: Computer): Promise<Shot> {
-  const call = `exec '${c.busctl}' "--address=$1" call org.kde.KWin /org/kde/KWin/ScreenShot2 org.kde.KWin.ScreenShot2 CaptureWorkspace 'a{sv}h' 0 3 3>&1 1>&2`;
-  const proc = Bun.spawn(["sh", "-c", call, "sh", c.bus], { stdio: ["ignore", "pipe", "pipe"] });
+async function kwinPicture(busctl: string, bus: string): Promise<Picture> {
+  const call = `exec '${busctl}' "--address=$1" call org.kde.KWin /org/kde/KWin/ScreenShot2 org.kde.KWin.ScreenShot2 CaptureWorkspace 'a{sv}h' 0 3 3>&1 1>&2`;
+  const proc = Bun.spawn(["sh", "-c", call, "sh", bus], { stdio: ["ignore", "pipe", "pipe"] });
   const [pixels, reply, code] = await Promise.all([new Response(proc.stdout).arrayBuffer(), new Response(proc.stderr).text(), proc.exited]);
   const field = (name: string) => Number(reply.match(new RegExp(`"${name}" u (\\d+)`))?.[1] ?? 0);
   const shot = { pixels: new Uint8Array(pixels), width: field("width"), height: field("height"), stride: field("stride") };
   if (code !== 0 || !shot.width || shot.pixels.length < shot.stride * shot.height) return fail("capture_failed", `Couldn't see your computer's screen: ${firstLine(reply) || "no picture"}`);
+  return shot;
+}
+
+async function capture(c: Computer): Promise<Shot> {
+  const shot = await c.picture();
   return { ...shot, hash: Bun.hash(shot.pixels) };
 }
 
@@ -330,7 +384,7 @@ function pngChunk(type: string, data: Uint8Array) {
   return out;
 }
 
-export function encodePng({ pixels, width, height, stride }: Omit<Shot, "hash">): Uint8Array {
+export function encodePng({ pixels, width, height, stride }: Picture): Uint8Array {
   const rowSize = 1 + width * 3;
   const rows = new Uint8Array(height * rowSize);
   const plain = new Uint8Array(width * 3);
@@ -430,7 +484,7 @@ function trackGroup(c: Computer, pgid: number) {
 
 export function openProgram(botId: string, command: string, cwd: string) {
   const line = command.trim();
-  if (!line) return fail("no_command", "Pass the program to start, e.g. kwrite notes.txt.");
+  if (!line) return fail("no_command", `Pass the program to start, e.g. ${programExamples()[0]}.`);
   return asBot(
     botId,
     async (c) => {

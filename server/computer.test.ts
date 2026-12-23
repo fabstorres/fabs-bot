@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chordCodes, strokesFor } from "./fake-input";
 import type { Viewer } from "./screen";
+import { DesktopWindow } from "./x11-desktop";
 
 const scratch = mkdtempSync(join(tmpdir(), "fabs-computer-test-"));
 process.env.FABS_DATA_DIR = join(scratch, "data");
@@ -95,6 +96,18 @@ test.skipIf(computer.computerSupport() !== "ready")(
     expect(await computer.closeComputer(botId)).toBe(true);
     expect(await opening).toMatchObject({ code: "off" });
     expect(computer.isComputerOn(botId)).toBe(false);
+  },
+  60_000,
+);
+
+test.skipIf(computer.desktopKind() !== "xfce")(
+  "a program without the bot's X cookie can't connect to its Xfce computer, even as the same user",
+  async () => {
+    const botId = crypto.randomUUID();
+    await computer.openProgram(botId, "echo $DISPLAY > display.txt", scratch);
+    const display = (await Bun.file(join(scratch, "display.txt")).text()).trim();
+    await expect(DesktopWindow.open(display, 1, 1)).rejects.toThrow("Authorization required");
+    await computer.closeComputer(botId);
   },
   60_000,
 );
