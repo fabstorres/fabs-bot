@@ -1,8 +1,8 @@
 # bun test src (mobile)
  11 pass
  0 fail
-Ran 11 tests across 2 files. [17.00ms]
+Ran 11 tests across 2 files. [11.00ms]
 
 # bunx expo export --platform ios (Hermes bytecode)
-iOS Bundled 81134ms node_modules/expo-router/entry.js (3918 modules)
-_expo/static/js/ios/entry-598061fc8fd5976cb7f283d5e59e4530.hbc (6.9MB)
+iOS Bundled 107236ms node_modules/expo-router/entry.js (3918 modules)
+_expo/static/js/ios/entry-e367d727ff2b15490f3471ef8c6985f6.hbc (6.9MB)
