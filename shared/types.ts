@@ -1,5 +1,5 @@
 
-export type ProviderId = "claude" | "codex" | "cursor" | "opencode" | "gemini";
+export type ProviderId = "claude" | "codex" | "cursor" | "opencode" | "agy";
 
 export type Shape =
   | "blob"
@@ -228,6 +228,7 @@ export interface ProviderInfo {
   installed: boolean;
   version: string;
   supportsTools: boolean;
+  requiresModel: boolean;
   note: string;
   models: ModelOption[];
   settings: ProviderSettings;

@@ -1,0 +1,22 @@
+Question 9: agy's shared background server
+
+Does it start with a bot's turn?
+  No. Through every test turn `agy server status` stayed "inactive". `agy acp` doesn't start it; it
+  starts with `agy server start` or `agy server run`, or from a plain `agy` when the "Shared Server"
+  setting is "auto-start" (the default is off).
+
+Would it carry Fabs Bot's environment if a bot started it?
+  Yes, if a bot runs `agy server start` as a shell command. agy passes its own environment to the
+  commands it runs, and the server would inherit it. A real "ask" bot ran
+  `env | cut -d= -f1 | grep -E '^(FABS|PATH|HOME)' | sort` (after Allow) and printed:
+    FABS_DATA_DIR FABS_HOST FABS_PORT FABS_VERIFY_HOME FABS_WORK_ROOT HOME PATH
+  The bot's secrets and plugin variables are in the same environment. The server then keeps running
+  after the turn, for later sessions that attach to it. This step was not run: starting a shared
+  server could change what the user's own agy attaches to.
+
+What happens to the user's own agy if that server is stopped?
+  From agy's help and docs: sessions attached to the shared server run their turns inside it, so
+  `agy server stop` ends the turns of attached sessions; `agy server restart` warns when
+  conversations are active and needs --force or --wait. A plain `agy` runs standalone by default
+  and doesn't attach, so it is not affected. The user's running agy is standalone. No server was
+  stopped for this.

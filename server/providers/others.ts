@@ -118,33 +118,3 @@ export const opencode: Provider = {
     emit({ type: "done" });
   },
 };
-
-export const gemini: Provider = {
-  id: "gemini",
-  label: "Gemini CLI",
-  bin: "gemini",
-  supportsTools: false,
-  resumable: false,
-  note: "Plain-text mode: no session resume, so each turn re-sends the thread.",
-  models: [
-    { id: "gemini-2.5-pro", name: "Gemini 2.5 Pro" },
-    { id: "gemini-2.5-flash", name: "Gemini 2.5 Flash" },
-  ],
-
-  async run(o, emit) {
-    const cmd = [o.launch.bin, ...o.launch.args];
-    if (o.bot.autonomy === "full") cmd.push("-y");
-    if (o.bot.model) cmd.push("-m", o.bot.model);
-    emit({ type: "text.break" });
-    const { code, stderr } = await spawnLines({
-      cmd,
-      cwd: o.cwd,
-      env: o.launch.env,
-      stdin: withPersona({ ...o, sessionId: null }),
-      signal: o.signal,
-      onLine: (line) => emit({ type: "text", text: line + "\n" }),
-    });
-    if (code !== 0) emit({ type: "error", message: stderr.trim() || `gemini exited with code ${code}` });
-    emit({ type: "done" });
-  },
-};

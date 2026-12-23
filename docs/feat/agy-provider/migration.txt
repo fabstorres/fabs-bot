@@ -1,0 +1,15 @@
+Before: database saved by the previous Fabs Bot (main before this change)
+bot Scout: provider "gemini", model "gemini-2.5-flash"
+  #1 bot: "Hey, I'm Scout. What's the main thing you want me on?"
+  #2 user: "Note for later: the launch review is Friday at 10, and Mia owns the slides."
+  #3 bot: "Got it. The launch review is on Friday at 10 and Mia owns the slides."
+
+Right after the first start on this branch (GET /api/bots)
+bot Chief of Staff: provider "claude", model ""
+bot Scout: provider "agy", model ""
+
+Later, after picking Gemini Hydrogen (Low) in Edit Scout and chatting on
+bot Scout: provider "agy", model "gemini-4-hydrogen-low"
+  #1 bot: "Hey, I'm Scout. What's the main thing you want me on?"
+  #2 user: "Note for later: the launch review is Friday at 10, and Mia owns the slides."
+  #3 bot: "Got it. The launch review is on Friday at 10 and Mia owns the slides."

@@ -25,11 +25,19 @@ export function which(bin: string): string | null {
 }
 
 const running = new Set<Bun.Subprocess>();
+const groupLeaders = new WeakSet<Bun.Subprocess>();
 
 function track<T extends Bun.Subprocess>(proc: T): T {
   running.add(proc);
   void proc.exited.then(() => running.delete(proc));
   return proc;
+}
+
+export function signalCli(proc: Bun.Subprocess, signal: NodeJS.Signals) {
+  if (!groupLeaders.has(proc)) return proc.kill(signal);
+  try {
+    process.kill(-proc.pid, signal);
+  } catch {}
 }
 
 export class ServerStopping extends Error {}
@@ -59,10 +67,19 @@ export function killClis(signal: NodeJS.Signals) {
   stopped.resolve();
   return Promise.all(
     [...running].map((proc) => {
-      proc.kill(signal);
+      signalCli(proc, signal);
       return proc.exited;
     }),
   );
+}
+
+export async function spawnGroup(cmd: string[], o: { cwd: string; signal: AbortSignal; env?: Record<string, string> }) {
+  await waitToStart();
+  if (o.signal.aborted) return null;
+  const bin = findCli(cmd[0]!);
+  const proc = Bun.spawn([bin, ...cmd.slice(1)], { cwd: o.cwd, env: { ...childEnv, ...o.env }, stdin: "pipe", stdout: "pipe", stderr: "pipe", detached: true });
+  groupLeaders.add(proc);
+  return track(proc);
 }
 
 export interface SpawnLinesOptions {

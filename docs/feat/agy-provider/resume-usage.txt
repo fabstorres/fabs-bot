@@ -1,0 +1,7 @@
+#  provider  resumed    prefix  break  tools  toolB  sysB     in   read  write  out   hit%  cost
+1    gemini       no  ae59bfc6      -      6   2374  3233      0      0      0    0      -     -
+2       agy       no  e084f371      -      6   2374  4195  16601      0      0  119   0.0%     -
+3       agy      yes  e084f371      -      6   2374  4195   2688  14248      0   50  84.1%     -
+4       agy      yes  e084f371      -      6   2374  4195   2322  14887      0   41  86.5%     -
+
+4 turns (2 resumed, 0 cache breaks)  input 50746 = 21611 in + 29135 read + 0 write  out 210  hit 57.4% (resumed 85.3%)  cost -

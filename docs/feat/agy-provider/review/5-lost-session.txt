@@ -1,0 +1,22 @@
+Finding 5: a chat whose agy session is gone
+Real agy 1.6.2. Quill's saved agy session was replaced with an id agy never had
+(00000000-0000-4000-8000-000000000000), as if agy had lost it.
+
+What agy answers
+  session/resume -> error -32603 "Failed to read session <id>; retry, or load it with session/load"
+
+Before (589ad7f): every message fails the same way, and the dead id stays saved.
+  user: Say the word one.   Quill: "Failed to read session 00000000-...; retry, or load it with session/load"
+  user: Say the word two.   Quill: "Failed to read session 00000000-...; retry, or load it with session/load"
+  wire: initialize | session/resume sessionId=00000000   (both turns)
+
+After (d339542): the failed turn forgets the session, and the next one starts over with the whole chat.
+  user: Say the word three. Quill: "agy no longer has this chat's session. Send the message again: the next turn starts a new session with the whole chat."
+        saved session afterwards: none
+  user: Say the word four.  Quill: "four"
+        wire: initialize | session/new | session/set_model | session/prompt (1397 chars, starts "Thread so far:")
+  next turns: session/resume with the new session id and only the new message.
+
+Only this answer counts as a lost session. A sign-in error (-32000) or any other error leaves the
+saved session alone, and last_seen_seq moves the same way it does for every provider.
+Screenshot: 5-after-lost-session.png

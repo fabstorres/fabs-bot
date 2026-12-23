@@ -1,0 +1,5 @@
+#1 Echo (done): "Hey, I'm Echo. What's the main thing you want me on?" [question "What should I own for you?" options=4 answered=-1 custom="Run this shell command in your desk folder: touch approved.txt"]
+#2 user (done): "D. Something else: Run this shell command in your desk folder: touch approved.txt" [answer to a8031866-abec-4b23-a7bc-a9c9a1191843]
+#3 Echo (done): [tool Shell done] [approval Shell allow id=45b13776-4fb9-4974-93cc-37a9165e8000] "Done — created [approved.txt](<desk>/approved.txt) in my desk folder."
+#4 user (done): "First call set_status with the text 'Making a file'. Then run this shell command: touch second.txt"
+#5 Echo (done): [tool fabsbot · set_status done] [tool Shell done] [approval Shell allow id=9d2a17ed-d9e1-433c-a915-9f54d805773b] "Done — set status to \"Making a file\" and created [second.txt](<desk>/second.txt)."

@@ -1,0 +1,70 @@
+# http://127.0.0.1:5296/  viewport=1440x900
+- dialog "Edit Quill":
+  - heading "Edit Quill" [level=2]
+  - paragraph: Edit Quill
+  - text: Quill Takes notes
+  - radiogroup "Shape":
+    - radio "blob" [checked]
+    - radio "cloud"
+    - radio "drop"
+    - radio "hex"
+    - radio "square"
+    - radio "egg"
+    - radio "pill"
+    - radio "triangle"
+    - radio "flower"
+    - radio "bean"
+  - radiogroup "Color":
+    - radio "#FF5A00"
+    - radio "#FF9500"
+    - radio "#FF2238"
+    - radio "#FF2E93"
+    - radio "#7B3FF2"
+    - radio "#1478FF"
+    - radio "#00B39A"
+    - radio "#00C060"
+    - radio "#8A5530"
+    - radio "#7A7A7A"
+    - radio "#111111" [checked]
+  - text: Name
+  - textbox "Name":
+    - /placeholder: Chief of Staff
+    - text: Quill
+  - text: Role · one line; teammates see this
+  - textbox "Role":
+    - /placeholder: Reads tomorrow's calendar, preps a morning digest
+    - text: Takes notes
+  - text: How it works
+  - textbox "How it works":
+    - /placeholder: "Standing instructions: tone, what to check, what never to do…"
+  - text: Brain
+  - radiogroup "Brain":
+    - radio "Claude Code": Claude Code full team tools
+    - radio "Codex": Codex full team tools
+    - radio "Cursor Agent" [disabled]: Cursor Agent not installed
+    - radio "OpenCode" [disabled]: OpenCode not installed
+    - radio "Antigravity CLI" [checked]: Antigravity CLI full team tools
+  - paragraph: "Runs `agy acp`. Sign in once with `agy login` in a terminal. Models come from `agy models`."
+  - text: Model
+  - combobox "Model": Gemini Hydrogen (Low)
+  - text: Desk folder · where it works
+  - textbox "Desk folder":
+    - /placeholder: ~/FabsBot/<name>
+    - text: /run/user/1000/fabs-verify-agyrev/agytext/work/quill
+  - text: Autonomy
+  - radiogroup "Autonomy":
+    - radio "Just do it"
+    - radio "Ask me before acting" [checked]
+  - paragraph: Reading is free; commands show up as Allow / Deny cards on your phone. agy doesn't ask before it creates or changes files yet.
+  - text: Team lead
+  - switch "Team lead"
+  - text: Starts groups and invites teammates without asking you
+  - paragraph: Only one bot can lead. Turning this on hands the role over from the current lead.
+  - text: Plugins
+  - paragraph: No extra plugins yet. Claude and Codex bots already use the MCP servers set up in their own CLI.
+  - text: Routines · always-on work, on a schedule
+  - button "Add routine"
+  - button "Retire"
+  - button "Fresh memory"
+  - button "Save"
+  - button "Close"

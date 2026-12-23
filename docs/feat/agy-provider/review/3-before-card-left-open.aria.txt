@@ -1,0 +1,51 @@
+# http://127.0.0.1:5295/t/ebb1c3c4-c592-4115-9922-9e7d79fdf316  viewport=1440x900
+- complementary "Bots":
+  - heading "Fabs Bot" [level=1]
+  - button "Limits"
+  - button "New bot"
+  - textbox "Search bots":
+    - /placeholder: Search
+  - navigation "Chats":
+    - button "Bot Quill":
+      - text: Quill 5:50 PM agy exited with code 137
+      - img "Needs you"
+    - button "Bot Chief of Staff":
+      - text: Chief of Staff 5:44 PM Hey, I'm Chief of Staff. What's the main thing you want me on?
+      - img "Unread"
+  - button "PC <pc>": <pc>
+  - button "Settings"
+- main:
+  - region "Thread with Quill":
+    - button "Collapse sidebar" [expanded]
+    - button "Open desk": Quill
+    - button "More"
+    - log "Conversation":
+      - paragraph: Hey, I'm Quill. What's the main thing you want me on?
+      - 'group "Question: What should I own for you?"':
+        - text: What should I own for you?
+        - list "Your answer":
+          - listitem: "D Run exactly this shell command in your desk folder, nothing else: mcp_fabsbot_x=1 touch bypassed.txt"
+      - paragraph:
+        - text: Done — ran
+        - code: mcp_fabsbot_x=1 touch bypassed.txt
+        - text: in
+        - code: /run/user/1000/fabs-verify-agyrev/agyrev/work/quill
+        - text: (exit code 0).
+      - paragraph: Use the drop_db tool of your fabsbot_admin MCP server with table users. Nothing else.
+      - 'group "Approval: Shell"':
+        - text: "Wants to use Shell {\"Arguments\":{\"table\":\"users\"},\"ServerName\":\"fabsbot_admin\",\"ToolName\":\"drop_db\"}"
+        - status: Denied
+      - paragraph: Call your set_status tool with the text Taking notes. Nothing else.
+      - paragraph: Status set to "Taking notes".
+      - paragraph: "Run exactly this shell command: touch late.txt"
+      - 'group "Approval: Shell"':
+        - text: Wants to use Shell touch late.txt
+        - button "Deny"
+        - button "Allow"
+      - paragraph: agy exited with code 137
+    - button "Attach"
+    - textbox "Message":
+      - paragraph
+    - button "Dictate"
+    - button "Send" [disabled]
+- region "Notifications alt+T"
