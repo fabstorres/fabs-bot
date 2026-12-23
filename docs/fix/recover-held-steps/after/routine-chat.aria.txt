@@ -1,0 +1,16 @@
+# http://127.0.0.1:5222/  viewport=1440x900
+- log "Conversation":
+  - paragraph: Hey, I'm Chief. What's the main thing you want me on?
+  - 'group "Question: What should I own for you?"':
+    - text: What should I own for you?
+    - button "A Day-to-day ops"
+    - button "B A specific project"
+    - button "C Research and writing"
+    - button "D Something else"
+  - paragraph: "⏰ Scheduled run of \"Design check\":"
+  - button "Exchange with Design": Messaged Design
+  - paragraph: Interrupted when Fabs Bot restarted.
+  - paragraph:
+    - text: Design replied "Done." to the
+    - code: sleep 41
+    - text: check.

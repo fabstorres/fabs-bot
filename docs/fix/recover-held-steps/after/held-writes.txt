@@ -1,0 +1,4 @@
+held turn of 2221 ms (about 15 flush ticks), database writes from flush:
+  159ms UPDATE saved_turns SET held
+  1079ms UPDATE saved_turns SET held
+bot messages left after [quiet]: 0
