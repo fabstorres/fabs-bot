@@ -1,6 +1,10 @@
 import { expect, test } from "bun:test";
+import { mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { Bot } from "../../shared/types";
 import type { RunConnector } from "./types";
-import { describeAgyTool, isTeamTool, pluginKey } from "./agy";
+import { agy, describeAgyTool, isTeamTool, pluginKey } from "./agy";
 
 const TEAM_TOOLS = ["set_status", "ask_user", "share_file", "message_bot", "tool_search", "tool_call"];
 const plugin = (name: string) => ({ name }) as RunConnector;
@@ -40,4 +44,30 @@ test("plugins named like Fabs Bot's own server get another name", () => {
 test("a plugin tool called through call_mcp_tool is named after its plugin, not Shell", () => {
   const call = { name: "call_mcp_tool", kind: "execute", title: "MCP Tool drop_db", rawInput: { ServerName: "plugin_fabsbot_admin", ToolName: "drop_db", Arguments: { table: "users" } } };
   expect(describeAgyTool(call, ["fabsbot", "plugin_fabsbot_admin"]).name).toBe("plugin_fabsbot_admin · drop_db");
+});
+
+test("an ask turn whose agy can't start leaves no hook folder behind", async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), "agy-hooks-test-"));
+  try {
+    const run = agy.run(
+      {
+        bot: { model: "m", autonomy: "ask" } as Bot,
+        launch: { bin: join(dataDir, "missing-agy"), args: [], env: {} },
+        prompt: "hi",
+        systemPrompt: "",
+        sessionId: null,
+        cwd: dataDir,
+        mcpUrl: "",
+        connectors: [],
+        addDirs: [],
+        dataDir,
+        signal: new AbortController().signal,
+      },
+      () => {},
+    );
+    await expect(run).rejects.toThrow();
+    expect(readdirSync(join(dataDir, "agy-hooks"))).toEqual([]);
+  } finally {
+    rmSync(dataDir, { recursive: true, force: true });
+  }
 });

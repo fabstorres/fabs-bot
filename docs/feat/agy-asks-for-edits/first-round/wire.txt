@@ -1,0 +1,24 @@
+Every agy start in this run, read from a wrapper that copies agy's stdin/stdout (agy-wire).
+Columns: start | --add-dir folders | hook rule name | session call | permission requests (tool, kind, file)
+
+033012185-576534 | <run>/work/shared /tmp/fabs-bot-agy-ask-575334-fxDcWs | fabs-bot-ask-791c530e-edc3-478d-a28c-2f1b38265065 | session/new 268dbdd9  | write_file/edit <run>/work/scout/new.txt;
+033104007-577321 | <run>/work/shared /tmp/fabs-bot-agy-ask-575334-GaPPlE | fabs-bot-ask-0c8f5ed2-e2f5-46c6-bd1b-2553b37331e8 | session/resume 268dbdd9  | edit_file/edit <run>/work/scout/old.txt;
+033120296-577628 | <run>/work/shared /tmp/fabs-bot-agy-ask-575334-GYQhDV | fabs-bot-ask-ba94000b-3146-4ba4-b06f-0c4f66d59e4b | session/resume 268dbdd9  | write_file/edit <run>/work/scout/old.txt;
+033136571-577859 | <run>/work/shared /tmp/fabs-bot-agy-ask-575334-Kl7ILE | fabs-bot-ask-cea6f90b-8539-4f32-87ff-1b7fa433dda5 | session/resume 268dbdd9  | write_file/edit <run>/work/outside.txt;
+033227390-578587 | <run>/work/shared /tmp/fabs-bot-agy-ask-575334-yCfHUn | fabs-bot-ask-6f3f0482-96cc-449d-a005-67cae55507d6 | session/resume 268dbdd9  | write_file/edit <run>/work/scout/helper.txt;
+033304409-579309 | <run>/work/shared /tmp/fabs-bot-agy-ask-575334-4WoE6K | fabs-bot-ask-d895c20e-b623-49d9-b634-d75fc9124526 | session/resume 268dbdd9  | write_file/edit <run>/work/scout/notes.md;
+033327698-579606 | <run>/work/shared /tmp/fabs-bot-agy-ask-575334-IoYGGj | fabs-bot-ask-700e1f5e-41a5-43e7-a8e0-aed29ce99380 | session/resume 268dbdd9  | write_file/edit <run>/work/scout/notes.md;
+033427665-580232 | <run>/work/shared /tmp/fabs-bot-agy-ask-575334-5Og9GA | fabs-bot-ask-66e009a3-34d1-4da6-b0e3-28783abe4559 | session/resume 268dbdd9  | write_file/edit <run>/work/scout/guess.txt;
+033518668-581090 | <run>/work/shared | no hook | session/new 2acb2af4 Just do it (--dangerously-skip-permissions) | none
+033604221-582828 | <run>/work/shared /tmp/fabs-bot-agy-ask-575334-8xhxjC | fabs-bot-ask-9641d5db-d788-4505-a119-d190ad318c3e | session/resume 268dbdd9  | write_file/edit <run>/work/scout/stop.txt;
+033652821-584977 | <run>/work/shared /tmp/fabs-bot-agy-ask-575334-4Ou45B | fabs-bot-ask-071a6885-502c-4274-8f8e-6fc53df12ac2 | session/resume 268dbdd9  | write_file/edit <run>/work/scout/restart.txt;
+033704636-585131 | <run>/work/shared /tmp/fabs-bot-agy-ask-585088-JPBhAD | fabs-bot-ask-1f41f0e2-cf80-4a9a-a6d1-2ae9aaf3c7e3 | session/resume 268dbdd9  | write_file/edit <run>/work/scout/restart.txt;
+033749106-585510 | <run>/work/shared /tmp/fabs-bot-agy-ask-585088-vkUQtE | fabs-bot-ask-a6026c08-fc98-46aa-872f-111591155e90 | session/resume 268dbdd9  | write_file/edit <run>/work/scout/service.txt;
+033756681-585626 | <run>/work/shared /tmp/fabs-bot-agy-ask-585583-IbXOYG | fabs-bot-ask-db7a32b2-7dee-4930-83f8-aece5730e19d | session/resume 268dbdd9  | write_file/edit <run>/work/scout/service.txt;
+033824853-586328 | <run>/work/shared /tmp/fabs-bot-agy-ask-585583-pJuXzp | fabs-bot-ask-28e04dec-c5d8-4c65-98e8-7c4974486520 | session/resume 268dbdd9  | mcp_fabsbot_tool_search/other ;mcp_fabsbot_tool_call/other ;
+033952035-588314 | <run>/work/shared /tmp/fabs-bot-agy-ask-585583-SbMGRT | fabs-bot-ask-1f7c2f42-888b-45ed-8ca8-b142f7df11bb | session/resume 268dbdd9  | write_file/edit <run>/work/scout/dark.txt;
+
+Tool calls that named a hook folder: 0
+Permission requests for read_file or other reads: 0
+Read steps that ran: 2
+Hook folders left in the temp folder now: 0

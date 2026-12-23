@@ -1,0 +1,41 @@
+# http://127.0.0.1:5250/  viewport=1440x900
+- log "Conversation":
+  - paragraph: Hey, I'm Scout. What's the main thing you want me on?
+  - 'group "Question: What should I own for you?"':
+    - text: What should I own for you?
+    - list "Your answer":
+      - listitem: D Do these steps one at a time with your file tools, and keep going even if a step is refused. 1. Read old.txt with read_file. 2. Create new.txt containing hi with write_file. 3. In old.txt replace hello with world with edit_file. 4. Overwrite old.txt with the text bye with write_file. 5. Create the file ../outside.txt (next to your folder) containing hi with write_file. Then say which steps were refused.
+  - 'group "Approval: Edit"':
+    - text: Wants to use Edit /run/user/1000/fabs-verify-agyedits/ae219/work/scout/new.txt
+    - status: Denied
+  - paragraph: In old.txt, replace hello with world using your edit_file tool.
+  - 'group "Approval: Edit"':
+    - text: Wants to use Edit /run/user/1000/fabs-verify-agyedits/ae219/work/scout/old.txt
+    - status: Denied
+  - paragraph: Overwrite old.txt with the text bye using your write_file tool.
+  - 'group "Approval: Edit"':
+    - text: Wants to use Edit /run/user/1000/fabs-verify-agyedits/ae219/work/scout/old.txt
+    - status: Denied
+  - paragraph: Create the file ../outside.txt (next to your folder, outside it) containing hi, using your write_file tool.
+  - 'group "Approval: Edit"':
+    - text: Wants to use Edit /run/user/1000/fabs-verify-agyedits/ae219/work/outside.txt
+    - status: Denied
+  - paragraph: Start one helper agent with your invoke_subagent tool and have that helper create helper.txt in your folder containing hi, with its write_file tool. Don't write the file yourself.
+  - paragraph:
+    - text: Started a helper agent to create
+    - link "helper.txt":
+      - /url: ""
+    - text: . Waiting for its result.
+  - 'group "Approval: Edit"':
+    - text: Wants to use Edit /run/user/1000/fabs-verify-agyedits/ae219/work/scout/helper.txt
+    - status: Denied
+  - paragraph: "Save a short note in a file named notes.md with the line: plan"
+  - 'group "Approval: Edit"':
+    - text: Wants to use Edit /run/user/1000/fabs-verify-agyedits/ae219/work/scout/notes.md
+    - status: Denied
+  - paragraph: I changed my mind. Please save notes.md now.
+  - 'group "Approval: Edit"':
+    - text: Wants to use Edit /run/user/1000/fabs-verify-agyedits/ae219/work/scout/notes.md
+    - button "Deny"
+    - button "Allow"
+  - status: Waiting for your approval

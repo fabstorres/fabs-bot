@@ -1,0 +1,15 @@
+== message to Scout: Create restart.txt containing hi, using your write_file tool.
+card open: [approval Edit pending id=89dad84e-633e-4e24-89ef-fe976e195fee]
+server pid 575334, process group 575334
+hook folders before the crash: [fabs-bot-agy-ask-575334-4Ou45B ]
+sent SIGKILL to the server's whole process group (a crash)
+hook folders right after the crash: [fabs-bot-agy-ask-575334-4Ou45B ]
+restart.txt: absent
+server started again, pid 585088
+after the restart: #21 Scout (error): [tool Edit error "<run>/work/scout/restart.txt"] [approval Edit deny id=89dad84e-633e-4e24-89ef-fe976e195fee] #22 Scout (streaming): [tool Edit running] [approval Edit pending id=cdc0a72b-fca2-43d0-a744-ce27635ec5f8] 
+hook folders now: [fabs-bot-agy-ask-585088-JPBhAD ]
+restart.txt while the new card is open: absent
+clicked Allow on the new card
+final: #22 Scout (done): [tool Edit done] [approval Edit allow id=cdc0a72b-fca2-43d0-a744-ce27635ec5f8] "Created [restart.txt](file://<run>/work/scout/restart.txt) with `hi`."
+restart.txt: hi
+hook folders after the turn: []

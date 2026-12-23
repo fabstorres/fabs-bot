@@ -114,7 +114,7 @@ phone / laptop ──tailnet──▶ Bun server ──spawns per turn──▶ 
 - **Group threads.** @mention bots in the composer, or use *More → Bring in a bot*, to pull them in. Bots hand each other the floor with @Name, with a limit on hops.
 - **Autonomy.**
   - *Just do it*: Claude runs in bypass mode; Codex runs without approvals or sandbox; Antigravity skips its permission prompts.
-  - *Ask me before acting*: Claude's and Antigravity's permission prompts become Allow/Deny cards on your phone (`--permission-prompt-tool` for Claude, ACP permission requests for Antigravity), while reads and the team tools stay free. Antigravity doesn't ask before it creates or changes files yet (#219). Codex runs sandboxed to its workspace.
+  - *Ask me before acting*: Claude's and Antigravity's permission prompts become Allow/Deny cards on your phone (`--permission-prompt-tool` for Claude, ACP permission requests for Antigravity), while reads and the team tools stay free. For Antigravity, Fabs Bot adds a `PreToolUse` hook for each turn that makes `write_file` and `edit_file` ask too. agy lets a change through without asking when that hook fails, for example when it errors or times out. Codex runs sandboxed to its workspace.
 - **Plugins (connectors).**
   - Claude and Codex bots inherit the MCP servers already set up in their own CLI: Claude Code's servers and claude.ai connectors (Notion, Google Drive, …), and the servers in Codex's `~/.codex/config.toml`. *Settings → Plugins* lists both, and *Rescan* reads them again.
   - Connectors you add in Fabs Bot (Notion, Google Drive, GitHub, Browser, or any custom MCP server) are attached per bot and passed to each run.
@@ -122,7 +122,7 @@ phone / laptop ──tailnet──▶ Bun server ──spawns per turn──▶ 
 
 ### Your configs are left alone
 
-Fabs Bot never writes to `~/.claude.json`, `~/.codex/config.toml`, or Cursor, OpenCode or Antigravity configs. The one Tailscale setting it changes is its own HTTPS port, and only after you turn on Tailscale HTTPS. Everything is passed per run as flags: `--mcp-config` (inline JSON), `--append-system-prompt`, `--disallowedTools`, `codex -c key=value`, the MCP servers and instructions Antigravity gets when its session starts, and similar.
+Fabs Bot never writes to `~/.claude.json`, `~/.codex/config.toml`, or Cursor, OpenCode or Antigravity configs. The one Tailscale setting it changes is its own HTTPS port, and only after you turn on Tailscale HTTPS. Everything is passed per run as flags: `--mcp-config` (inline JSON), `--append-system-prompt`, `--disallowedTools`, `codex -c key=value`, the MCP servers and instructions Antigravity gets when its session starts, and similar. Antigravity's hook is a small file in a new folder inside Fabs Bot's data folder for each turn, passed with `--add-dir` and removed when the turn ends. Folders a crash leaves behind are removed when Fabs Bot starts again.
 
 ## Provider support
 

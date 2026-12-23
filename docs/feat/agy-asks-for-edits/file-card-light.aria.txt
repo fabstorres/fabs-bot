@@ -1,0 +1,5 @@
+# http://127.0.0.1:5250/  viewport=1440x900
+- 'group "Approval: Edit"':
+  - text: Wants to use Edit /run/user/1000/fabs-verify-agyedits/ae219/work/scout/new.txt
+  - button "Deny"
+  - button "Allow"

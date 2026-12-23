@@ -32,6 +32,7 @@ export interface RunOptions {
   mcpUrl: string;
   connectors: RunConnector[];
   addDirs: string[];
+  dataDir: string;
   signal: AbortSignal;
   scrub?: (text: string) => string;
   approve?(tool: string, summary: string): Promise<"allow" | "deny">;

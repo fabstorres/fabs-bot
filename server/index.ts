@@ -9,7 +9,7 @@ import { ENV_NAME, type Bot, type HostInfo, type MessagePart, type PairingLink, 
 import { duplicateName, sameDestination } from "../shared/connectors";
 import { type AnswerInput, cardAnswer } from "../shared/questions";
 import { BOT_TEMPLATES, CONNECTOR_PRESETS } from "../shared/templates";
-import { FILES_DIR, LOCAL_BASE, PORT, SERVE_TARGET_PORT, SHARED_DIR, TAILSCALE_SERVE_PORT, VERSION, WEB_DIST, WORK_ROOT } from "./config";
+import { DATA_DIR, FILES_DIR, LOCAL_BASE, PORT, SERVE_TARGET_PORT, SHARED_DIR, TAILSCALE_SERVE_PORT, VERSION, WEB_DIST, WORK_ROOT } from "./config";
 import * as db from "./db";
 import { authorized, deviceId, isLoopback, listDevices, localOwner, ownerOnly, newPairingCode, pairCookie, pairDevice, redeemPairingCode, removeDevice, sameOrigin } from "./auth";
 import { botSaved, checkConnector, connectorSaved, connectorStatus, findConnector, finishConnectorSignIn, keepSaved, withoutValues } from "./connectors";
@@ -21,6 +21,7 @@ import { SignInError, access, configureClient, forget, signOut, startSignIn, use
 import { realPathWithin, within } from "./paths";
 import { AUTO_CONTINUE, autoContinue, bringInBot, directThread, editMessageParts, greet, isPendingSecret, noteRename, postUserMessage, removeBot, replyToCard, resumeSavedTurns, settleStatusesIn, settleWait, stopStartingTurns, stopTurns, turnsEnded } from "./orchestrator";
 import { isProviderId, launchFor, providerInfo, providerSettings, updateProvider } from "./providers";
+import { clearAskHooks } from "./providers/agy";
 import { scanClaudeInventory } from "./providers/claude";
 import { scanCodexInventory } from "./providers/codex";
 import { isLimitsProviderId, providerLimits } from "./providers/limits";
@@ -33,6 +34,7 @@ import { isHtmlFilename, VISUAL_MAX_BYTES, visualHeaders, wrapVisualHtml } from 
 import { isSignatureHeader, isSignaturePrefix, isWebhookUrl } from "./webhook";
 
 startClisAfter(stopLeftovers().catch(console.error));
+clearAskHooks(DATA_DIR);
 db.closeDanglingMessages();
 db.pruneEvents();
 resumeSavedTurns();

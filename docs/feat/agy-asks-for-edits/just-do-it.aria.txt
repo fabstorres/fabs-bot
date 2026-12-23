@@ -1,0 +1,51 @@
+# http://127.0.0.1:5250/  viewport=1440x900
+- log "Conversation":
+  - paragraph: Hey, I'm Echo. What's the main thing you want me on?
+  - 'group "Question: What should I own for you?"':
+    - text: What should I own for you?
+    - list "Your answer":
+      - listitem: D Read old.txt with read_file, then create free.txt containing hi with write_file, then replace hello with world in old.txt with edit_file.
+  - paragraph: "Done:"
+  - list:
+    - listitem:
+      - text: Read
+      - link "old.txt":
+        - /url: ""
+      - text: (contained
+      - code: hello
+      - text: ).
+    - listitem:
+      - text: Created
+      - link "free.txt":
+        - /url: ""
+      - text: with
+      - code: hi
+      - text: .
+    - listitem:
+      - text: Replaced
+      - code: hello
+      - text: with
+      - code: world
+      - text: in
+      - link "old.txt":
+        - /url: ""
+      - text: .
+  - paragraph: Create free2.txt containing hi with write_file, then replace world with again in old.txt with edit_file.
+  - paragraph: "Done:"
+  - list:
+    - listitem:
+      - text: Created
+      - link "free2.txt":
+        - /url: ""
+      - text: with
+      - code: hi
+      - text: .
+    - listitem:
+      - text: Replaced
+      - code: world
+      - text: with
+      - code: again
+      - text: in
+      - link "old.txt":
+        - /url: ""
+      - text: .
