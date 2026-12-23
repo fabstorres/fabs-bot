@@ -1,0 +1,15 @@
+== thread 41ea2690-28e7-4e15-ae70-2a41e3fc4015
+#1 user (done): "Roll call, everyone."
+#2 bot (streaming): 
+== thread 7bbefcc2-4025-4ef7-a975-9d8725fde167
+#1 Asker (done): "Hey, I'm Asker. What's the main thing you want me on?" [question "What should I own for you?" options=4 answered=-1]
+#2 user (done): "Ask Helper to run the long job, then tell me what it said."
+#3 Asker (streaming): [tool fabsbot · message_bot running]
+== thread f3cb017f-fae0-40d8-a795-4e736c58393f
+#1 bot (done): "Hey, I'm Boss. What's the main thing you want me on?" [question "What should I own for you?" options=4 answered=-1]
+#2 user (done): "Ask Worker to count to three."
+#3 bot (done): [tool fabsbot · message_bot done] "Boss heard: Worker replied:\n\nWorker counted to three."
+== thread 980a0869-b245-4058-b989-15c5030db3ae
+#1 bot (done): "Hey, I'm Opener. What's the main thing you want me on?" [question "What should I own for you?" options=4 answered=-1]
+#2 user (done): "Open your screen."
+#3 bot (done): [tool fabsbot · screen_open done] [tool fabsbot · screen_open done] "Opener opened its screen again."

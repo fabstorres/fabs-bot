@@ -1,0 +1,1 @@
+{"id":"e0a10045-e403-4f79-9e14-206010c6994c","bot_id":"c1a463a8-39ca-4bf6-963a-d65e0e490521","asked_by":null,"notes":"[\"Helper didn't answer you: it or your backchannel with it was removed. Don't ask again.\"]","kind":"direct"}
