@@ -11,6 +11,9 @@ export class ApiError extends Error {
 }
 
 const UNREACHABLE = "Can't reach your PC. Check that Tailscale is on.";
+const NOT_SENT = "Something went wrong on this iPhone.";
+
+const isFetchFailure = (e: unknown) => e instanceof Error && e.message.startsWith("fetch failed");
 
 export async function api<T>(path: string, { method = "GET", body, form, timeoutMs }: { method?: string; body?: unknown; form?: FormData; timeoutMs?: number } = {}): Promise<T> {
   const pc = currentPc();
@@ -18,8 +21,9 @@ export async function api<T>(path: string, { method = "GET", body, form, timeout
   const init: RequestOptions = form
     ? { method, body: form }
     : { method, body: body === undefined ? undefined : JSON.stringify(body), headers: body === undefined ? undefined : { "Content-Type": "application/json" } };
-  const res = await request(pc.origin, path, init, pc.token, timeoutMs).catch(() => null);
-  if (!res) throw new ApiError(0, UNREACHABLE);
+  const res = await request(pc.origin, path, init, pc.token, timeoutMs).catch((e: unknown) => {
+    throw new ApiError(0, isFetchFailure(e) ? UNREACHABLE : NOT_SENT);
+  });
   if (res.status === 401) void reconnect();
   const data = (await res.json().catch(() => ({}))) as { error?: string };
   if (!res.ok) throw new ApiError(res.status, data.error || `Your PC answered ${res.status}.`);
