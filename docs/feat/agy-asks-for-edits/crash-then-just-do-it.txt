@@ -1,0 +1,56 @@
+A crash with a file card open, then the bot switched to "Just do it", then a restart.
+agy reloads a session's first hook folder on resume, so a folder the crash left behind still made
+the "Just do it" turn ask. Fabs Bot allows every request for a "Just do it" bot, so the file was
+written either way; the point is the extra permission request.
+
+BEFORE the fix: commit 6285217. Bot "Before": Antigravity, Gemini Hydrogen (Low), Ask me before acting, new chat.
+== message: Create before.txt containing hi, using your write_file tool.
+card open: [approval Edit pending id=2920c4a0-c42f-4822-a35e-ecb562e141e4]
+this turn: session/new with acp --add-dir <run>/work/shared --add-dir <run>/data/agy-hooks/628518-OaWhP2
+hook folders: [628518-OaWhP2 ]
+crashed the server (SIGKILL to its whole process group, pid 628518)
+hook folders after the crash: [628518-OaWhP2 ]
+autonomy now: full
+(switched the bot to Just do it in the database while the server was down)
+server started again, pid 629481
+hook folders right after the start: [628518-OaWhP2 ]
+continued reply: agy started with: acp --add-dir <run>/work/shared --dangerously-skip-permissions
+session call: session/resume
+permission requests on the wire in this Just do it turn: 1
+  {"name":"write_file","kind":"edit","title":"File before.txt"}
+thread: #4 Before (streaming): [tool Edit done]
+before.txt: hi
+hook folders after the turn: [628518-OaWhP2 ]
+hook folders once the turn is done: [628518-OaWhP2 ]
+
+AFTER the fix: this branch with the startup clear (commit 5d67f2e).
+hook folders before the first start on the new code (left by the BEFORE run): [628518-OaWhP2 ]
+server started on the new code, pid 629899
+hook folders right after the start: [] (agy-hooks exists: no)
+Bot "After": Antigravity, Gemini Hydrogen (Low), Ask me before acting, new chat.
+== message: Create after.txt containing hi, using your write_file tool.
+card open: [approval Edit pending id=609e3bbd-192e-46ea-80db-7b368f2aa245]
+this turn: session/new with acp --add-dir <run>/work/shared --add-dir <run>/data/agy-hooks/b9c7a86a-f502-4477-a9c8-eb97b2381dd2
+hook folders: [b9c7a86a-f502-4477-a9c8-eb97b2381dd2 ]
+-- a second server on the same data folder (port 5252) while the card is open:
+   exit code 75
+   it printed: Fabs Bot is already running with the data in <run>/data. 
+   hook folders afterwards: [b9c7a86a-f502-4477-a9c8-eb97b2381dd2 ]
+   card still open: [approval Edit pending id=609e3bbd-192e-46ea-80db-7b368f2aa245]
+crashed the server (SIGKILL to its whole process group, pid 629899)
+hook folders after the crash: [b9c7a86a-f502-4477-a9c8-eb97b2381dd2 ]
+autonomy now: full
+(switched the bot to Just do it in the database while the server was down)
+server started again, pid 630369
+hook folders right after the start: [] (agy-hooks exists: no)
+continued reply: agy started with: acp --add-dir <run>/work/shared --dangerously-skip-permissions
+session call: session/resume
+(the turn was still running when the first check ran; checked again once it ended)
+write_file calls in this turn: 1
+permission requests on the wire in this Just do it turn: 0
+turn end: "stopReason":"end_turn"
+thread:
+#3 After (error): [tool Edit error "<run>/work/after/after.txt"] [approval Edit deny id=609e3bbd-192e-46ea-80db-7b368f2aa245]
+#4 After (done): [tool Edit done] "Created [after.txt](file://<run>/work/after/after.txt) containing `hi`."
+after.txt: hi
+hook folders after the turn: [] (agy-hooks exists: no)

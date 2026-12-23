@@ -27,5 +27,6 @@ model Gemini Hydrogen (Low), every permission answered as noted. One turn each.
    turn 1: session/new with --add-dir A, where A holds the force_ask hook     1 card
    turn 2: session/resume of the same session, A still on disk, NOT passed    still 1 card
    So a resumed session loads hooks from every folder it was given when it started. Fabs Bot deletes
-   each turn's hook folder when the turn ends, and keeps these folders inside its own data folder,
-   where no other user of the PC can create a folder under an old name.
+   each turn's hook folder when the turn ends, removes any a crash left when it starts again, and
+   keeps these folders inside its own data folder, where no other user of the PC can create a
+   folder under an old name.

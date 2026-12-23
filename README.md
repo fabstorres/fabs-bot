@@ -122,7 +122,7 @@ phone / laptop ──tailnet──▶ Bun server ──spawns per turn──▶ 
 
 ### Your configs are left alone
 
-Fabs Bot never writes to `~/.claude.json`, `~/.codex/config.toml`, or Cursor, OpenCode or Antigravity configs. The one Tailscale setting it changes is its own HTTPS port, and only after you turn on Tailscale HTTPS. Everything is passed per run as flags: `--mcp-config` (inline JSON), `--append-system-prompt`, `--disallowedTools`, `codex -c key=value`, the MCP servers and instructions Antigravity gets when its session starts, and similar. Antigravity's hook is a small file in a new folder inside Fabs Bot's data folder for each turn, passed with `--add-dir` and removed when the turn ends.
+Fabs Bot never writes to `~/.claude.json`, `~/.codex/config.toml`, or Cursor, OpenCode or Antigravity configs. The one Tailscale setting it changes is its own HTTPS port, and only after you turn on Tailscale HTTPS. Everything is passed per run as flags: `--mcp-config` (inline JSON), `--append-system-prompt`, `--disallowedTools`, `codex -c key=value`, the MCP servers and instructions Antigravity gets when its session starts, and similar. Antigravity's hook is a small file in a new folder inside Fabs Bot's data folder for each turn, passed with `--add-dir` and removed when the turn ends. Folders a crash leaves behind are removed when Fabs Bot starts again.
 
 ## Provider support
 
