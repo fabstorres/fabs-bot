@@ -1,3 +1,4 @@
+import { File } from "expo-file-system";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback } from "react";
 import { Alert, AppState } from "react-native";
@@ -189,7 +190,7 @@ async function upload(threadId: string, photos: Photo[]) {
       continue;
     }
     const form = new FormData();
-    form.append("file", { uri: photo.uri, name: photo.name, type: photo.type });
+    form.append("file", { name: photo.name, type: photo.type, bytes: () => new File(photo.uri).bytes() });
     const [file] = await api<{ fileId: string }[]>("/api/upload", { method: "POST", form, timeoutMs: UPLOAD_TIMEOUT_MS });
     if (!file) throw new ApiError(0, "The photo didn't upload.");
     const uploaded = { ...photo, fileId: file.fileId };
