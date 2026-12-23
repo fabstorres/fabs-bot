@@ -228,7 +228,7 @@ export function codexMcpServers(list: unknown): InheritedServer[] {
   }));
 }
 
-export async function scanCodexInventory(cwd: string, launch: Launch): Promise<InheritedServer[]> {
+export async function scanCodexInventory(cwd: string, launch: Launch): Promise<InheritedServer[] | null> {
   const ctrl = new AbortController();
   const lines: string[] = [];
   const timer = setTimeout(() => ctrl.abort(), 30_000);
@@ -240,6 +240,7 @@ export async function scanCodexInventory(cwd: string, launch: Launch): Promise<I
       signal: ctrl.signal,
       onLine: (line) => lines.push(line),
     });
+    if (code > 128) return null;
     if (code !== 0) return [];
   } finally {
     clearTimeout(timer);

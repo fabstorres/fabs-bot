@@ -13,7 +13,7 @@ When Fabs Bot stops or crashes, the bots pick their unfinished work back up when
 - `restart-give-up` posts `Gave up on <Bot>'s reply after Fabs Bot stopped during it 3 times. Send a message to try again.` instead of a fourth try, and the server stays up.
 - `restart-normal-stops` keeps going after any number of normal stops; only crashes count toward the three tries.
 - `restart-bot-to-bot` continues both the helper's reply in the backchannel and the asking bot's reply, and the asking bot reads the helper's answer instead of asking again, even after a second restart.
-- `restart-helper-ended` tells the asking bot when its helper was given up on or stopped, so it reports that instead of asking again.
+- `restart-helper-ended` tells the asking bot when its helper was given up on, stopped or deleted, so it reports that instead of asking again.
 - `restart-round` goes on to the next bot in a group round when the server stops right after one bot finishes, or after one is given up on.
 - `restart-startup` runs a routine started the moment the server answers once, even while the Tailscale check is slow.
 - `restart-deleted` drops waiting work when its chat or bot is deleted.
@@ -40,6 +40,7 @@ Preconditions:
 - **Crash loop.** Send `Reply with just: hi` to the hooked bot and run `$C server start` each time the server dies. The fourth start posts the give-up note, and `$C doctor` still shows the server running.
 - **Normal stops.** Send ``Run `sleep 30` with bash, then reply "slept". If you are told your last turn was cut off, run `sleep 30` again anyway before you reply.`` and send `SIGTERM` to the server three times during the sleep, starting it after each. The fourth start ends with `slept`, not the give-up note.
 - **Helper given up.** Ask Chief to use `message_bot` to have the hooked bot reply `hi`, then to say what happened. Start the server after each of the three crashes. The backchannel ends with the give-up note, and Chief reports that it didn't finish without calling `message_bot` again.
+- **Helper deleted.** Ask Chief to use `message_bot` to have a throwaway bot run `sleep 137` with bash in the foreground, then reply `stamped`. Once that `sleep` runs (find it by the run's `FABS_DATA_DIR`), delete the throwaway with `$C api DELETE /api/bots/<id>`, send `SIGTERM` to the server and start it. Chief says the throwaway didn't answer and doesn't call `message_bot` again.
 - **Bot to bot.** Ask Chief to use `message_bot` to have a teammate run `echo hi >> handoff.txt`, then `sleep 30`, then reply `logged`. While the teammate sleeps, stop or crash the server and start it. The backchannel `Chief ↔ <Bot>` shows one interrupted bubble and one `logged`; Chief's chat ends with a reply quoting `logged`; `handoff.txt` has one line.
 - **Second restart.** In the bot-to-bot case, crash the server while the teammate sleeps, start it, then stop it again while Chief is busy after the teammate answered (ask Chief to run `sleep 30` after it hears back). After the last start Chief still quotes `logged` and `handoff.txt` has one line.
 - **Group round.** In a group chat with Chief and Design, send `Roll call: each of you, reply with just the word READY and your name.` and send `SIGTERM` to the server about 100 ms after the first `READY` appears. After `$C server start` the second bot answers, and no `Nobody took this one` note follows.

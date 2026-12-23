@@ -1,0 +1,32 @@
+# GET /api/connectors/inherited?refresh=1, then the server is stopped (SIGTERM) while the next scan runs
+
+== refresh with a quick scan
+{
+  "scannedAt": 1797997008757,
+  "servers": [
+    {
+      "name": "standin-docs",
+      "status": "connected",
+      "kind": "http",
+      "source": "claude"
+    }
+  ]
+}
+
+plugins.inherited: {"scannedAt":1797997008757,"servers":[{"name":"standin-docs","status":"connected","kind":"http","source":"claude"}]}
+
+== scan is running (server pid 456876 is bun server/index.ts)
+03:36:56.740 pid=459300 mcp list start, sleeping 30s
+== SIGTERM to the server pid alone
+server stopped
+refresh request got: ''
+03:36:56.740 pid=459300 mcp list start, sleeping 30s
+03:36:57.027 pid=459300 mcp list got SIGTERM
+== saved list after the stop
+plugins.inherited: {"scannedAt":1797997017032,"servers":[]}
+
+== after the next start, the saved list (no refresh)
+{
+  "scannedAt": 1797997017032,
+  "servers": []
+}

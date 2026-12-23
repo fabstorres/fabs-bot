@@ -228,12 +228,12 @@ function mcpStatus(text: string) {
   return text.replace(/^[^A-Za-z]+/, "").toLowerCase();
 }
 
-export async function scanClaudeInventory(cwd: string, launch: Launch): Promise<InheritedServer[]> {
+export async function scanClaudeInventory(cwd: string, launch: Launch): Promise<InheritedServer[] | null> {
   const ctrl = new AbortController();
   const servers: InheritedServer[] = [];
   const timer = setTimeout(() => ctrl.abort(), 30_000);
   try {
-    await spawnLines({
+    const { code } = await spawnLines({
       cmd: [launch.bin, ...launch.args, "mcp", "list"],
       cwd,
       env: claudeEnv(launch.env),
@@ -243,6 +243,7 @@ export async function scanClaudeInventory(cwd: string, launch: Launch): Promise<
         if (m) servers.push({ name: m[1]!, status: mcpStatus(m[3]!), kind: /^https?:\/\//.test(m[2]!) ? "http" : "stdio", source: "claude" });
       },
     });
+    if (code > 128) return null;
   } finally {
     clearTimeout(timer);
   }
