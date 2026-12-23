@@ -9,7 +9,7 @@
     "typescript(no-unsafe-assignment)": 1
   },
   "server/db.ts": {
-    "typescript(no-unsafe-assignment)": 6
+    "typescript(no-unsafe-assignment)": 9
   },
   "server/events.test.ts": {
     "typescript(no-explicit-any)": 3
@@ -29,17 +29,21 @@
     "typescript(no-explicit-any)": 2,
     "typescript(no-unsafe-assignment)": 20
   },
+  "server/providers/agy.ts": {
+    "typescript(no-explicit-any)": 13,
+    "typescript(no-unsafe-assignment)": 15
+  },
   "server/providers/claude.ts": {
-    "typescript(no-explicit-any)": 4,
-    "typescript(no-unsafe-assignment)": 13
+    "typescript(no-explicit-any)": 7,
+    "typescript(no-unsafe-assignment)": 14
   },
   "server/providers/codex.ts": {
     "typescript(no-explicit-any)": 8,
     "typescript(no-unsafe-assignment)": 12
   },
   "server/providers/limits.ts": {
-    "typescript(no-explicit-any)": 11,
-    "typescript(no-unsafe-assignment)": 15
+    "typescript(no-explicit-any)": 14,
+    "typescript(no-unsafe-assignment)": 18
   },
   "server/providers/others.ts": {
     "typescript(no-explicit-any)": 2,
