@@ -1,0 +1,23 @@
+# http://127.0.0.1:5220/  viewport=1440x900
+- complementary "Chief's desk":
+  - button "Close desk"
+  - heading "Chief" [level=2]
+  - tablist "Desk sections":
+    - tab "Desk" [selected]
+    - tab "Settings"
+  - tabpanel "Desk":
+    - region "Chief's computer":
+      - button "Open Chief's computer": Open
+      - paragraph: Chief's computer · Active
+    - button "chief"
+    - group "Desk files":
+      - button "Folder notes": notes
+      - button "File notes.txt": notes.txt 28 B
+      - button "File long.txt": long.txt 2.9 KB
+      - button "File MEMORY.md": MEMORY.md 48 B
+    - paragraph: Chief's desk
+    - heading "Routines" [level=3]
+    - paragraph:
+      - text: None yet. Ask Chief to do something on a schedule, or add one in
+      - button "settings"
+      - text: .

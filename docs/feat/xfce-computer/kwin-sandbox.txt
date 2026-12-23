@@ -1,0 +1,26 @@
+# KWin with no wallpaper: sandbox without its own /tmp/.X11-unix, so KWin has no X11 display
+support ready examples [ "kwrite notes.txt", "dolphin ~/Downloads" ]
+/usr/bin/dbus-run-session -- /usr/bin/kwin_wayland --virtual
+/usr/bin/kwin_wayland --virtual --xwayland --no-lockscreen -
+sh -c ps -o args= -g $(ps -o pgid= $$) > /dev/null; pgrep -a
+QT_QPA_PLATFORM=wayland
+WAYLAND_DISPLAY=wayland-0
+XDG_CURRENT_DESKTOP=KDE
+XDG_SESSION_TYPE=wayland
+
+notes.txt "KWin still types: @#|~"
+closed; runtimes 0
+
+# KWin with the wallpaper: sandbox with its own /tmp and /tmp/.X11-unix
+support ready examples [ "kwrite notes.txt", "dolphin ~/Downloads" ]
+/usr/bin/dbus-run-session -- /usr/bin/kwin_wayland --virtual
+/usr/bin/kwin_wayland --virtual --xwayland --no-lockscreen -
+sh -c ps -o args= -g $(ps -o pgid= $$) > /dev/null; pgrep -a
+DISPLAY=:1
+QT_QPA_PLATFORM=wayland
+WAYLAND_DISPLAY=wayland-0
+XDG_CURRENT_DESKTOP=KDE
+XDG_SESSION_TYPE=wayland
+
+notes.txt "KWin still types: @#|~"
+closed; runtimes 0

@@ -1,0 +1,12 @@
+# processes whose environment points at this run (fabs-verify-x224)
+      2 sort
+      2 sh
+      1 tee
+      1 sed
+      1 awk
+# computer runtime folders:
+0
+# X sockets:
+X0 
+# X lock files:
+/tmp/.X0-lock 

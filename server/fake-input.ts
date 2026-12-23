@@ -10,6 +10,7 @@ const REQUEST = { authenticate: 0, button: 2, axis: 3, pointerAbsolute: 9, key: 
 
 export const BUTTONS = { left: 0x110, right: 0x111, middle: 0x112 } as const;
 export type ButtonName = keyof typeof BUTTONS;
+export const WHEEL_STEP = 15;
 
 type Arg = number | string | { fixed: number };
 

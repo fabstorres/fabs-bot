@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chordCodes, strokesFor } from "./fake-input";
 import type { Viewer } from "./screen";
+import { DesktopWindow } from "./x11-desktop";
 
 const scratch = mkdtempSync(join(tmpdir(), "fabs-computer-test-"));
 process.env.FABS_DATA_DIR = join(scratch, "data");
@@ -95,6 +96,51 @@ test.skipIf(computer.computerSupport() !== "ready")(
     expect(await computer.closeComputer(botId)).toBe(true);
     expect(await opening).toMatchObject({ code: "off" });
     expect(computer.isComputerOn(botId)).toBe(false);
+  },
+  60_000,
+);
+
+test.skipIf(computer.desktopKind() !== "xfce")(
+  "a program without the bot's X cookie can't connect to its Xfce computer, even as the same user",
+  async () => {
+    const botId = crypto.randomUUID();
+    await computer.openProgram(botId, "echo $DISPLAY > display.txt", scratch);
+    const display = (await Bun.file(join(scratch, "display.txt")).text()).trim();
+    await expect(DesktopWindow.open(display, 1, 1)).rejects.toThrow("Authorization required");
+    await computer.closeComputer(botId);
+  },
+  60_000,
+);
+
+test.skipIf(computer.desktopKind() !== "xfce")(
+  "when the Xfce computer's X server dies, a waiting action fails, the computer closes and cleans up without touching the X socket of a computer that took its display number, and computer_open starts a new one",
+  async () => {
+    const botId = crypto.randomUUID();
+    await computer.openProgram(botId, "echo $XDG_RUNTIME_DIR > runtime.txt", scratch);
+    const runtime = (await Bun.file(join(scratch, "runtime.txt")).text()).trim();
+    const ownXwayland = (pid: string) => {
+      try {
+        return readFileSync(`/proc/${pid}/comm`, "utf8") === "Xwayland\n" && readFileSync(`/proc/${pid}/environ`, "utf8").split("\0").includes(`XDG_RUNTIME_DIR=${runtime}`);
+      } catch {
+        return false;
+      }
+    };
+    const xwayland = readdirSync("/proc").find(ownXwayland);
+    const waiting = computer.openProgram(botId, "sleep 30", scratch);
+    process.kill(Number(xwayland), "SIGKILL");
+    const other = crypto.randomUUID();
+    const otherOpen = computer.openProgram(other, "echo $DISPLAY > other-display.txt", scratch);
+    await expect(waiting).rejects.toMatchObject({ code: "capture_failed" });
+    await otherOpen;
+    await Bun.sleep(2_000);
+    const otherDisplay = (await Bun.file(join(scratch, "other-display.txt")).text()).trim();
+    expect(existsSync(`/tmp/.X11-unix/X${otherDisplay.slice(1)}`)).toBe(true);
+    await computer.closeComputer(other);
+    expect(computer.computerState(botId).status).toBe("closed");
+    await expect(computer.screenshot(botId)).rejects.toMatchObject({ code: "off" });
+    expect(existsSync(runtime)).toBe(false);
+    expect((await computer.openProgram(botId, "true", scratch)).exitCode).toBe(0);
+    await computer.closeComputer(botId);
   },
   60_000,
 );

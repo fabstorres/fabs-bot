@@ -1,0 +1,7 @@
+# ~/.config/xfce4: list of mtimes, then file contents (16 files)
+# before the work:
+5254937f35ccd06ee6b0d4d7bf7ac2fa1a71b48a925daddf47830967e458514a  -
+57e3ea7245371187018be00fced223c7fdc48713cfb0d5a082ee8fa5aab444df  -
+# after all runs:
+5254937f35ccd06ee6b0d4d7bf7ac2fa1a71b48a925daddf47830967e458514a  -
+57e3ea7245371187018be00fced223c7fdc48713cfb0d5a082ee8fa5aab444df  -

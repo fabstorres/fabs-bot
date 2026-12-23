@@ -1,0 +1,7 @@
+# server process killed with SIGKILL while its Xfce computer was open (display :1, a bot program running)
+t+1s runtime folder present, bot program stopped, X1 socket gone, session processes: sleep watchdog 
+t+2s runtime folder gone, bot program stopped, X1 socket gone, session processes: none
+t+3s runtime folder gone, bot program stopped, X1 socket gone, session processes: none
+t+4s runtime folder gone, bot program stopped, X1 socket gone, session processes: none
+t+5s runtime folder gone, bot program stopped, X1 socket gone, session processes: none
+t+6s runtime folder gone, bot program stopped, X1 socket gone, session processes: none

@@ -1,0 +1,29 @@
+== env and privacy
+  DISPLAY = :1
+  WAYLAND_DISPLAY = (unset)
+  XDG_SESSION_TYPE = x11
+  XDG_CURRENT_DESKTOP = XFCE
+  QT_QPA_PLATFORM = xcb
+  GDK_BACKEND = x11
+  XAUTHORITY = /run/user/1000/fabs-computer-IaGR3p/xauth
+  XDG_RUNTIME_DIR = /run/user/1000/fabs-computer-IaGR3p
+  XDG_CONFIG_HOME = ~/.cache/fabs-xfce-224/checks2/data/computers/bot-a/config
+  DBUS_SESSION_BUS_ADDRESS = unix:path=/tmp/dbus-zALFbB5agd,guid=1db8d321bc2927160817b3796b2c3773
+  runtime mode 700 xauth mode 600
+  weston socket true wayland-0 in runtime false
+  no cookie: refused: Xwayland refused the connection: Authorization required, but no authorization protocol specified
+  wrong cookie: refused: Xwayland refused the connection: Invalid MIT-MAGIC-COOKIE-1 key
+  right cookie: accepted
+== two bots at once
+  displays :1 :2 runtimes 2
+  a.txt "only in a" b.txt "only in b"
+== keys and buttons are released when control is handed back
+  a.txt "only in aX typed after hand back"
+== wheel fractions from the viewer add up to whole clicks
+  90px of wheel (13.5, under one click) moved it: true
+  10px more (15, one click) moved it: true
+== close
+  after closing b, runtimes 2
+== idle close after 30 minutes
+  closed by idle: true after 47 s; runtimes 0
+  text area rows changed (x 60-600, cursor column skipped): before->nine 0  nine->ten 146

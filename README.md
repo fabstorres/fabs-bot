@@ -129,6 +129,7 @@ phone / laptop ──tailnet──▶ Bun server ──spawns per turn──▶ 
   - Claude and Codex bots inherit the MCP servers already set up in their own CLI: Claude Code's servers and claude.ai connectors (Notion, Google Drive, …), and the servers in Codex's `~/.codex/config.toml`. *Settings → Plugins* lists both, and *Rescan* reads them again.
   - Connectors you add in Fabs Bot (Notion, Google Drive, GitHub, Browser, or any custom MCP server) are attached per bot and passed to each run.
 - **Routines.** Cron schedules run a bot on a prompt in its own thread. Bots can also schedule routines themselves.
+- **A computer of its own (Linux).** A bot can start desktop programs on a hidden 1280×800 desktop that you watch and take over from its desk. Fabs Bot uses the first one this PC has: KDE's KWin (`kwin_wayland` and `busctl`), else Xfce (`xfwm4`, `weston` and `Xwayland`). Both also need `dbus-run-session` and `setsid`. With neither, bots don't get the computer tools. It never uses your real screen or your own desktop settings.
 
 ### Your configs are left alone
 

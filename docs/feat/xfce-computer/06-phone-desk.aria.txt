@@ -1,0 +1,4 @@
+# http://127.0.0.1:5220/  viewport=430x932
+- region "Chief's computer":
+  - button "Open Chief's computer": Open
+  - paragraph: Chief's computer · Idle

@@ -1,0 +1,13 @@
+desktop: kwin
+session processes: Xwayland at-spi-bus-laun dbus-broker dbus-broker-lau dbus-daemon dbus-run-sessio gvfsd kwin_wayland sleep sleep watchdog
+1.48 s killed kwin_wayland (pid found through this computer's XDG_RUNTIME_DIR)
+  computer_open started before the kill: failed after 325 ms: capture_failed: Couldn't see your computer's screen: Failed to connect to system scope bus via local transport: No such file or directory
+3.00 s state closed, isComputerOn false
+  computer_screenshot after: failed after 0 ms: off: Your computer is off. Start a program with computer_open first.
+  bot program (sleep 300) still running: false
+  old runtime folder exists: false ; processes still in the old session: none
+  X sockets: X2 X1
+3.88 s computer_open again: ok after 870 ms
+  new session is a different one: true ; state live
+  computer_screenshot on the new one: ok after 96 ms
+4.58 s closed; new runtime exists: false; processes still in the new session: none
