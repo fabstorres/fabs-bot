@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { version } from "../../package.json";
@@ -13,13 +13,14 @@ const MODELS_DEADLINE_MS = 30_000;
 const KIND_NAMES: Record<string, string> = { execute: "Shell", read: "Read", edit: "Edit", delete: "Edit", move: "Edit", search: "Grep", fetch: "WebFetch", think: "Plan" };
 const NATIVE_FIELDS: Record<string, string> = { CommandLine: "command", TargetFile: "file_path", AbsolutePath: "path", DirectoryPath: "path", Path: "path", Query: "query", Url: "url", toolSummary: "description" };
 
-export function askHookDir(dataDir: string) {
-  const root = join(dataDir, "agy-hooks");
-  mkdirSync(root, { recursive: true });
-  for (const name of readdirSync(root)) if (!name.startsWith(`${process.pid}-`)) rmSync(join(root, name), { recursive: true, force: true });
-  const dir = mkdtempSync(join(root, `${process.pid}-`));
+const askHooksDir = (dataDir: string) => join(dataDir, "agy-hooks");
+
+export const clearAskHooks = (dataDir: string) => rmSync(askHooksDir(dataDir), { recursive: true, force: true });
+
+function askHookDir(dataDir: string) {
+  const dir = join(askHooksDir(dataDir), crypto.randomUUID());
   const ask = { matcher: "write_file|edit_file", hooks: [{ type: "command", command: `echo '{"decision":"force_ask"}'` }] };
-  mkdirSync(join(dir, ".agents"));
+  mkdirSync(join(dir, ".agents"), { recursive: true });
   writeFileSync(join(dir, ".agents", "hooks.json"), JSON.stringify({ [`fabs-bot-ask-${crypto.randomUUID()}`]: { PreToolUse: [ask] } }));
   return dir;
 }
