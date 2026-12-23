@@ -1,0 +1,9 @@
+# http://127.0.0.1:5220/  viewport=1440x900
+- region "Chief's computer":
+  - button "Collapse sidebar" [expanded]
+  - button "Back to desk"
+  - heading "Chief's computer" [level=2]
+  - status: Idle
+  - button "Take control"
+  - button "Close computer"
+  - textbox "Type on Chief's computer"

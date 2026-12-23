@@ -1,0 +1,28 @@
+# processes whose environment points at this run (fabs-verify-x224)
+      4 sh
+      2 Xwayland
+      2 xfwm4
+      2 xfconfd
+      2 xdg-permission-store
+      2 xdg-document-portal
+      2 xdg-desktop-portal
+      2 weston
+      2 sort
+      2 sleep
+      2 mousepad
+      2 gvfsd-metadata
+      2 gvfsd
+      2 dconf-service
+      2 dbus-run-session
+      2 dbus-daemon
+      2 chrome_crashpad_handler
+      1 sed
+      1 chrome
+      1 bun
+      1 awk
+# computer runtime folders:
+2
+# X sockets:
+X0 X1 X2 
+# X lock files:
+/tmp/.X0-lock 

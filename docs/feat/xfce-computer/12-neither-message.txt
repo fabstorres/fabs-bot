@@ -1,0 +1,2 @@
+computerSupport: no-desktop desktopKind: null
+computer_open error no_desktop: This PC has neither KDE's KWin nor Xfce, so your computer can't start. Ask the user to install KDE's kwin_wayland, or Xfce's xfwm4 together with weston and Xwayland.

@@ -1,0 +1,21 @@
+# http://127.0.0.1:5220/  viewport=1440x900
+- complementary "Chief of Staff's desk":
+  - button "Close desk"
+  - heading "Chief of Staff" [level=2]
+  - tablist "Desk sections":
+    - tab "Desk" [selected]
+    - tab "Settings"
+  - tabpanel "Desk":
+    - region "Chief of Staff's screen":
+      - button "Open Chief of Staff's screen" [disabled]: Nothing open
+      - paragraph: Chief of Staff's screen · Asleep
+    - button "chief-of-staff"
+    - group "Desk files":
+      - button "Folder notes": notes
+      - button "File MEMORY.md": MEMORY.md 48 B
+    - paragraph: Chief of Staff's desk
+    - heading "Routines" [level=3]
+    - paragraph:
+      - text: None yet. Ask Chief of Staff to do something on a schedule, or add one in
+      - button "settings"
+      - text: .

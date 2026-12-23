@@ -1,0 +1,3 @@
+two bots, two displays:
+XDG_CONFIG_HOME=<Design>/config DISPLAY=:1 
+XDG_CONFIG_HOME=<Chief>/config DISPLAY=:2 

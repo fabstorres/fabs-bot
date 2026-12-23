@@ -1,0 +1,15 @@
+#1 Chief (done): "Hey, I'm Chief. What's the main thing you want me on?" [question "What should I own for you?" options=4 answered=-1 custom="Use computer_open to run: mousepad notes.txt   Then use computer_type to type ex"]
+#2 user (done): "D. Something else: Use computer_open to run: mousepad notes.txt   Then use computer_type to type exactly: Groceries: eggs, milk, bread   Then save it with the m" [answer to 8897b5ab-0696-49db-8c7e-f928ed56e7be]
+#3 Chief (done): [tool fabsbot · tool_search done] [tool fabsbot · computer_open done] [tool fabsbot · computer_type done] [tool fabsbot · computer_click done] [tool fabsbot · computer_click done] [tool fabsbot · computer_open done] [tool fabsbot · computer_scroll done] "The top line after scrolling is **Line 28** (it's partly cut off at the top edge; Line 29 is the first fully visible line).\n\nBoth steps are done: `notes.txt` co"
+#4 user (done): "Use computer_open to run: mousepad todo.txt   Then use computer_type to type exactly: Pack the charger   Then press Enter with computer_key and save with comput"
+#5 Chief (done): [tool fabsbot · computer_open done] [tool fabsbot · computer_type done] [tool fabsbot · computer_key done] [tool fabsbot · computer_key done] "done."
+#6 user (done): "Save the file with computer_key ctrl+s, then shut down your computer with computer_close. Reply with one word: closed."
+#7 Chief (done): [tool fabsbot · computer_key done] "I did not close the computer. After my save, `todo.txt` shows a second line, \"Buy batteries (typed by me)\", which I never typed. Someone or something else edite"
+#8 user (done): "That second line was typed by me when I took control, it's fine. Now shut down your computer with computer_close. Reply with one word: closed."
+#9 Chief (done): [tool fabsbot · computer_close done] "closed"
+#10 user (done): "Use computer_open to run: mousepad notes.txt   Then use computer_key ctrl+End, computer_key Enter, and computer_type to type exactly: Chief was here   Then save"
+#11 Chief (done): [tool fabsbot · computer_open done] [tool fabsbot · computer_key done] [tool fabsbot · computer_key done] [tool fabsbot · computer_type done] [tool fabsbot · computer_key done] "done."
+#12 user (done): "Use computer_open to run: mousepad notes.txt   Reply with one word: open. Leave the computer on."
+#13 Chief (done): [tool fabsbot · computer_open done] "open"
+#14 user (done): "Use computer_open to run: mousepad kwin.txt   Then use computer_type to type exactly: Typed on KWin   Then save with computer_key ctrl+s. Reply with one word: d"
+#15 Chief (done): [tool fabsbot · computer_open done] [tool fabsbot · computer_type done] [tool fabsbot · computer_key done] "done."
