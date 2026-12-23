@@ -1,0 +1,23 @@
+== server/oauth.ts at 3458ee6 (PR head before the review fixes)
+entryFor() replaced the entry, renewal gets 503: publishes +1, changed() +0, connector-auth.json written again: true
+entryFor() replaced the entry, renewal refused: publishes +0, changed() +1, connector-auth.json written again: true
+two overlapping forget() calls detached the entry, renewal gets 503: publishes +1, changed() +0, connector-auth.json written again: true
+two overlapping forget() calls detached the entry, renewal refused: publishes +0, changed() +1, connector-auth.json written again: true
+renewals waiting at the server: account-a-refresh
+renew() for account-b returned false; token now signed-in
+
+== server/oauth.ts on main
+entryFor() replaced the entry, renewal gets 503: publishes +0, changed() +0, connector-auth.json written again: false
+entryFor() replaced the entry, renewal refused: publishes +0, changed() +1, connector-auth.json written again: true
+two overlapping forget() calls detached the entry, renewal gets 503: publishes +0, changed() +0, connector-auth.json written again: false
+two overlapping forget() calls detached the entry, renewal refused: publishes +0, changed() +1, connector-auth.json written again: true
+renewals waiting at the server: account-a-refresh
+renew() for account-b returned true; token now signed-in
+
+== server/oauth.ts with the review fixes
+entryFor() replaced the entry, renewal gets 503: publishes +0, changed() +0, connector-auth.json written again: false
+entryFor() replaced the entry, renewal refused: publishes +0, changed() +0, connector-auth.json written again: false
+two overlapping forget() calls detached the entry, renewal gets 503: publishes +0, changed() +0, connector-auth.json written again: false
+two overlapping forget() calls detached the entry, renewal refused: publishes +0, changed() +0, connector-auth.json written again: false
+renewals waiting at the server: account-a-refresh, account-b-refresh
+renew() for account-b returned true; token now signed-in
