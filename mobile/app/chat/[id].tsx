@@ -132,7 +132,7 @@ function Conversation({ thread }: { thread: Thread }) {
             <RoundButton icon={ArrowDown} label="Newest messages" onPress={() => list.current?.scrollToOffset({ offset: 0, animated: true })} />
           </View>
         )}
-        <ChatHeader title={title} members={members} />
+        <ChatHeader threadId={thread.id} title={title} members={members} />
       </View>
       <Composer thread={thread} name={name} card={card} working={working} input={input} />
     </KeyboardAvoidingView>

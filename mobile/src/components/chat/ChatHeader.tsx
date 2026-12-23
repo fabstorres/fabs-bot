@@ -31,10 +31,10 @@ function Fade({ height }: { height: number }) {
   );
 }
 
-export function ChatHeader({ title, members }: { title: string; members: Bot[] }) {
+export function ChatHeader({ threadId, title, members }: { threadId: string; title: string; members: Bot[] }) {
   const insets = useSafeAreaInsets();
   const statuses = useStore((s) => s.statuses);
-  const busy = members.map((bot) => ({ bot, status: statuses[bot.id] })).find(({ status }) => status && ACTIVE.includes(status.state) && status.text);
+  const busy = members.map((bot) => ({ bot, status: statuses[bot.id] })).find(({ status }) => status?.threadId === threadId && ACTIVE.includes(status.state) && status.text);
   const doing = busy ? (members.length > 1 ? `${busy.bot.name}: ${busy.status!.text}` : busy.status!.text) : null;
   const solo = members.length === 1 ? members[0] : undefined;
   const back = () => (router.canGoBack() ? router.back() : router.replace("/"));
