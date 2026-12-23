@@ -114,7 +114,7 @@ phone / laptop ──tailnet──▶ Bun server ──spawns per turn──▶ 
 - **Group threads.** @mention bots in the composer, or use *More → Bring in a bot*, to pull them in. Bots hand each other the floor with @Name, with a limit on hops.
 - **Autonomy.**
   - *Just do it*: Claude runs in bypass mode; Codex runs without approvals or sandbox; Antigravity skips its permission prompts.
-  - *Ask me before acting*: Claude's and Antigravity's permission prompts become Allow/Deny cards on your phone (`--permission-prompt-tool` for Claude, ACP permission requests for Antigravity), while reads and the team tools stay free. Codex runs sandboxed to its workspace.
+  - *Ask me before acting*: Claude's and Antigravity's permission prompts become Allow/Deny cards on your phone (`--permission-prompt-tool` for Claude, ACP permission requests for Antigravity), while reads and the team tools stay free. Antigravity doesn't ask before it creates or changes files yet (#219). Codex runs sandboxed to its workspace.
 - **Plugins (connectors).**
   - Claude and Codex bots inherit the MCP servers already set up in their own CLI: Claude Code's servers and claude.ai connectors (Notion, Google Drive, …), and the servers in Codex's `~/.codex/config.toml`. *Settings → Plugins* lists both, and *Rescan* reads them again.
   - Connectors you add in Fabs Bot (Notion, Google Drive, GitHub, Browser, or any custom MCP server) are attached per bot and passed to each run.

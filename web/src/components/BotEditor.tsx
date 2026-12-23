@@ -211,7 +211,9 @@ function Editor({ existing, nameRef }: { existing: Bot; nameRef: RefObject<HTMLI
           <p className="text-xs text-muted-foreground">
             {draft.autonomy === "full"
               ? "Runs commands and edits files on this PC without asking. Best for trusted, well-scoped bots."
-              : "Reading is free; commands and edits show up as Allow / Deny cards on your phone."}
+              : draft.provider === "agy"
+                ? "Reading is free; commands show up as Allow / Deny cards on your phone. agy doesn't ask before it creates or changes files yet."
+                : "Reading is free; commands and edits show up as Allow / Deny cards on your phone."}
           </p>
         </Field>
 
