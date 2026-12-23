@@ -1,0 +1,54 @@
+# http://127.0.0.1:5260/  viewport=1440x900
+- dialog "Limits":
+  - banner:
+    - heading "Limits" [level=2]
+    - paragraph: Usage left on this PC's Claude Code, Codex and Antigravity CLI logins.
+    - status: Checked just now
+    - button "Refresh"
+    - button "Close limits"
+  - region "Claude Code":
+    - heading "Claude Code Max" [level=3]
+    - group "Session":
+      - text: Session 80% left
+      - 'img "Ahead of pace: spending faster than the window passes"'
+      - img "80% left, 100% of the window left"
+      - text: Resets in 5h
+    - group "Weekly":
+      - text: Weekly 80% left
+      - 'img "Ahead of pace: spending faster than the window passes"'
+      - img "80% left, 100% of the window left"
+      - text: Resets in 7d
+  - region "Codex":
+    - heading "Codex Plus" [level=3]
+    - group "Session":
+      - text: Session 80% left
+      - 'img "Ahead of pace: spending faster than the window passes"'
+      - img "80% left, 100% of the window left"
+      - text: Resets in 5h
+    - group "Weekly":
+      - text: Weekly 80% left
+      - 'img "Ahead of pace: spending faster than the window passes"'
+      - img "80% left, 100% of the window left"
+      - text: Resets in 7d
+  - region "Antigravity CLI":
+    - heading "Antigravity CLI" [level=3]
+    - heading "Gemini Models" [level=4]
+    - group "Gemini Models · Session":
+      - text: Session 4% left
+      - 'img "Ahead of pace: spending faster than the window passes"'
+      - img "4% left, 30% of the window left"
+      - text: Resets in 1h 30m
+    - group "Gemini Models · Weekly":
+      - text: Weekly 62% left
+      - 'img "Under pace: headroom left for the rest of the window"'
+      - img "62% left, 48% of the window left"
+      - text: Resets in 3d 8h
+    - heading "Claude and GPT models" [level=4]
+    - group "Claude and GPT models · Session":
+      - text: Session 100% left
+      - img "100% left"
+    - group "Claude and GPT models · Weekly":
+      - text: Weekly 35% left
+      - img "On pace with the window"
+      - img "35% left, 30% of the window left"
+      - text: Resets in 2d 2h

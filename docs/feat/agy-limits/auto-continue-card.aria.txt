@@ -1,0 +1,2 @@
+# http://127.0.0.1:5260/  viewport=1440x900
+- text: When a bot reaches its usage limit, it goes on by itself once the limit resets, in every chat. Off by default, because that uses up part of the new limit right away. This works for Claude Code and Codex bots. Bots on other CLIs stop with an error as before.

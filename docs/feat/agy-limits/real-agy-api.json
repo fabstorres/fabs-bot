@@ -1,0 +1,40 @@
+{
+ "provider": "agy",
+ "status": "ok",
+ "keys": [
+  "checkedAt",
+  "provider",
+  "status",
+  "windows"
+ ],
+ "windows": [
+  {
+   "id": "Gemini Models:5h",
+   "label": "Gemini Models \u00b7 Session",
+   "usedPercent": "<real, redacted>",
+   "hasReset": true,
+   "durationMins": 300
+  },
+  {
+   "id": "Gemini Models:weekly",
+   "label": "Gemini Models \u00b7 Weekly",
+   "usedPercent": "<real, redacted>",
+   "hasReset": true,
+   "durationMins": 10080
+  },
+  {
+   "id": "Claude and GPT models:5h",
+   "label": "Claude and GPT models \u00b7 Session",
+   "usedPercent": "<real, redacted>",
+   "hasReset": false,
+   "durationMins": 300
+  },
+  {
+   "id": "Claude and GPT models:weekly",
+   "label": "Claude and GPT models \u00b7 Weekly",
+   "usedPercent": "<real, redacted>",
+   "hasReset": true,
+   "durationMins": 10080
+  }
+ ]
+}
