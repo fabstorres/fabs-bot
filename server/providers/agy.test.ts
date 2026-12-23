@@ -1,6 +1,9 @@
 import { expect, test } from "bun:test";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, join } from "node:path";
 import type { RunConnector } from "./types";
-import { describeAgyTool, isTeamTool, pluginKey } from "./agy";
+import { askHookDir, describeAgyTool, isTeamTool, pluginKey } from "./agy";
 
 const TEAM_TOOLS = ["set_status", "ask_user", "share_file", "message_bot", "tool_search", "tool_call"];
 const plugin = (name: string) => ({ name }) as RunConnector;
@@ -40,4 +43,21 @@ test("plugins named like Fabs Bot's own server get another name", () => {
 test("a plugin tool called through call_mcp_tool is named after its plugin, not Shell", () => {
   const call = { name: "call_mcp_tool", kind: "execute", title: "MCP Tool drop_db", rawInput: { ServerName: "plugin_fabsbot_admin", ToolName: "drop_db", Arguments: { table: "users" } } };
   expect(describeAgyTool(call, ["fabsbot", "plugin_fabsbot_admin"]).name).toBe("plugin_fabsbot_admin · drop_db");
+});
+
+test("a new ask hook clears the folders of servers that are gone, but not of running ones", () => {
+  const scratch = mkdtempSync(join(tmpdir(), "agy-hooks-test-"));
+  const before = process.env.TMPDIR;
+  process.env.TMPDIR = scratch;
+  try {
+    const gone = Bun.spawnSync(["true"]).pid;
+    for (const pid of [gone, process.ppid]) mkdirSync(join(scratch, `fabs-bot-agy-ask-${pid}-x`));
+    const dir = askHookDir();
+    expect(readdirSync(scratch).sort()).toEqual([`fabs-bot-agy-ask-${process.ppid}-x`, basename(dir)].sort());
+    expect(existsSync(join(dir, ".agents", "hooks.json"))).toBe(true);
+  } finally {
+    if (before === undefined) delete process.env.TMPDIR;
+    else process.env.TMPDIR = before;
+    rmSync(scratch, { recursive: true, force: true });
+  }
 });
