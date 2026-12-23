@@ -24,6 +24,12 @@ const PROVIDERS: { id: LimitsProviderId; label: string; color: string; unavailab
     color: "var(--muted-foreground)",
     unavailable: "Codex doesn't report usage limits for this login. Sign in with ChatGPT to see them.",
   },
+  {
+    id: "agy",
+    label: "Antigravity CLI",
+    color: "#3b82f6",
+    unavailable: `Antigravity CLI isn't signed in on this PC. Run "agy login" in a terminal to see its limits.`,
+  },
 ];
 
 const PACE = {
@@ -58,11 +64,13 @@ type Loaded = ReturnType<typeof useLimits>;
 export function LimitsDialog() {
   const claude = useLimits("claude");
   const codex = useLimits("codex");
-  const loaded = { claude, codex };
+  const agy = useLimits("agy");
+  const loaded = { claude, codex, agy };
+  const all = [claude, codex, agy];
   const now = useNow(30_000);
   const title = useRef<HTMLHeadingElement>(null);
-  const checking = claude.checking || codex.checking;
-  const checkedAt = Math.min(...[claude, codex].flatMap((p) => (p.limits ? [p.limits.checkedAt] : [])));
+  const checking = all.some((p) => p.checking);
+  const checkedAt = Math.min(...all.flatMap((p) => (p.limits ? [p.limits.checkedAt] : [])));
 
   return (
     <Dialog open onOpenChange={(open) => !open && closeLimits()}>
@@ -82,7 +90,7 @@ export function LimitsDialog() {
           <DialogTitle ref={title} tabIndex={-1} className="flex-1 text-lg font-semibold tracking-tight outline-none">
             Limits
           </DialogTitle>
-          <DialogDescription className="sr-only">Usage left on this PC's Claude Code and Codex logins.</DialogDescription>
+          <DialogDescription className="sr-only">Usage left on this PC's Claude Code, Codex and Antigravity CLI logins.</DialogDescription>
           <span role="status" className="min-w-0 truncate text-sm text-muted-foreground">
             {checking ? "Checking…" : Number.isFinite(checkedAt) && `Checked ${ago(checkedAt, now)}`}
           </span>
@@ -90,7 +98,7 @@ export function LimitsDialog() {
             variant="ghost"
             size="icon"
             className="rounded-full"
-            onClick={() => [claude, codex].forEach((p) => p.refresh())}
+            onClick={() => all.forEach((p) => p.refresh())}
             disabled={checking}
             aria-label="Refresh"
             title="Refresh"
