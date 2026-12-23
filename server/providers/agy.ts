@@ -281,6 +281,9 @@ export const agy: Provider = {
         }
       },
       onPermission: (request) => decide(o, request),
+    }).catch((e) => {
+      dropAskDir();
+      throw e;
     });
     if (!conn) {
       dropAskDir();

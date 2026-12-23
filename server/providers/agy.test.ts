@@ -2,8 +2,9 @@ import { expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
+import type { Bot } from "../../shared/types";
 import type { RunConnector } from "./types";
-import { askHookDir, describeAgyTool, isTeamTool, pluginKey } from "./agy";
+import { agy, askHookDir, describeAgyTool, isTeamTool, pluginKey } from "./agy";
 
 const TEAM_TOOLS = ["set_status", "ask_user", "share_file", "message_bot", "tool_search", "tool_call"];
 const plugin = (name: string) => ({ name }) as RunConnector;
@@ -52,6 +53,32 @@ test("a new ask hook clears the folders a stopped server left, but not this serv
     const dir = askHookDir(dataDir);
     expect(readdirSync(join(dataDir, "agy-hooks")).sort()).toEqual([`${process.pid}-live`, basename(dir)].sort());
     expect(existsSync(join(dir, ".agents", "hooks.json"))).toBe(true);
+  } finally {
+    rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
+test("an ask turn whose agy can't start leaves no hook folder behind", async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), "agy-hooks-test-"));
+  try {
+    const run = agy.run(
+      {
+        bot: { model: "m", autonomy: "ask" } as Bot,
+        launch: { bin: join(dataDir, "missing-agy"), args: [], env: {} },
+        prompt: "hi",
+        systemPrompt: "",
+        sessionId: null,
+        cwd: dataDir,
+        mcpUrl: "",
+        connectors: [],
+        addDirs: [],
+        dataDir,
+        signal: new AbortController().signal,
+      },
+      () => {},
+    );
+    await expect(run).rejects.toThrow();
+    expect(readdirSync(join(dataDir, "agy-hooks"))).toEqual([]);
   } finally {
     rmSync(dataDir, { recursive: true, force: true });
   }
