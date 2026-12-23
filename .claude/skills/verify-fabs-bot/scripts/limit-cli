@@ -71,6 +71,7 @@ async function claudeUsageServer() {
     const subtype = m.request?.subtype;
     let response: object = {};
     if (subtype === "get_usage") {
+      await Bun.sleep(Number(process.env.FABS_LIMIT_USAGE_SLOW_MS) || 0);
       const rate_limits: Record<string, object> = { extra_usage: { is_enabled: false, user_disabled: false, spend_limit_reached: false } };
       for (const w of windows()) rate_limits[w.id] = { utilization: w.percent, utilization_precise: w.percent, resets_at: new Date(w.resetsAt).toISOString(), locked_reason: null };
       response = { subscription_type: "max", rate_limits_available: true, rate_limits };
@@ -130,8 +131,11 @@ async function codexAppServer() {
     if (m.method === "initialize") result = { userAgent: "codex-limit-stand-in/0.179.0" };
     else if (m.method === "account/read") result = { account: { type: "chatgpt", planType: "plus" }, requiresOpenaiAuth: true };
     else if (m.method === "account/rateLimits/read") {
+      await Bun.sleep(Number(process.env.FABS_LIMIT_USAGE_SLOW_MS) || 0);
+      const credit = process.env.FABS_LIMIT_CREDITS;
+      const credits = credit === "unlimited" ? { hasCredits: true, unlimited: true, balance: null } : { hasCredits: !!credit, unlimited: false, balance: credit ?? "0" };
       const [primary, secondary] = windows().map((w) => ({ usedPercent: w.percent, windowDurationMins: WINDOWS[w.id] / 60_000, resetsAt: Math.floor(w.resetsAt / 1000) }));
-      const snapshot = { limitId: "codex", limitName: null, primary, secondary, credits: { hasCredits: false, unlimited: false, balance: "0" }, planType: "plus" };
+      const snapshot = { limitId: "codex", limitName: null, primary, secondary, credits, planType: "plus" };
       result = { rateLimits: snapshot, rateLimitsByLimitId: { codex: snapshot } };
       log({ mode: "codex-usage", windows: windows() });
     }

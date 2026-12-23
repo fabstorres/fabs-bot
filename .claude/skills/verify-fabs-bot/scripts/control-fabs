@@ -411,7 +411,7 @@ const commands: Record<string, () => Promise<void>> = {
                           : p.type === "secret"
                             ? `[secret ${p.envKey} ${JSON.stringify(p.name)} ${p.status ?? "pending"}]`
                             : p.type === "limit"
-                              ? `[limit ${p.auto && !p.ended ? "continues" : "resets"} ${new Date(p.until).toLocaleTimeString()} ${p.ended ? "ended" : p.auto ? "waiting" : "continue-button"}]`
+                              ? `[limit ${p.auto && !p.ended ? "continues" : "resets"} ${new Date(p.until).toDateString() === new Date().toDateString() ? new Date(p.until).toLocaleTimeString() : new Date(p.until).toLocaleString()} ${p.ended ? "ended" : p.auto ? "waiting" : "continue-button"}]`
                               : `[approval ${p.tool} ${p.decision ?? "pending"} id=${p.requestId}]`,
         )
         .join(" ");
