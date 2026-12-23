@@ -44,9 +44,10 @@ Preconditions:
 - agy can start a shared background server (`agy server status`), and the user's own agy may be running. Only stop processes your run started, by pid.
 - A shell command agy runs in the background keeps the turn open until the command ends or you click Stop.
 - In `Ask me before acting`, agy asks before every MCP tool too. Fabs Bot allows the `fabsbot` ones itself; a card for one of them is a bug.
-- agy 1.6.2 creates and edits files without asking, even for "ask" bots and outside the bot's folder: its `write_file` and `edit_file` send no permission request, and its `default` mode follows agy's own permission settings, which Fabs Bot doesn't touch. A missing card for an edit isn't a Fabs Bot bug. Deleting goes through the shell, which asks.
+- agy 1.6.2 creates and edits files without asking, even for "ask" bots and outside the bot's folder: its `write_file` and `edit_file` send no permission request, and its `default` mode follows agy's own permission settings, which Fabs Bot doesn't touch. A missing card for an edit isn't a Fabs Bot bug. A workspace `PreToolUse` hook answering `force_ask` does make them ask, but agy lets the call through when the hook fails, so Fabs Bot doesn't use one. Deleting goes through the shell, which asks.
 - Plugins named `Fabsbot` or `Fabsbot <anything>` reach agy as `plugin_fabsbot…`, so they can't pass for the team tools.
 - agy saves the plugins it's given, keys included, in its own chat history and keeps them after the plugin is removed. Use made-up keys in tests.
+- agy waits for programs left over from before a restart, like every CLI (see `restart-leftovers` in [Restarts](restarts.md)). To see when it starts, point the Antigravity `Binary path` at a wrapper that logs the time and `$1`, then `exec`s agy; Settings runs it too, as `agy models`.
 - Stop sends `session/cancel`; an agy that hasn't ended 3 s later gets SIGTERM, and SIGKILL 3 s after that, so `Stopped.` can take about 6 s.
 - An agy question of its own (not `ask_user`) is cancelled; the bot should use `ask_user`.
 - Can't-verify paths: `agy-update` needs an older agy, and `agy-sign-in` needs a signed-out agy. Never sign out the user's agy to prove it; report them as not verified.
