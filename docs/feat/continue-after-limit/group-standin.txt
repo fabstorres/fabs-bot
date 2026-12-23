@@ -1,0 +1,8 @@
+{"at":"2026-12-23T04:14:55.450Z","mode":"claude-turn","bot":"chief","resume":false,"limited":true}
+{"at":"2026-12-23T04:14:58.521Z","mode":"claude-turn","bot":"chief","resume":true,"limited":true}
+{"at":"2026-12-23T04:15:41.048Z","mode":"claude-usage","windows":[{"id":"five_hour","usedUp":false,"resetsAt":1798017341
+{"at":"2026-12-23T04:15:41.083Z","mode":"claude-turn","bot":"chief","resume":true,"limited":false}
+{"at":"2026-12-23T04:16:41.036Z","mode":"claude-usage","windows":[{"id":"five_hour","usedUp":false,"resetsAt":1798017401
+{"at":"2026-12-23T04:16:41.065Z","mode":"claude-turn","bot":"chief","resume":true,"limited":false}
+{"at":"2026-12-23T04:14:58.522Z","mode":"codex-turn","bot":"engineer","resume":false,"limited":false}
+{"at":"2026-12-23T04:15:01.553Z","mode":"codex-turn","bot":"engineer","resume":true,"limited":false}

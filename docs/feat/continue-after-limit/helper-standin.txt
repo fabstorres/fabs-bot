@@ -1,0 +1,2 @@
+{"at":"2026-12-23T04:17:28.446Z","mode":"codex-turn","bot":"engineer","resume":false,"limited":true}
+{"at":"2026-12-23T04:17:28.473Z","mode":"codex-usage","windows":[{"id":"five_hour","usedUp":true,"resetsAt":1797999536263,"percent":100},{"id":"seven_day","usedUp":false,"resetsAt":1798604248473,"perc
