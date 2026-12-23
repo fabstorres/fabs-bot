@@ -529,7 +529,7 @@ route("POST", "/api/messages/:id/secret", async (req, p) => {
 });
 route("POST", "/api/messages/:id/limit", async (req, p) => {
   const { action } = await body<{ action: "continue" | "cancel" }>(req);
-  settleWait(p.id!, action === "continue");
+  await settleWait(p.id!, action === "continue");
   return json({ ok: true });
 });
 route("POST", "/api/approvals/:id", async (req, p) => {
