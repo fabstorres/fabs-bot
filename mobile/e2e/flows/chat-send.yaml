@@ -4,13 +4,13 @@ appId: codes.fabs.bot.mobile
 - inputText: Show me the plan [markdown]
 - tapOn: Send
 - extendedWaitUntil:
-    visible: Show me the plan \[markdown\]
+    visible: Stop
     timeout: 10000
+- hideKeyboard
 - runScript: { file: control.js, env: { ACTION: "/check-sent?bot=Meal%20Prep&text=Show%20me%20the%20plan%20%5Bmarkdown%5D" } }
 - longPressOn: Show me the plan \[markdown\]
 - tapOn: Copy
 - runScript: { file: control.js, env: { ACTION: "/check-clipboard?text=Show%20me%20the%20plan" } }
-- hideKeyboard
 - extendedWaitUntil:
     visible: Noodle stir-fry
     timeout: 45000
