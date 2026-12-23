@@ -1,0 +1,3 @@
+# http://127.0.0.1:5230/oauth/callback?state=QgluDfHC7gZ8aYVbJfonNazLArQZsGsR&code=<redacted>  viewport=1440x900
+- heading "Signed in to Test MCP" [level=1]
+- paragraph: You can close this tab and go back to Fabs Bot.

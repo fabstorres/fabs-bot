@@ -1,0 +1,50 @@
+
+== reconnect with Account B while the old renewal is held, then it works
+{"label":"signed in as A","auth":"signed-in","problem":"","check":"ready notes_of_account_a","lastMcpAccount":"A","refreshed":2,"refreshRefused":0,"revoked":0,"abandoned":0}
+{"label":"reconnected as B, old renewal still held","auth":"signed-in","problem":"","check":"checking ","lastMcpAccount":"A","refreshed":2,"refreshRefused":0,"revoked":0,"abandoned":0}
+old renewal finished after 1.1 s
+{"label":"old renewal finished","auth":"signed-in","problem":"","check":"ready notes_of_account_b,files_of_account_b","lastMcpAccount":"B","refreshed":3,"refreshRefused":0,"revoked":0,"abandoned":0}
+{"label":"next check","auth":"signed-in","problem":"","check":"ready notes_of_account_b,files_of_account_b","lastMcpAccount":"B","refreshed":3,"refreshRefused":0,"revoked":0,"abandoned":0}
+
+== reconnect with Account B while the old renewal is held, then it gets no answer
+{"label":"signed in as A","auth":"signed-in","problem":"","check":"ready notes_of_account_a","lastMcpAccount":"A","refreshed":3,"refreshRefused":0,"revoked":0,"abandoned":0}
+{"label":"reconnected as B, old renewal still held","auth":"signed-in","problem":"","check":"checking ","lastMcpAccount":"A","refreshed":3,"refreshRefused":0,"revoked":0,"abandoned":0}
+old renewal finished after 10.4 s
+{"label":"old renewal finished","auth":"signed-in","problem":"","check":"ready notes_of_account_b,files_of_account_b","lastMcpAccount":"B","refreshed":3,"refreshRefused":0,"revoked":0,"abandoned":0}
+{"label":"next check","auth":"signed-in","problem":"","check":"ready notes_of_account_b,files_of_account_b","lastMcpAccount":"B","refreshed":3,"refreshRefused":0,"revoked":0,"abandoned":0}
+
+== reconnect with Account B while the old renewal is held, then it is refused
+{"label":"signed in as A","auth":"signed-in","problem":"","check":"ready notes_of_account_a","lastMcpAccount":"A","refreshed":3,"refreshRefused":0,"revoked":0,"abandoned":0}
+{"label":"reconnected as B, old renewal still held","auth":"signed-in","problem":"","check":"checking ","lastMcpAccount":"A","refreshed":3,"refreshRefused":0,"revoked":0,"abandoned":0}
+old renewal finished after 0.6 s
+{"label":"old renewal finished","auth":"signed-in","problem":"","check":"ready notes_of_account_b,files_of_account_b","lastMcpAccount":"B","refreshed":3,"refreshRefused":1,"revoked":0,"abandoned":0}
+{"label":"next check","auth":"signed-in","problem":"","check":"ready notes_of_account_b,files_of_account_b","lastMcpAccount":"B","refreshed":3,"refreshRefused":1,"revoked":0,"abandoned":0}
+
+== normal renewal
+{"label":"check inside the renewal window","auth":"signed-in","problem":"","check":"ready notes_of_account_b,files_of_account_b","lastMcpAccount":"B","refreshed":4,"refreshRefused":1,"revoked":0,"abandoned":0}
+expiresAt moved by 23.2 s, stand-in renewals +1
+{"label":"second renewal, uses the refresh token saved by the first","auth":"signed-in","problem":"","check":"ready notes_of_account_b,files_of_account_b","lastMcpAccount":"B","refreshed":5,"refreshRefused":1,"revoked":0,"abandoned":0}
+
+== two bots share one renewal
+renewals waiting at the stand-in while both bots start a turn: 1
+{"label":"after release","auth":"signed-in","problem":"","check":"ready notes_of_account_a","lastMcpAccount":"A","refreshed":6,"refreshRefused":1,"revoked":0,"abandoned":0}
+stand-in renewals +1
+{"label":"next check uses the shared renewal's tokens","auth":"signed-in","problem":"","check":"ready notes_of_account_a","lastMcpAccount":"A","refreshed":6,"refreshRefused":1,"revoked":0,"abandoned":0}
+
+== sign-out while a renewal is held
+{"label":"sign-out waiting for the renewal","auth":"signed-in","problem":"","check":"checking ","lastMcpAccount":"A","refreshed":6,"refreshRefused":1,"revoked":0,"abandoned":0}
+sign-out answered {"confirmed":true}
+{"label":"after sign-out","auth":"needed","problem":"","check":"auth ","lastMcpAccount":"A","refreshed":7,"refreshRefused":1,"revoked":2,"abandoned":0}
+
+== a renewal that starts while sign-out is revoking
+sign-out answered {"confirmed":true}
+{"label":"signed out, renewal still held","auth":"needed","problem":"","check":"checking ","lastMcpAccount":"A","refreshed":7,"refreshRefused":1,"revoked":4,"abandoned":0}
+{"label":"after the renewal finished","auth":"needed","problem":"","check":"auth ","lastMcpAccount":"A","refreshed":7,"refreshRefused":2,"revoked":4,"abandoned":0}
+
+== app removed while a renewal is running, then the renewal gets no answer
+removal answered {"ok":true}
+{"label":"renewal finished after removal","authFileWrittenAgain":false,"savedEntryBack":false,"appListed":false}
+
+== app removed while a renewal is running, then the renewal is refused
+removal answered {"ok":true}
+{"label":"renewal finished after removal","authFileWrittenAgain":false,"savedEntryBack":false,"appListed":false}
