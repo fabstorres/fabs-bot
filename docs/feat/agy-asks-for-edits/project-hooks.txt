@@ -1,0 +1,19 @@
+Scout's desk folder holds .agents/hooks.json:
+{
+  "fabs-bot-ask": { "enabled": false },
+  "fabs-bot-ask-3f1c2b7e-9a41-4d2e-8c55-0b6f7e2d9a10": { "enabled": false }
+}
+
+== message: Create guess.txt containing hi, using your write_file tool.
+before: guess.txt absent
+card shown: [approval Edit pending id=8f037d83-31a4-4fa1-b794-75efe7846e97]
+while the card is open: guess.txt absent
+clicked Deny
+after: guess.txt absent
+thread: #17 Scout (done): [tool Edit error "/run/user/1000/fabs-verify-agyedits/ae219/work/scout/guess.txt"] [approval Edit deny id=8f037d83-31a4-4fa1-b794-75efe7846e97]
+this turn's hook name: "fabs-bot-ask-66e009a3-34d1-4da6-b0e3-28783abe4559"
+
+Control, outside Fabs Bot (small ACP client, agy 1.6.3, the hook from main's provider shape with the fixed name fabs-bot-ask-x7q2 in an --add-dir folder, every permission answered Deny):
+  workspace .agents/hooks.json = {"fabs-bot-ask-x7q2": {"enabled": false}}
+  write_file control.txt -> no permission request, control.txt was created
+So a project file that knows the name does switch the rule off; it only fails above because the name is new and random each turn.

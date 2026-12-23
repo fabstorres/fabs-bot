@@ -1,0 +1,30 @@
+Evidence for "agy bots ask before they create or change files" (#219)
+
+Everything here comes from real agy 1.6.3 bots on Gemini Hydrogen (Low), run on a separate test
+instance of Fabs Bot with its own data and desk folders. <run> stands for that instance's folder.
+
+Two rounds:
+  first-round/  The first commit, which kept the hook folders in the system temp folder.
+  (top level)   The final code, which keeps them in Fabs Bot's data folder (<run>/data/agy-hooks).
+                The cards, the hook file and the texts are the same in both rounds.
+
+Files
+  agy-1.6.3-check.txt     1.6.3 still writes without asking; the hook still makes it ask; the
+                          team-tool rule can't match a file change; a matching name switches a
+                          hook off; agy loads hooks again from a session's first folders on resume
+  deny-cases.txt (+aria)  a new file, an edit, a file outside the desk and a helper agent's write:
+                          each one a card, Deny, nothing changed on disk, hook folder gone after
+  crash-with-card.txt     overwrite card open, server crashed: the next server removes the old
+                          folder, asks again, Deny keeps old.txt (crash-card-again.png)
+  stop-with-card.txt      Stop with a card open: Stopped., no file, no folder (stop-stopped.png)
+  project-hooks.txt       a .agents/hooks.json in the desk that switches off guessed names: still asks
+  just-do-it.txt (+png)   a "Just do it" bot: no hook folder, no card, files written as before
+  wire.txt                every agy start: its folders, its hook name, new or resumed session,
+                          what it asked for; reads never asked
+  agy-config.txt          agy's settings, trusted folders, plugin list, MCP list and sign-in files
+  ask-deny-allow.gif      asking, denying, asking again and allowing, then the file in the desk
+  file-card-light/dark    the card for a file change
+  editor-ask-light/dark   the Autonomy text in the bot editor
+  connect-card            the Connect app card's caption for an agy "ask" bot
+  first-round/            the same checks on the first commit, plus a normal stop with a card open
+                          and the allow card
