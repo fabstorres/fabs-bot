@@ -1,0 +1,4 @@
+03:49:48 claude-turn design limited 
+03:50:34 claude-usage   [('five_hour', False), ('seven_day', True)]
+03:51:56 claude-usage   [('five_hour', False), ('seven_day', False)]
+03:51:56 claude-turn design  

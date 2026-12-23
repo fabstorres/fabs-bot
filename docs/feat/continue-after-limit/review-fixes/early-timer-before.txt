@@ -1,0 +1,14 @@
+before (acb41e4, with a temporary 5 s cap instead of one day): limit resets 40 s away
+12:05:18 AM
+#10 Chief (done): [limit continues 12:15:16 AM waiting]
+12:05:31 AM
+#10 Chief (done): [limit continues 12:16:16 AM waiting]
+12:05:43 AM
+#10 Chief (done): [limit continues 12:17:46 AM waiting]
+stand-in log:
+{"at":"2026-12-23T05:05:17.593Z","mode":"claude-turn","bot":"chief","resume":true,"limited
+{"at":"2026-12-23T05:05:22.627Z","mode":"claude-usage","windows":[{"id":"five_hour","usedU
+{"at":"2026-12-23T05:05:27.659Z","mode":"claude-usage","windows":[{"id":"five_hour","usedU
+{"at":"2026-12-23T05:05:32.693Z","mode":"claude-usage","windows":[{"id":"five_hour","usedU
+{"at":"2026-12-23T05:05:37.725Z","mode":"claude-usage","windows":[{"id":"five_hour","usedU
+{"at":"2026-12-23T05:05:42.759Z","mode":"claude-usage","windows":[{"id":"five_hour","usedU

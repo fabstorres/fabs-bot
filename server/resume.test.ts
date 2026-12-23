@@ -314,3 +314,23 @@ test("a turn cut off twice gets each try's held-back steps back on that try's ow
     [db.INTERRUPTED],
   ]);
 });
+
+test("after a restart, a wait whose time passed while Fabs Bot was down steps around a later wait instead of keeping close to it", () => {
+  for (const turn of db.savedTurns()) db.forgetTurn(turn.id);
+  const now = Date.now();
+  const wait = (waiter: Bot, until: number) => {
+    const t = db.createThread("direct", [waiter.id], `${waiter.name} waits`);
+    const card = db.addMessage({ threadId: t.id, author: "bot", botId: waiter.id, parts: [{ type: "limit", until, auto: true }] });
+    return { threadId: t.id, id: db.saveTurn(t.id, waiter.id, { wait: { resetsAt: until - 30_000, until, auto: true, messageId: card.id } }) };
+  };
+  const passed = wait(planner, now - 1_000);
+  const coming = wait(drafter, now + 20_000);
+  const untilOf = (id: string) => (db.savedTurn(id)!.opts as { wait: { until: number } }).wait.until;
+
+  resumeSavedTurns();
+
+  expect(untilOf(coming.id)).toBe(now + 20_000);
+  expect(untilOf(passed.id)).toBe(now + 50_000);
+  stopTurns(passed.threadId);
+  stopTurns(coming.threadId);
+});

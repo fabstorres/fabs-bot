@@ -3,7 +3,8 @@ import Markdown, { type Components, type ExtraProps } from "react-markdown";
 import rehypeHighlight from "rehype-highlight";
 import remarkBreaks from "remark-breaks";
 import remarkGfm from "remark-gfm";
-import { Clock, Computer, Download, Eye, EyeOff, KeyRound, Monitor, ShieldCheck, Zap } from "lucide-react";
+import { Clock, Computer, Download, Eye, EyeOff, Hourglass, KeyRound, Monitor, ShieldCheck, Zap } from "lucide-react";
+import { clockTime } from "../../../shared/clock";
 import { hideDeleted, type MdNode, splitMentions, textNodes } from "../../../shared/mentions";
 import { chosenOptions, customAnswerIndex, isCardAnswer, isSomethingElse, letterOf, type QuestionPart } from "../../../shared/questions";
 import { cleanDisplayText } from "../../../shared/visuals";
@@ -242,6 +243,8 @@ function Part({
       return <ConnectorCard part={part} index={index} message={message} />;
     case "secret":
       return <SecretCard part={part} index={index} message={message} />;
+    case "limit":
+      return <LimitCard part={part} message={message} />;
     default:
       return null;
   }
@@ -541,6 +544,32 @@ function ScreenCard({ part, index, message }: { part: Extract<MessagePart, { typ
         <div className="mt-3 text-sm font-medium text-muted-foreground" role="status">
           {SETTLED[part.outcome ?? "closed"]}
         </div>
+      )}
+    </div>
+  );
+}
+
+function LimitCard({ part, message }: { part: Extract<MessagePart, { type: "limit" }>; message: Message }) {
+  const online = useStore(isConnected);
+  const [busy, setBusy] = useState(false);
+  const continues = part.auto && !part.ended;
+  const settle = () => {
+    setBusy(true);
+    api.post(`/api/messages/${message.id}/limit`, { action: continues ? "cancel" : "continue" }).finally(() => setBusy(false));
+  };
+  return (
+    <div className="flex w-full max-w-md items-center gap-3 rounded-2xl border bg-background px-3 py-2.5 text-sm" role="group" aria-label="Usage limit">
+      <Hourglass className="size-4 flex-none text-muted-foreground" />
+      <span className="min-w-0 flex-1" role="status">
+        <span className="block font-medium">Reached its usage limit</span>
+        <span className="block text-muted-foreground">
+          {continues ? "Continues" : "Resets"} at {clockTime(part.until)}
+        </span>
+      </span>
+      {!part.ended && (
+        <Button variant={continues ? "ghost" : "outline"} size="sm" className="rounded-full px-3" disabled={busy || !online} onClick={settle}>
+          {continues ? "Cancel" : "Continue"}
+        </Button>
       )}
     </div>
   );

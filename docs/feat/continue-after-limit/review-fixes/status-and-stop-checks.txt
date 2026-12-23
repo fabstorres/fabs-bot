@@ -1,0 +1,9 @@
+Two quick checks with a scratch test against the server code (not committed), each run on dc196cd and on 5c69c91.
+
+1. Chief waits on a limit in one chat and works in another, where message_bot set its status to "Waiting on Design". Cancel on the limit card:
+   dc196cd: status after Cancel: ""                    (the sidebar lost "Waiting on Design")
+   5c69c91: status after Cancel: "Waiting on Design"
+
+2. A wait's time comes right after Fabs Bot starts stopping:
+   dc196cd: usage checks during the stop: 1
+   5c69c91: usage checks during the stop: 0

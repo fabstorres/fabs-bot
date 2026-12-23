@@ -1,0 +1,21 @@
+after (26f625a): SIGTERM to the server group 2 s into the 8 s usage check at wake time; while it is down, every limit card is marked ended in the database; then start
+stop at 12:12:21 AM
+every limit card marked ended
+saved row while down:
+{"tries":0,"message_ids":"[]","wait":"{\"resetsAt\":1798002709000,\"auto\":true,\"messageId\":\"c75e1b31-7dd6-49f0-8b25-8c43c972d934\",\"until\":1798002739000}","round":null}
+after start 12:12:24 AM
+#8 Chief (done): [limit continues 12:12:52 AM waiting]
+sidebar: Continues at 12:12 AM
+Cancel buttons: 1
+continued by 12:12:38 AM
+#7 user (done): "Book the venue"
+#8 Chief (done): [limit continues 12:12:52 AM waiting]
+stand-in log:
+{"at":"2026-12-23T05:11:47.411Z","mode":"claude-turn","bot":"chief","resume":true,"limited":true}
+continued by 12:12:54 AM
+#8 Chief (done): [limit resets 12:11:49 AM ended]
+#9 Chief (done): "Picked up after the limit reset. Finished: Book the venue"
+stand-in log:
+{"at":"2026-12-23T05:11:47.411Z","mode":"claude-turn","bot":"chief","resume":true,"limited":true}
+{"at":"2026-12-23T05:12:52.610Z","mode":"claude-usage","windows":[{"id":"five_hour","usedUp":false,"
+{"at":"2026-12-23T05:12:52.645Z","mode":"claude-turn","bot":"chief","resume":true,"limited":false}
