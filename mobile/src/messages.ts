@@ -21,6 +21,7 @@ const keepLiveAt = (liveAt: Record<string, number>, messages: Message[]) =>
 
 export function upsertLive(w: Window, message: Message, at: number): Window {
   const i = w.messages.findIndex((m) => m.id === message.id);
+  if (i < 0 && w.loaded && !w.start && message.seq < (w.messages[0]?.seq ?? Number.NEGATIVE_INFINITY)) return w;
   const messages = i < 0 ? [...w.messages, message].sort(bySeq) : w.messages.map((m, j) => (j === i ? message : m));
   return { ...w, messages, liveAt: { ...w.liveAt, [message.id]: at } };
 }
@@ -36,7 +37,7 @@ export function mergeNewest(w: Window, page: Message[], startedAt: number, size 
   const oldest = page[0]?.seq ?? Number.POSITIVE_INFINITY;
   const newer = (m: Message) => (w.liveAt[m.id] ?? -1) > startedAt;
   const overlaps = !w.stale && w.messages.some((m) => !newer(m) && inPage.has(m.id));
-  const kept = w.messages.filter((m) => !gone.has(m.id) && (newer(m) || (full && overlaps && !inPage.has(m.id) && m.seq < oldest)));
+  const kept = w.messages.filter((m) => !gone.has(m.id) && (full && m.seq < oldest ? overlaps : newer(m)));
   const keptIds = new Set(kept.map((m) => m.id));
   const messages = [...kept, ...shown.filter((m) => !keptIds.has(m.id))].sort(bySeq);
   return { messages, start: !full || (overlaps && w.start), loaded: true, stale: false, liveAt: keepLiveAt(w.liveAt, messages) };

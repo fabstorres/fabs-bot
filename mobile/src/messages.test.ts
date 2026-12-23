@@ -72,3 +72,12 @@ test("after a reconnect, a live message isn't taken as proof that the old window
   expect(w.start).toBe(false);
   expect(w.stale).toBe(false);
 });
+
+test("a live edit to a message above the loaded page waits until scrolling up, so older pages leave no gap", () => {
+  const page = [msg("d", 4), msg("e", 5), msg("f", 6)];
+  const loaded = upsertLive(mergeNewest(EMPTY_WINDOW, page, 0, 3), msg("a", 1, "edited"), 1);
+  expect(ids(loaded.messages)).toEqual(["d", "e", "f"]);
+  const loading = mergeNewest(upsertLive(EMPTY_WINDOW, msg("a", 1, "edited"), 1), page, 0, 3);
+  expect(ids(loading.messages)).toEqual(["d", "e", "f"]);
+  expect(ids(mergeOlder(loading, [msg("a", 1, "edited"), msg("b", 2), msg("c", 3)], 3).messages)).toEqual(["a", "b", "c", "d", "e", "f"]);
+});
