@@ -22,6 +22,7 @@ const logoOf = (part: ConnectorPart) => pluginLogo(part.preset) ?? pluginLogo(pa
 function accessCaption(bot: Bot | undefined, botName: string) {
   if (!bot) return "Disconnect at any time.";
   if (bot.autonomy === "ask" && bot.provider === "claude") return `${botName} asks before running risky actions. Disconnect at any time.`;
+  if (bot.autonomy === "ask" && bot.provider === "agy") return `${botName} asks before it uses connected apps. Disconnect at any time.`;
   if (bot.autonomy === "ask" && bot.provider === "codex") return `${botName} runs sandboxed, without per-action approval prompts. Disconnect at any time.`;
   return `${botName} can use connected apps without asking first. Disconnect at any time.`;
 }
