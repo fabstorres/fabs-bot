@@ -173,8 +173,8 @@ async function drain(threadId: string, botId: string) {
       const note = turn.saved.cutOff && stopCount(threadId) === turn.stopAt ? await cutOffNote(threadId, turn.saved) : "";
       if (!startsTurns) throw new ServerStopping("Fabs Bot is stopping.");
       const reply = stopCount(threadId) === turn.stopAt ? await executeTurn(threadId, botId, turn.opts, turn.saved, note) : null;
-      const forgotten = db.forgetTurn(turn.saved.id);
-      if (forgotten && turn.saved.askedBy && stopCount(threadId) === turn.stopAt) db.noteSavedTurn(turn.saved.askedBy, helperNote(botId, threadId, reply));
+      if (turn.saved.askedBy && stopCount(threadId) === turn.stopAt && db.savedTurn(turn.saved.id)) db.noteSavedTurn(turn.saved.askedBy, helperNote(botId, threadId, reply));
+      db.forgetTurn(turn.saved.id);
       turn.done.resolve(reply);
     } catch (err) {
       if (err instanceof ServerStopping) turn.done.resolve(null);
