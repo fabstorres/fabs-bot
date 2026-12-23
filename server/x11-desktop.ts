@@ -148,7 +148,7 @@ class Connection {
     const socket = await Bun.connect({
       unix: `/tmp/.X11-unix/X${number}`,
       socket: {
-        data(_s, chunk) {
+        data(s, chunk) {
           parts.push(new Uint8Array(chunk));
           size += chunk.length;
           if (size < need) return;
@@ -158,9 +158,13 @@ class Connection {
             pending = pending.subarray(need);
             if (connection) connection.receive(packet);
             else if (packet[0] === 1) ready((connection = new Connection(writer!, readSetup(packet))));
-            else return failed(new Error(`Xwayland refused the connection: ${new TextDecoder().decode(packet.subarray(8, 8 + packet[1]!)).trim()}`));
+            else {
+              failed(new Error(`Xwayland refused the connection: ${new TextDecoder().decode(packet.subarray(8, 8 + packet[1]!)).trim()}`));
+              s.end();
+              return;
+            }
           }
-          parts = [pending];
+          parts = pending.length ? [pending] : [];
           size = pending.length;
         },
         drain() {
@@ -319,6 +323,11 @@ export class XScreen {
 
   key(code: number, down: boolean) {
     this.fake(down ? EVENT.keyPress : EVENT.keyRelease, code + LINUX_TO_X_KEY);
+  }
+
+  releaseWheel() {
+    this.wheel.vertical = 0;
+    this.wheel.horizontal = 0;
   }
 
   async capture() {

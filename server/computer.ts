@@ -21,23 +21,19 @@ const WALLPAPER_TIMEOUT_MS = 5_000;
 const STOP_TIMEOUT_MS = 3_000;
 const KEY_GAP_MS = 8;
 const WHEEL_PER_PIXEL = 0.15;
+const WHEEL_MAX_PIXELS = 2_000;
 const TYPE_MAX = 5_000;
 const SYSTEM_PATH = `/usr/bin:/bin:${process.env.PATH ?? ""}`;
 const KWINRC = "[Wayland]\nInputMethod=\nVirtualKeyboardEnabled=false\n";
 const XFCE_START = `#!/bin/sh
 cd "$XDG_RUNTIME_DIR" || exit 1
-"$1" --backend=headless --width=${COMPUTER_SIZE.width} --height=${COMPUTER_SIZE.height} --socket=weston --idle-time=0 --no-config --shell=kiosk &
-weston=$!
-until [ -S weston ]; do kill -0 $weston 2>/dev/null || exit 1; sleep 0.1; done
-WAYLAND_DISPLAY=weston "$2" -geometry ${COMPUTER_SIZE.width}x${COMPUTER_SIZE.height} -displayfd 3 -nolisten tcp -auth "$XAUTHORITY" 3>display &
-xwayland=$!
-until [ -s display ]; do kill -0 $xwayland 2>/dev/null || exit 1; sleep 0.1; done
+("$1" --backend=headless --width=${COMPUTER_SIZE.width} --height=${COMPUTER_SIZE.height} --socket=weston --idle-time=0 --no-config --shell=kiosk; kill $$) &
+until [ -S weston ]; do kill -0 $! 2>/dev/null || exit 1; sleep 0.1; done
+(WAYLAND_DISPLAY=weston "$2" -geometry ${COMPUTER_SIZE.width}x${COMPUTER_SIZE.height} -displayfd 3 -nolisten tcp -auth "$XAUTHORITY" 3>display; kill $$) &
+until [ -s display ]; do kill -0 $! 2>/dev/null || exit 1; sleep 0.1; done
 export DISPLAY=":$(cat display)"
-"$3" --compositor=off --sm-client-disable &
-xfwm4=$!
-./watchdog &
-while kill -0 $weston && kill -0 $xwayland && kill -0 $xfwm4; do sleep 0.5; done 2>/dev/null
-kill -0 $xwayland 2>/dev/null || rm -f "/tmp/.X11-unix/X$(cat display)"
+("$3" --compositor=off --sm-client-disable; kill $$) &
+exec ./watchdog
 `;
 const NO_DESKTOP = "This PC has neither KDE's KWin nor Xfce, so your computer can't start. Ask the user to install KDE's kwin_wayland, or Xfce's xfwm4 together with weston and Xwayland.";
 const INHERITED_SESSION_VARS = [
@@ -95,7 +91,7 @@ export const programExamples = () => (desktopKind() === "xfce" ? ["mousepad note
 
 export const computerDir = (botId: string) => join(DATA_DIR, "computers", botId);
 
-type Input = Pick<FakeInput, "move" | "button" | "scroll" | "key" | "close">;
+type Input = Pick<FakeInput, "move" | "button" | "scroll" | "key" | "close"> & Partial<Pick<XScreen, "releaseWheel">>;
 type Shot = { pixels: Uint8Array; width: number; height: number; stride: number; hash: number | bigint };
 type Picture = Omit<Shot, "hash">;
 
@@ -298,9 +294,10 @@ async function launch(botId: string): Promise<Computer> {
   update(botId, { status: "loading", controller: "bot" });
   const tree = Bun.spawn([desktop.setsid, desktop.dbus, "--", ...command], { env, stdio: ["ignore", log, log] });
   closeSync(log);
-  const abort = (detail: string): never => {
-    killTree(tree.pid, "SIGKILL");
-    void removeRuntime(runtime);
+  const abort = async (detail: string): Promise<never> => {
+    killTree(tree.pid, "SIGTERM");
+    if (!(await groupGone(tree.pid, STOP_TIMEOUT_MS))) killTree(tree.pid, "SIGKILL");
+    await removeRuntime(runtime);
     update(botId, { status: "closed" });
     return fail("start_failed", `Your computer didn't start: ${detail}`);
   };
@@ -309,7 +306,10 @@ async function launch(botId: string): Promise<Computer> {
   const { input, picture } = await attach(desktop, runtime, session, cookie).catch((e) => abort(firstLine(e)));
   const wallpaperStep = stepAt(new Date());
   const wallpaper = session.display ? await showWallpaper(session.display, wallpaperStep, cookie) : null;
-  if (desktop.kind === "xfce" && wallpaper && !(await wallpaper.managed(START_TIMEOUT_MS).catch(() => false))) return abort("xfwm4 didn't start in time.");
+  if (desktop.kind === "xfce") {
+    const managed = wallpaper ? wallpaper.managed(START_TIMEOUT_MS).catch(() => false) : false;
+    if (!(await Promise.race([managed, tree.exited.then(() => false)]))) return abort("xfwm4 didn't start.");
+  }
   const appEnv = { ...env, DBUS_SESSION_BUS_ADDRESS: session.bus, ...(session.display ? { DISPLAY: session.display } : {}) };
   const c: Computer = {
     botId,
@@ -606,6 +606,7 @@ export function releaseComputer(botId: string) {
   if (!c || !owner) return;
   for (const button of c.heldButtons) c.input.button(button, false);
   for (const code of c.heldKeys) c.input.key(code, false);
+  c.input.releaseWheel?.();
   c.heldButtons.clear();
   c.heldKeys.clear();
   c.controller = null;
@@ -637,6 +638,7 @@ type ViewerMessage =
   | { type: "text"; text: string };
 
 const inside = (n: unknown, max: number) => Math.min(Math.max(Number(n) || 0, 0), max - 1);
+const wheelPixels = (n: unknown) => Math.min(Math.max(Number(n) || 0, -WHEEL_MAX_PIXELS), WHEEL_MAX_PIXELS);
 
 async function drive(c: Computer, v: Viewer, m: ViewerMessage) {
   if (c.controller !== v) return;
@@ -651,11 +653,14 @@ async function drive(c: Computer, v: Viewer, m: ViewerMessage) {
       else c.heldButtons.delete(button);
       return;
     }
-    case "wheel":
+    case "wheel": {
       c.input.move(inside(m.x, width), inside(m.y, height));
-      if (Number(m.dy)) c.input.scroll("vertical", Number(m.dy) * WHEEL_PER_PIXEL);
-      if (Number(m.dx)) c.input.scroll("horizontal", Number(m.dx) * WHEEL_PER_PIXEL);
+      const dy = wheelPixels(m.dy);
+      const dx = wheelPixels(m.dx);
+      if (dy) c.input.scroll("vertical", dy * WHEEL_PER_PIXEL);
+      if (dx) c.input.scroll("horizontal", dx * WHEEL_PER_PIXEL);
       return;
+    }
     case "key": {
       const code = keyCode(String(m.key));
       if (code === null) return;
