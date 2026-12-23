@@ -343,7 +343,7 @@ export interface PcSwitcher {
   };
 }
 
-export type LimitsProviderId = Extract<ProviderId, "claude" | "codex">;
+export type LimitsProviderId = Extract<ProviderId, "claude" | "codex" | "agy">;
 
 export interface UsageWindow {
   id: string;

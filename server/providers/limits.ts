@@ -3,7 +3,7 @@ import type { LimitsProviderId, ProviderLimits, UsageWindow } from "../../shared
 import { VERSION } from "../config";
 import { launchFor, providers } from "./index";
 import type { Launch } from "./types";
-import { childEnv, parseJson, which } from "./spawn";
+import { childEnv, parseJson, spawnLines, which } from "./spawn";
 
 type Probe = Omit<ProviderLimits, "provider" | "checkedAt">;
 type Peer = { send: (message: object) => void; reply: (match: (message: any) => boolean) => Promise<any> };
@@ -13,8 +13,9 @@ const CACHE_MS = 60_000;
 const SESSION_MINS = 5 * 60;
 const WEEK_MINS = 7 * 24 * 60;
 const MONTH_MINS = 30 * 24 * 60;
+const AGY_WINDOWS = { "5h": { label: "Session", mins: SESSION_MINS }, weekly: { label: "Weekly", mins: WEEK_MINS } };
 
-export const isLimitsProviderId = (id: string): id is LimitsProviderId => id === "claude" || id === "codex";
+export const isLimitsProviderId = (id: string): id is LimitsProviderId => id === "claude" || id === "codex" || id === "agy";
 
 async function converse<T>(id: LimitsProviderId, cmd: string[], env: Record<string, string>, script: (peer: Peer) => Promise<T>): Promise<T> {
   const label = providers[id].label;
@@ -159,6 +160,23 @@ export function codexUsage(result: any): Probe {
   };
 }
 
+const usedFromLeft = (fraction: unknown) => (finite(fraction) ? (1 - Math.min(1, Math.max(0, fraction))) * 100 : undefined);
+
+export function agyLimits(report: any): Probe {
+  const groups = report?.command?.data?.groups;
+  if (!Array.isArray(groups)) throw new Error("Fabs Bot couldn't read Antigravity CLI's usage report.");
+  return {
+    status: "ok",
+    windows: groups.flatMap((g: any) =>
+      Object.entries(AGY_WINDOWS).flatMap(([window, { label, mins }]) => {
+        const bucket = Array.isArray(g?.buckets) ? g.buckets.find((b: any) => b?.window === window) : undefined;
+        if (typeof g?.name !== "string" || !bucket) return [];
+        return usageWindow(`${g.name}:${window}`, `${g.name} · ${label}`, usedFromLeft(bucket.remaining_fraction), fromIso(bucket.reset_time), mins);
+      }),
+    ),
+  };
+}
+
 async function probeClaude(bin: string, launch: Launch): Promise<Probe> {
   const cmd = [bin, ...launch.args, "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose"];
   return converse("claude", cmd, launch.env, async (peer) => {
@@ -192,7 +210,21 @@ async function probeCodex(bin: string, launch: Launch): Promise<Probe> {
   });
 }
 
-const probes = { claude: probeClaude, codex: probeCodex };
+async function probeAgy(bin: string, launch: Launch): Promise<Probe> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), PROBE_TIMEOUT_MS);
+  const lines: string[] = [];
+  const run = spawnLines({ cmd: [bin, "usage", "--json"], cwd: tmpdir(), env: launch.env, signal: ctrl.signal, onLine: (line) => lines.push(line) });
+  const { code, stderr } = await run.finally(() => clearTimeout(timer));
+  if (ctrl.signal.aborted) throw new Error(`Antigravity CLI didn't report usage within ${PROBE_TIMEOUT_MS / 1000}s.`);
+  if (code === 0) return agyLimits(parseJson(lines.join("\n")));
+  if (/sign in/i.test(stderr)) return { status: "unavailable", windows: [] };
+  if (/unexpected argument|unknown (sub)?command/i.test(stderr)) throw new Error(`Update agy: this version can't report usage limits. Run "agy update" in a terminal.`);
+  const last = stderr.trim().split("\n").pop()?.trim().replace(/\S+@\S+/g, "your account");
+  throw new Error(last ? `Antigravity CLI stopped: ${last}` : "Antigravity CLI stopped before it reported usage.");
+}
+
+const probes = { claude: probeClaude, codex: probeCodex, agy: probeAgy };
 
 const cache = new Map<string, { at: number; limits: ProviderLimits }>();
 const lastGood = new Map<string, ProviderLimits>();
@@ -236,7 +268,7 @@ export function wakeSlot(resetsAt: number, taken: number[], now = Date.now()) {
 }
 
 export async function limitResetsAt(provider: string, model: string): Promise<number | null> {
-  return isLimitsProviderId(provider) ? blockedUntil(await providerLimits(provider, true), model) : null;
+  return provider === "claude" || provider === "codex" ? blockedUntil(await providerLimits(provider, true), model) : null;
 }
 
 export function providerLimits(id: LimitsProviderId, refresh = false): Promise<ProviderLimits> {
