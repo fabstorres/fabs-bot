@@ -1,0 +1,6 @@
+
+== Account B needs a renewal while Account A's renewal is still held
+a bot turn started Account A's renewal, held at the stand-in; new renewals now pass straight through
+reconnected as B; the server refuses B's first access token, so the check after the reconnect calls renew()
+renewals for Account B while Account A's renewal was held: 1 (still held: 1, 1.2 s after it started)
+{"label":"after Account A's renewal finished","auth":"signed-in","problem":"","checks":["first bot: ready notes_of_account_b,files_of_account_b","second bot: ready notes_of_account_b,files_of_account_b"],"renewalsForB":1,"lastMcpAccount":"B","abandoned":0}
