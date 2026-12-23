@@ -5,7 +5,9 @@ import { Platform } from "react-native";
 const USER_AGENT = `FabsBotApp/${Constants.expoConfig?.version ?? "0"} (iPhone; iOS ${Platform.Version})`;
 const TIMEOUT_MS = 10_000;
 
-export async function request(origin: string, path: string, init: FetchRequestInit = {}, token?: string) {
+type RequestOptions = Omit<FetchRequestInit, "headers"> & { headers?: Record<string, string> };
+
+export async function request(origin: string, path: string, init: RequestOptions = {}, token?: string) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
