@@ -1,0 +1,12 @@
+# http://127.0.0.1:5220/  viewport=1440x900
+- complementary "Bots":
+  - heading "Fabs Bot" [level=1]
+  - button "Limits"
+  - button "New bot"
+  - textbox "Search bots":
+    - /placeholder: Search
+  - navigation "Chats":
+    - button "Bot Carder": Carder Waiting for your answer
+    - button "Bot Chief of Staff": Chief of Staff 11:08 PM Hey, I'm Chief of Staff. What's the main thing you want me on?
+  - button "PC <pc>": <pc>
+  - button "Settings"

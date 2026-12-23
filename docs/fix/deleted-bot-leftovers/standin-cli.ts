@@ -21,10 +21,6 @@ if (args[0] === "mcp" && args[1] === "list") {
   }
   const wait = setting("scan-sleep", 0);
   log(`mcp list start, sleeping ${wait}s`);
-  process.on("SIGTERM", () => {
-    log("mcp list got SIGTERM");
-    process.exit(143);
-  });
   await Bun.sleep(wait * 1000);
   console.log("standin-docs: https://docs.example.invalid/mcp (HTTP) - ✓ Connected");
   log("mcp list printed one server");
@@ -79,6 +75,11 @@ if (me === "asker") {
 } else if (me === "helper") {
   await Bun.sleep(setting("helper-sleep", 120) * 1000);
   say("Helper finished the long job.");
+  finish();
+} else if (me === "carder" && prompt.includes("Work for a while")) {
+  log("carder works for a while");
+  await Bun.sleep(setting("carder-work", 60) * 1000);
+  say("Carder finished working.");
   finish();
 } else if (me === "carder") {
   await call("ask_user", { question: "Which color should the logo be?", options: ["Blue", "Green"] });

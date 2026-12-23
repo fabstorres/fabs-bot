@@ -1,25 +1,20 @@
-# Helper is deleted while it works, its CLI still finishes, then a normal stop and a start while Asker is busy
-
+# drain() back in the old order (note, then remove). Helper is deleted while it works, its CLI still finishes, then a normal stop and a start while Asker is busy.
 == Helper is working
-saved_turns: Asker in direct chat, asked_by=-, id=7fb52bf5, tries=1, notes=[]
-saved_turns: Helper in backchannel chat, asked_by=7fb52bf5, id=734dee9e, tries=1, notes=[]
+saved_turns: Asker in direct chat, asked_by=-, id=5f9eb1a0, tries=1, notes=[]
+saved_turns: Helper in backchannel chat, asked_by=5f9eb1a0, id=7d6f541a, tries=1, notes=[]
 == right after DELETE /api/bots/<Helper>
-saved_turns: Asker in direct chat, asked_by=-, id=7fb52bf5, tries=1, notes=["Helper didn't answer you: it or your backchannel with it was removed. Don't ask again."]
-== Helper's CLI still finished its reply after the delete; Asker keeps working
-03:40:29.132 pid=465198 asker turn start
-03:40:29.139 pid=465198 asker calls message_bot
-03:40:29.156 pid=465205 helper turn start
-03:40:35.163 pid=465205 helper exits
-03:40:35.168 pid=465198 asker message_bot returned: Helper replied: Helper finished the long job.
-saved_turns: Asker in direct chat, asked_by=-, id=7fb52bf5, tries=1, notes=["Helper didn't answer you: it or your backchannel with it was removed. Don't ask again."]
-
+saved_turns: Asker in direct chat, asked_by=-, id=5f9eb1a0, tries=1, notes=["Helper didn't answer you: it or your backchannel with it was removed. Don't ask again."]
+== Helper's CLI finished after the delete
+04:17:03.812 pid=511044 asker turn start
+04:17:03.823 pid=511044 asker calls message_bot
+04:17:03.847 pid=511053 helper turn start
+04:17:09.856 pid=511053 helper exits
+04:17:09.870 pid=511044 asker message_bot returned: Helper replied: Helper finished the long job.
+saved_turns: Asker in direct chat, asked_by=-, id=5f9eb1a0, tries=1, notes=["Helper didn't answer you: it or your backchannel with it was removed. Don't ask again."]
 == after SIGTERM and start
-03:40:29.132 pid=465198 asker turn start
-03:40:29.139 pid=465198 asker calls message_bot
-03:40:35.168 pid=465198 asker message_bot returned: Helper replied: Helper finished the long job.
-03:40:49.757 pid=465198 asker got SIGTERM
-03:40:50.539 pid=465538 asker turn start (resumed)
-03:40:50.546 pid=465538 asker exits
-#1 user (done): "Ask Helper to run the long job, then tell me what it said."
-#2 Asker (error): [tool fabsbot · message_bot done] "Helper replied:\n\nHelper finished the long job."
-#3 Asker (done): "Not asking Helper again. Notes I got (1): Helper didn't answer you: it or your backchannel with it was removed. Don't ask again."
+04:17:12.058 pid=511314 asker turn start (resumed)
+04:17:12.067 pid=511314 asker exits
+#1 Asker (done): "Hey, I'm Asker. What's the main thing you want me on?" [question "What should I own for you?" options=4 answered=-1]
+#2 user (done): "Ask Helper to run the long job, then tell me what it said."
+#3 Asker (error): [tool fabsbot · message_bot done] "Helper replied:\n\nHelper finished the long job."
+#4 Asker (done): "Not asking Helper again. Notes I got (1): Helper didn't answer you: it or your backchannel with it was removed. Don't ask again."
