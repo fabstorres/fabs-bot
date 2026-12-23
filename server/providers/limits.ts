@@ -221,7 +221,7 @@ async function probeAgy(bin: string, launch: Launch): Promise<Probe> {
   if (code === 0) return agyLimits(parseJson(lines.join("\n")));
   if (/sign in/i.test(stderr)) return { status: "unavailable", windows: [] };
   if (/unexpected argument|unknown (sub)?command/i.test(stderr)) throw new Error(`Update agy: this version can't report usage limits. Run "agy update" in a terminal.`);
-  const last = stderr.trim().split("\n").pop()?.trim().replace(/\S+@\S+/g, "your account");
+  const last = stderr.trim().split("\n").pop()?.replace(/^\s*error:\s*/i, "").replace(/\S+@\S+/g, "your account").trim();
   throw new Error(last ? `Antigravity CLI stopped: ${last}` : "Antigravity CLI stopped before it reported usage.");
 }
 
