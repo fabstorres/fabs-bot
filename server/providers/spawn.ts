@@ -73,7 +73,9 @@ export function killClis(signal: NodeJS.Signals) {
   );
 }
 
-export function spawnGroup(cmd: string[], o: { cwd: string; env?: Record<string, string> }) {
+export async function spawnGroup(cmd: string[], o: { cwd: string; signal: AbortSignal; env?: Record<string, string> }) {
+  await waitToStart();
+  if (o.signal.aborted) return null;
   const bin = findCli(cmd[0]!);
   const proc = Bun.spawn([bin, ...cmd.slice(1)], { cwd: o.cwd, env: { ...childEnv, ...o.env }, stdin: "pipe", stdout: "pipe", stderr: "pipe", detached: true });
   groupLeaders.add(proc);

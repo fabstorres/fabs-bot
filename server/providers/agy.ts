@@ -25,8 +25,9 @@ interface AcpHandlers {
   onPermission(params: any): Promise<unknown>;
 }
 
-function startAcp(cmd: string[], o: RunOptions, handlers: AcpHandlers) {
-  const proc = spawnGroup(cmd, { cwd: o.cwd, env: agyEnv(o) });
+async function startAcp(cmd: string[], o: RunOptions, handlers: AcpHandlers) {
+  const proc = await spawnGroup(cmd, { cwd: o.cwd, signal: o.signal, env: agyEnv(o) });
+  if (!proc) return null;
   const pending = new Map<number, { resolve(result: any): void; reject(error: Error): void }>();
   let lastId = 0;
   let closed = false;
@@ -240,7 +241,7 @@ export const agy: Provider = {
       const error = u.status === "failed";
       emit({ type: "tool.end", id: u.toolCallId, error, summary: error ? toolText(u.content) : undefined });
     };
-    const conn = startAcp(cmd, o, {
+    const conn = await startAcp(cmd, o, {
       onUpdate(u) {
         switch (u.sessionUpdate) {
           case "agent_message_chunk":
@@ -263,6 +264,10 @@ export const agy: Provider = {
       },
       onPermission: (request) => decide(o, request),
     });
+    if (!conn) {
+      emit({ type: "error", message: "Stopped." });
+      return emit({ type: "done" });
+    }
 
     let stopTimer: ReturnType<typeof setTimeout> | undefined;
     const stop = () => {
