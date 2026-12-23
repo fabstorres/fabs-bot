@@ -1,0 +1,8 @@
+== group Team
+#1 user (done): "Roll call, everyone."
+#2 bot (error): [tool Bash error "sleep 311"] "Stopped."
+#3 Second (done): "Stand-in reply from second."
+== Asker's chat
+#1 Asker (done): "Hey, I'm Asker. What's the main thing you want me on?" [question "What should I own for you?" options=4 answered=-1]
+#2 user (done): "Ask Helper to run the long job, then tell me what it said."
+#3 Asker (done): [tool fabsbot · message_bot done] "message_bot gave me: Helper didn't answer you: it or your backchannel with it was removed. Don't ask again."

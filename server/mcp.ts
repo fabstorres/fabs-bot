@@ -14,7 +14,7 @@ import type { Bot, Message, MessagePart, Thread } from "../shared/types";
 import { FILES_DIR, VERSION } from "./config";
 import * as db from "./db";
 import { getStatus, publish, setStatus } from "./bus";
-import { bringInBot, directThread, kickoff, messageBot, needsSecret, turnsByToken, type TurnContext } from "./orchestrator";
+import { bringInBot, directThread, kickoff, messageBot, needsSecret, removedNote, turnsByToken, type TurnContext } from "./orchestrator";
 import { reschedule } from "./scheduler";
 import { envKeyProblem, scrubBotSecrets } from "./secrets";
 import { clip } from "./providers/spawn";
@@ -269,10 +269,11 @@ const tools: ToolDef[] = [
       if (to.id === from.id) return reject("self", "That's you.");
       setStatus(from.id, { state: "waiting", text: `Waiting on ${to.name}`, threadId: ctx.threadId });
       const reply = await messageBot(from, to, message, ctx.depth, ctx.hops, ctx.savedTurnId);
+      const removed = !db.getBot(to.id);
       if (isLive(ctx) && !ctx.signal.aborted) {
-        setStatus(from.id, { state: "working", text: `Got reply from ${to.name}`, threadId: ctx.threadId });
+        setStatus(from.id, { state: "working", text: removed ? `${to.name} was removed` : `Got reply from ${to.name}`, threadId: ctx.threadId });
       }
-      return `${to.name} replied:\n\n${reply}`;
+      return removed ? removedNote(to.name) : `${to.name} replied:\n\n${reply}`;
     },
   },
   {
@@ -1005,7 +1006,7 @@ export async function handleMcp(req: Request, token: string): Promise<Response> 
   if (req.method === "GET") return new Response("SSE not supported", { status: 405 });
   if (req.method === "DELETE") return new Response(null, { status: 204 });
   const ctx = turnsByToken.get(token);
-  if (!ctx) return new Response("turn is over", { status: 404 });
+  if (!ctx || ctx.signal.aborted) return new Response("turn is over", { status: 404 });
 
   const body = (await req.json()) as RpcRequest | RpcRequest[];
   const batch = Array.isArray(body) ? body : [body];

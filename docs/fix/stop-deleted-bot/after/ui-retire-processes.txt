@@ -1,0 +1,10 @@
+# Helper retired from Edit Helper -> Retire while it ran sleep 311 (group) and sleep 312 (Asker's request). Before the click:
+618390 sleep 311
+618440 sleep 312
+# After the click (times from the start of the harness click command):
+== +1934 ms
+== +2461 ms
+== +2992 ms
+== +3514 ms
+== +4039 ms
+== +4560 ms

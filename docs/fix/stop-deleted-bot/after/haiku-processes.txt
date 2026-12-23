@@ -1,0 +1,27 @@
+== before DELETE /api/bots/<Sleeper>
+609050 claude
+609094 claude
+609157 bash
+609159 sleep 173
+609233 claude
+609340 bash
+609342 sleep 179
+== DELETE answered in 35 ms
+== +540 ms
+609094 claude
+609233 claude
+609419 claude
+== +1071 ms
+609094 claude
+609419 claude
+== +1594 ms
+609094 claude
+609419 claude
+== +2116 ms
+609419 claude
+== +2644 ms
+== +3166 ms
+== +3687 ms
+== +4210 ms
+== +4734 ms
+== +5255 ms

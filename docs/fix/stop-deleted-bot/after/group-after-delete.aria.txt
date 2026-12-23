@@ -1,0 +1,14 @@
+# http://127.0.0.1:5230/  viewport=1440x900
+- region "Thread with Team":
+  - button "Collapse sidebar" [expanded]
+  - button "Open desk": Team
+  - button "More"
+  - log "Conversation":
+    - paragraph: Roll call, everyone.
+    - paragraph: Stopped.
+    - paragraph: Stand-in reply from second.
+  - button "Attach"
+  - textbox "Message":
+    - paragraph
+  - button "Dictate"
+  - button "Send" [disabled]

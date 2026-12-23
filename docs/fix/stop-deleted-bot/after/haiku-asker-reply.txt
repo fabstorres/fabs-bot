@@ -1,0 +1,5 @@
+tool: fabsbot · tool_search done
+tool: fabsbot · set_status error
+tool: fabsbot · set_status done
+tool: fabsbot · message_bot done
+text: Sleeper didn't reply: the message failed because Sleeper or its backchannel was removed. I didn't retry, since you asked me to stop there. The sleep command never ran, so there's nothing to report on it.
