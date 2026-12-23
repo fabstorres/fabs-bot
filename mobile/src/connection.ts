@@ -76,7 +76,8 @@ export async function pair(text: string) {
   pc = next;
   failures = 0;
   reset({ phase: "paired", pairing: false });
-  void open();
+  if (online) void open();
+  else setConnection("offline");
 }
 
 export async function disconnect() {
