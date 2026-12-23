@@ -1,0 +1,11 @@
+# http://127.0.0.1:5222/  viewport=1440x900
+- log "Conversation":
+  - paragraph:
+    - text: "Chief, this one is yours: run"
+    - code: sleep 47
+    - text: with bash, then reply with the word slept. If you are told your last turn was cut off, run
+    - code: sleep 47
+    - text: again anyway before you reply. Design, this isn't for you.
+  - text: Chief
+  - time: 6:09 PM
+  - status: Working on it

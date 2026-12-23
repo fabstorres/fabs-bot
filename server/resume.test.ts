@@ -2,16 +2,16 @@ import { afterAll, expect, test } from "bun:test";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Bot } from "../shared/types";
+import type { Bot, MessagePart } from "../shared/types";
 import type { ProviderEvent } from "./providers/types";
 
 const scratch = mkdtempSync(join(tmpdir(), "fabs-resume-test-"));
 process.env.FABS_DATA_DIR = join(scratch, "data");
 process.env.FABS_WORK_ROOT = join(scratch, "work");
 const db = await import("./db");
-const { isBusy, resumeSavedTurns, stopTurns } = await import("./orchestrator");
+const { isBusy, resumeSavedTurns, runTurn, stopTurns } = await import("./orchestrator");
 const { providers } = await import("./providers");
-const { getStatus } = await import("./bus");
+const { getStatus, subscribe } = await import("./bus");
 
 const bot = (name: string): Bot =>
   db.saveBot({
@@ -241,4 +241,50 @@ test("a group round goes on to the next bot when the bot whose turn it was is gi
   expect(prompts.get("Planner")).toBeUndefined();
   expect(prompts.get("Drafter")).toHaveLength(1);
   expect(db.listMessages(t.id).at(-1)).toMatchObject({ botId: drafter.id, status: "done" });
+});
+
+test("a turn that may go quiet keeps its tool steps out of the chat while it runs and gets them back as error steps after a crash", async () => {
+  scripts.set("Planner", async (emit, signal) => {
+    emit({ type: "tool.start", id: "ask", name: "fabsbot · message_bot", summary: "Drafter: check the logs" });
+    await untilStopped(emit, signal);
+  });
+  const t = db.createThread("direct", [planner.id], "Held back");
+  db.addMessage({ threadId: t.id, author: "user", parts: [{ type: "text", text: "check the logs" }] });
+  const published: MessagePart[] = [];
+  const unsubscribe = subscribe((e) => {
+    if (e.type === "message" && e.message.threadId === t.id && e.message.author === "bot") published.push(...e.message.parts);
+  });
+  const opts = { canQuiet: true };
+  const id = db.saveTurn(t.id, planner.id, opts);
+  void runTurn(t.id, planner.id, opts, { id });
+  await until(() => !!db.savedTurn(id)?.held?.length);
+  const reply = db.listMessages(t.id).find((m) => m.author === "bot")!;
+
+  expect(reply.parts).toEqual([]);
+  expect(published).toEqual([]);
+  db.closeDanglingMessages();
+  unsubscribe();
+  expect(db.getMessage(reply.id)).toMatchObject({
+    status: "error",
+    parts: [{ type: "tool", name: "fabsbot · message_bot", status: "error" }, { type: "text", text: db.INTERRUPTED }],
+  });
+
+  stopTurns(t.id);
+  await until(() => !isBusy(t.id, planner.id));
+});
+
+test("a turn cut off twice gets each try's held-back steps back on that try's own bubble", () => {
+  const t = db.createThread("direct", [planner.id], "Cut off twice");
+  const step = (summary: string): MessagePart => ({ type: "tool", id: summary, name: "Bash", summary, status: "running" });
+  const id = cutOff(t.id, planner.id, { canQuiet: true });
+  db.holdParts(id, [step("sleep 1")]);
+  db.closeDanglingMessages();
+  const second = db.addMessage({ threadId: t.id, author: "bot", botId: planner.id, parts: [], status: "streaming" });
+  db.startSavedTurn(id, [...db.savedTurn(id)!.messageIds, second.id], { canQuiet: true });
+  db.closeDanglingMessages();
+
+  expect(db.listMessages(t.id).map((m) => m.parts.map((p) => (p.type === "tool" ? p.summary : p.type === "text" ? p.text : p.type)))).toEqual([
+    ["sleep 1", db.INTERRUPTED],
+    [db.INTERRUPTED],
+  ]);
 });

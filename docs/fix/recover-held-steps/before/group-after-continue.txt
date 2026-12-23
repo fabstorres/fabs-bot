@@ -1,0 +1,3 @@
+#1 user (done): "Chief, this one is yours: run `sleep 43` with bash, then reply with the word slept. Design, this isn't for you."
+#2 Chief (error): "Interrupted when Fabs Bot restarted."
+#3 Chief (done): [tool Bash done] "slept"

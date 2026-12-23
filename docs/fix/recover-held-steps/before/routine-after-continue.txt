@@ -1,0 +1,4 @@
+#1 Chief (done): "Hey, I'm Chief. What's the main thing you want me on?" [question "What should I own for you?" options=4 answered=-]
+#2 system (done): "⏰ Scheduled run of \"Design check\":\nUse message_bot to ask Design to run `sleep 41` with bash and then reply done. Once Design answers, reply with what Design sa"
+#3 Chief (error): "Interrupted when Fabs Bot restarted."
+#4 Chief (done): "Design replied \"done\" to the `sleep 41` check. My earlier request was cut off by a restart, but Design's reply is already in our backchannel, so I didn't send i"

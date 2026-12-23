@@ -173,7 +173,8 @@ CREATE TABLE IF NOT EXISTS saved_turns (
   opts TEXT NOT NULL,
   tries INTEGER NOT NULL DEFAULT 0,
   message_ids TEXT NOT NULL DEFAULT '[]',
-  notes TEXT NOT NULL DEFAULT '[]'
+  notes TEXT NOT NULL DEFAULT '[]',
+  held TEXT NOT NULL DEFAULT '[]'
 );
 `);
 
@@ -184,6 +185,8 @@ const memberColumns = db.query("PRAGMA table_info(thread_members)").all() as { n
 if (!memberColumns.some((c) => c.name === "context_hash")) db.exec("ALTER TABLE thread_members ADD COLUMN context_hash TEXT");
 const sessionUsageColumns = db.query("PRAGMA table_info(session_usage)").all() as { name: string }[];
 if (!sessionUsageColumns.some((c) => c.name === "cost_usd")) db.exec("ALTER TABLE session_usage ADD COLUMN cost_usd REAL");
+const savedTurnColumns = db.query("PRAGMA table_info(saved_turns)").all() as { name: string }[];
+if (!savedTurnColumns.some((c) => c.name === "held")) db.exec("ALTER TABLE saved_turns ADD COLUMN held TEXT NOT NULL DEFAULT '[]'");
 db.exec("CREATE UNIQUE INDEX IF NOT EXISTS bots_one_team_lead ON bots(is_team_lead) WHERE is_team_lead = 1");
 db.exec("UPDATE bots SET provider = 'agy', model = '' WHERE provider = 'gemini'");
 
@@ -465,13 +468,14 @@ export function deleteMessage(id: string) {
 }
 export const INTERRUPTED = "Interrupted when Fabs Bot restarted.";
 export function closeDanglingMessages() {
+  const held = new Map(savedTurns().map((t) => [t.messageIds.at(-1), t.held]));
   const rows = db.query("SELECT * FROM messages WHERE status = 'streaming'").all() as MessageRow[];
   for (const m of rows.map(toMessage)) {
     const kind = getThread(m.threadId)?.kind ?? null;
     for (const p of m.parts)
       if (p.type === "approval" && !p.decision)
         logEvent({ type: "approval.decision", actor: "system", threadId: m.threadId, threadKind: kind, approvalId: p.requestId, outcome: "cancelled" });
-    const parts: MessagePart[] = m.parts.map((p) =>
+    const parts: MessagePart[] = [...m.parts, ...(held.get(m.id) ?? [])].map((p) =>
       p.type === "approval" && !p.decision
         ? { ...p, decision: "deny" as const }
         : p.type === "webhook" && p.state === "sending"
@@ -489,8 +493,8 @@ export function closeDanglingMessages() {
   }
 }
 
-export type SavedTurn = { id: string; threadId: string; botId: string; askedBy: string | null; opts: unknown; tries: number; messageIds: string[]; notes: string[] };
-type SavedTurnRow = { id: string; thread_id: string; bot_id: string; asked_by: string | null; opts: string; tries: number; message_ids: string; notes: string };
+export type SavedTurn = { id: string; threadId: string; botId: string; askedBy: string | null; opts: unknown; tries: number; messageIds: string[]; notes: string[]; held: MessagePart[] };
+type SavedTurnRow = { id: string; thread_id: string; bot_id: string; asked_by: string | null; opts: string; tries: number; message_ids: string; notes: string; held: string };
 const toSavedTurn = (r: SavedTurnRow): SavedTurn => ({
   id: r.id,
   threadId: r.thread_id,
@@ -500,6 +504,7 @@ const toSavedTurn = (r: SavedTurnRow): SavedTurn => ({
   tries: r.tries,
   messageIds: JSON.parse(r.message_ids),
   notes: JSON.parse(r.notes),
+  held: JSON.parse(r.held),
 });
 export function saveTurn(threadId: string, botId: string, opts: object, askedBy: string | null = null): string {
   const id = newId();
@@ -510,7 +515,10 @@ export function saveTurn(threadId: string, botId: string, opts: object, askedBy:
   return id;
 }
 export function startSavedTurn(id: string, messageIds: string[], opts: object) {
-  db.query("UPDATE saved_turns SET tries = tries + 1, message_ids = ?, opts = ? WHERE id = ?").run(JSON.stringify(messageIds), JSON.stringify(opts), id);
+  db.query("UPDATE saved_turns SET tries = tries + 1, message_ids = ?, opts = ?, held = '[]' WHERE id = ?").run(JSON.stringify(messageIds), JSON.stringify(opts), id);
+}
+export function holdParts(id: string, parts: MessagePart[]) {
+  db.query("UPDATE saved_turns SET held = ? WHERE id = ?").run(JSON.stringify(parts), id);
 }
 export function uncountTry(id: string) {
   db.query("UPDATE saved_turns SET tries = tries - 1 WHERE id = ?").run(id);
