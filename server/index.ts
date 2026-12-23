@@ -643,8 +643,8 @@ route("GET", "/api/connectors/inherited", async (_r, _p, url) => {
     scanClaudeInventory(SHARED_DIR, launchFor("claude")).catch(() => []),
     scanCodexInventory(SHARED_DIR, launchFor("codex")).catch(() => []),
   ]);
-  const value = { scannedAt: Date.now(), servers: scans.flat() };
-  if (!stopping) db.setSetting("plugins.inherited", JSON.stringify(value));
+  const value = { scannedAt: Date.now(), servers: scans.flatMap((s) => s ?? []) };
+  if (!stopping && !scans.includes(null)) db.setSetting("plugins.inherited", JSON.stringify(value));
   return json(value);
 });
 
