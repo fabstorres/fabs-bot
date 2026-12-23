@@ -26,5 +26,6 @@ Files
   file-card-light/dark    the card for a file change
   editor-ask-light/dark   the Autonomy text in the bot editor
   connect-card            the Connect app card's caption for an agy "ask" bot
+  final-head-smoke.txt    one more card and Deny after main was merged into this branch
   first-round/            the same checks on the first commit, plus a normal stop with a card open
                           and the allow card
