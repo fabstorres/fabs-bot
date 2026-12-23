@@ -125,7 +125,7 @@ test("an edit during a bot check drops the old server's result, and each address
   }
 });
 
-test("a reconnect during a renewal keeps the new sign-in whether the old renewal works, is refused or gets no answer", async () => {
+test("a reconnect during a renewal keeps the new sign-in whether the old renewal works, is refused or gets no answer, and the new sign-in renews on its own", async () => {
   const held: ((answer: Response) => void)[] = [];
   const server = Bun.serve({
     port: 0,
@@ -159,6 +159,17 @@ test("a reconnect during a renewal keeps the new sign-in whether the old renewal
     configureClient(c, "test-client");
     await reconnectDuringRenewal((answer) => answer(Response.json({ access_token: "old-account-renewed" })));
     await reconnectDuringRenewal((answer) => answer(Response.json({ error: "invalid_grant" }, { status: 400 })));
+    await signIn("old-account");
+    const oldRenewal = renew(c);
+    while (held.length < 1) await Bun.sleep(5);
+    await signIn("new-account");
+    const newRenewal = renew(c);
+    while (held.length < 2) await Bun.sleep(5);
+    held.pop()!(Response.json({ access_token: "new-account-renewed" }));
+    held.pop()!(Response.json({ access_token: "old-account-renewed" }));
+    expect(await newRenewal).toBe(true);
+    await oldRenewal;
+    expect(await bearer(c)).toBe("new-account-renewed");
     await reconnectDuringRenewal(() => server.stop(true));
   } finally {
     server.stop(true);
