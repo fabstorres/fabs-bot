@@ -1,0 +1,25 @@
+desktop: xfce
+session processes: Xwayland bwrap bwrap bwrap bwrap dbus-daemon dbus-run-sessio glycin-image-rs glycin-svg gvfsd gvfsd-metadata sleep sleep watchdog weston xfconfd xfwm4
+1.67 s killed Xwayland (pid found through this computer's XDG_RUNTIME_DIR)
+  computer_open started before the kill: ok after 93 ms
+3.17 s state live, isComputerOn true
+  computer_screenshot after: still pending after 12000 ms
+  bot program (sleep 300) still running: true
+  old runtime folder exists: true ; processes still in the old session: dbus-run-sessio dbus-daemon watchdog weston gvfsd xfconfd gvfsd-metadata sleep sleep
+45.19 s computer_open again: still pending after 30000 ms
+53 | console.log("  computer_screenshot after:", await settle(computer.screenshot(botId), 12_000));
+54 | console.log("  bot program (sleep 300) still running:", alive(sleeper));
+55 | console.log("  old runtime folder exists:", existsSync(runtime), "; processes still in the old session:", sessionOf(runtime).map((p) => p.comm).join(" ") || "none");
+56 | const again = await settle(computer.openProgram(botId, "env > env2.txt", work), 30_000);
+57 | console.log(`${at()} computer_open again: ${again}`);
+58 | const runtime2 = readFileSync(`${work}/env2.txt`, "utf8").match(/^XDG_RUNTIME_DIR=(.*)$/m)![1]!;
+                      ^
+ENOENT: no such file or directory, open '~/.cache/fabs-xfce-224/crash-old/work/env2.txt'
+    path: "~/.cache/fabs-xfce-224/crash-old/work/env2.txt",
+ syscall: "open",
+   errno: -2,
+    code: "ENOENT"
+
+      at <scripts>/crash.ts:58:18
+
+Bun v1.5.0 (Linux x64)

@@ -1,0 +1,6 @@
+# control-fabs thread output printed during the KWin sandbox run (the later file dump ran after the crash test had stopped that server)
+#1 Chief (done): "Hey, I'm Chief. What's the main thing you want me on?" [question "What should I own for you?" options=4 answered=-1 custom="Use computer_open to run: mousepad kwin.txt Then use computer_type to type exact"]
+#2 user (done): "D. Something else: Use computer_open to run: mousepad kwin.txt Then use computer_type to type exactly: Typed on KWin with the new X11 client Then save with comp" [answer to 9596fc1a-73c6-46e9-a0ca-13007aa54638]
+#3 Chief (done): [tool fabsbot · tool_search done] [tool fabsbot · computer_open done] [tool fabsbot · computer_type done] [tool fabsbot · computer_key done] "done"
+#4 user (done): "Use computer_open to run: mousepad kwin.txt Reply with one word: open. Leave the computer on."
+#5 Chief (done): [tool fabsbot · computer_open done] "open"

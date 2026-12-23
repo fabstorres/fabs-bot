@@ -1,0 +1,4 @@
+# desktop processes of this run while Chief's computer is open (server inside the KWin sandbox with its own /tmp/.X11-unix)
+kwin_wayland /usr/bin/kwin_wayland --virtual --xwayland --no-lockscreen --no-kactivities --width 1280 -
+mousepad mousepad kwin.txt 
+Xwayland /usr/bin/Xwayland :1 -listenfd 48 -listenfd 49 -displayfd 60 -wm 62 -initfd 51 -rootless 

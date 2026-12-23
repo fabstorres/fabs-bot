@@ -1,16 +1,18 @@
 # outside the sandbox
 kwin_wayland: not installed
-# inside: bwrap --dev-bind / / --overlay-src /usr --overlay-src <unpacked kwin rpms>/usr --ro-overlay /usr
+# inside: bwrap --dev-bind / / --overlay-src /usr --overlay-src <unpacked kwin rpms>/usr --ro-overlay /usr --perms 1777 --tmpfs /tmp --perms 1777 --dir /tmp/.X11-unix --bind <scripts> <scripts>
 /usr/bin/kwin_wayland
 /usr/bin/xfwm4
 /usr/bin/weston
 /usr/bin/Xwayland
 bubblewrap 0.13.1
+drwxrwxrwt
 # kwin-smoke.ts on this branch, inside the sandbox
 support ready examples [ "kwrite notes.txt", "dolphin ~/Downloads" ]
 /usr/bin/dbus-run-session -- /usr/bin/kwin_wayland --virtual
 /usr/bin/kwin_wayland --virtual --xwayland --no-lockscreen -
 sh -c ps -o args= -g $(ps -o pgid= $$) > /dev/null; pgrep -a
+DISPLAY=:1
 QT_QPA_PLATFORM=wayland
 WAYLAND_DISPLAY=wayland-0
 XDG_CURRENT_DESKTOP=KDE

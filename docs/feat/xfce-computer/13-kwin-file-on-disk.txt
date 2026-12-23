@@ -1,0 +1,1 @@
+Typed on KWin with the new X11 client

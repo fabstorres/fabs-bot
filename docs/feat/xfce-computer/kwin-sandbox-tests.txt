@@ -1,25 +1,26 @@
-# bun test server/computer.test.ts server/mcp.test.ts inside the KWin sandbox (junit report, commit 058f70e)
-tests 23 failures 0 skipped 1 time 7.098198762
-pass | symbols and capitals are typed with shift on the US keymap, and line breaks press Enter | 0.000417 s
-pass | text with characters a US keyboard can't type is refused before anything is typed | 0.000188 s
-pass | a chord reads + as a key only at the end, and adds shift only for symbols | 0.000216 s
-pass | the bot can't act while the user has control, leaving the viewer hands it back, and closing ends programs whose launching shell already exited | 0.909547 s
-pass | taking control stops the bot partway through typing instead of after it | 0.967171 s
-pass | closing a computer while it starts shuts it down once it's up | 0.706914 s
-skip | a program without the bot's X cookie can't connect to its Xfce computer, even as the same user | 0 s
-pass | set_status without usable text is an error and keeps the previous status | 0.013284 s
-pass | sibling tools reject missing or non-string required text instead of storing it | 0.00744 s
-pass | ask_user adds one Something else row for allowOther, even when the bot already listed it | 0.001364 s
-pass | a start_group without a kickoff is an error with no approval card and no group, even from the lead | 0.00589 s
+# bun test server/computer.test.ts server/mcp.test.ts inside the KWin sandbox with its own /tmp/.X11-unix (junit report)
+tests 24 failures 0 skipped 2 time 10.085795924
+pass | set_status without usable text is an error and keeps the previous status | 0.00689 s
+pass | sibling tools reject missing or non-string required text instead of storing it | 0.007165 s
+pass | ask_user adds one Something else row for allowOther, even when the bot already listed it | 0.001274 s
+pass | a start_group without a kickoff is an error with no approval card and no group, even from the lead | 0.005764 s
 pass | making a bot team lead hands the role over, and the database refuses a second lead | 0.000351 s
-pass | a send_webhook retry with a request id from another group is rejected before anything is sent | 0.00169 s
-pass | a webhook send still in flight when the server stops reads as stopped after a restart | 0.000788 s
-pass | a bot has one of its screen and computer open: the computer closes the screen unless the user has it, and screen_open waits for computer_close | 1.240006 s
-pass | opening the screen and the computer at the same moment still leaves only one of them open | 2.214413 s
-pass | request_connector posts no card for an app the bot already has, and an open card flags the thread only until it's connected | 0.010003 s
-pass | tools/list offers only the core tools, plus approve for Claude bots that ask first | 0.003264 s
-pass | tool_search returns full schemas by keyword, lists the catalog for *, and never offers approve or an unavailable computer | 0.010857 s
-pass | tool_call runs a deferred tool and logs it under its real name, and refuses meta tools, bad arguments and unknown tools | 0.00639 s
-pass | tool_call keeps approval cards and screen errors of the tool it runs | 0.011886 s
-pass | tool_call returns a tool's picture alongside its text | 0.557703 s
-pass | a tool_call step shows as the tool it runs, for Claude and Codex | 0.000929 s
+pass | a send_webhook retry with a request id from another group is rejected before anything is sent | 0.001702 s
+pass | a webhook send still in flight when the server stops reads as stopped after a restart | 0.000793 s
+pass | a bot has one of its screen and computer open: the computer closes the screen unless the user has it, and screen_open waits for computer_close | 1.886801 s
+pass | opening the screen and the computer at the same moment still leaves only one of them open | 3.150611 s
+pass | request_connector posts no card for an app the bot already has, and an open card flags the thread only until it's connected | 0.010456 s
+pass | tools/list offers only the core tools, plus approve for Claude bots that ask first | 0.003312 s
+pass | tool_search returns full schemas by keyword, lists the catalog for *, and never offers approve or an unavailable computer | 0.010903 s
+pass | tool_call runs a deferred tool and logs it under its real name, and refuses meta tools, bad arguments and unknown tools | 0.006307 s
+pass | tool_call keeps approval cards and screen errors of the tool it runs | 0.011961 s
+pass | tool_call returns a tool's picture alongside its text | 0.569342 s
+pass | a tool_call step shows as the tool it runs, for Claude and Codex | 0.000671 s
+pass | symbols and capitals are typed with shift on the US keymap, and line breaks press Enter | 0.0003 s
+pass | text with characters a US keyboard can't type is refused before anything is typed | 0.000122 s
+pass | a chord reads + as a key only at the end, and adds shift only for symbols | 0.000235 s
+pass | the bot can't act while the user has control, leaving the viewer hands it back, and closing ends programs whose launching shell already exited | 1.435441 s
+pass | taking control stops the bot partway through typing instead of after it | 1.463944 s
+pass | closing a computer while it starts shuts it down once it's up | 1.093935 s
+skip | a program without the bot's X cookie can't connect to its Xfce computer, even as the same user | 0 s
+skip | when the Xfce computer's X server dies, a waiting action fails, the computer closes and cleans up, and computer_open starts a new one | 0 s
