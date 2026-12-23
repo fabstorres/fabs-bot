@@ -1,0 +1,6 @@
+before (acb41e4): switch off, routine hits a 5 s limit, then runs again after the reset
+#3 Chief (done): [limit resets 12/24/2026, 12:01:20 AM ended]
+#4 system (done): "⏰ Scheduled run of \"Inbox sweep\":\nSweep the inbox"
+#5 Chief (done): [limit resets 12:02:15 AM continue-button]
+stand-in log:
+{"at":"2026-12-23T05:02:10.206Z","mode":"claude-turn","bot":"chief","resume":true,"limited":true}

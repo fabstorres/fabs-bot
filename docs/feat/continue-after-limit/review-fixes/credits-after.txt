@@ -1,0 +1,8 @@
+after (26f625a): Codex session window used up, but the account has 5.00 in credits
+#3 Engineer (error): "You've hit your usage limit. Visit https://chatgpt.com/codex/settings/usage to purchase more credits or try again at Dec 23, 2026, 3:04 AM."
+{"at":"2026-12-23T08:03:20.148Z","mode":"codex-turn","bot":"engineer","resume":false,"limited":true}
+{"at":"2026-12-23T08:03:20.175Z","mode":"codex-usage","windows":[{"id":"five_hour","usedUp":true,"resetsAt":17
+same, with no credits:
+#5 Engineer (done): [limit continues 3:04:49 AM waiting]
+{"at":"2026-12-23T08:03:26.315Z","mode":"codex-turn","bot":"engineer","resume":true,"limited":true}
+{"at":"2026-12-23T08:03:26.339Z","mode":"codex-usage","windows":[{"id":"five_hour","usedUp":true,"resetsAt":17
