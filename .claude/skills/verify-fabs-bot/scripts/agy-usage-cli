@@ -1,0 +1,38 @@
+#!/usr/bin/env bun
+const mode = process.env.FABS_AGY_USAGE ?? "ok";
+const args = process.argv.slice(2);
+const hours = (n: number) => new Date(Date.now() + n * 3_600_000).toISOString().replace(/\.\d+Z$/, "Z");
+const bucket = (id: string, window: string, left: number, resetIn?: number) => ({
+  id,
+  name: window === "5h" ? "Five Hour Limit Remaining" : "Weekly Limit Remaining",
+  window,
+  remaining_fraction: left,
+  ...(resetIn ? { reset_time: hours(resetIn) } : {}),
+});
+const report = (data: object) => console.log(JSON.stringify({ status: "SUCCESS", response: "", command: { name: "usage", data } }));
+
+if (args.includes("--version")) {
+  console.log("1.6.3");
+  process.exit(0);
+}
+if (args.join(" ") !== "usage --json" || mode === "old") {
+  console.error(`Error: unexpected argument "${args[0] ?? ""}".`);
+  process.exit(2);
+}
+if (mode === "signed-out") {
+  console.error("Error: Please sign in to view account usage. Launch the CLI without arguments to sign in.");
+  process.exit(1);
+}
+if (mode === "stopped") {
+  console.error("Error: couldn't reach the quota service for someone@example.com");
+  process.exit(1);
+}
+if (mode === "slow") await Bun.sleep(60_000);
+if (mode === "odd") report({ quota: [] });
+else
+  report({
+    groups: [
+      { name: "Gemini Models", buckets: [bucket("gemini-weekly", "weekly", 0.62, 80), bucket("gemini-5h", "5h", 0.04, 1.5)] },
+      { name: "Claude and GPT models", buckets: [bucket("3p-weekly", "weekly", 0.35, 50), bucket("3p-5h", "5h", 1)] },
+    ],
+  });
