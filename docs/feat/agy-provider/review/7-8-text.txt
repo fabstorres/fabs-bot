@@ -1,0 +1,10 @@
+Finding 7: model banner for a new agy bot (bot "Wren", created on Antigravity with no model)
+  Pick a model for Wren
+  Wren runs on Antigravity CLI, which needs a model picked before it can answer.   [Pick model]
+  Screenshot: 7-after-model-banner.png
+
+Finding 8: Settings -> Plugins -> Bot access for an agy bot with a web plugin
+  before (589ad7f): This bot's CLI can't use plugins
+  after (d339542):  Fabs Bot can't check this CLI's plugins yet
+  row "Quill Antigravity CLI | Notes | Fabs Bot can't check this CLI's plugins yet | Check Quill with Notes [disabled]"
+  Screenshot: 8-after-bot-access.png

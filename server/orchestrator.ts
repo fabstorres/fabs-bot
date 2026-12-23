@@ -10,7 +10,7 @@ import * as db from "./db";
 import { endLink, getStatus, publish, setStatus, startLink } from "./bus";
 import { computerSupport } from "./computer";
 import { connectorsForRun, scrubSecrets } from "./connectors";
-import { includesApprove, offeredToolSchemas } from "./mcp";
+import { askApproval, cancelApprovals, includesApprove, offeredToolSchemas } from "./mcp";
 import { botMemoryDir, ensureBotMemory } from "./memory";
 import { launchFor, providers } from "./providers";
 import type { ProviderEvent } from "./providers/types";
@@ -871,6 +871,8 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions, s
         addDirs: memoryDir === bot.cwd ? [SHARED_DIR] : [SHARED_DIR, memoryDir],
         signal: ctrl.signal,
         scrub,
+        approve: (tool, summary) => askApproval(ctx, crypto.randomUUID(), tool, summary),
+        teamTools: offeredToolSchemas({ includeApprove: includesApprove(bot) }).map((t) => t.name),
       },
       onEvent,
     );
@@ -878,6 +880,7 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions, s
     error = err instanceof Error ? err.message : String(err);
   } finally {
     clearInterval(timer);
+    cancelApprovals(ctx);
     turnsByToken.delete(token);
     live.delete(key(threadId, botId));
   }
@@ -928,7 +931,7 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions, s
   // A turn that never produced a session (e.g. auth failure) shouldn't advance what the bot has "seen".
   const passed = !!opts.canPass && !error && isPass(parts);
   const quiet = !passed && !!opts.canQuiet && !error && isQuiet(parts);
-  if (sessionId || !provider.resumable) {
+  if (sessionId || resume || !provider.resumable) {
     db.setMemberSession(threadId, botId, sessionId, steered || quiet ? member.last_seen_seq : snapshotSeq, error || ctrl.signal.aborted ? member.context_hash : contextHash);
   }
   if (routineRun) routineRuns.delete(routineRun);

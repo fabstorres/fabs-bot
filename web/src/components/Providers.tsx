@@ -220,6 +220,7 @@ function ProviderDetail({ provider: p, onSave }: { provider: ProviderInfo; onSav
           label="Default model"
           models={p.models}
           value={p.settings.defaultModel}
+          required={p.requiresModel}
           onChange={(defaultModel) => commit({ defaultModel })}
         />
       </Row>

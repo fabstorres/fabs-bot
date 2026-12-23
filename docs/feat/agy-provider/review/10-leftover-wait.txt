@@ -1,0 +1,57 @@
+Waiting for leftover programs before agy starts (after merging #201)
+Real agy 1.6.2, bot "Pace" on Gemini Hydrogen (Low), "Just do it", isolated instance.
+The leftover is a `sleep` that ignores SIGTERM and carries this data folder's FABS_BOT_RUN mark from
+an earlier run, as a bot's program left over from before a crash would. Fabs Bot stops it on start:
+SIGTERM, then SIGKILL after 6 s. The agy binary path points to a wrapper that logs each start.
+Times are seconds after `server start` was called.
+
+--- Before (9974e6a): agy starts while the leftover is still running
+leftover pid 433314 ignores SIGTERM: 0000000000004006
+t=1.8s server answers
+t=2.1s message sent
+t=7.1s leftover gone
+t=2.7s agy acp started
+server.log:   stopping 1 program the bots left running before this start
+#2 user (done): "Say the word ok."
+#3 Pace (done): "ok"
+
+--- After: agy starts only once the leftover is gone
+leftover pid 438213 ignores SIGTERM: 0000000000004006
+t=1.1s server answers
+t=1.1s message sent
+t=6.8s leftover gone
+t=6.8s agy acp started
+server.log:   stopping 1 program the bots left running before this start
+#10 user (done): "Say the word ok."
+#11 Pace (done): "ok"
+
+--- After: Stop pressed while waiting
+leftover pid 436547 ignores SIGTERM: 0000000000004006
+t=1.1s server answers
+t=1.2s message sent
+t=2.3s Stop pressed
+t=7.0s leftover gone
+agy acp never started
+server.log:   stopping 1 program the bots left running before this start
+#6 user (done): "Say the word ok."
+#7 Pace (error): "Stopped."
+
+--- After: Fabs Bot stopped normally (SIGTERM to the server) while waiting
+leftover pid 437203
+t=1.4s message sent
+server 437227 ended 0.06s after SIGTERM
+leftover still running: yes
+agy acp starts so far: 0
+saved turns afterwards: one for Pace, tries 0
+next start:
+t=0.7s server answers
+t=6.8s leftover gone
+t=6.6s agy acp started
+#8 user (done): "Say the word ok."
+#9 Pace (done): "ok"
+
+In the "before" run and the restart run, "leftover gone" was read with `kill -0`, which still sees a
+killed process until the test shell reaps it, so it shows up to 0.2 s late. The server reads /proc,
+where the killed leftover is gone at once. The "after" message run counts that state as gone too,
+and there the leftover is gone and agy starts in the same tenth of a second.
+Screenshot: 10-leftover-wait-chat.png (replies in order: before, after, Stopped while waiting, continued after the restart, after again)

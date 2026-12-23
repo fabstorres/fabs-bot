@@ -1,0 +1,9 @@
+== before Stop: the agy started by the Fabs Bot server (227521, parent 227322) and the command it started
+    PID    PPID    PGID     SID COMMAND
+ 227521  227322  227521  227521 <run>/bin/agy acp --add-dir <run>/work/shared --dangerously-skip-permissions
+ 227560  227521  227560  227560 sleep 303
+
+== after Stop (gone within 1.5 s of the click): the same pids
+    PID    PPID    PGID     SID COMMAND
+== any 'sleep 303' or agy acp started by this run's server left:
+(end)

@@ -188,6 +188,7 @@ if (!sessionUsageColumns.some((c) => c.name === "cost_usd")) db.exec("ALTER TABL
 const savedTurnColumns = db.query("PRAGMA table_info(saved_turns)").all() as { name: string }[];
 if (!savedTurnColumns.some((c) => c.name === "held")) db.exec("ALTER TABLE saved_turns ADD COLUMN held TEXT NOT NULL DEFAULT '[]'");
 db.exec("CREATE UNIQUE INDEX IF NOT EXISTS bots_one_team_lead ON bots(is_team_lead) WHERE is_team_lead = 1");
+db.exec("UPDATE bots SET provider = 'agy', model = '' WHERE provider = 'gemini'");
 
 export const newId = () => crypto.randomUUID();
 const now = () => Date.now();
