@@ -86,8 +86,11 @@ if (me === "asker" && /don't ask/i.test(prompt)) {
   const page = { name: "screen_open", arguments: { url: "data:text/html,<title>opener</title>" } };
   await call("tool_call", page);
   await Promise.race([stopped.promise, Bun.sleep(setting("opener-wait", 20) * 1000)]);
-  await call("tool_call", page);
-  say("Opener opened its screen again.");
+  const again = await call("tool_call", page);
+  say(again.startsWith("HTTP") ? `Opener couldn't open its screen again: ${again}` : "Opener opened its screen again.");
+} else if (me === "carder") {
+  const decision = await call("approve", { tool_name: "Bash", input: { command: "rm -rf build" } });
+  say(`Carder got: ${decision}`);
 } else {
   say(`Stand-in reply from ${me}.`);
 }

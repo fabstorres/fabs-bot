@@ -1,0 +1,33 @@
+{"group":"b852867a-6d42-48c8-89b4-dbed7eebe425","askerChat":"dbb6b4dc-2c70-416c-9d53-d84161e64777","bossChat":"891f0f6a-994a-4b72-8b64-17bae6009c34","openerChat":"a4bdc6ac-88ef-4dbd-bb34-8a6de34be3ba","carderChat":"7c380ddd-8098-47c6-b483-7d9ea106206d"}
++2.9s Helper's sleeps running: 311=true 312=true; Opener screen browsers: 10
++2.9s DELETE Helper answered in 11 ms
++2.9s DELETE Boss answered in 15 ms
++3.0s DELETE Opener answered in 96 ms
++3.0s DELETE Carder answered in 3 ms
++4.0s sleep 311 alive=false sleep 312 alive=false opener screen browsers=0
++5.0s sleep 311 alive=false sleep 312 alive=false opener screen browsers=0
++6.0s sleep 311 alive=false sleep 312 alive=false opener screen browsers=0
++7.0s sleep 311 alive=false sleep 312 alive=false opener screen browsers=0
++8.1s sleep 311 alive=false sleep 312 alive=false opener screen browsers=0
++9.1s sleep 311 alive=false sleep 312 alive=false opener screen browsers=0
++10.1s sleep 311 alive=false sleep 312 alive=false opener screen browsers=0
++11.1s sleep 311 alive=false sleep 312 alive=false opener screen browsers=0
++12.1s sleep 311 alive=false sleep 312 alive=false opener screen browsers=0
++13.1s sleep 311 alive=false sleep 312 alive=false opener screen browsers=0
++14.1s sleep 311 alive=false sleep 312 alive=false opener screen browsers=0
++15.1s sleep 311 alive=false sleep 312 alive=false opener screen browsers=0
+== stand-in calls after the deletes
+08:59:01.084 pid=607350 helper got SIGTERM, stopping its sleep pid=607356
+08:59:01.085 pid=607386 helper got SIGTERM, stopping its sleep pid=607398
+08:59:01.102 pid=607358 boss got SIGTERM
+08:59:01.103 pid=607357 asker message_bot returned: Helper didn't answer you: it or your backchannel with it was removed. Don't ask again.
+08:59:01.104 pid=607357 asker exits
+08:59:01.109 pid=607541 second turn start
+08:59:01.115 pid=607359 opener got SIGTERM
+08:59:01.115 pid=607359 opener calls tool_call
+08:59:01.124 pid=607541 second exits
+08:59:01.124 pid=607359 opener tool_call returned: HTTP 404 turn is over
+08:59:01.124 pid=607359 opener exits
+08:59:01.204 pid=607366 carder got SIGTERM
+08:59:08.595 pid=607385 worker exits
+== server.log after the deletes

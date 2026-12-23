@@ -1,15 +1,25 @@
-== thread 41ea2690-28e7-4e15-ae70-2a41e3fc4015
-#1 user (done): "Roll call, everyone."
-#2 bot (streaming): 
-== thread 7bbefcc2-4025-4ef7-a975-9d8725fde167
+== thread 3ef639e1-8e57-4103-ba2c-b12a3548ef7e
 #1 Asker (done): "Hey, I'm Asker. What's the main thing you want me on?" [question "What should I own for you?" options=4 answered=-1]
 #2 user (done): "Ask Helper to run the long job, then tell me what it said."
 #3 Asker (streaming): [tool fabsbot · message_bot running]
-== thread f3cb017f-fae0-40d8-a795-4e736c58393f
+== thread 126118d3-7a62-4b18-a652-c0fa429f4ad2
 #1 bot (done): "Hey, I'm Boss. What's the main thing you want me on?" [question "What should I own for you?" options=4 answered=-1]
 #2 user (done): "Ask Worker to count to three."
 #3 bot (done): [tool fabsbot · message_bot done] "Boss heard: Worker replied:\n\nWorker counted to three."
-== thread 980a0869-b245-4058-b989-15c5030db3ae
+== thread db739896-70f8-47bb-b31b-35709e05737d
 #1 bot (done): "Hey, I'm Opener. What's the main thing you want me on?" [question "What should I own for you?" options=4 answered=-1]
 #2 user (done): "Open your screen."
 #3 bot (done): [tool fabsbot · screen_open done] [tool fabsbot · screen_open done] "Opener opened its screen again."
+== thread 355228ee-4b6f-4984-9223-0be2af53383a
+#1 bot (done): "Hey, I'm Carder. What's the main thing you want me on?" [question "What should I own for you?" options=4 answered=-1]
+#2 user (done): "Clean the build folder."
+#3 bot (streaming): [approval Bash pending id=e95d3864-50dc-4795-a2ac-8382fcd43b71] [tool fabsbot · approve running]
+== thread b2f47955-9591-4dc4-8433-0cc2c443639e
+#1 user (done): "Roll call, everyone."
+#2 bot (streaming): 
+== thread dd8f7146-0ae4-46f6-8a13-e3d721055d85
+#1 Asker (done): "Run the long job and tell me when it's done."
+#2 bot (streaming): [tool Bash running]
+== thread 52a6a4ec-8d8c-4a69-84ec-42bb8e9e9bf8
+#1 bot (done): "Count to three slowly."
+#2 Worker (done): "Worker counted to three."

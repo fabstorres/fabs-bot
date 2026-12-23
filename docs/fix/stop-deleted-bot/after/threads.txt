@@ -1,0 +1,26 @@
+== thread dbb6b4dc-2c70-416c-9d53-d84161e64777
+#1 Asker (done): "Hey, I'm Asker. What's the main thing you want me on?" [question "What should I own for you?" options=4 answered=-1]
+#2 user (done): "Ask Helper to run the long job, then tell me what it said."
+#3 Asker (done): [tool fabsbot · message_bot done] "message_bot gave me: Helper didn't answer you: it or your backchannel with it was removed. Don't ask again."
+== thread 891f0f6a-994a-4b72-8b64-17bae6009c34
+#1 bot (done): "Hey, I'm Boss. What's the main thing you want me on?" [question "What should I own for you?" options=4 answered=-1]
+#2 user (done): "Ask Worker to count to three."
+#3 bot (error): [tool fabsbot · message_bot error "Worker: Count to three slowly."] "Stopped."
+== thread a4bdc6ac-88ef-4dbd-bb34-8a6de34be3ba
+#1 bot (done): "Hey, I'm Opener. What's the main thing you want me on?" [question "What should I own for you?" options=4 answered=-1]
+#2 user (done): "Open your screen."
+#3 bot (done): [tool fabsbot · screen_open done] [tool fabsbot · screen_open error "HTTP 404 turn is over"] "Opener couldn't open its screen again: HTTP 404 turn is over"
+== thread 7c380ddd-8098-47c6-b483-7d9ea106206d
+#1 bot (done): "Hey, I'm Carder. What's the main thing you want me on?" [question "What should I own for you?" options=4 answered=-1]
+#2 user (done): "Clean the build folder."
+#3 bot (error): [approval Bash deny id=2aae67fe-ceeb-45f1-bebc-23885f5e25ee] [tool fabsbot · approve error "{\"tool_name\":\"Bash\",\"input\":{\"command\":\"rm -rf build\"}}"] "Stopped."
+== thread b852867a-6d42-48c8-89b4-dbed7eebe425
+#1 user (done): "Roll call, everyone."
+#2 bot (error): [tool Bash error "sleep 311"] "Stopped."
+#3 Second (done): "Stand-in reply from second."
+== thread ae9de7ae-1e0b-40dc-9103-69f5f9d2a21a
+#1 bot (done): "Count to three slowly."
+#2 Worker (done): "Worker counted to three."
+== thread 0b4e02fc-0f5d-4e81-b24e-33edde8e1e67
+#1 Asker (done): "Run the long job and tell me when it's done."
+#2 bot (error): [tool Bash error "sleep 312"] "Stopped."

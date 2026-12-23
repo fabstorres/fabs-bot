@@ -1,25 +1,26 @@
-{"group":{"id":"41ea2690-28e7-4e15-ae70-2a41e3fc4015","title":"Team","topic":"","kind":"group","memberIds":["d8a803de-a97b-4e1b-87a9-5d8af1528fba","09bbfa0e-c80e-40c7-b25a-8a9269285a22"],"createdAt":1798016055890,"updatedAt":1798016055893,"preview":"Roll call, everyone.","unread":0,"needsYou":false},"askerChat":"7bbefcc2-4025-4ef7-a975-9d8725fde167","bossChat":"f3cb017f-fae0-40d8-a795-4e736c58393f","openerChat":"980a0869-b245-4058-b989-15c5030db3ae","helper":"d8a803de-a97b-4e1b-87a9-5d8af1528fba","boss":"817e78eb-85a5-4f13-af47-a0d91ba37114","opener":"16d16ce2-103a-4535-8aad-83981b7d8400"}
-+1.2s Helper's sleeps running: 311=true 312=true; Opener screen browsers: 10
-+1.2s DELETE Helper answered in 4 ms
-+1.2s DELETE Boss answered in 2 ms
-+1.3s DELETE Opener answered in 78 ms
-+2.3s sleep 311 alive=true sleep 312 alive=true opener screen browsers=0
-+3.3s sleep 311 alive=true sleep 312 alive=true opener screen browsers=0
-+4.3s sleep 311 alive=true sleep 312 alive=true opener screen browsers=0
-+5.3s sleep 311 alive=true sleep 312 alive=true opener screen browsers=0
-+6.3s sleep 311 alive=true sleep 312 alive=true opener screen browsers=0
-+7.3s sleep 311 alive=true sleep 312 alive=true opener screen browsers=0
-+8.3s sleep 311 alive=true sleep 312 alive=true opener screen browsers=0
-+9.3s sleep 311 alive=true sleep 312 alive=true opener screen browsers=6
-+10.3s sleep 311 alive=true sleep 312 alive=true opener screen browsers=10
-+11.3s sleep 311 alive=true sleep 312 alive=true opener screen browsers=10
-+12.3s sleep 311 alive=true sleep 312 alive=true opener screen browsers=10
-+13.4s sleep 311 alive=true sleep 312 alive=true opener screen browsers=10
+{"group":"b2f47955-9591-4dc4-8433-0cc2c443639e","askerChat":"3ef639e1-8e57-4103-ba2c-b12a3548ef7e","bossChat":"126118d3-7a62-4b18-a652-c0fa429f4ad2","openerChat":"db739896-70f8-47bb-b31b-35709e05737d","carderChat":"355228ee-4b6f-4984-9223-0be2af53383a"}
++2.9s Helper's sleeps running: 311=true 312=true; Opener screen browsers: 10
++2.9s DELETE Helper answered in 8 ms
++2.9s DELETE Boss answered in 9 ms
++3.0s DELETE Opener answered in 82 ms
++3.0s DELETE Carder answered in 2 ms
++4.0s sleep 311 alive=true sleep 312 alive=true opener screen browsers=0
++5.0s sleep 311 alive=true sleep 312 alive=true opener screen browsers=0
++6.0s sleep 311 alive=true sleep 312 alive=true opener screen browsers=0
++7.0s sleep 311 alive=true sleep 312 alive=true opener screen browsers=0
++8.0s sleep 311 alive=true sleep 312 alive=true opener screen browsers=0
++9.0s sleep 311 alive=true sleep 312 alive=true opener screen browsers=0
++10.0s sleep 311 alive=true sleep 312 alive=true opener screen browsers=0
++11.1s sleep 311 alive=true sleep 312 alive=true opener screen browsers=7
++12.1s sleep 311 alive=true sleep 312 alive=true opener screen browsers=10
++13.1s sleep 311 alive=true sleep 312 alive=true opener screen browsers=10
++14.1s sleep 311 alive=true sleep 312 alive=true opener screen browsers=10
++15.1s sleep 311 alive=true sleep 312 alive=true opener screen browsers=10
 == stand-in calls after the deletes
-08:54:24.598 pid=601261 worker exits
-08:54:24.613 pid=601240 boss message_bot returned: Worker replied: Worker counted to three.
-08:54:24.613 pid=601240 boss exits
-08:54:25.024 pid=601241 opener calls tool_call
-08:54:25.453 pid=601241 opener tool_call returned: Opened data:text/html,<title>opener</title> ("opener"). Call screen_read to see the page and get element refs.
-08:54:25.453 pid=601241 opener exits
+08:58:26.168 pid=606230 worker exits
+08:58:26.182 pid=606202 boss message_bot returned: Worker replied: Worker counted to three.
+08:58:26.182 pid=606202 boss exits
+08:58:26.584 pid=606203 opener calls tool_call
+08:58:27.010 pid=606203 opener tool_call returned: Opened data:text/html,<title>opener</title> ("opener"). Call screen_read to see the page and get element refs.
+08:58:27.010 pid=606203 opener exits
 == server.log after the deletes

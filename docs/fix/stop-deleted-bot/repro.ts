@@ -48,8 +48,8 @@ const screenBrowsers = (botId: string) =>
 const lines = (text: string) => text.split("\n").filter(Boolean);
 
 await api("PUT", "/api/providers/claude", { binaryPath: join(import.meta.dir, "standin-cli.ts"), env: { STANDIN_CTL: ctl } });
-const bot = (name: string) => api("POST", "/api/bots", { name, provider: "claude", model: "claude-haiku-5-5", autonomy: "full" });
-const [asker, helper, second, boss, worker, opener] = await Promise.all(["Asker", "Helper", "Second", "Boss", "Worker", "Opener"].map(bot));
+const bot = (name: string) => api("POST", "/api/bots", { name, provider: "claude", model: "claude-haiku-5-5", autonomy: name === "Carder" ? "ask" : "full" });
+const [asker, helper, second, boss, worker, opener, carder] = await Promise.all(["Asker", "Helper", "Second", "Boss", "Worker", "Opener", "Carder"].map(bot));
 const direct = async (b: { id: string }, text: string) => {
   const thread = await api("POST", `/api/bots/${b.id}/direct`);
   await api("POST", `/api/threads/${thread.id}/messages`, { text });
@@ -60,14 +60,15 @@ const group = await api("POST", "/api/threads", { botIds: [helper.id, second.id]
 const askerChat = await direct(asker, "Ask Helper to run the long job, then tell me what it said.");
 const bossChat = await direct(boss, "Ask Worker to count to three.");
 const openerChat = await direct(opener, "Open your screen.");
+const carderChat = await direct(carder, "Clean the build folder.");
 await until("both of Helper's sleeps and Worker's turn", () => !!sleepPid(311) && !!sleepPid(312) && calls().includes("worker turn start"));
-await until("Opener's first screen_open", () => calls().includes("opener tool_call returned"), 60);
-console.log(JSON.stringify({ group, askerChat, bossChat, openerChat, helper: helper.id, boss: boss.id, opener: opener.id }));
+await until("Opener's first screen_open and Carder's approval card", () => calls().includes("opener tool_call returned") && calls().includes("carder calls approve"), 60);
+console.log(JSON.stringify({ group: group.id, askerChat, bossChat, openerChat, carderChat }));
 
 const logFrom = statSync(serverLog).size;
 const callsFrom = calls().length;
 say(`Helper's sleeps running: 311=${isSleep(sleepPid(311), 311)} 312=${isSleep(sleepPid(312), 312)}; Opener screen browsers: ${screenBrowsers(opener.id)}`);
-for (const [name, b] of [["Helper", helper], ["Boss", boss], ["Opener", opener]] as const) {
+for (const [name, b] of [["Helper", helper], ["Boss", boss], ["Opener", opener], ["Carder", carder]] as const) {
   const before = Date.now();
   await api("DELETE", `/api/bots/${b.id}`);
   say(`DELETE ${name} answered in ${Date.now() - before} ms`);
