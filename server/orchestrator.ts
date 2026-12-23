@@ -971,6 +971,7 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions, s
   const wantsSecret = parts.findLast((p) => p.type === "secret" && isPendingSecret(p));
   if (remaining <= 0) {
     if (error) setStatus(botId, { state: "error", text: clip(error, 60), threadId: null });
+    else if (gone) settle(botId);
     else if (wantsSecret?.type === "secret") setStatus(botId, { state: "blocked", text: needsSecret(wantsSecret.name), threadId });
     else if (handedOver?.type === "screen") setStatus(botId, { state: "blocked", text: `Needs you on its ${handedOver.surface === "computer" ? "computer" : "screen"}`, threadId });
     else if (asked) setStatus(botId, { state: "blocked", text: "Waiting for your answer", threadId });
