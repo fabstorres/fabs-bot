@@ -55,7 +55,7 @@ Preconditions:
 - Claude test bots refuse to run a script that kills the server. Use the `SessionStart` hook for the crash loop, not a prompt.
 - The crash loop and the helper given up need a real crash (`SIGKILL`): a `SIGTERM` to the server is a normal stop and doesn't count.
 - A reply that could still be `[quiet]` or `[pass]` is held back while it runs, so the chat and `$C thread` show it empty until the server restarts. Its steps sit only in the `held` column of its `saved_turns` row: read them with a read-only sqlite query on `<runDir>/data/fabs-bot.db`.
-- A bash step's `sleep` outlives a crash of the server's process group. When you wait for a second try's step, skip the first `sleep` process id.
+- A bash step's `sleep` outlives a crash of the server's process group until the next start stops it as a leftover, so right after `$C server start` the first try's `sleep` can still be there. When you wait for a second try's step, skip the first `sleep` process id.
 - Match only bot lines when waiting for a step: the user's own message contains the same command text.
 - Find a run's processes by its `FABS_DATA_DIR` in `/proc/<pid>/environ`, never by name or `pgrep -f`. Chromium writes its process title over its environment, so a bot's screen browser doesn't show `FABS_BOT_RUN`; it quits by itself when the server dies.
 - A CLI that is killed right after it starts never runs a line of a wrapper script. To see such a start, set the provider's binary path to a wrapper (`PUT /api/providers/claude {"binaryPath": ...}`) and watch the wrapper file for opens with inotify: each start opens it once, and twice if it runs.
