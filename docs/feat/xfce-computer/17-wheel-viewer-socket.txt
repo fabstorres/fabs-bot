@@ -1,0 +1,5 @@
+before: /api/host 200 in 26 ms
+sent {"type":"wheel","x":300,"y":300,"dx":0,"dy":1e309} -> /api/host 200 in 4 ms
+sent {"type":"wheel","x":300,"y":300,"dx":0,"dy":-1e309} -> /api/host 200 in 8 ms
+sent {"type":"wheel","x":300,"y":300,"dx":1e300,"dy":1e300} -> /api/host 200 in 4 ms
+sent {"type":"wheel","x":300,"y":300,"dx":0,"dy":"Infinity"} -> /api/host 200 in 4 ms

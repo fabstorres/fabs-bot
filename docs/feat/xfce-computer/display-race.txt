@@ -1,0 +1,7 @@
+# fixed code (no rm; session ends through the subshells)
+delay 0 ms: bot 1 was :1, bot 2 got :1; bot 1 closed: true; bot 2 computer_open ok; after bot 1's cleanup: bot 2 socket file present, fresh connection ok, screenshot ok, another computer_open ok
+delay 150 ms: bot 1 was :1, bot 2 got :1; bot 1 closed: true; bot 2 computer_open ok; after bot 1's cleanup: bot 2 socket file present, fresh connection ok, screenshot ok, another computer_open ok
+delay 0 ms: bot 1 was :1, bot 2 got :1; bot 1 closed: true; bot 2 computer_open ok; after bot 1's cleanup: bot 2 socket file present, fresh connection ok, screenshot ok, another computer_open ok
+delay 150 ms: bot 1 was :1, bot 2 got :1; bot 1 closed: true; bot 2 computer_open ok; after bot 1's cleanup: bot 2 socket file present, fresh connection ok, screenshot ok, another computer_open ok
+delay 0 ms: bot 1 was :1, bot 2 got :1; bot 1 closed: true; bot 2 computer_open ok; after bot 1's cleanup: bot 2 socket file present, fresh connection ok, screenshot ok, another computer_open ok
+delay 150 ms: bot 1 was :1, bot 2 got :1; bot 1 closed: true; bot 2 computer_open ok; after bot 1's cleanup: bot 2 socket file present, fresh connection ok, screenshot ok, another computer_open ok

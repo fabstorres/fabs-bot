@@ -1,0 +1,16 @@
+# fixed code
+FABS_XFWM4=/usr/bin/false: computer_open after 408 ms: start_failed: Your computer didn't start: > Warning:          Could not resolve keysym XF86ActionOnSelection
+> Warning:          Could not resolve keysym XF86ContextualInsert
+> Warning:          Could not resolve keysym XF86ContextualQuery
+Errors from xkbcomp are not fatal to the X server
+  state closed; right after: runtime folders 0, X sockets X0, session processes none
+  1 s later: runtime folders 0, X sockets X0, session processes none
+normal start: computer_open after 1318 ms: ok, exit 0, display :1, state live
+  after computer_close: runtime folders 0, X sockets X0, session processes none
+
+# fixed code, xfwm4 that runs for 1 s and then exits
+FABS_XFWM4=<xfwm4 that exits after 1 s>: computer_open after 1329 ms: start_failed: Your computer didn't start: xfwm4 didn't start.
+  state closed; right after: runtime folders 0, X sockets X0, session processes none
+  1 s later: runtime folders 0, X sockets X0, session processes none
+normal start: computer_open after 1351 ms: ok, exit 0, display :1, state live
+  after computer_close: runtime folders 0, X sockets X0, session processes none

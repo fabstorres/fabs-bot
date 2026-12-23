@@ -1,13 +1,13 @@
 desktop: xfce
-session processes: Xwayland bwrap bwrap bwrap bwrap dbus-daemon dbus-run-sessio glycin-image-rs glycin-svg gvfsd gvfsd-metadata sh sleep sleep sleep watchdog weston xfconfd xfwm4
-1.65 s killed Xwayland (pid found through this computer's XDG_RUNTIME_DIR)
-  computer_open started before the kill: failed after 390 ms: capture_failed: Couldn't see your computer's screen: Xwayland closed the connection
-3.24 s state closed, isComputerOn false
-  computer_screenshot after: failed after 1 ms: off: Your computer is off. Start a program with computer_open first.
+session processes: Xwayland bwrap bwrap bwrap bwrap dbus-daemon dbus-run-sessio glycin-image-rs glycin-svg gvfsd gvfsd-metadata sh sh sh sleep sleep watchdog weston xfconfd xfwm4
+1.66 s killed Xwayland (pid found through this computer's XDG_RUNTIME_DIR)
+  computer_open started before the kill: failed after 313 ms: capture_failed: Couldn't see your computer's screen: Xwayland closed the connection
+3.17 s state closed, isComputerOn false
+  computer_screenshot after: failed after 0 ms: off: Your computer is off. Start a program with computer_open first.
   bot program (sleep 300) still running: false
   old runtime folder exists: false ; processes still in the old session: none
-  X sockets: X0
-3.95 s computer_open again: ok after 698 ms
+  X sockets: X1 X0
+3.88 s computer_open again: ok after 706 ms
   new session is a different one: true ; state live
-  computer_screenshot on the new one: ok after 84 ms
-4.63 s closed; new runtime exists: false; processes still in the new session: none
+  computer_screenshot on the new one: ok after 83 ms
+4.57 s closed; new runtime exists: false; processes still in the new session: none

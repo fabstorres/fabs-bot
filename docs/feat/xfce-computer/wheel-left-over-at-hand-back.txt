@@ -1,0 +1,4 @@
+pushed code: the user's 90 px of wheel (13.5 of 15 units) were left over at hand-back; the bot's computer_scroll up 1 then moved the text: false
+fixed code:  the user's 90 px of wheel (13.5 of 15 units) were left over at hand-back; the bot's computer_scroll up 1 then moved the text: true
+pushed code: the user's 90 px of wheel (13.5 of 15 units) were left over at hand-back; the bot's computer_scroll up 1 then moved the text: false
+fixed code:  the user's 90 px of wheel (13.5 of 15 units) were left over at hand-back; the bot's computer_scroll up 1 then moved the text: true
