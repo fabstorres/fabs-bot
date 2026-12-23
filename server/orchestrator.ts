@@ -5,7 +5,7 @@ import { SOMETHING_ELSE } from "../shared/questions";
 import { scanVisualMarkers, stripVisualMarkers, VISUAL_LOAD_ERROR, type VisualSegment } from "../shared/visuals";
 import type { Bot, Message, MessagePart, Thread, TurnUsage, TurnUsageRecord } from "../shared/types";
 import { workingLabel } from "../shared/working";
-import { LOCAL_BASE, MAX_HOPS, SHARED_DIR } from "./config";
+import { DATA_DIR, LOCAL_BASE, MAX_HOPS, SHARED_DIR } from "./config";
 import * as db from "./db";
 import { endLink, getStatus, publish, setStatus, startLink } from "./bus";
 import { computerSupport } from "./computer";
@@ -869,6 +869,7 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions, s
         mcpUrl: `${LOCAL_BASE}/mcp/${token}`,
         connectors: plugins.connectors,
         addDirs: memoryDir === bot.cwd ? [SHARED_DIR] : [SHARED_DIR, memoryDir],
+        dataDir: DATA_DIR,
         signal: ctrl.signal,
         scrub,
         approve: (tool, summary) => askApproval(ctx, crypto.randomUUID(), tool, summary),

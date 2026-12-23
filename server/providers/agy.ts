@@ -1,5 +1,5 @@
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { homedir, tmpdir } from "node:os";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { version } from "../../package.json";
 import type { ModelOption, TurnUsage } from "../../shared/types";
@@ -12,27 +12,12 @@ const STOP_GRACE_MS = 3000;
 const MODELS_DEADLINE_MS = 30_000;
 const KIND_NAMES: Record<string, string> = { execute: "Shell", read: "Read", edit: "Edit", delete: "Edit", move: "Edit", search: "Grep", fetch: "WebFetch", think: "Plan" };
 const NATIVE_FIELDS: Record<string, string> = { CommandLine: "command", TargetFile: "file_path", AbsolutePath: "path", DirectoryPath: "path", Path: "path", Query: "query", Url: "url", toolSummary: "description" };
-const ASK_HOOK_PREFIX = "fabs-bot-agy-ask-";
 
-const running = (pid: number) => {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (e) {
-    return (e as NodeJS.ErrnoException).code === "EPERM";
-  }
-};
-
-function clearAskHooks() {
-  for (const name of readdirSync(tmpdir())) {
-    const pid = name.startsWith(ASK_HOOK_PREFIX) ? Number(name.slice(ASK_HOOK_PREFIX.length).split("-")[0]) : 0;
-    if (pid > 0 && !running(pid)) rmSync(join(tmpdir(), name), { recursive: true, force: true });
-  }
-}
-
-export function askHookDir() {
-  clearAskHooks();
-  const dir = mkdtempSync(join(tmpdir(), `${ASK_HOOK_PREFIX}${process.pid}-`));
+export function askHookDir(dataDir: string) {
+  const root = join(dataDir, "agy-hooks");
+  mkdirSync(root, { recursive: true });
+  for (const name of readdirSync(root)) if (!name.startsWith(`${process.pid}-`)) rmSync(join(root, name), { recursive: true, force: true });
+  const dir = mkdtempSync(join(root, `${process.pid}-`));
   const ask = { matcher: "write_file|edit_file", hooks: [{ type: "command", command: `echo '{"decision":"force_ask"}'` }] };
   mkdirSync(join(dir, ".agents"));
   writeFileSync(join(dir, ".agents", "hooks.json"), JSON.stringify({ [`fabs-bot-ask-${crypto.randomUUID()}`]: { PreToolUse: [ask] } }));
@@ -258,7 +243,7 @@ export const agy: Provider = {
       emit({ type: "error", message: "Pick a model for this bot first: Edit bot → Model." });
       return emit({ type: "done" });
     }
-    const askDir = o.bot.autonomy === "ask" ? askHookDir() : null;
+    const askDir = o.bot.autonomy === "ask" ? askHookDir(o.dataDir) : null;
     const dropAskDir = () => {
       if (askDir) rmSync(askDir, { recursive: true, force: true });
     };

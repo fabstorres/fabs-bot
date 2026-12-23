@@ -24,6 +24,7 @@ for (const provider of [cursor, opencode]) {
         mcpUrl: "",
         connectors: [],
         addDirs: [],
+        dataDir: scratch,
         signal: new AbortController().signal,
       },
       () => {},

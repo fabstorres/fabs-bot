@@ -45,19 +45,14 @@ test("a plugin tool called through call_mcp_tool is named after its plugin, not 
   expect(describeAgyTool(call, ["fabsbot", "plugin_fabsbot_admin"]).name).toBe("plugin_fabsbot_admin · drop_db");
 });
 
-test("a new ask hook clears the folders of servers that are gone, but not of running ones", () => {
-  const scratch = mkdtempSync(join(tmpdir(), "agy-hooks-test-"));
-  const before = process.env.TMPDIR;
-  process.env.TMPDIR = scratch;
+test("a new ask hook clears the folders a stopped server left, but not this server's own", () => {
+  const dataDir = mkdtempSync(join(tmpdir(), "agy-hooks-test-"));
   try {
-    const gone = Bun.spawnSync(["true"]).pid;
-    for (const pid of [gone, process.ppid]) mkdirSync(join(scratch, `fabs-bot-agy-ask-${pid}-x`));
-    const dir = askHookDir();
-    expect(readdirSync(scratch).sort()).toEqual([`fabs-bot-agy-ask-${process.ppid}-x`, basename(dir)].sort());
+    for (const name of [`${process.pid + 1}-left`, `${process.pid}-live`]) mkdirSync(join(dataDir, "agy-hooks", name), { recursive: true });
+    const dir = askHookDir(dataDir);
+    expect(readdirSync(join(dataDir, "agy-hooks")).sort()).toEqual([`${process.pid}-live`, basename(dir)].sort());
     expect(existsSync(join(dir, ".agents", "hooks.json"))).toBe(true);
   } finally {
-    if (before === undefined) delete process.env.TMPDIR;
-    else process.env.TMPDIR = before;
-    rmSync(scratch, { recursive: true, force: true });
+    rmSync(dataDir, { recursive: true, force: true });
   }
 });
