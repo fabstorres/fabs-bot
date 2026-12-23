@@ -66,7 +66,7 @@ function publishAfter(expiresAt: number | null) {
 const entries = load();
 for (const e of Object.values(entries)) if (e.renewProblem && e.tokens) publishAfter(e.tokens.expiresAt);
 const pending = new Map<string, Pending>();
-const refreshing = new Map<string, Promise<void>>();
+const refreshing = new Map<Tokens | undefined, Promise<void>>();
 const probing = new Map<string, Promise<void>>();
 let changed: (connectorId: string) => void = () => {};
 
@@ -419,14 +419,18 @@ async function refresh(c: Connector, e: Entry) {
     changed(c.id);
   };
   if (!tokens.refreshToken) return expire();
+  let renewed: Tokens | undefined;
+  let refused = false;
   let problem: string | undefined;
   try {
-    e.tokens = await tokenRequest(e.meta, tokens.client, { grant_type: "refresh_token", refresh_token: tokens.refreshToken }, tokens.refreshToken);
+    renewed = await tokenRequest(e.meta, tokens.client, { grant_type: "refresh_token", refresh_token: tokens.refreshToken }, tokens.refreshToken);
   } catch (err) {
-    if (err instanceof TokenError && [400, 401, 403].includes(err.status)) return expire();
+    refused = err instanceof TokenError && [400, 401, 403].includes(err.status);
     problem = `Couldn't renew the sign-in to ${c.name}: ${host(e.meta.issuer)} didn't answer. Fabs Bot will try again on the next turn.`;
   }
-  if (entries[c.id] !== e) return;
+  if (entries[c.id] !== e || e.tokens !== tokens) return;
+  if (refused) return expire();
+  if (renewed) e.tokens = renewed;
   const before = e.renewProblem;
   e.renewProblem = problem;
   save();
@@ -436,10 +440,11 @@ async function refresh(c: Connector, e: Entry) {
 }
 
 function refreshOnce(c: Connector, e: Entry) {
-  let job = refreshing.get(c.id);
+  const tokens = e.tokens;
+  let job = refreshing.get(tokens);
   if (!job) {
-    job = refresh(c, e).finally(() => refreshing.delete(c.id));
-    refreshing.set(c.id, job);
+    job = refresh(c, e).finally(() => refreshing.delete(tokens));
+    refreshing.set(tokens, job);
   }
   return job;
 }
@@ -460,7 +465,7 @@ export async function renew(c: Connector): Promise<boolean> {
 }
 
 export async function signOut(c: Connector): Promise<boolean> {
-  await refreshing.get(c.id);
+  await refreshing.get(entries[c.id]?.tokens);
   const e = entries[c.id];
   const tokens = e?.tokens;
   if (!e || !tokens) {

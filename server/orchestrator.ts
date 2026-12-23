@@ -173,7 +173,7 @@ async function drain(threadId: string, botId: string) {
       const note = turn.saved.cutOff && stopCount(threadId) === turn.stopAt ? await cutOffNote(threadId, turn.saved) : "";
       if (!startsTurns) throw new ServerStopping("Fabs Bot is stopping.");
       const reply = stopCount(threadId) === turn.stopAt ? await executeTurn(threadId, botId, turn.opts, turn.saved, note) : null;
-      if (turn.saved.askedBy && stopCount(threadId) === turn.stopAt) db.noteSavedTurn(turn.saved.askedBy, helperNote(botId, threadId, reply));
+      if (turn.saved.askedBy && stopCount(threadId) === turn.stopAt && db.savedTurn(turn.saved.id)) db.noteSavedTurn(turn.saved.askedBy, helperNote(botId, threadId, reply));
       db.forgetTurn(turn.saved.id);
       turn.done.resolve(reply);
     } catch (err) {
@@ -221,6 +221,20 @@ export function stopTurns(threadId: string) {
   for (const [k, turn] of live) if (k.startsWith(threadId + ":")) turn.ctrl.abort();
 }
 
+export function removeBot(botId: string) {
+  for (const turn of db.savedTurns()) if (turn.botId === botId && turn.askedBy) db.noteSavedTurn(turn.askedBy, helperNote(botId, turn.threadId, "removed"));
+  db.deleteBot(botId);
+}
+
+export function settleStatusesIn(threadId: string) {
+  for (const bot of db.listBots()) {
+    if (getStatus(bot.id).threadId !== threadId) continue;
+    const other = [...live.keys()].find((k) => k.endsWith(`:${bot.id}`) && !k.startsWith(`${threadId}:`));
+    if (other) setStatus(bot.id, { state: "thinking", text: "Thinking…", threadId: other.slice(0, other.indexOf(":")) });
+    else settle(bot.id);
+  }
+}
+
 const MAX_TRIES = 3;
 
 export function resumeSavedTurns() {
@@ -254,11 +268,11 @@ function giveUp(turn: db.SavedTurn) {
 
 const backchannelWith = (name: string, threadId: string) => `your backchannel with ${name} (thread ${threadId}, read_thread shows it)`;
 
-function helperNote(botId: string, threadId: string, reply: Message | null | "stopped") {
+function helperNote(botId: string, threadId: string, reply: Message | null | "stopped" | "removed") {
   const bot = db.getBot(botId);
   const name = bot?.name ?? "Your teammate";
   if (reply === "stopped") return `The user stopped ${name} before it answered you in ${backchannelWith(name, threadId)}. Don't ask ${name} again.`;
-  if (!reply && (!bot || !db.getThread(threadId))) return `${name} didn't answer you: it or your backchannel with it was removed. Don't ask again.`;
+  if (reply === "removed" || (!reply && (!bot || !db.getThread(threadId)))) return `${name} didn't answer you: it or your backchannel with it was removed. Don't ask again.`;
   if (reply?.status === "error") return `${name} hit an error before it answered you in ${backchannelWith(name, threadId)}:\n\n${readReply(reply)}`;
   return `${name} answered you in ${backchannelWith(name, threadId)}, so don't ask again. Their reply:\n\n${readReply(reply)}`;
 }
@@ -969,6 +983,7 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions, s
   const wantsSecret = parts.findLast((p) => p.type === "secret" && isPendingSecret(p));
   if (remaining <= 0) {
     if (error) setStatus(botId, { state: "error", text: clip(error, 60), threadId: null });
+    else if (gone) settle(botId);
     else if (wantsSecret?.type === "secret") setStatus(botId, { state: "blocked", text: needsSecret(wantsSecret.name), threadId });
     else if (handedOver?.type === "screen") setStatus(botId, { state: "blocked", text: `Needs you on its ${handedOver.surface === "computer" ? "computer" : "screen"}`, threadId });
     else if (asked) setStatus(botId, { state: "blocked", text: "Waiting for your answer", threadId });

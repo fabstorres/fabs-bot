@@ -1,0 +1,55 @@
+# With the review fixes. Same stand-in and steps as before/3-plugins-group-stop-trials.txt.
+trial 1: seeded=1 scan_running=1 kill -TERM -<server group> during the scan -> list kept   (plugins.inherited: {"scannedAt":1797999228358,"servers":[{"name":"standin-docs","status":"connected","kind":"http","source":"claude"}]})
+trial 2: seeded=1 scan_running=1 kill -TERM -<server group> during the scan -> list kept   (plugins.inherited: {"scannedAt":1797999229421,"servers":[{"name":"standin-docs","status":"connected","kind":"http","source":"claude"}]})
+trial 3: seeded=1 scan_running=1 kill -TERM -<server group> during the scan -> list kept   (plugins.inherited: {"scannedAt":1797999230477,"servers":[{"name":"standin-docs","status":"connected","kind":"http","source":"claude"}]})
+trial 4: seeded=1 scan_running=1 kill -TERM -<server group> during the scan -> list kept   (plugins.inherited: {"scannedAt":1797999231545,"servers":[{"name":"standin-docs","status":"connected","kind":"http","source":"claude"}]})
+trial 5: seeded=1 scan_running=1 kill -TERM -<server group> during the scan -> list kept   (plugins.inherited: {"scannedAt":1797999232610,"servers":[{"name":"standin-docs","status":"connected","kind":"http","source":"claude"}]})
+trial 6: seeded=1 scan_running=1 kill -TERM -<server group> during the scan -> list kept   (plugins.inherited: {"scannedAt":1797999233691,"servers":[{"name":"standin-docs","status":"connected","kind":"http","source":"claude"}]})
+trial 7: seeded=1 scan_running=1 kill -TERM -<server group> during the scan -> list kept   (plugins.inherited: {"scannedAt":1797999234768,"servers":[{"name":"standin-docs","status":"connected","kind":"http","source":"claude"}]})
+trial 8: seeded=1 scan_running=1 kill -TERM -<server group> during the scan -> list kept   (plugins.inherited: {"scannedAt":1797999235845,"servers":[{"name":"standin-docs","status":"connected","kind":"http","source":"claude"}]})
+trial 9: seeded=1 scan_running=1 kill -TERM -<server group> during the scan -> list kept   (plugins.inherited: {"scannedAt":1797999236895,"servers":[{"name":"standin-docs","status":"connected","kind":"http","source":"claude"}]})
+trial 10: seeded=1 scan_running=1 kill -TERM -<server group> during the scan -> list kept   (plugins.inherited: {"scannedAt":1797999237986,"servers":[{"name":"standin-docs","status":"connected","kind":"http","source":"claude"}]})
+kill -TERM to the server's group: list kept in 10 of 10 trials
+trial 1: seeded=1 scan_running=1 kill -INT -<server group> during the scan -> list kept   (plugins.inherited: {"scannedAt":1797999239061,"servers":[{"name":"standin-docs","status":"connected","kind":"http","source":"claude"}]})
+trial 2: seeded=1 scan_running=1 kill -INT -<server group> during the scan -> list kept   (plugins.inherited: {"scannedAt":1797999240090,"servers":[{"name":"standin-docs","status":"connected","kind":"http","source":"claude"}]})
+trial 3: seeded=1 scan_running=1 kill -INT -<server group> during the scan -> list kept   (plugins.inherited: {"scannedAt":1797999241130,"servers":[{"name":"standin-docs","status":"connected","kind":"http","source":"claude"}]})
+trial 4: seeded=1 scan_running=1 kill -INT -<server group> during the scan -> list kept   (plugins.inherited: {"scannedAt":1797999242198,"servers":[{"name":"standin-docs","status":"connected","kind":"http","source":"claude"}]})
+trial 5: seeded=1 scan_running=1 kill -INT -<server group> during the scan -> list kept   (plugins.inherited: {"scannedAt":1797999243267,"servers":[{"name":"standin-docs","status":"connected","kind":"http","source":"claude"}]})
+trial 6: seeded=1 scan_running=1 kill -INT -<server group> during the scan -> list kept   (plugins.inherited: {"scannedAt":1797999244339,"servers":[{"name":"standin-docs","status":"connected","kind":"http","source":"claude"}]})
+trial 7: seeded=1 scan_running=1 kill -INT -<server group> during the scan -> list kept   (plugins.inherited: {"scannedAt":1797999245411,"servers":[{"name":"standin-docs","status":"connected","kind":"http","source":"claude"}]})
+trial 8: seeded=1 scan_running=1 kill -INT -<server group> during the scan -> list kept   (plugins.inherited: {"scannedAt":1797999246478,"servers":[{"name":"standin-docs","status":"connected","kind":"http","source":"claude"}]})
+trial 9: seeded=1 scan_running=1 kill -INT -<server group> during the scan -> list kept   (plugins.inherited: {"scannedAt":1797999247557,"servers":[{"name":"standin-docs","status":"connected","kind":"http","source":"claude"}]})
+trial 10: seeded=1 scan_running=1 kill -INT -<server group> during the scan -> list kept   (plugins.inherited: {"scannedAt":1797999248644,"servers":[{"name":"standin-docs","status":"connected","kind":"http","source":"claude"}]})
+kill -INT to the server's group: list kept in 10 of 10 trials
+trial 1: seeded=1 scan_running=1 kill -INT -<server group> during the scan -> list kept   (plugins.inherited: {"scannedAt":1797999256937,"servers":[{"name":"standin-docs","status":"connected","kind":"http","source":"claude"}]})
+trial 2: seeded=1 scan_running=1 kill -INT -<server group> during the scan -> list kept   (plugins.inherited: {"scannedAt":1797999258014,"servers":[{"name":"standin-docs","status":"connected","kind":"http","source":"claude"}]})
+trial 3: seeded=1 scan_running=1 kill -INT -<server group> during the scan -> list kept   (plugins.inherited: {"scannedAt":1797999259097,"servers":[{"name":"standin-docs","status":"connected","kind":"http","source":"claude"}]})
+trial 4: seeded=1 scan_running=1 kill -INT -<server group> during the scan -> list kept   (plugins.inherited: {"scannedAt":1797999260181,"servers":[{"name":"standin-docs","status":"connected","kind":"http","source":"claude"}]})
+trial 5: seeded=1 scan_running=1 kill -INT -<server group> during the scan -> list kept   (plugins.inherited: {"scannedAt":1797999261244,"servers":[{"name":"standin-docs","status":"connected","kind":"http","source":"claude"}]})
+trial 6: seeded=1 scan_running=1 kill -INT -<server group> during the scan -> list kept   (plugins.inherited: {"scannedAt":1797999262327,"servers":[{"name":"standin-docs","status":"connected","kind":"http","source":"claude"}]})
+trial 7: seeded=1 scan_running=1 kill -INT -<server group> during the scan -> list kept   (plugins.inherited: {"scannedAt":1797999263395,"servers":[{"name":"standin-docs","status":"connected","kind":"http","source":"claude"}]})
+trial 8: seeded=1 scan_running=1 kill -INT -<server group> during the scan -> list kept   (plugins.inherited: {"scannedAt":1797999264480,"servers":[{"name":"standin-docs","status":"connected","kind":"http","source":"claude"}]})
+trial 9: seeded=1 scan_running=1 kill -INT -<server group> during the scan -> list kept   (plugins.inherited: {"scannedAt":1797999265532,"servers":[{"name":"standin-docs","status":"connected","kind":"http","source":"claude"}]})
+trial 10: seeded=1 scan_running=1 kill -INT -<server group> during the scan -> list kept   (plugins.inherited: {"scannedAt":1797999266555,"servers":[{"name":"standin-docs","status":"connected","kind":"http","source":"claude"}]})
+trial 11: seeded=1 scan_running=1 kill -INT -<server group> during the scan -> list kept   (plugins.inherited: {"scannedAt":1797999267611,"servers":[{"name":"standin-docs","status":"connected","kind":"http","source":"claude"}]})
+trial 12: seeded=1 scan_running=1 kill -INT -<server group> during the scan -> list kept   (plugins.inherited: {"scannedAt":1797999268681,"servers":[{"name":"standin-docs","status":"connected","kind":"http","source":"claude"}]})
+trial 13: seeded=1 scan_running=1 kill -INT -<server group> during the scan -> list kept   (plugins.inherited: {"scannedAt":1797999269764,"servers":[{"name":"standin-docs","status":"connected","kind":"http","source":"claude"}]})
+trial 14: seeded=1 scan_running=1 kill -INT -<server group> during the scan -> list kept   (plugins.inherited: {"scannedAt":1797999270846,"servers":[{"name":"standin-docs","status":"connected","kind":"http","source":"claude"}]})
+trial 15: seeded=1 scan_running=1 kill -INT -<server group> during the scan -> list kept   (plugins.inherited: {"scannedAt":1797999271901,"servers":[{"name":"standin-docs","status":"connected","kind":"http","source":"claude"}]})
+trial 16: seeded=1 scan_running=1 kill -INT -<server group> during the scan -> list kept   (plugins.inherited: {"scannedAt":1797999272970,"servers":[{"name":"standin-docs","status":"connected","kind":"http","source":"claude"}]})
+trial 17: seeded=1 scan_running=1 kill -INT -<server group> during the scan -> list kept   (plugins.inherited: {"scannedAt":1797999274046,"servers":[{"name":"standin-docs","status":"connected","kind":"http","source":"claude"}]})
+trial 18: seeded=1 scan_running=1 kill -INT -<server group> during the scan -> list kept   (plugins.inherited: {"scannedAt":1797999275129,"servers":[{"name":"standin-docs","status":"connected","kind":"http","source":"claude"}]})
+trial 19: seeded=1 scan_running=1 kill -INT -<server group> during the scan -> list kept   (plugins.inherited: {"scannedAt":1797999276185,"servers":[{"name":"standin-docs","status":"connected","kind":"http","source":"claude"}]})
+trial 20: seeded=1 scan_running=1 kill -INT -<server group> during the scan -> list kept   (plugins.inherited: {"scannedAt":1797999277296,"servers":[{"name":"standin-docs","status":"connected","kind":"http","source":"claude"}]})
+kill -INT to the server's group: list kept in 20 of 20 trials
+
+== quick scan saves one server
+{"scannedAt":1797999288471,"servers":[{"name":"standin-docs","status":"connected","kind":"http","source":"claude"}]}
+plugins.inherited: {"scannedAt":1797999288471,"servers":[{"name":"standin-docs","status":"connected","kind":"http","source":"claude"}]}
+== claude 'mcp list' fails by itself (exit 1, no output): saved as before
+{"scannedAt":1797999288503,"servers":[]}
+plugins.inherited: {"scannedAt":1797999288503,"servers":[]}
+== codex isn't installed (binary path points nowhere), claude scan works: saved as before
+  "installed": false,
+{"scannedAt":1797999288551,"servers":[{"name":"standin-docs","status":"connected","kind":"http","source":"claude"}]}
+plugins.inherited: {"scannedAt":1797999288551,"servers":[{"name":"standin-docs","status":"connected","kind":"http","source":"claude"}]}
