@@ -1,9 +1,9 @@
-Tests after merging main, at the head of this branch
+Tests after merging main (#198 and #201), at the head of this branch
 TMPDIR=/tmp bun test ./.claude/skills/verify-fabs-bot/scripts ./server ./shared ./web/src ./desktop
- 170 pass
+ 172 pass
  5 skip
  0 fail
-Ran 175 tests across 32 files. [22.13s]
+Ran 177 tests across 33 files. [24.11s]
 
 New tests in this round:
   server/providers/agy.test.ts: the longest plugin name wins the tool label
