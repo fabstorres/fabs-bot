@@ -1,0 +1,7 @@
+#13 user (done): "Order new laptops"
+#14 Chief (done): [limit resets 10:58:43 PM ended]
+#15 user (done): "Also order chargers"
+#16 Chief (done): [limit continues 10:59:43 PM waiting]
+{"tries":0,"message_ids":"[]","wait":"{\"resetsAt\":1797998323000,\"auto\":true,\"messageId\":\"56bfed02-42b6-4377-9c69-bf96a23dc53f\"}","round":null}
+#15 user (done): "Also order chargers"
+#16 Chief (done): [limit continues 10:59:43 PM waiting]

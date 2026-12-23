@@ -1,0 +1,6 @@
+before (acb41e4): Careful waits in a group, is deleted, then Stop is pressed
+#1 user (done): "Draft the hiring plan"
+#2 bot (done): [limit continues 12/24/2026, 12:02:50 AM waiting]
+#3 Engineer (done): "Finished: [User]: Draft the hiring plan"
+saved rows:
+{"tries":0,"message_ids":"[]","wait":"{\"resetsAt\":1798002086000,\"auto\":true,\"messageId\":\"69e478b2-8f63-43c3-83e4-beda9698b274\"}","round":null}

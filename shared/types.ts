@@ -97,7 +97,8 @@ export type MessagePart =
       closed?: boolean;
       signedInAt?: number | null;
     }
-  | { type: "secret"; requestId: string; botId: string; name: string; envKey: string; description: string; status?: SecretStatus };
+  | { type: "secret"; requestId: string; botId: string; name: string; envKey: string; description: string; status?: SecretStatus }
+  | { type: "limit"; until: number; auto: boolean; ended?: boolean };
 
 export type SecretStatus = "pending" | "saved" | "cancelled";
 

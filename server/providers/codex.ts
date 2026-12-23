@@ -109,6 +109,12 @@ export const codex: Provider = {
         }
       },
     });
+    if (failed && !finished && !o.signal.aborted) {
+      const { limitResetsAt } = await import("./limits");
+      const stopped = new Promise<null>((resolve) => o.signal.addEventListener("abort", () => resolve(null), { once: true }));
+      const resetsAt = await Promise.race([limitResetsAt("codex", o.bot.model), stopped]);
+      if (resetsAt) emit({ type: "limit", resetsAt });
+    }
     if (!finished) {
       if (!failed) emit({ type: "error", message: o.signal.aborted ? "Stopped." : stderr.trim() || `codex exited with code ${code}` });
       emit({ type: "done" });

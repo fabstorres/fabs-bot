@@ -19,7 +19,7 @@ import { handleMcp, decideApproval } from "./mcp";
 import { ensureBotMemory, ensureSharedUserMemory } from "./memory";
 import { SignInError, access, configureClient, forget, signOut, startSignIn, usesConfiguredClient } from "./oauth";
 import { realPathWithin, within } from "./paths";
-import { bringInBot, directThread, editMessageParts, greet, isPendingSecret, noteRename, postUserMessage, removeBot, replyToCard, resumeSavedTurns, settleStatusesIn, stopStartingTurns, stopTurns, turnsEnded } from "./orchestrator";
+import { AUTO_CONTINUE, autoContinue, bringInBot, directThread, editMessageParts, greet, isPendingSecret, noteRename, postUserMessage, removeBot, replyToCard, resumeSavedTurns, settleStatusesIn, settleWait, stopStartingTurns, stopTurns, turnsEnded } from "./orchestrator";
 import { isProviderId, launchFor, providerInfo, providerSettings, updateProvider } from "./providers";
 import { scanClaudeInventory } from "./providers/claude";
 import { scanCodexInventory } from "./providers/codex";
@@ -246,6 +246,12 @@ route("GET", "/api/providers/:id/limits", (_r, p, url) => {
   const id = p.id!;
   if (!isLimitsProviderId(id)) return bad("not found", 404);
   return providerLimits(id, url.searchParams.has("refresh")).then(json);
+});
+route("GET", "/api/auto-continue", () => json({ enabled: autoContinue() }));
+route("PUT", "/api/auto-continue", async (req) => {
+  const { enabled } = await body<{ enabled: boolean }>(req);
+  db.setSetting(AUTO_CONTINUE, enabled === true ? "1" : "0");
+  return json({ enabled: autoContinue() });
 });
 route("PUT", "/api/providers/:id", async (req, p) => {
   const id = p.id!;
@@ -519,6 +525,11 @@ route("POST", "/api/messages/:id/secret", async (req, p) => {
   });
   const text = cancel ? `I'm not adding ${part.name} right now. Carry on without it.` : `I saved ${part.name} securely. It's set in your environment as $${part.envKey}.`;
   await replyToCard(m, text);
+  return json({ ok: true });
+});
+route("POST", "/api/messages/:id/limit", async (req, p) => {
+  const { action } = await body<{ action: "continue" | "cancel" }>(req);
+  await settleWait(p.id!, action === "continue");
   return json({ ok: true });
 });
 route("POST", "/api/approvals/:id", async (req, p) => {

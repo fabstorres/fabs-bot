@@ -1,0 +1,11 @@
+after (26f625a): switch on, routine hits a 10 s limit, then runs again during the automatic wait
+#6 system (done): "⏰ Scheduled run of \"Inbox sweep\":\nSweep the inbox"
+#7 Chief (done): [limit continues 3:01:59 AM waiting]
+{"tries":0,"message_ids":"[]","wait":"{\"resetsAt\":1798012889000,\"auto\":true,\"messageId\":\"95100541-7292-41a1-9ea0-ab4f0fde7c7e\",\"until\":1798012919000}","round":null}
+#6 system (done): "⏰ Scheduled run of \"Inbox sweep\":\nSweep the inbox"
+#7 Chief (done): [limit resets 3:01:29 AM ended]
+#8 Chief (done): "Picked up after the limit reset. Finished: [System]: ⏰ Scheduled run of \"Inbox sweep\":"
+stand-in log:
+{"at":"2026-12-23T08:01:19.371Z","mode":"claude-turn","bot":"chief","resume":true,"limited":true}
+{"at":"2026-12-23T08:01:59.035Z","mode":"claude-usage","windows":[{"id":"five_hour","usedUp":false,"
+{"at":"2026-12-23T08:01:59.059Z","mode":"claude-turn","bot":"chief","resume":true,"limited":false}

@@ -1,0 +1,3 @@
+03:48:00 claude-turn chief limited 
+03:49:34 claude-usage   [('five_hour', False), ('seven_day', False)]
+03:49:34 claude-turn chief  

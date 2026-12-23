@@ -1,0 +1,9 @@
+after (26f625a): switch off, routine hits a 5 s limit, then runs again after the reset
+#2 system (done): "⏰ Scheduled run of \"Inbox sweep\":\nSweep the inbox"
+#3 Chief (done): [limit resets 3:01:01 AM ended]
+#4 system (done): "⏰ Scheduled run of \"Inbox sweep\":\nSweep the inbox"
+#5 Chief (done): "Finished: [System]: ⏰ Scheduled run of \"Inbox sweep\":"
+saved rows:
+stand-in log:
+{"at":"2026-12-23T08:00:56.715Z","mode":"claude-turn","bot":"chief","resume":false,"limited":true}
+{"at":"2026-12-23T08:01:06.776Z","mode":"claude-turn","bot":"chief","resume":true,"limited":false}

@@ -217,6 +217,28 @@ async function check(id: LimitsProviderId, key: string): Promise<ProviderLimits>
   }
 }
 
+const scopedModel = (w: UsageWindow) => (w.id.startsWith("seven_day_") ? w.id.slice("seven_day_".length).toLowerCase() : "");
+const appliesTo = (w: UsageWindow, model: string) => !scopedModel(w) || (!!model && model.toLowerCase().includes(scopedModel(w)));
+
+export function blockedUntil(limits: ProviderLimits, model: string, now = Date.now()): number | null {
+  if (limits.status !== "ok" || limits.error) return null;
+  if (limits.windows.some((w) => w.id === "extra_usage" && w.usedPercent < 100) || limits.credits === "Unlimited" || Number(limits.credits) > 0) return null;
+  const resets = limits.windows.filter((w) => w.usedPercent >= 100 && w.resetsAt && w.resetsAt > now && appliesTo(w, model)).map((w) => w.resetsAt!);
+  return resets.length ? Math.max(...resets) : null;
+}
+
+export const WAKE_GAP_MS = 30_000;
+
+export function wakeSlot(resetsAt: number, taken: number[], now = Date.now()) {
+  let slot = Math.max(resetsAt, now) + WAKE_GAP_MS;
+  for (const t of [...taken].sort((a, b) => a - b)) if (Math.abs(t - slot) < WAKE_GAP_MS) slot = t + WAKE_GAP_MS;
+  return slot;
+}
+
+export async function limitResetsAt(provider: string, model: string): Promise<number | null> {
+  return isLimitsProviderId(provider) ? blockedUntil(await providerLimits(provider, true), model) : null;
+}
+
 export function providerLimits(id: LimitsProviderId, refresh = false): Promise<ProviderLimits> {
   const key = configKey(id);
   const cached = cache.get(key);

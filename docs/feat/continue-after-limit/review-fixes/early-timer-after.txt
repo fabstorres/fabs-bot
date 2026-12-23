@@ -1,0 +1,14 @@
+after (26f625a, with a temporary 2 s re-arm step instead of one minute): limit resets 40 s away
+12:10:02 AM
+#5 Chief (done): [limit continues 12:11:10 AM waiting]
+12:10:17 AM
+#5 Chief (done): [limit continues 12:11:10 AM waiting]
+12:10:32 AM
+#5 Chief (done): [limit continues 12:11:10 AM waiting]
+continued by 12:11:12 AM
+#5 Chief (done): [limit resets 12:10:40 AM ended]
+#6 Chief (done): "Picked up after the limit reset. Finished: Order the badges"
+stand-in log:
+{"at":"2026-12-23T05:10:01.297Z","mode":"claude-turn","bot":"chief","resume":true,"limited":true}
+{"at":"2026-12-23T05:11:10.025Z","mode":"claude-usage","windows":[{"id":"five_hour","usedUp":false,"
+{"at":"2026-12-23T05:11:10.049Z","mode":"claude-turn","bot":"chief","resume":true,"limited":false}

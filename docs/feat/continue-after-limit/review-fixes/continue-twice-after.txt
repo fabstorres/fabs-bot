@@ -1,0 +1,4 @@
+after (26f625a): two Continue requests 0.2 s apart while the limit is still used up, usage check takes 3 s
+#2 Chief (done): [limit resets 3:05:35 AM continue-button]
+usage checks:
+1
