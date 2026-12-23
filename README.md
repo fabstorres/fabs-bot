@@ -79,6 +79,16 @@ Only one server can use a data folder at a time. A second one says so, changes n
 
 The macOS app icon is `assets/icon.icns`. It is made from `assets/icon.svg` with `bun scripts/mac-icon.ts`; run that again after changing the SVG. The Linux package renders its icons from the same files.
 
+## Lint
+
+Run `bun run lint` before pushing. CI runs the same command alongside the compiler checks.
+
+Oxlint checks application and test TypeScript in `server`, `shared`, `web/src`, and `desktop` with two rules: `typescript/no-explicit-any` and `typescript/no-unsafe-assignment`. Prefer `unknown` for external input and narrow it before use. Type-aware linting uses `oxlint-tsgolint`, which supports the project's TypeScript 7.
+
+Existing violations are counted by file and rule in `lint-baseline.json` so adopting lint does not require a production-code cleanup. New files have no allowance. Increases fail; when you fix existing violations, reduce the matching baseline count. Do not increase counts to accept new violations. A count baseline cannot distinguish replacing one violation with another in the same file and rule, so review changed code too.
+
+Lint supplements TypeScript; it does not replace CI typechecking. To inspect all existing findings directly, run `bunx --bun --no-install oxlint server shared web/src desktop`.
+
 ## Versions
 
 Fabs Bot is in alpha. Versions follow semver with an `alpha` pre-release, starting at `0.1.0-alpha.1`, and every release is a `v<version>` git tag. `package.json` holds the version. The server prints it on start, and *This PC* shows the version that PC is running.

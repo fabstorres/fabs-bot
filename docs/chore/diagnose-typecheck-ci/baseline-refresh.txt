@@ -1,0 +1,31 @@
+lint-baseline.json refreshed for current main
+
+           files   any unsafe total
+before        17    40    120   160
+after         24    68    156   224
+
+Changed allowances (any = no-explicit-any, unsafe = no-unsafe-assignment)
+
+desktop/linux/ready.ts               unsafe    0 ->   1  (+1)
+desktop/main.ts                      unsafe    4 ->   5  (+1)
+server/computer.ts                   unsafe    0 ->   1  (+1)
+server/db.ts                         unsafe    6 ->   9  (+3)
+server/mcp.test.ts                   any       0 ->   3  (+3)
+server/mcp.ts                        any       3 ->   5  (+2)
+server/mcp.ts                        unsafe    6 ->  12  (+6)
+server/providers/agy.ts              any       0 ->  13  (+13)
+server/providers/agy.ts              unsafe    0 ->  15  (+15)
+server/providers/claude.ts           any       3 ->   7  (+4)
+server/providers/claude.ts           unsafe   12 ->  14  (+2)
+server/providers/codex.ts            any       7 ->   8  (+1)
+server/providers/codex.ts            unsafe   11 ->  12  (+1)
+server/providers/limits.ts           any      11 ->  14  (+3)
+server/providers/limits.ts           unsafe   15 ->  18  (+3)
+server/providers/spawn.ts            any       3 ->   4  (+1)
+server/providers/spawn.ts            unsafe    2 ->   3  (+1)
+server/scheduler.test.ts             any       0 ->   2  (+2)
+server/screen.test.ts                unsafe    0 ->   3  (+3)
+server/secrets.test.ts               unsafe    0 ->   1  (+1)
+web/src/components/Chat.tsx          any       3 ->   0  (-3)
+web/src/components/Chat.tsx          unsafe    2 ->   0  (-2)
+web/src/components/useDictation.ts   any       0 ->   2  (+2)

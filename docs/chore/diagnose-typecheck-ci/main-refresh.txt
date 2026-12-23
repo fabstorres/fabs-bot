@@ -1,0 +1,53 @@
+Main merged at 9e85bd3 (#221, with clearAskHooks in server/providers/agy.ts), baseline refreshed in 90ee2cd.
+
+New findings since the last refresh (140598d), all on lines added by the merged PRs:
+
+  server/db.ts:505:3 no-unsafe-assignment
+  server/db.ts:506:3 no-unsafe-assignment
+  server/db.ts:507:3 no-unsafe-assignment
+  server/providers/claude.ts:63:40 no-explicit-any
+  server/providers/claude.ts:64:73 no-explicit-any
+  server/providers/claude.ts:65:66 no-explicit-any
+  server/providers/claude.ts:65:9 no-unsafe-assignment
+  server/providers/limits.ts:165:35 no-explicit-any
+  server/providers/limits.ts:166:9 no-unsafe-assignment
+  server/providers/limits.ts:170:33 no-explicit-any
+  server/providers/limits.ts:172:71 no-explicit-any
+  server/providers/limits.ts:172:15 no-unsafe-assignment
+  server/providers/limits.ts:175:118 no-unsafe-assignment
+  server/providers/agy.ts (new file): 13 no-explicit-any, 15 no-unsafe-assignment
+
+All parse outside input (agy's JSON-RPC messages and usage report, Claude's limit event, saved turn rows
+stored as JSON) the same way as findings already in the baseline. None is a mistake or a one-line fix,
+so all 41 were added to the baseline.
+
+Check: one new unsafe input in a changed file (server/providers/agy.ts), not committed
+
+  export function agyProbeLimit(raw: string): number {
+    const report = JSON.parse(raw);
+    return Number(report.limit);
+  }
+
+  $ git diff --stat
+   server/providers/agy.ts | 5 +++++
+   1 file changed, 5 insertions(+)
+  $ bun run lint
+  $ bun scripts/lint.mjs
+  server/providers/agy.ts: typescript(no-unsafe-assignment) increased from 15 to 16. Fix the new violations.
+    server/providers/agy.ts:177:9 Unsafe assignment of an any value.
+    (15 more lines for the findings already in the baseline left out here)
+  error: script "lint" exited with code 1
+  exit 1
+  $ git status --short (after reverting the probe)
+  $ bun run lint
+  $ bun scripts/lint.mjs
+  Lint passed: 138 files checked; 224 existing violations baselined.
+  exit 0
+
+Full CI test command:
+$ bun test ./.claude/skills/verify-fabs-bot/scripts ./server ./shared ./web/src ./desktop
+   186 pass
+   5 skip
+   0 fail
+   714 expect() calls
+  Ran 191 tests across 35 files. [22.95s]

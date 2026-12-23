@@ -1,0 +1,20 @@
+$ git rev-parse --short HEAD
+3b3bd28
+$ command -v node
+no node on PATH
+$ bun --version
+1.4.5
+$ ELECTRON_SKIP_BINARY_DOWNLOAD=1 bun install --frozen-lockfile
+exit 0
+555 packages installed [7.41s]
+$ bun run lint
+$ bun scripts/lint.mjs
+Lint passed: 130 files checked; 183 existing violations baselined.
+exit 0
+$ bun test ./.claude/skills/verify-fabs-bot/scripts/lint.test.ts
+bun test v1.4.5 (a7733435c)
+ 2 pass
+ 0 fail
+ 4 expect() calls
+Ran 2 tests across 1 file. [922.00ms]
+exit 0
