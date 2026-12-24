@@ -166,7 +166,7 @@ $C privacy-check && $C cleanup
 
 Fabs Bot is available under the [MIT License](LICENSE), provided "as is" without warranty. You can use, modify, and redistribute it, including commercially, while keeping the copyright and license notice.
 
-Third-party code and assets retain their own licenses and notices, including the [provider icons](web/src/components/ProviderIcon.LICENSE) and [plugin logos](web/src/assets/plugins/LICENSE).
+Third-party code and assets retain their own licenses and notices, including the [provider icons](web/src/components/ProviderIcon.LICENSE) and [plugin logos](web/src/assets/plugins/LICENSE). The Linux app also includes Cursor's SDK (`@cursor/sdk`), which isn't open source: all rights reserved by Anysphere, under [Cursor's Terms of Service](https://cursor.com/terms-of-service).
 
 ## Layout
 
