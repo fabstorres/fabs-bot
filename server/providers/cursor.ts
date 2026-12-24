@@ -15,7 +15,6 @@ const CURSOR_DIR = join(DATA_DIR, "cursor");
 const KEY_FILE = join(CURSOR_DIR, "key.json");
 const STOP_GRACE_MS = 3000;
 const MODELS_DEADLINE_MS = 30_000;
-const TOOL_RULE = "You only see the names of the fabsbot tools. Look up a tool's parameters before you call it for the first time in a chat.";
 const SIGN_IN_FIRST = "Cursor isn't signed in. Sign in under Settings → Providers → Cursor, then send the message again.";
 const TOOL_NAMES: Record<string, string> = {
   shell: "Shell",
@@ -153,6 +152,11 @@ function mcpServers(o: RunOptions) {
   return servers;
 }
 
+function toolParameters(o: RunOptions) {
+  const tools = (o.teamToolSchemas ?? []).map((t) => `- ${t.name}: ${JSON.stringify(t.inputSchema)}`);
+  return ["Parameters of the fabsbot tools, as JSON Schema:", ...tools].join("\n");
+}
+
 function workerEnv(o: RunOptions) {
   const tokens = new Set(o.connectors.map((c) => c.tokenEnv));
   return Object.fromEntries(Object.entries(o.launch.env).filter(([name]) => !tokens.has(name)));
@@ -244,7 +248,7 @@ export const cursor: Provider = {
       type: "turn",
       apiKey,
       model: o.bot.model,
-      prompt: `<instructions>\n${o.systemPrompt}\n\n${TOOL_RULE}\n</instructions>\n\n${o.prompt}`,
+      prompt: `<instructions>\n${o.systemPrompt}\n\n${toolParameters(o)}\n</instructions>\n\n${o.prompt}`,
       sessionId,
       resume: !!o.sessionId,
       sessionDir: join(CURSOR_DIR, "sessions", sessionId),

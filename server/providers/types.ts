@@ -37,6 +37,7 @@ export interface RunOptions {
   scrub?: (text: string) => string;
   approve?(tool: string, summary: string): Promise<"allow" | "deny">;
   teamTools?: string[];
+  teamToolSchemas?: { name: string; inputSchema: unknown }[];
 }
 
 export interface CheckResult {
