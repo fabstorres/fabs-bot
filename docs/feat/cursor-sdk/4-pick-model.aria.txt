@@ -1,0 +1,9 @@
+# http://127.0.0.1:4870/  viewport=1440x900
+- listbox:
+  - group "Recent":
+    - text: Recent
+    - option "Grok 4.7"
+    - option "Grok 4.6"
+    - option "Composer 2.5"
+    - option "Grok 4.5"
+  - option "Custom model…"

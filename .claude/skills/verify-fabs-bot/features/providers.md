@@ -1,11 +1,11 @@
 # Providers
 
-Users manage the agent CLIs their bots run on this PC from one place. Settings → Providers shows the CLIs on the left (version, status, and an on/off switch) and the selected CLI's settings on the right: status and resolved binary, display name, binary path, launch arguments, environment variables, and a Default model picker. Fields save when they lose focus, and every bot run on that CLI uses them. The Default model picker lists `CLI default` (not for Antigravity, whose bots always name a model), the CLI's recent models, its legacy models, and `Custom model…`; every new bot on that CLI starts on the model picked there. Fabs Bot stores them itself and never edits the CLIs' own configs. A CLI that is switched off disappears from the bot editor's Brain picker, except for bots already using it. The list shows the last-known status at once and re-checks every CLI in the background.
+Users manage the agent CLIs their bots run on this PC from one place. Settings → Providers shows the CLIs on the left (version, status, and an on/off switch) and the selected CLI's settings on the right: status and resolved binary, display name, binary path, launch arguments, environment variables, and a Default model picker. Fields save when they lose focus, and every bot run on that CLI uses them. The Default model picker lists `CLI default` (not for Antigravity and Cursor, whose bots always name a model), the CLI's recent models, its legacy models, and `Custom model…`; every new bot on that CLI starts on the model picked there. Fabs Bot stores them itself and never edits the CLIs' own configs. A CLI that is switched off disappears from the bot editor's Brain picker, except for bots already using it. The list shows the last-known status at once and re-checks every CLI in the background.
 
 ## Sub-features
 
 - `providers-instant` shows the last-known list at once while the button reads `Checking…`, then updates the rows in place and reads `Checked <time>`, also right after a reload.
-- `providers-list` lists every CLI with its version and `Ready · full team tools`, `Ready · chat + workspace`, `Not installed`, `Binary not found`, or `Off`.
+- `providers-list` lists every CLI with its version and `Ready · full team tools`, `Ready · chat + workspace`, `Not installed`, `Not signed in` (Cursor), `Binary not found`, or `Off`.
 - `providers-icons` shows each CLI's actual logo in its list row and selected settings header.
 - `providers-settings` saves display name, binary path, launch arguments, and environment variables on blur and keeps them across a reload.
 - `providers-run` makes the next bot run use the binary path, put the launch arguments before Fabs Bot's own flags, and set the environment variables.
@@ -13,6 +13,7 @@ Users manage the agent CLIs their bots run on this PC from one place. Settings �
 - `providers-switch` hides a CLI that's turned off from the Brain picker, but keeps it for a bot that already runs on it.
 - `providers-name` shows the display name in the list, the details header, and the Brain picker.
 - `providers-default-model` saves the Default model picked from the `Recent` or `Legacy` group, or typed under `Custom model…`, keeps it across a reload, and gives it to every new bot on that CLI.
+- `providers-sign-in` replaces the binary path and launch arguments with an `Account` row for Cursor, which has no CLI. See [Cursor bots](./cursor.md).
 - `providers-phone` stacks the list above the details at 430px.
 
 ## How to get to it (user POV)
@@ -49,7 +50,7 @@ Preconditions:
     return { origin: location.origin, firstRowMs, checkingAtFirstRow, checkDoneMs: Math.round(performance.now() - t0) };
   })()
   ```
-- **Logos.** Select Claude Code, Codex, Cursor Agent, OpenCode, and Antigravity CLI in turn. Each header must show the same SVG logo as its list row, with no letter tiles. Repeat at 430px and capture the list plus the selected header. Logos are decorative: CLI names and switch labels must remain accessible.
+- **Logos.** Select Claude Code, Codex, Cursor, OpenCode, and Antigravity CLI in turn. Each header must show the same SVG logo as its list row, with no letter tiles. Repeat at 430px and capture the list plus the selected header. Logos are decorative: CLI names and switch labels must remain accessible.
 - **Settings.** Fill `--label "Display name"`, `--label "Binary path"` (the wrapper), and `--label "Launch arguments"` (` --debug-file <runDir>/claude-debug.log`, with a leading space), pressing `Tab` after each. Click `Add variable`, fill `--label "Variable 1 name" --value "FABS_PROBE"` and `--label "Variable 1 value" --value "providers-ok"`, then `Tab`. The region is renamed to `<display name> settings`, and `$C api GET /api/providers` shows the four values under `settings` for `claude`.
 - **Run.** Open `Bot Chief` and ask it to run `echo "probe=$FABS_PROBE"` with its Bash tool. `$C wait <T> --for idle` passes, `$C thread <T>` shows `[tool Bash done] "probe=providers-ok"`, `wrapper.log` ends with `--debug-file <runDir>/claude-debug.log -p | FABS_PROBE=providers-ok`, and `claude-debug.log` exists.
 - **Bad name.** Click `Add variable`, fill `--label "Variable 2 name" --value "1BAD"`, and press `Tab`. `--role alert` names `"1BAD"`, and the API still shows only `FABS_PROBE`. `$C browser click --role button --name "Remove 1BAD"` hides the alert.

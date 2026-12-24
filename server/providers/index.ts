@@ -1,12 +1,14 @@
 import { homedir } from "node:os";
 import { ENV_NAME, type ProviderId, type ProviderInfo, type ProviderSettings } from "../../shared/types";
+import { publish } from "../bus";
 import { getSetting, setSetting } from "../db";
 import { agy } from "./agy";
 import { claude } from "./claude";
 import { codex } from "./codex";
-import { cursor, opencode } from "./others";
+import { cursor } from "./cursor";
+import { opencode } from "./others";
 import { childEnv, which } from "./spawn";
-import type { Launch, Provider } from "./types";
+import type { Launch, Provider, ProviderAccount } from "./types";
 
 export const providers: Record<ProviderId, Provider> = { claude, codex, cursor, opencode, agy };
 
@@ -49,8 +51,9 @@ async function readVersion(path: string, env: Record<string, string>): Promise<s
 
 async function inspect(p: Provider): Promise<ProviderInfo> {
   const launch = launchFor(p.id);
-  const path = which(launch.bin);
-  let version = "";
+  const path = p.signIn ? null : which(launch.bin);
+  const installed = !!path || !!p.signIn;
+  let version = p.version ?? "";
   if (path) {
     try {
       const line = (await readVersion(path, { ...childEnv, ...launch.env })).trim().split("\n")[0] ?? "";
@@ -62,13 +65,14 @@ async function inspect(p: Provider): Promise<ProviderInfo> {
     label: p.label,
     bin: p.bin,
     path,
-    installed: !!path,
+    installed,
     version,
     supportsTools: p.supportsTools,
     requiresModel: !!p.requiresModel,
     note: p.note,
-    models: path && p.listModels ? await p.listModels(launch) : p.models,
+    models: installed && p.listModels ? await p.listModels(launch) : p.models,
     settings: providerSettings(p.id),
+    signIn: p.signIn?.status(),
     checkedAt: Date.now(),
   };
 }
@@ -84,6 +88,29 @@ export async function providerInfo(refresh = false): Promise<ProviderInfo[]> {
   return probing;
 }
 
+async function recheck(id: ProviderId): Promise<ProviderInfo> {
+  await probing;
+  const info = await inspect(providers[id]);
+  if (cache) cache = cache.map((p) => (p.id === id ? info : p));
+  return info;
+}
+
+async function recheckEverywhere(id: ProviderId): Promise<ProviderInfo> {
+  const info = await recheck(id);
+  publish({ type: "providers" });
+  return info;
+}
+
+export async function startSignIn(id: ProviderId, account: ProviderAccount): Promise<ProviderInfo> {
+  await account.start(() => void recheckEverywhere(id));
+  return recheckEverywhere(id);
+}
+
+export async function signOut(id: ProviderId, account: ProviderAccount): Promise<ProviderInfo> {
+  await account.forget();
+  return recheckEverywhere(id);
+}
+
 export async function updateProvider(id: ProviderId, patch: Partial<ProviderSettings>): Promise<ProviderInfo> {
   const next = providerSettings(id);
   if (typeof patch.enabled === "boolean") next.enabled = patch.enabled;
@@ -95,8 +122,5 @@ export async function updateProvider(id: ProviderId, patch: Partial<ProviderSett
     next.env = Object.fromEntries(Object.entries(patch.env).filter(([name, value]) => ENV_NAME.test(name) && typeof value === "string"));
   }
   setSetting(`provider.${id}`, JSON.stringify(next));
-  await probing;
-  const info = await inspect(providers[id]);
-  if (cache) cache = cache.map((p) => (p.id === id ? info : p));
-  return info;
+  return recheck(id);
 }

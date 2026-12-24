@@ -987,6 +987,7 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions, s
     const withContext = fresh || member.context_hash !== ctxHash ? `${prompt}\n\n<context>\n${ctxText}\n</context>` : prompt;
     contextHash = ctxHash;
     const launch = launchFor(bot.provider);
+    const teamToolSchemas = offeredToolSchemas({ includeApprove: includesApprove(bot) });
     await provider.run(
       {
         bot,
@@ -1002,7 +1003,8 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions, s
         signal: ctrl.signal,
         scrub,
         approve: (tool, summary) => askApproval(ctx, crypto.randomUUID(), tool, summary),
-        teamTools: offeredToolSchemas({ includeApprove: includesApprove(bot) }).map((t) => t.name),
+        teamTools: teamToolSchemas.map((t) => t.name),
+        teamToolSchemas,
       },
       onEvent,
     );

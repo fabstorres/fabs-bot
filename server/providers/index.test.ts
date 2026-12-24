@@ -31,7 +31,7 @@ test("a version command that ignores SIGTERM and leaves stdout open still lets s
   const stuck = join(scratch, "stuck-cli");
   writeFileSync(stuck, "#!/bin/sh\ntrap '' TERM\nsleep 8\n");
   chmodSync(stuck, 0o755);
-  setSetting("provider.cursor", JSON.stringify({ binaryPath: stuck }));
+  setSetting("provider.opencode", JSON.stringify({ binaryPath: stuck }));
 
   const started = Date.now();
   const check = providerInfo(true);
@@ -39,5 +39,5 @@ test("a version command that ignores SIGTERM and leaves stdout open still lets s
   const saveMs = Date.now() - started;
 
   expect(saveMs).toBeLessThan(6500);
-  expect((await check).find((p) => p.id === "cursor")?.version).toBe("");
+  expect((await check).find((p) => p.id === "opencode")?.version).toBe("");
 }, 15_000);

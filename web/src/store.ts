@@ -44,6 +44,7 @@ interface State {
   search: string;
   devicesVersion: number;
   connectorsVersion: number;
+  providersVersion: number;
   attachments: Record<string, Attachment[]>;
   uploads: Record<string, number>;
 }
@@ -75,6 +76,7 @@ export const useStore = create<State>(() => ({
   search: "",
   devicesVersion: 0,
   connectorsVersion: 0,
+  providersVersion: 0,
   attachments: savedAttachments(),
   uploads: {},
 }));
@@ -105,6 +107,7 @@ function apply(e: ServerEvent) {
         loaded: true,
         devicesVersion: get().devicesVersion + 1,
         connectorsVersion: get().connectorsVersion + 1,
+        providersVersion: get().providersVersion + 1,
       });
       if (get().openThreadId) void loadMessages(get().openThreadId!);
       else if (firstLoad) land(e.threads);
@@ -162,6 +165,9 @@ function apply(e: ServerEvent) {
       break;
     case "connectors":
       set({ connectorsVersion: get().connectorsVersion + 1 });
+      break;
+    case "providers":
+      set({ providersVersion: get().providersVersion + 1 });
       break;
     case "screen":
       set({ screens: { ...get().screens, [e.screen.botId]: e.screen } });

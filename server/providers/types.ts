@@ -1,4 +1,4 @@
-import type { Bot, Connector, ModelOption, TurnUsage } from "../../shared/types";
+import type { Bot, Connector, ModelOption, ProviderSignIn, TurnUsage } from "../../shared/types";
 
 export type RunConnector = Connector & { tokenEnv?: string };
 
@@ -37,6 +37,7 @@ export interface RunOptions {
   scrub?: (text: string) => string;
   approve?(tool: string, summary: string): Promise<"allow" | "deny">;
   teamTools?: string[];
+  teamToolSchemas?: { name: string; inputSchema: unknown }[];
 }
 
 export interface CheckResult {
@@ -53,6 +54,12 @@ export interface CheckOptions {
   signal: AbortSignal;
 }
 
+export interface ProviderAccount {
+  status(): ProviderSignIn;
+  start(onEnd: () => void): Promise<void>;
+  forget(): Promise<void>;
+}
+
 export interface Provider {
   id: Bot["provider"];
   label: string;
@@ -62,6 +69,8 @@ export interface Provider {
   /** Whether the CLI keeps its own session, so we only send new messages on later turns. */
   resumable: boolean;
   requiresModel?: boolean;
+  version?: string;
+  signIn?: ProviderAccount;
   note: string;
   models: ModelOption[];
   listModels?(launch: Launch): Promise<ModelOption[]>;

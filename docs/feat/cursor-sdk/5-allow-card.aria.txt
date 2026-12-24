@@ -1,0 +1,25 @@
+# http://127.0.0.1:4870/  viewport=1440x900
+- region "Thread with Engineer":
+  - button "Collapse sidebar" [expanded]
+  - button "Open desk": Engineer
+  - button "More"
+  - log "Conversation":
+    - paragraph: "Use message_bot once to ask Design: 'Run the shell command sleep 150 in the foreground (timeout 200000 ms), then reply with only the word PAPAYA.' Then tell me the word Design sent back."
+    - paragraph: I'll message Design with that instruction and report back the word they reply with.
+    - paragraph: Messaging Design now with the sleep-and-reply instructions.
+    - button "Exchange with Design": Messaged Design
+    - paragraph:
+      - strong: PAPAYA
+    - paragraph: Ask Design for one good name for a mango smoothie, then save it to smoothie.md in your desk and share the file with me.
+    - paragraph: I'll ask Design for a mango smoothie name, then save it and share the file.
+    - button "Exchange with Design": Messaged Design
+    - 'group "Approval: Shell"':
+      - text: Wants to use Shell printf '%s\n' 'Sunset Tango' > /run/user/1000/fabs-verify/run-20261224072304/work/engineer/smoothie.md && cat /run/user…
+      - button "Deny"
+      - button "Allow"
+    - status: Waiting for your approval
+  - button "Attach"
+  - textbox "Message":
+    - paragraph
+  - button "Dictate"
+  - button "Stop"

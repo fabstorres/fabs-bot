@@ -1,0 +1,67 @@
+# http://127.0.0.1:4870/  viewport=1440x900
+- dialog "Settings":
+  - heading "Settings" [level=2]
+  - paragraph: Manage providers, plugins, this PC, and appearance.
+  - navigation "Settings sections":
+    - heading "Settings" [level=1]
+    - group:
+      - group
+      - textbox "Search settings":
+        - /placeholder: Search
+    - button "Providers"
+    - button "Plugins"
+    - button "This PC"
+    - button "Appearance"
+  - banner:
+    - navigation "breadcrumb":
+      - list:
+        - listitem: Settings
+        - listitem:
+          - link "Providers" [disabled]
+    - button "Close settings"
+  - region "Providers":
+    - heading "Providers" [level=2]
+    - paragraph: The agents bots run on this PC. CLIs use your existing logins. Settings here are passed on each run. Fabs Bot never edits the CLIs' own configs.
+    - button "Refresh Checked 11:32 PM"
+    - text: Continue after usage limits When a bot reaches its usage limit, it goes on by itself once the limit resets, in every chat. Off by default, because that uses up part of the new limit right away. This works for Claude Code and Codex bots. Bots on other CLIs stop with an error as before.
+    - switch "Continue after usage limits"
+    - group "Agent CLIs":
+      - button "Claude Code v2.1.354 Ready · full team tools":
+        - text: Claude Code
+        - code: v2.1.354
+        - text: Ready · full team tools
+      - switch "Enable Claude Code" [checked]
+      - button "Codex v0.179.0 Ready · full team tools":
+        - text: Codex
+        - code: v0.179.0
+        - text: Ready · full team tools
+      - switch "Enable Codex" [checked]
+      - button "Cursor v1.7.0 Not signed in" [pressed]:
+        - text: Cursor
+        - code: v1.7.0
+        - text: Not signed in
+      - switch "Enable Cursor" [checked]
+      - button "OpenCode Not installed"
+      - switch "Enable OpenCode" [checked]
+      - button "Antigravity CLI v1.6.4 Ready · full team tools":
+        - text: Antigravity CLI
+        - code: v1.6.4
+        - text: Ready · full team tools
+      - switch "Enable Antigravity CLI" [checked]
+    - region "Cursor settings":
+      - heading "Cursor" [level=3]
+      - code: v1.7.0
+      - text: Account
+      - status: Not signed in.
+      - paragraph: Works with a Cursor or Grok subscription. Models come from your plan.
+      - button "Sign in"
+      - text: Display name
+      - textbox "Display name":
+        - /placeholder: Cursor
+      - heading "Environment" [level=4]
+      - group "Environment variables":
+        - text: Variables API keys, base URLs, and other settings this CLI reads from its environment. Stored on this PC only.
+        - button "Add variable"
+      - heading "Models" [level=4]
+      - text: Default model New Cursor bots start on this model. Change it per bot in its settings.
+      - combobox "Default model": Pick a model

@@ -303,8 +303,8 @@ const commands: Record<string, () => Promise<void>> = {
     if (serverSrc > Date.parse(s.startedAt)) line("warn", "server source changed since launch; relaunch to pick it up");
     const prov = await api(s, "GET", "/api/providers").catch(() => null);
     if (prov?.status === 200) {
-      const have = prov.data.filter((p: any) => p.installed).map((p: any) => p.id);
-      line(have.includes("claude") ? "ok" : "warn", `agent CLIs installed: ${have.join(", ") || "none"}`);
+      const have = prov.data.filter((p: any) => p.installed && (!p.signIn || p.signIn.state === "signed-in")).map((p: any) => p.id);
+      line(have.includes("claude") ? "ok" : "warn", `agents ready: ${have.join(", ") || "none"}`);
     }
     if (s.browser) {
       const up = await fetch(`http://127.0.0.1:${s.browser.cdpPort}/json/version`).then((r) => r.ok).catch(() => false);

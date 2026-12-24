@@ -103,7 +103,7 @@ git push origin main --follow-tags
 ## How it works
 
 ```
-phone / laptop ──tailnet──▶ Bun server ──spawns per turn──▶ claude -p / codex exec / cursor-agent / opencode / agy acp
+phone / laptop ──tailnet──▶ Bun server ──spawns per turn──▶ claude -p / codex exec / Cursor SDK / opencode / agy acp
                               │  ▲                                        │
                               │  └──── fabsbot MCP (loopback, per turn) ◀─┘
                               ▼
@@ -112,7 +112,7 @@ phone / laptop ──tailnet──▶ Bun server ──spawns per turn──▶ 
 
 - **Bots** pair a persona (name, role, instructions, look) with a CLI, model, desk folder, autonomy level, and connectors.
 - **Turns.** Each message runs the bot's CLI headlessly in its desk folder. The CLI's own session is resumed, so a bot only gets new messages after its first turn. Output streams live into the thread: text, a compact work log of tool calls, and files.
-- **The `fabsbot` MCP server** is injected into every Claude, Codex and Antigravity turn. It gives each bot these tools:
+- **The `fabsbot` MCP server** is injected into every Claude, Codex, Cursor and Antigravity turn. It gives each bot these tools:
   - `message_bot`: a private bot↔bot backchannel. You can read it; the chat shows the exchange as a card that opens it.
   - `ask_user`: tap-to-answer question cards.
   - `request_secret`: a Secrets card where you paste an API key. It's kept in a `0600` file on this PC and set in the bot's environment, never in chat or prompts.
@@ -123,8 +123,8 @@ phone / laptop ──tailnet──▶ Bun server ──spawns per turn──▶ 
   - `schedule_routine`, `list_routines`, `delete_routine`
 - **Group threads.** @mention bots in the composer, or use *More → Bring in a bot*, to pull them in. Bots hand each other the floor with @Name, with a limit on hops.
 - **Autonomy.**
-  - *Just do it*: Claude runs in bypass mode; Codex runs without approvals or sandbox; Antigravity skips its permission prompts.
-  - *Ask me before acting*: Claude's and Antigravity's permission prompts become Allow/Deny cards on your phone (`--permission-prompt-tool` for Claude, ACP permission requests for Antigravity), while reads and the team tools stay free. For Antigravity, Fabs Bot adds a `PreToolUse` hook for each turn that makes `write_file` and `edit_file` ask too. agy lets a change through without asking when that hook fails, for example when it errors or times out. Codex runs sandboxed to its workspace.
+  - *Just do it*: Claude runs in bypass mode; Codex runs without approvals or sandbox; Cursor and Antigravity skip their permission prompts.
+  - *Ask me before acting*: Claude's and Antigravity's permission prompts become Allow/Deny cards on your phone (`--permission-prompt-tool` for Claude, ACP permission requests for Antigravity), while reads and the team tools stay free. For Antigravity, Fabs Bot adds a `PreToolUse` hook for each turn that makes `write_file` and `edit_file` ask too. agy lets a change through without asking when that hook fails, for example when it errors or times out. Cursor asks before commands, deletes and plugin tools. It can't ask before its own file edits or sub-agents, so those two tools are left out and it changes files through commands, which do ask. Codex runs sandboxed to its workspace.
 - **Plugins (connectors).**
   - Claude and Codex bots inherit the MCP servers already set up in their own CLI: Claude Code's servers and claude.ai connectors (Notion, Google Drive, …), and the servers in Codex's `~/.codex/config.toml`. *Settings → Plugins* lists both, and *Rescan* reads them again.
   - Connectors you add in Fabs Bot (Notion, Google Drive, GitHub, Browser, or any custom MCP server) are attached per bot and passed to each run.
@@ -141,9 +141,11 @@ Fabs Bot never writes to `~/.claude.json`, `~/.codex/config.toml`, or Cursor, Op
 |---|---|---|---|---|
 | Claude Code | ✓ token stream | ✓ | ✓ | ✓ relayed to your phone |
 | Codex | ✓ per item | ✓ | ✓ | sandbox instead |
-| Cursor Agent | ✓ | ✓ | – | `--force` or nothing |
+| Cursor | ✓ token stream | ✓ | ✓ | ✓ relayed to your phone |
 | OpenCode | ✓ | ✓ | – | skip-permissions or nothing |
 | Antigravity CLI (`agy`) | ✓ | ✓ | ✓ | ✓ relayed to your phone |
+
+Cursor runs through its own SDK, which ships with Fabs Bot, so there's no CLI to install. Sign in under *Settings → Providers → Cursor* with the account that has your Cursor or Grok subscription. The models come from that plan, and each bot has to pick one. The sign-in is a key kept in a `0600` file in Fabs Bot's data folder and lasts 90 days. *Sign out* deletes it from this PC; to cancel the key itself, remove "Fabs Bot" from the API keys in Cursor's dashboard. Cursor bots keep their sessions in the same data folder and read the project rules in their desk, not your own Cursor settings. Those sessions also hold the addresses, headers and keys of the bot's plugins. They stay there after you remove a plugin, in a folder only your user can open, so revoke a plugin's key at the service if it must stop working.
 
 Antigravity runs through `agy acp`. Sign in once with `agy login` in a terminal; Fabs Bot says when it's needed. Its models come from `agy models`, and each bot has to pick one. Bots saved on the old Gemini CLI move to Antigravity with their chats and ask for a model.
 
@@ -164,7 +166,7 @@ $C privacy-check && $C cleanup
 
 Fabs Bot is available under the [MIT License](LICENSE), provided "as is" without warranty. You can use, modify, and redistribute it, including commercially, while keeping the copyright and license notice.
 
-Third-party code and assets retain their own licenses and notices, including the [provider icons](web/src/components/ProviderIcon.LICENSE) and [plugin logos](web/src/assets/plugins/LICENSE).
+Third-party code and assets retain their own licenses and notices, including the [provider icons](web/src/components/ProviderIcon.LICENSE) and [plugin logos](web/src/assets/plugins/LICENSE). The Linux app also includes Cursor's SDK (`@cursor/sdk`), which isn't open source: all rights reserved by Anysphere, under [Cursor's Terms of Service](https://cursor.com/terms-of-service).
 
 ## Layout
 

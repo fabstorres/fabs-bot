@@ -220,6 +220,14 @@ export interface ModelOption {
   legacy?: boolean;
 }
 
+export interface ProviderSignIn {
+  state: "signed-out" | "waiting" | "signed-in";
+  url?: string;
+  account?: string;
+  expiresAt?: number;
+  problem?: string;
+}
+
 export interface ProviderInfo {
   id: ProviderId;
   label: string;
@@ -232,6 +240,7 @@ export interface ProviderInfo {
   note: string;
   models: ModelOption[];
   settings: ProviderSettings;
+  signIn?: ProviderSignIn;
   checkedAt: number;
 }
 
@@ -292,6 +301,7 @@ export type ServerEvent =
   | { type: "link.end"; linkId: string }
   | { type: "devices" }
   | { type: "connectors" }
+  | { type: "providers" }
   | { type: "screen"; screen: ScreenState }
   | { type: "computer"; computer: ScreenState }
   | { type: "heartbeat"; everyMs: number };
