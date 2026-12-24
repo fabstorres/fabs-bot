@@ -1004,13 +1004,17 @@ type RpcRequest = { jsonrpc: "2.0"; id?: number | string; method: string; params
 
 const PROGRESS_EVERY_MS = 30_000;
 
-async function* withProgress(progressToken: string | number, work: Promise<unknown>) {
-  const event = (message: unknown) => `data: ${JSON.stringify(message)}\n\n`;
-  for (let progress = 1; ; progress++) {
-    const response = await Promise.race([work, Bun.sleep(PROGRESS_EVERY_MS)]);
-    if (response) return yield event(response);
-    yield event({ jsonrpc: "2.0", method: "notifications/progress", params: { progressToken, progress } });
-  }
+function withProgress(progressToken: string | number, work: Promise<unknown>) {
+  const encoder = new TextEncoder();
+  let progress = 0;
+  return new ReadableStream<Uint8Array>({
+    async pull(stream) {
+      const response = await Promise.race([work, Bun.sleep(PROGRESS_EVERY_MS)]);
+      const message = response ?? { jsonrpc: "2.0", method: "notifications/progress", params: { progressToken, progress: ++progress } };
+      stream.enqueue(encoder.encode(`data: ${JSON.stringify(message)}\n\n`));
+      if (response) stream.close();
+    },
+  });
 }
 
 export async function handleMcp(req: Request, token: string): Promise<Response> {
@@ -1021,7 +1025,7 @@ export async function handleMcp(req: Request, token: string): Promise<Response> 
 
   const body = (await req.json()) as RpcRequest | RpcRequest[];
   const progressToken = Array.isArray(body) ? undefined : (body.params?._meta?.progressToken as string | number | undefined);
-  if (!Array.isArray(body) && progressToken !== undefined && db.getBot(ctx.botId)?.provider === "cursor") {
+  if (!Array.isArray(body) && body.id !== undefined && progressToken !== undefined && db.getBot(ctx.botId)?.provider === "cursor") {
     return new Response(withProgress(progressToken, handleRpc(body, ctx)), {
       headers: { "Content-Type": "text/event-stream", "Mcp-Session-Id": token },
     });
