@@ -1,0 +1,19 @@
+alpha.14 AppImage, throwaway data
+  version  0.1.0-alpha.14
+  bots     Chief of Staff (claude), Upgrade Haiku (claude, claude-haiku-5-5), Upgrade Gemini (gemini, gemini-3-pro)
+  chat     "Remember this word: marmalade. Reply only: ok." -> "ok."
+  routines Yearly check, on
+  devices  1 paired
+
+alpha.15 AppImage, same data
+  version  0.1.0-alpha.15
+  bots     Chief of Staff (claude), Upgrade Haiku (claude, claude-haiku-5-5), Upgrade Gemini (agy, no model picked)
+  chat     same 3 messages
+  routines Yearly check, on
+  devices  1 paired
+  asked    "Which word did I ask you to remember?" -> "marmalade"
+  computer tool_search -> computer_open (xfce4-terminal) -> the bot describes the open terminal window
+
+after SIGTERM
+  processes using the throwaway data: 0
+  port closed, AppImage unmounted
