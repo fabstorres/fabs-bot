@@ -1,8 +1,9 @@
 import { useState, type ReactNode } from "react";
 import { Plus, RefreshCw, Trash2 } from "lucide-react";
-import { ENV_NAME, type ProviderId, type ProviderInfo, type ProviderSettings } from "../../../shared/types";
+import { ENV_NAME, type ProviderId, type ProviderInfo, type ProviderSettings, type ProviderSignIn } from "../../../shared/types";
 import { api, formatTime } from "../api";
 import { useLoad } from "../hooks";
+import { useStore } from "../store";
 import { ModelPicker } from "./ModelPicker";
 import { ProviderIcon } from "./ProviderIcon";
 import { Button } from "@/components/ui/button";
@@ -17,14 +18,21 @@ type EnvRow = { name: string; value: string };
 
 export const providerName = (p: ProviderInfo) => p.settings.displayName || p.label;
 
+export function whyUnavailable(p: ProviderInfo) {
+  if (!p.installed) return p.settings.binaryPath ? "Binary not found" : "Not installed";
+  return p.signIn && p.signIn.state !== "signed-in" ? "Not signed in" : "";
+}
+
+const newest = (checks: (ProviderInfo | undefined)[]) => checks.reduce((a, b) => (b && (!a || b.checkedAt >= a.checkedAt) ? b : a));
+
 function providerStatus(p: ProviderInfo) {
   if (!p.settings.enabled) return "Off";
-  if (!p.installed) return p.settings.binaryPath ? "Binary not found" : "Not installed";
-  return p.supportsTools ? "Ready · full team tools" : "Ready · chat + workspace";
+  return whyUnavailable(p) || (p.supportsTools ? "Ready · full team tools" : "Ready · chat + workspace");
 }
 
 export function ProvidersSettings() {
-  const saved = useLoad(() => api.get<ProviderInfo[]>("/api/providers"), []);
+  const providersVersion = useStore((s) => s.providersVersion);
+  const saved = useLoad(() => api.get<ProviderInfo[]>("/api/providers"), [providersVersion]);
   const checked = useLoad(() => api.get<ProviderInfo[]>("/api/providers?refresh"), []);
   const [latest, setLatest] = useState<Partial<Record<ProviderId, ProviderInfo>>>({});
   const [selectedId, setSelectedId] = useState<ProviderId>("claude");
@@ -32,7 +40,7 @@ export function ProvidersSettings() {
   const [error, setError] = useState("");
   const known = checked.data ?? saved.data;
   const checking = refreshing || (!checked.data && !checked.error);
-  const list = (known ?? []).map((p) => latest[p.id] ?? p);
+  const list = (known ?? []).map((p) => newest([p, saved.data?.find((s) => s.id === p.id), latest[p.id]])!);
   const selected = list.find((p) => p.id === selectedId);
   const checkedAt = Math.max(0, ...list.map((p) => p.checkedAt));
   const remember = (fresh: ProviderInfo[]) => setLatest((l) => ({ ...l, ...Object.fromEntries(fresh.map((p) => [p.id, p])) }));
@@ -53,7 +61,7 @@ export function ProvidersSettings() {
     <div className="flex min-w-0 flex-col gap-4">
       <div className="flex items-start justify-between gap-3">
         <p className="text-sm text-muted-foreground">
-          The agent CLIs bots run on this PC, with your existing logins. Settings here are passed on each run. Fabs Bot never edits the CLIs' own configs.
+          The agents bots run on this PC. CLIs use your existing logins. Settings here are passed on each run. Fabs Bot never edits the CLIs' own configs.
         </p>
         <Button variant="ghost" size="sm" className="flex-none rounded-full text-muted-foreground" onClick={refresh} disabled={checking}>
           <RefreshCw className={cn(checking && "animate-spin")} />
@@ -80,7 +88,7 @@ export function ProvidersSettings() {
               <ProviderRow key={p.id} provider={p} selected={p.id === selectedId} onSelect={() => setSelectedId(p.id)} onToggle={(on) => toggle(p.id, on)} />
             ))}
           </div>
-          {selected && <ProviderDetail key={selected.id} provider={selected} onSave={(patch) => save(selected.id, patch)} />}
+          {selected && <ProviderDetail key={selected.id} provider={selected} onSave={(patch) => save(selected.id, patch)} onChange={(p) => remember([p])} />}
         </div>
       )}
     </div>
@@ -162,7 +170,63 @@ function Heading({ children }: { children: ReactNode }) {
   return <h4 className="border-b px-4 pt-6 pb-2 font-semibold">{children}</h4>;
 }
 
-function ProviderDetail({ provider: p, onSave }: { provider: ProviderInfo; onSave(patch: Patch): Promise<void> }) {
+function SignInRow({ provider: p, account, onChange }: { provider: ProviderInfo; account: ProviderSignIn; onChange(p: ProviderInfo): void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const path = `/api/providers/${p.id}/sign-in`;
+  const send = (request: Promise<ProviderInfo>) => {
+    setBusy(true);
+    setError("");
+    request.then(onChange, (e: Error) => setError(e.message)).finally(() => setBusy(false));
+  };
+  const status = {
+    "signed-out": "Not signed in.",
+    waiting: "Finish signing in on the sign-in page. This page updates by itself.",
+    "signed-in": `Signed in${account.account ? ` as ${account.account}` : ""}.${account.expiresAt ? ` Lasts until ${new Date(account.expiresAt).toLocaleDateString()}.` : ""}`,
+  }[account.state];
+  const problem = error || account.problem;
+  return (
+    <Row
+      title="Account"
+      description={
+        <>
+          <p role="status">{status}</p>
+          {p.note && <p className="mt-1">{p.note}</p>}
+          {problem && (
+            <p role="alert" className="mt-1 text-destructive">
+              {problem}
+            </p>
+          )}
+        </>
+      }
+    >
+      {account.state === "signed-out" && (
+        <Button size="sm" className="rounded-full" disabled={busy} onClick={() => send(api.post<ProviderInfo>(path))}>
+          Sign in
+        </Button>
+      )}
+      {account.state === "waiting" && (
+        <span className="flex gap-2">
+          <Button size="sm" variant="ghost" className="rounded-full" disabled={busy} onClick={() => send(api.del<ProviderInfo>(path))}>
+            Cancel
+          </Button>
+          <Button size="sm" className="rounded-full" asChild>
+            <a href={account.url} target="_blank" rel="noreferrer">
+              Open sign-in page
+            </a>
+          </Button>
+        </span>
+      )}
+      {account.state === "signed-in" && (
+        <Button size="sm" variant="outline" className="rounded-full" disabled={busy} onClick={() => send(api.del<ProviderInfo>(path))}>
+          Sign out
+        </Button>
+      )}
+    </Row>
+  );
+}
+
+function ProviderDetail({ provider: p, onSave, onChange }: { provider: ProviderInfo; onSave(patch: Patch): Promise<void>; onChange(p: ProviderInfo): void }) {
   const name = providerName(p);
   const [draft, setDraft] = useState<Partial<Record<TextSetting, string>>>({});
   const [error, setError] = useState("");
@@ -212,28 +276,36 @@ function ProviderDetail({ provider: p, onSave }: { provider: ProviderInfo; onSav
         </p>
       )}
       <div className="divide-y">
-        <Row
-          title="Status"
-          description={
-            <>
-              <p>{status}</p>
-              {p.note && <p className="mt-1">{p.note}</p>}
-            </>
-          }
-        />
+        {p.signIn ? (
+          <SignInRow provider={p} account={p.signIn} onChange={onChange} />
+        ) : (
+          <Row
+            title="Status"
+            description={
+              <>
+                <p>{status}</p>
+                {p.note && <p className="mt-1">{p.note}</p>}
+              </>
+            }
+          />
+        )}
         <Row title="Display name" htmlFor="provider-displayName">
           <Input {...field("displayName")} placeholder={p.label} />
         </Row>
       </div>
-      <Heading>Runtime</Heading>
-      <div className="divide-y">
-        <Row title="Binary path" htmlFor="provider-binaryPath" description={`Path to the ${p.label} binary bots run. Leave empty to use ${p.bin} from PATH.`}>
-          <Input {...field("binaryPath")} placeholder={p.bin} className="font-mono" spellCheck={false} />
-        </Row>
-        <Row title="Launch arguments" htmlFor="provider-launchArgs" description="Extra arguments added to every run, before Fabs Bot's own flags.">
-          <Input {...field("launchArgs")} className="font-mono" spellCheck={false} />
-        </Row>
-      </div>
+      {!p.signIn && (
+        <>
+          <Heading>Runtime</Heading>
+          <div className="divide-y">
+            <Row title="Binary path" htmlFor="provider-binaryPath" description={`Path to the ${p.label} binary bots run. Leave empty to use ${p.bin} from PATH.`}>
+              <Input {...field("binaryPath")} placeholder={p.bin} className="font-mono" spellCheck={false} />
+            </Row>
+            <Row title="Launch arguments" htmlFor="provider-launchArgs" description="Extra arguments added to every run, before Fabs Bot's own flags.">
+              <Input {...field("launchArgs")} className="font-mono" spellCheck={false} />
+            </Row>
+          </div>
+        </>
+      )}
       <Heading>Environment</Heading>
       <EnvVariables env={p.settings.env} onSave={(env) => commit({ env })} />
       <Heading>Models</Heading>

@@ -1002,6 +1002,17 @@ export const includesApprove = (bot: Bot | null) => bot?.provider === "claude" &
 
 type RpcRequest = { jsonrpc: "2.0"; id?: number | string; method: string; params?: any };
 
+const PROGRESS_EVERY_MS = 30_000;
+
+async function* withProgress(progressToken: string | number, work: Promise<unknown>) {
+  const event = (message: unknown) => `data: ${JSON.stringify(message)}\n\n`;
+  for (let progress = 1; ; progress++) {
+    const response = await Promise.race([work, Bun.sleep(PROGRESS_EVERY_MS)]);
+    if (response) return yield event(response);
+    yield event({ jsonrpc: "2.0", method: "notifications/progress", params: { progressToken, progress } });
+  }
+}
+
 export async function handleMcp(req: Request, token: string): Promise<Response> {
   if (req.method === "GET") return new Response("SSE not supported", { status: 405 });
   if (req.method === "DELETE") return new Response(null, { status: 204 });
@@ -1009,6 +1020,12 @@ export async function handleMcp(req: Request, token: string): Promise<Response> 
   if (!ctx || ctx.signal.aborted) return new Response("turn is over", { status: 404 });
 
   const body = (await req.json()) as RpcRequest | RpcRequest[];
+  const progressToken = Array.isArray(body) ? undefined : (body.params?._meta?.progressToken as string | number | undefined);
+  if (!Array.isArray(body) && progressToken !== undefined && db.getBot(ctx.botId)?.provider === "cursor") {
+    return new Response(withProgress(progressToken, handleRpc(body, ctx)), {
+      headers: { "Content-Type": "text/event-stream", "Mcp-Session-Id": token },
+    });
+  }
   const batch = Array.isArray(body) ? body : [body];
   const responses = (await Promise.all(batch.map((r) => handleRpc(r, ctx)))).filter(Boolean);
   if (!responses.length) return new Response(null, { status: 202 });

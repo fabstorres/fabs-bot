@@ -20,7 +20,7 @@ import { ensureBotMemory, ensureSharedUserMemory } from "./memory";
 import { SignInError, access, configureClient, forget, signOut, startSignIn, usesConfiguredClient } from "./oauth";
 import { realPathWithin, within } from "./paths";
 import { AUTO_CONTINUE, autoContinue, bringInBot, directThread, editMessageParts, greet, isPendingSecret, noteRename, postUserMessage, removeBot, replyToCard, resumeSavedTurns, settleStatusesIn, settleWait, stopStartingTurns, stopTurns, turnsEnded } from "./orchestrator";
-import { isProviderId, launchFor, providerInfo, providerSettings, updateProvider } from "./providers";
+import { isProviderId, launchFor, providerInfo, providers, providerSettings, signOut as signOutProvider, startSignIn as startProviderSignIn, updateProvider } from "./providers";
 import { clearAskHooks } from "./providers/agy";
 import { scanClaudeInventory } from "./providers/claude";
 import { scanCodexInventory } from "./providers/codex";
@@ -262,6 +262,16 @@ route("PUT", "/api/providers/:id", async (req, p) => {
   const badName = Object.keys(patch.env ?? {}).find((name) => !ENV_NAME.test(name));
   if (badName) return bad(`"${badName}" isn't a valid variable name. Use letters, digits and _, and don't start with a digit.`);
   return json(await updateProvider(id, patch));
+});
+route("POST", "/api/providers/:id/sign-in", async (_r, p) => {
+  const id = p.id!;
+  const account = isProviderId(id) ? providers[id].signIn : undefined;
+  return isProviderId(id) && account ? json(await startProviderSignIn(id, account)) : bad("not found", 404);
+});
+route("DELETE", "/api/providers/:id/sign-in", async (_r, p) => {
+  const id = p.id!;
+  const account = isProviderId(id) ? providers[id].signIn : undefined;
+  return isProviderId(id) && account ? json(await signOutProvider(id, account)) : bad("not found", 404);
 });
 
 route("GET", "/api/bots", () => json(db.listBots()));

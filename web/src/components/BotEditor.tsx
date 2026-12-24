@@ -8,7 +8,7 @@ import { closeModal, useStore } from "../store";
 import { BotAvatar } from "./BotAvatar";
 import { Modal } from "./Modal";
 import { ModelPicker } from "./ModelPicker";
-import { providerName } from "./Providers";
+import { providerName, whyUnavailable } from "./Providers";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -157,18 +157,18 @@ function Editor({ existing, nameRef }: { existing: Bot; nameRef: RefObject<HTMLI
                 key={p.id}
                 role="radio"
                 aria-checked={draft.provider === p.id}
-                tabIndex={radioTabIndex(p.id, draft.provider, brains.filter((b) => b.installed).map((b) => b.id))}
+                tabIndex={radioTabIndex(p.id, draft.provider, brains.filter((b) => !whyUnavailable(b)).map((b) => b.id))}
                 aria-label={providerName(p)}
                 className={cn(
                   "flex flex-col rounded-xl border px-3 py-2 text-left transition-colors enabled:hover:bg-muted disabled:opacity-45",
                   draft.provider === p.id && "border-foreground bg-muted",
                 )}
                 onClick={() => p.id !== draft.provider && set({ provider: p.id, model: p.settings.defaultModel })}
-                disabled={!p.installed}
-                title={p.installed ? p.version : "Not installed"}
+                disabled={!!whyUnavailable(p)}
+                title={whyUnavailable(p) || p.version}
               >
                 <span className="text-sm font-medium">{providerName(p)}</span>
-                <small className="text-xs text-muted-foreground">{p.installed ? (p.supportsTools ? "full team tools" : "chat + workspace") : "not installed"}</small>
+                <small className="text-xs text-muted-foreground">{whyUnavailable(p).toLowerCase() || (p.supportsTools ? "full team tools" : "chat + workspace")}</small>
               </button>
             ))}
           </div>

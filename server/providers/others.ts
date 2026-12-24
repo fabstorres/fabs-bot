@@ -9,64 +9,6 @@ function withPersona(o: RunOptions) {
   return `<instructions>\n${o.systemPrompt}\n</instructions>\n\n${o.prompt}`;
 }
 
-export const cursor: Provider = {
-  id: "cursor",
-  label: "Cursor Agent",
-  bin: "cursor-agent",
-  supportsTools: false,
-  resumable: true,
-  note: "Needs `cursor-agent login` once. App tools (messaging bots, files) aren't wired in yet.",
-  models: [
-    { id: "auto", name: "Auto" },
-    { id: "sonnet-4.5", name: "Sonnet 4.5" },
-    { id: "gpt-5", name: "GPT-5" },
-  ],
-
-  async run(o, emit) {
-    const cmd = [o.launch.bin, ...o.launch.args, "-p", "--output-format", "stream-json", "--trust", "--workspace", o.cwd];
-    if (o.bot.autonomy === "full") cmd.push("--force", "--approve-mcps");
-    if (o.bot.model) cmd.push("--model", o.bot.model);
-    if (o.sessionId) cmd.push("--resume", o.sessionId);
-    cmd.push(withPersona(o));
-    let done = false;
-    const { code, stderr } = await spawnLines({
-      cmd,
-      cwd: o.cwd,
-      env: o.launch.env,
-      signal: o.signal,
-      onLine(line) {
-        const ev = parseJson(line);
-        if (!ev) return;
-        if (ev.session_id && ev.type === "system") emit({ type: "session", id: ev.session_id });
-        if (ev.type === "assistant") {
-          const text = (ev.message?.content ?? []).filter((b: any) => b.type === "text").map((b: any) => b.text).join("");
-          if (text) {
-            emit({ type: "text.break" });
-            emit({ type: "text", text });
-          }
-        }
-        if (ev.type === "tool_call") {
-          const call = ev.tool_call ?? {};
-          const key = Object.keys(call)[0] ?? "tool";
-          const name = key.replace(/ToolCall$/, "");
-          if (ev.subtype === "started") emit({ type: "tool.start", id: ev.call_id, name, summary: summarizeToolInput(name, call[key]?.args, o.scrub) });
-          else emit({ type: "tool.end", id: ev.call_id });
-        }
-        if (ev.type === "result") {
-          done = true;
-          if (ev.session_id) emit({ type: "session", id: ev.session_id });
-          if (ev.is_error) emit({ type: "error", message: String(ev.result ?? "Cursor error") });
-          emit({ type: "done" });
-        }
-      },
-    });
-    if (!done) {
-      emit({ type: "error", message: stderr.trim() || `cursor-agent exited with code ${code}` });
-      emit({ type: "done" });
-    }
-  },
-};
-
 export const opencode: Provider = {
   id: "opencode",
   label: "OpenCode",
