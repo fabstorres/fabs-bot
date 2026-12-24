@@ -57,7 +57,7 @@ export interface CheckOptions {
 export interface ProviderAccount {
   status(): ProviderSignIn;
   start(onEnd: () => void): Promise<void>;
-  forget(): void;
+  forget(): Promise<void>;
 }
 
 export interface Provider {

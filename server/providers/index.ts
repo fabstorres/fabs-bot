@@ -95,14 +95,20 @@ async function recheck(id: ProviderId): Promise<ProviderInfo> {
   return info;
 }
 
+async function recheckEverywhere(id: ProviderId): Promise<ProviderInfo> {
+  const info = await recheck(id);
+  publish({ type: "providers" });
+  return info;
+}
+
 export async function startSignIn(id: ProviderId, account: ProviderAccount): Promise<ProviderInfo> {
-  await account.start(() => void recheck(id).then(() => publish({ type: "providers" })));
-  return recheck(id);
+  await account.start(() => void recheckEverywhere(id));
+  return recheckEverywhere(id);
 }
 
 export async function signOut(id: ProviderId, account: ProviderAccount): Promise<ProviderInfo> {
-  account.forget();
-  return recheck(id);
+  await account.forget();
+  return recheckEverywhere(id);
 }
 
 export async function updateProvider(id: ProviderId, patch: Partial<ProviderSettings>): Promise<ProviderInfo> {

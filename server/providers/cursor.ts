@@ -14,7 +14,7 @@ const WORKER = join(import.meta.dir, "cursor-worker.ts");
 const CURSOR_DIR = join(DATA_DIR, "cursor");
 const KEY_FILE = join(CURSOR_DIR, "key.json");
 const STOP_GRACE_MS = 3000;
-const MODELS_DEADLINE_MS = 30_000;
+const MODELS_DEADLINE_MS = 10_000;
 const SIGN_IN_FIRST = "Cursor isn't signed in. Sign in under Settings → Providers → Cursor, then send the message again.";
 const TOOL_NAMES: Record<string, string> = {
   shell: "Shell",
@@ -34,7 +34,8 @@ const APPROVAL_NAMES = { shell: "Shell", write: "Edit", delete: "Delete", read: 
 
 function savedKey(): StoredSdkCredentials | null {
   try {
-    return JSON.parse(readFileSync(KEY_FILE, "utf8")) as StoredSdkCredentials;
+    const key = JSON.parse(readFileSync(KEY_FILE, "utf8")) as StoredSdkCredentials;
+    return key.apiKey ? key : null;
   } catch {
     return null;
   }
@@ -95,12 +96,12 @@ async function runWorker(job: CursorJob, o: WorkerOptions, onEvent: (event: Curs
   return stderr.trim();
 }
 
-let signingIn: { ctrl: AbortController; url: string } | null = null;
+let signingIn: { ctrl: AbortController; url: string; done: Promise<void> } | null = null;
 let signInProblem = "";
 
 const signIn = {
   status(): ProviderSignIn {
-    if (signingIn) return { state: "waiting", url: signingIn.url };
+    if (signingIn?.url) return { state: "waiting", url: signingIn.url };
     const key = savedKey();
     if (!key) return { state: "signed-out", problem: signInProblem };
     if (expired(key)) return { state: "signed-out", problem: signInProblem || "Your sign-in expired. Sign in again." };
@@ -109,19 +110,19 @@ const signIn = {
 
   async start(onEnd: () => void) {
     signingIn?.ctrl.abort();
-    const flow = { ctrl: new AbortController(), url: "" };
+    const flow = { ctrl: new AbortController(), url: "", done: Promise.resolve() };
     signingIn = flow;
     signInProblem = "";
     let problem = "";
     const linkReady = Promise.withResolvers<void>();
-    void runWorker({ type: "sign-in", keyFile: KEY_FILE, keyName: "Fabs Bot" }, { cwd: tmpdir(), signal: flow.ctrl.signal }, (event) => {
+    flow.done = runWorker({ type: "sign-in", keyFile: KEY_FILE, keyName: "Fabs Bot" }, { cwd: tmpdir(), signal: flow.ctrl.signal }, (event) => {
       if (event.type === "problem") problem = event.detail;
       if (event.type !== "url") return;
       flow.url = event.url;
       linkReady.resolve();
     })
       .catch((e: Error) => (problem = e.message))
-      .finally(() => {
+      .then(() => {
         linkReady.resolve();
         if (signingIn !== flow) return;
         signingIn = null;
@@ -131,10 +132,12 @@ const signIn = {
     await linkReady.promise;
   },
 
-  forget() {
-    signingIn?.ctrl.abort();
+  async forget() {
+    const flow = signingIn;
     signingIn = null;
     signInProblem = "";
+    flow?.ctrl.abort();
+    await flow?.done;
     rmSync(KEY_FILE, { force: true });
   },
 };
@@ -283,8 +286,8 @@ export const cursor: Provider = {
         }
         case "result":
           ended = true;
-          if (event.result.status === "error") problem = event.result.error?.message ?? "Cursor stopped with an error.";
-          if (problem || event.result.status === "cancelled") emit({ type: "error", message: problem ? clip(problem, 400) : "Stopped." });
+          if (o.signal.aborted || event.result.status === "cancelled") emit({ type: "error", message: "Stopped." });
+          else if (event.result.status === "error") emit({ type: "error", message: clip(event.result.error?.message ?? "Cursor stopped with an error.", 400) });
           emit({ type: "done", usage: event.result.usage && cursorUsage(event.result.usage) });
           break;
         case "problem":
