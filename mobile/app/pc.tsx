@@ -27,7 +27,7 @@ export default function Pc() {
 
   const leave = async () => {
     if (await disconnect()) return;
-    Alert.alert("Couldn't disconnect", `This iPhone couldn't delete its saved connection, so it's still connected to ${hostname}. Try again.`, [
+    Alert.alert("Couldn't disconnect", `This iPhone couldn't delete its saved connection and is still paired with ${hostname}. Try again.`, [
       { text: "Cancel", style: "cancel" },
       { text: "Try Again", onPress: () => void leave() },
     ]);
