@@ -1,0 +1,29 @@
+# PC
+ok   the app knows the PC's Fabs Bot version once it's connected
+
+# Usage limits
+ok   Claude Code and Antigravity CLI are shown; Codex, whose program is missing, is left out
+ok   a provider that works: Max, Session 42% used, resets in 3h 12m; Weekly 71% used, resets in 4d 2h
+ok   a provider that's signed out: "Antigravity CLI isn't signed in on this PC. Run "agy login" in a terminal to see its limits."
+ok   asked anyway, the PC says a missing provider isn't installed, and the app hides that answer too
+ok   pulling down makes the PC check again
+ok   a check that fails: "Antigravity CLI stopped: couldn't reach the quota service for your account"
+ok   a provider turned off on the PC is left out
+
+# Paired devices
+ok   the list: App on iPhone (this iPhone), Firefox on Linux
+ok   removing the other device takes it off the list and off the PC
+ok   removing one that's already gone answers 404 and shows no error
+ok   a device paired while the page is open shows up by itself
+
+# The PC is off
+ok   pulling down keeps the last list and gives the app's usual reason
+ok   opening the page now has nothing old to show, only the reason
+ok   removing a device says it didn't work
+ok   the open page loads by itself once the PC is back
+
+# This iPhone removed on the PC
+ok   the app goes back to the connect screen: "This iPhone was removed on your PC. Scan a new pairing code to connect again."
+ok   being removed in the middle of a refresh ends the same way, with no error on top
+
+All passed
