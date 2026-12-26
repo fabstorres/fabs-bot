@@ -77,7 +77,7 @@ function Shapes() {
 
 export default function Connect() {
   const insets = useSafeAreaInsets();
-  const { height } = useWindowDimensions();
+  const { height, fontScale } = useWindowDimensions();
   const accessibilityText = useAccessibilityText();
   const scroll = useRef<ScrollViewInstance>(null);
   const notice = useStore((s) => s.notice);
@@ -85,6 +85,7 @@ export default function Connect() {
   const [pasting, setPasting] = useState(false);
   const [link, setLink] = useState("");
   const [permission, requestPermission] = useCameraPermissions();
+  const textKey = pasting ? "pasting" : fontScale;
 
   const scan = async () => {
     const result = permission?.granted ? permission : await requestPermission();
@@ -111,12 +112,14 @@ export default function Connect() {
       <ScrollView ref={scroll} onLayout={showField} contentContainerClassName="grow" alwaysBounceVertical={false} keyboardShouldPersistTaps="handled">
         <View className="grow items-center justify-center px-12">
           {!pasting && !accessibilityText && !(notice && height < SHORT_SCREEN) && <Shapes />}
-          <Text role="heading" className="text-center text-4xl font-semibold tracking-tight">
-            Fabs Bot
-          </Text>
-          <Text className="mt-3 text-center text-base text-muted-foreground">Your team of bots, running on your own PC.</Text>
+          <View key={textKey}>
+            <Text role="heading" className="text-center text-4xl font-semibold tracking-tight">
+              Fabs Bot
+            </Text>
+            <Text className="mt-3 text-center text-base text-muted-foreground">Your team of bots, running on your own PC.</Text>
+          </View>
         </View>
-        <View className="gap-2 px-6 pt-4" style={{ paddingBottom: insets.bottom + 12 }}>
+        <View key={textKey} className="gap-2 px-6 pt-4" style={{ paddingBottom: insets.bottom + 12 }}>
           {notice && (
             <Text role="alert" className="mb-2 text-center text-[15px] text-failing">
               {notice}
