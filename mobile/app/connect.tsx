@@ -15,8 +15,13 @@ import { readPairingLink } from "@/pairing";
 import { useStore } from "@/store";
 import { useAccessibilityText } from "@/text-size";
 
-const useReduceMotion = create(() => false);
-void AccessibilityInfo.isReduceMotionEnabled().then((on) => useReduceMotion.setState(on));
+const useReduceMotion = create<boolean | null>(() => null);
+void AccessibilityInfo.isReduceMotionEnabled().then(
+  (on) => {
+    if (useReduceMotion.getState() === null) useReduceMotion.setState(on);
+  },
+  () => undefined,
+);
 AccessibilityInfo.addEventListener("reduceMotionChanged", (on) => useReduceMotion.setState(on));
 
 const TURN = {
@@ -43,7 +48,7 @@ function Shapes() {
   const { width, height } = useWindowDimensions();
   const focused = useIsFocused();
   const reduceMotion = useReduceMotion();
-  const animationPlayState = focused && !reduceMotion ? "running" : "paused";
+  const animationPlayState = focused && reduceMotion === false ? "running" : "paused";
   const radius = Math.min(width * 0.56, height * 0.29);
   return (
     <View pointerEvents="none" accessibilityElementsHidden className="absolute inset-0 items-center justify-center">
