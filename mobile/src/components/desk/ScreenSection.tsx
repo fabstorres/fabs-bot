@@ -74,7 +74,7 @@ function Enlarged({ name, look, onClose, children }: { name: string; look: Look;
   const turned = room > width;
   const long = turned ? Math.min(room, width * RATIO) : Math.min(width, room * RATIO);
   return (
-    <Modal visible animationType="fade" backdropColor={colors.background} onRequestClose={onClose}>
+    <Modal visible animationType="fade" presentationStyle="overFullScreen" backdropColor={colors.background} onRequestClose={onClose}>
       <View className="flex-1 bg-background" style={{ paddingTop: insets.top, paddingBottom: insets.bottom, ...relayout }} onAccessibilityEscape={onClose}>
         <View className="justify-center px-4" style={{ height: BAR_HEIGHT }}>
           <RoundButton icon={X} label="Close" onPress={onClose} />
