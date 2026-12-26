@@ -1,5 +1,6 @@
 import { beforeEach, expect, mock, test } from "bun:test";
 import * as React from "react";
+import { blankBot } from "../../shared/templates";
 import type { Message, MessagePart, ServerEvent, Thread } from "../../shared/types";
 
 type Call = { path: string; body?: unknown; resolve(value: unknown): void; reject(error: unknown): void };
@@ -251,4 +252,27 @@ test("a slow new direct chat neither beats a later tap, nor comes back after it 
   callTo("/api/bots/bot-d/direct").resolve(thread("direct-d"));
   await fourth;
   expect(navigate.mock.calls.map(([to]) => to.params.id)).toEqual(["t8"]);
+});
+
+test("a new bot that finishes after a later tap, its deletion or a new pairing never opens or reaches the lists", async () => {
+  const pairAgain = () => {
+    pairing++;
+    forgotten.forEach((listener) => listener());
+  };
+  const meanwhile = [() => chat.openThread("t6"), () => emit({ type: "bot.deleted", botId: "bot-1" }), pairAgain];
+  for (const [i, happens] of meanwhile.entries()) {
+    const starting = chat.startBot(blankBot, new Set());
+    happens();
+    callTo("/api/bots").resolve({ ...blankBot, id: `bot-${i}` });
+    expect(await starting).toBeNull();
+  }
+  expect(calls.some((c) => c.path.endsWith("/direct"))).toBe(false);
+  expect(useStore.getState().bots).toEqual([]);
+  const starting = chat.startBot(blankBot, new Set());
+  callTo("/api/bots").resolve({ ...blankBot, id: "bot-3" });
+  await settled();
+  pairAgain();
+  callTo("/api/bots/bot-3/direct").resolve(thread("direct-3"));
+  expect(await starting).toBeNull();
+  expect(useStore.getState().threads.some((t) => t.id === "direct-3")).toBe(false);
 });
