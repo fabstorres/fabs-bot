@@ -75,7 +75,7 @@ function Conversation({ thread }: { thread: Thread }) {
   const [away, setAway] = useState(false);
   const list = useRef<FlatList<Item>>(null);
   const input = useRef<TextInputInstance>(null);
-  const jumping = useRef(false);
+  const following = useRef(true);
 
   const members = thread.memberIds.map((id) => bots.find((b) => b.id === id)).filter((b): b is Bot => !!b);
   const multi = thread.kind !== "direct";
@@ -93,12 +93,15 @@ function Conversation({ thread }: { thread: Thread }) {
     [thread.id],
   );
 
-  const toNewest = () => list.current?.scrollToOffset({ offset: 0, animated: true });
+  const toNewest = () => {
+    following.current = true;
+    list.current?.scrollToOffset({ offset: 0, animated: true });
+  };
 
   const onSend = () => {
     if (!send(thread.id)) return;
     input.current?.clear();
-    jumping.current = true;
+    toNewest();
   };
 
   const body = !chat.loaded ? (
@@ -133,14 +136,15 @@ function Conversation({ thread }: { thread: Thread }) {
       contentContainerStyle={{ paddingTop: 8, paddingBottom: insets.top + HEADER_HEIGHT + 8 }}
       keyboardDismissMode="interactive"
       keyboardShouldPersistTaps="handled"
-      onContentSizeChange={() => jumping.current && toNewest()}
+      onContentSizeChange={() => following.current && toNewest()}
       onScrollBeginDrag={() => {
-        jumping.current = false;
+        following.current = false;
       }}
       onScroll={(e) => {
         const { y } = e.nativeEvent.contentOffset;
+        if (y <= 0) following.current = true;
+        else if (y > AWAY_PX && !away) following.current = false;
         setAway(y > AWAY_PX);
-        if (y <= 0) jumping.current = false;
       }}
       scrollEventThrottle={100}
     />
