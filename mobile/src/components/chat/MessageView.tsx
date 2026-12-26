@@ -25,7 +25,7 @@ type PcPart = Extract<MessagePart, { type: "html" | "screen" | "connector" | "se
 const ACTIVE: BotState[] = ["thinking", "working", "waiting", "blocked"];
 const SETTLED = { done: "Handed back", skipped: "Skipped", closed: "Closed" } as const;
 
-function InfoCard({ icon: Icon, title, detail, children }: { icon: LucideIcon; title: string; detail: string; children?: ReactNode }) {
+function InfoCard({ icon: Icon, title, detail, wrapTitle, children }: { icon: LucideIcon; title: string; detail: string; wrapTitle?: boolean; children?: ReactNode }) {
   const { colors } = useTheme();
   return (
     <View className="w-72 max-w-full gap-3 rounded-2xl border border-border bg-card p-3">
@@ -34,7 +34,7 @@ function InfoCard({ icon: Icon, title, detail, children }: { icon: LucideIcon; t
           <Icon size={20} color={colors["muted-foreground"]} />
         </View>
         <View className="min-w-0 flex-1">
-          <Text numberOfLines={2} className="text-[15px] font-medium">
+          <Text numberOfLines={wrapTitle ? undefined : 2} className="text-[15px] font-medium">
             {title}
           </Text>
           <Text className="text-[13px] text-muted-foreground">{detail}</Text>
@@ -83,7 +83,7 @@ function LimitCard({ part, message }: { part: LimitPart; message: Message }) {
     setBusy(false);
   };
   return (
-    <InfoCard icon={Hourglass} title="Reached its usage limit" detail={`${continues ? "Continues" : "Resets"} at ${clockTime(part.until)}`}>
+    <InfoCard icon={Hourglass} title="Reached its usage limit" wrapTitle detail={`${continues ? "Continues" : "Resets"} at ${clockTime(part.until)}`}>
       {!part.ended && (
         <View className="flex-row justify-end">
           <Button variant={continues ? "ghost" : "outline"} size="sm" disabled={busy || !connected} onPress={() => void settle()} className="rounded-full">
