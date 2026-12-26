@@ -257,6 +257,19 @@ await send(thread.id, "Show me [cards]");
 const cards = await replied(thread.id, (t) => t.startsWith("Two things"), "the cards reply");
 check(partOf(cards, "html").some((x) => x.part.title === "Monthly budget") && partOf(cards, "secret").some((x) => x.part.name === "Weather API key"), "a visual and a secret request arrive as html and secret parts, shown as PC-only cards");
 
+console.log("\n# Usage limit");
+await send(thread.id, "Book the flights [limit]");
+const resets = await until("the limit card", async () => partOf(await all(thread.id), "limit").pop());
+check(resets.m.status === "done" && !resets.part.auto && !resets.part.ended && resets.part.until > Date.now(), "a bot at its usage limit leaves a limit part, not an error; with continuing off the app shows Resets at and Continue");
+await pc("PUT", "/api/auto-continue", { enabled: true });
+await send(thread.id, "Book them anyway [limit]");
+const continues = await until("the waiting limit card", async () => partOf(await all(thread.id), "limit").find((x) => x.m.id !== resets.m.id));
+check(continues.part.auto && !continues.part.ended, "with continuing on the app shows Continues at and Cancel");
+check(!!partOf(await all(thread.id), "limit").find((x) => x.m.id === resets.m.id && x.part.ended), "the new message ended the first card, so the app drops its button");
+check((await phonePost(`/api/messages/${continues.m.id}/limit`, { action: "cancel" })).status === 200, "Cancel from the app is accepted");
+check(!!(await until("the card to end", async () => partOf(await all(thread.id), "limit").find((x) => x.m.id === continues.m.id && x.part.ended))), "the wait ends and the card keeps Resets at without a button");
+await pc("PUT", "/api/auto-continue", { enabled: false });
+
 console.log("\n# A chat deleted on the PC");
 const mark2 = events.length;
 await pc("DELETE", `/api/threads/${thread.id}`);

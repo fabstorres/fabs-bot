@@ -58,6 +58,13 @@ ok   answering it from the app clears the flag
 # Cards the iPhone can't show
 ok   a visual and a secret request arrive as html and secret parts, shown as PC-only cards
 
+# Usage limit
+ok   a bot at its usage limit leaves a limit part, not an error; with continuing off the app shows Resets at and Continue
+ok   with continuing on the app shows Continues at and Cancel
+ok   the new message ended the first card, so the app drops its button
+ok   Cancel from the app is accepted
+ok   the wait ends and the card keeps Resets at without a button
+
 # A chat deleted on the PC
 ok   the app hears thread.deleted and shows that the chat was deleted
      loading it afterwards answers 200 []

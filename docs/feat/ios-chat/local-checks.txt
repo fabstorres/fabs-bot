@@ -1,8 +1,16 @@
+# bun test (root)
+ 201 pass
+ 0 fail
+Ran 201 tests across 36 files. [58.60s]
+
+# bun run lint (root)
+Lint passed: 141 files checked; 214 existing violations baselined.
+
 # bun test src (mobile)
  11 pass
  0 fail
-Ran 11 tests across 2 files. [11.00ms]
+Ran 11 tests across 2 files. [13.00ms]
 
 # bunx expo export --platform ios (Hermes bytecode)
-iOS Bundled 107236ms node_modules/expo-router/entry.js (3918 modules)
-_expo/static/js/ios/entry-e367d727ff2b15490f3471ef8c6985f6.hbc (6.9MB)
+iOS Bundled 77431ms node_modules/expo-router/entry.js (3919 modules)
+_expo/static/js/ios/entry-d6bcb42e90f01a65ca94f315019e547c.hbc (6.9MB)
