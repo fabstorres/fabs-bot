@@ -19,10 +19,12 @@ let session = 0;
 const forgotten: (() => void)[] = [];
 const listeners: ((event: ServerEvent) => void)[] = [];
 const navigate = mock((_: string | { params: { id: string } }) => {});
+let alerts: string[] = [];
+let leaveChat: () => void = () => {};
 
 mock.module("react", () => ({ ...React, default: React, useCallback: <T>(f: T) => f }));
-mock.module("react-native", () => ({ Alert: { alert: () => {} }, AppState: { currentState: "active", addEventListener: () => {} } }));
-mock.module("expo-router", () => ({ router: { navigate }, useFocusEffect: (effect: () => void) => effect() }));
+mock.module("react-native", () => ({ Alert: { alert: (_: string, why: string) => alerts.push(why) }, AppState: { currentState: "active", addEventListener: () => {} } }));
+mock.module("expo-router", () => ({ router: { navigate }, useFocusEffect: (effect: () => () => void) => (leaveChat = effect()) }));
 mock.module("expo-file-system", () => ({ File: class { bytes = async () => new Uint8Array(1); } }));
 mock.module("expo", () => ({ uuid: { v4: () => crypto.randomUUID() } }));
 mock.module("./files", () => ({ clearFiles: () => {} }));
@@ -98,6 +100,7 @@ async function open(threadId: string, messages: Message[], unread = 0) {
 
 beforeEach(() => {
   calls = [];
+  alerts = [];
   navigate.mockClear();
 });
 
@@ -403,6 +406,21 @@ test("a chat the phone already knows opens offline, but never over what was tapp
   chat.openScreen("/new-bot");
   await late;
   expect(opened()).toEqual(["direct-f", "/new-bot"]);
+});
+
+test("leaving a chat cancels the one still opening from it, without an alert", async () => {
+  useStore.setState({ bots: [bot("bot-g")], threads: [] });
+  await open("t11", []);
+  const late = chat.openDirect("bot-g");
+  leaveChat();
+  hello();
+  callTo("/api/bots/bot-g/direct").reject(new ApiError(0, "Can't reach your PC."));
+  await late;
+  const next = chat.openDirect("bot-g");
+  callTo("/api/bots/bot-g/direct").resolve(direct("direct-g", "bot-g"));
+  await next;
+  expect(alerts).toEqual([]);
+  expect(opened()).toEqual(["direct-g"]);
 });
 
 async function makeBot(id: string, meanwhile: () => void) {

@@ -220,6 +220,7 @@ export function useOpenChat(threadId: string) {
       markRead(threadId);
       void loadNewest(threadId);
       return () => {
+        nextOpen();
         if (focused === threadId) focused = null;
       };
     }, [threadId]),
