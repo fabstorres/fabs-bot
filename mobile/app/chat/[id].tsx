@@ -98,6 +98,10 @@ function Conversation({ thread }: { thread: Thread }) {
     list.current?.scrollToOffset({ offset: 0, animated: true });
   };
 
+  const followAtNewest = (y: number) => {
+    if (y <= 0) following.current = true;
+  };
+
   const onSend = () => {
     if (!send(thread.id)) return;
     input.current?.clear();
@@ -140,10 +144,11 @@ function Conversation({ thread }: { thread: Thread }) {
       onScrollBeginDrag={() => {
         following.current = false;
       }}
+      onScrollEndDrag={(e) => followAtNewest(e.nativeEvent.contentOffset.y)}
+      onMomentumScrollEnd={(e) => followAtNewest(e.nativeEvent.contentOffset.y)}
       onScroll={(e) => {
         const { y } = e.nativeEvent.contentOffset;
-        if (y <= 0) following.current = true;
-        else if (y > AWAY_PX && !away) following.current = false;
+        if (y > AWAY_PX && !away) following.current = false;
         setAway(y > AWAY_PX);
       }}
       scrollEventThrottle={100}
