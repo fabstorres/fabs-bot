@@ -3,5 +3,6 @@ node_modules/
 ios/
 android/
 dist/
+build/
 expo-env.d.ts
 e2e/out/
