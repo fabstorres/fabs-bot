@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { plugin, type Subprocess } from "bun";
 import { LIMITS_PROVIDERS, percentLeft, timeSpan } from "../../../shared/limits";
-import type { Device, PairingLink, ProviderLimits } from "../../../shared/types";
+import type { Device, HostInfo, PairingLink, ProviderLimits } from "../../../shared/types";
 
 const root = join(import.meta.dir, "../../..");
 const standIns = join(root, "mobile/e2e/stand-ins");
@@ -75,6 +75,7 @@ const servers = new Map<number, Subprocess>();
 
 async function startServer(at = port) {
   const folder = join(scratch, String(at));
+  const workRoot = join(folder, "work");
   mkdirSync(folder, { recursive: true });
   const server = Bun.spawn(["bun", "server/index.ts"], {
     cwd: root,
@@ -84,7 +85,7 @@ async function startServer(at = port) {
       FABS_HOST: "127.0.0.1",
       FABS_PORT: String(at),
       FABS_DATA_DIR: join(folder, "data"),
-      FABS_WORK_ROOT: join(folder, "work"),
+      FABS_WORK_ROOT: workRoot,
       CLAUDE_CONFIG_DIR: join(folder, "claude"),
       FABS_E2E_TAILNET_NAME: pcName,
       FABS_E2E_TAILNET_IP: "100.64.0.10",
@@ -93,7 +94,12 @@ async function startServer(at = port) {
     stderr: "inherit",
   });
   servers.set(at, server);
-  await until("the server", () => fetch(`http://127.0.0.1:${at}/api/host`).then((r) => r.ok, () => false));
+  await until("the server", async () => {
+    if (server.exitCode !== null || server.signalCode !== null) throw new Error(`the server this run started stopped, maybe another server already uses port ${at}`);
+    const host = await fetch(`http://127.0.0.1:${at}/api/host`).then((r) => r.json() as Promise<HostInfo>).catch(() => null);
+    if (host && host.workRoot !== workRoot) throw new Error(`a server this run didn't start answers on port ${at}`);
+    return host !== null;
+  });
 }
 
 async function stopServer(at = port) {
