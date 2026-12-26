@@ -1217,13 +1217,15 @@ function meantFor(m: Message, thread: Thread, botId: string) {
 }
 
 /** The user posts in a thread; decide who answers. */
-export async function postUserMessage(threadId: string, parts: MessagePart[], cardBotId?: string) {
+export async function postUserMessage(threadId: string, parts: MessagePart[], cardBotId?: string, id?: string) {
+  const sent = id ? db.getMessage(id) : null;
+  if (sent) return sent.threadId === threadId ? sent : null;
   const thread = db.getThread(threadId);
   if (!thread) throw new Error("thread not found");
   for (const open of db.listMessages(threadId).filter((m) => m.parts.some(isOpenCard) && (!cardBotId || m.botId === cardBotId))) {
     editMessageParts(open.id, closeQuestions);
   }
-  const m = db.addMessage({ threadId, author: "user", parts });
+  const m = db.addMessage({ id, threadId, author: "user", parts });
   publish({ type: "message", message: m });
   const text = textOf(m);
   const t = db.updateThread(threadId, { preview: clip(readable(text, db.listBots()) || "📎 file", 140), unread: 0 });

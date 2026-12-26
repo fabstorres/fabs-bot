@@ -92,6 +92,7 @@ function shutdown() {
 const json = (data: unknown, status = 200) => Response.json(data, { status });
 const API: db.EventOrigin = { actor: "api" };
 const bad = (message: string, status = 400) => json({ error: message }, status);
+const MESSAGE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const positiveWhole = (text: string) => (/^[1-9]\d*$/.test(text) && Number.isSafeInteger(Number(text)) ? Number(text) : null);
 const MESSAGE_PAGE_MAX = 200;
 const PAIR_BODY_MAX = 1024;
@@ -405,10 +406,12 @@ route("GET", "/api/usage", (_r, _p, url) => {
   return json({ turns, summary: db.usageSummary(turns) });
 });
 route("POST", "/api/threads/:id/messages", async (req, p) => {
-  const b = await body<{ text?: string; fileIds?: string[] }>(req);
+  const b = await body<{ id?: string; text?: string; fileIds?: string[] }>(req);
+  if (b.id !== undefined && !(typeof b.id === "string" && MESSAGE_ID.test(b.id))) return bad("id must be a UUID");
   const parts = messageParts(b.text, b.fileIds);
   if (!parts.length) return bad("empty message");
-  return json(await postUserMessage(p.id!, parts));
+  const m = await postUserMessage(p.id!, parts, undefined, b.id);
+  return m ? json(m) : bad("that id belongs to another chat", 409);
 });
 route("POST", "/api/threads/:id/read", (_r, p) => {
   const t = db.updateThread(p.id!, { unread: 0 });
