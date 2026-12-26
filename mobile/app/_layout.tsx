@@ -22,7 +22,7 @@ export default function Root() {
             <Stack.Screen name="index" />
             <Stack.Screen name="chat/[id]" />
             <Stack.Screen name="new-bot" />
-            <Stack.Screen name="pc" options={{ presentation: "formSheet", sheetAllowedDetents: "fitToContents", sheetGrabberVisible: true }} />
+            <Stack.Screen name="settings" />
           </Stack.Protected>
           <Stack.Protected guard={phase === "unpaired"} redirectTo="index">
             <Stack.Screen name="connect" />

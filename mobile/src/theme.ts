@@ -1,5 +1,8 @@
 import { vars } from "nativewind";
-import { useColorScheme } from "react-native";
+import { Appearance, Settings, useColorScheme } from "react-native";
+import { create } from "zustand";
+
+export type Theme = "system" | "light" | "dark";
 
 const light = {
   background: "#ffffff",
@@ -57,6 +60,23 @@ const themes = {
   light: { colors: light, vars: cssVars(light), dark: false },
   dark: { colors: dark, vars: cssVars(dark), dark: true },
 };
+
+function savedTheme(): Theme {
+  const theme: unknown = Settings.get("theme");
+  return theme === "light" || theme === "dark" ? theme : "system";
+}
+
+const apply = (theme: Theme) => Appearance.setColorScheme(theme === "system" ? "auto" : theme);
+
+export const useChosenTheme = create(() => ({ theme: savedTheme() }));
+
+export function chooseTheme(theme: Theme) {
+  Settings.set({ theme });
+  useChosenTheme.setState({ theme });
+  apply(theme);
+}
+
+apply(useChosenTheme.getState().theme);
 
 export function useTheme() {
   return themes[useColorScheme() === "dark" ? "dark" : "light"];
