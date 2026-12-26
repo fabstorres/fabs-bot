@@ -10,12 +10,6 @@ ok   pulling down makes the PC check again
 ok   a check that fails: "Antigravity CLI stopped: couldn't reach the quota service for your account"
 ok   a provider turned off on the PC is left out
 
-# A limit resets while the page is open
-ok   the page plans one reload, a minute after the next reset
-ok   it asks the PC again by itself, without a spinner
-ok   when the PC still gives the old reset time, it doesn't ask again
-ok   a closed page asks for nothing
-
 # Paired devices
 ok   the list: App on iPhone (this iPhone), Firefox on Linux
 ok   removing the other device takes it off the list and off the PC
@@ -51,9 +45,11 @@ ok   once it's connected the PC checks again
 ok   the older request doesn't hold the spinner
 
 # The PC's answer to Remove gets lost
-ok   the live list already shows it gone: no message
+ok   the live list already shows it gone: no message, also when the list can't load again
 ok   the live update got lost too, so the page still shows the device
-ok   the app asks for the list, and the device is gone: no message
+ok   the app asks for the list once, and the device is gone: no message, and the row goes away
+ok   a live update shows it gone while the app waits for the list, and that list gets lost: no message
+ok   the list still has it, but a newer live update doesn't: no message
 ok   the request never reached the PC, and the device is still there: "Couldn't remove Firefox on Linux: The connection to your PC dropped. Try again."
 ok   the list can't load either: "Couldn't confirm that Firefox on Linux was removed: The connection to your PC dropped. Check the list once it's back."
 
