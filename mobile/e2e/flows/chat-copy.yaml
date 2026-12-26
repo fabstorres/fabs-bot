@@ -1,0 +1,11 @@
+appId: codes.fabs.bot.mobile
+---
+- tapOn: { id: bot-Meal Prep }
+- extendedWaitUntil:
+    visible: Write it out slowly \[slow\]
+    timeout: 15000
+- longPressOn: Write it out slowly \[slow\]
+- tapOn:
+    text: Copy
+    optional: true
+- runScript: { file: control.js, env: { ACTION: "/check-clipboard?text=Write%20it%20out%20slowly" } }

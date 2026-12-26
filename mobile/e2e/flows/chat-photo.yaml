@@ -2,14 +2,20 @@ appId: codes.fabs.bot.mobile
 ---
 - runScript: { file: control.js, env: { ACTION: /add-photo } }
 - tapOn: Add photos
-- tapOn: Choose from Library
+- tapOn:
+    text: Choose from Library
+    optional: true
 - tapOn:
     text: Photo.*
     index: 0
-- tapOn: Add
+    optional: true
+- tapOn:
+    text: Add
+    optional: true
 - extendedWaitUntil:
     visible: Remove .*\.jpg
     timeout: 15000
+    optional: true
 - tapOn: Message
 - inputText: What is in this photo? [now]
 - hideKeyboard

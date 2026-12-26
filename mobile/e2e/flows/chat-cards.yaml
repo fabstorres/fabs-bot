@@ -23,3 +23,6 @@ appId: codes.fabs.bot.mobile
 - assertVisible: Resets at .*
 - assertVisible: Continue
 - runFlow: { file: shoot.yaml, env: { NAME: 27-usage-limit } }
+- runScript: { file: control.js, env: { ACTION: "/text-size?size=accessibility-extra-large" } }
+- runFlow: { file: shoot.yaml, env: { NAME: 27-usage-limit-large-text } }
+- runScript: { file: control.js, env: { ACTION: "/text-size?size=large" } }

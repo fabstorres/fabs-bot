@@ -21,3 +21,4 @@ appId: codes.fabs.bot.mobile
 - extendedWaitUntil:
     notVisible: Save to Files
     timeout: 10000
+- tapOn: Back
