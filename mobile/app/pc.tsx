@@ -47,7 +47,7 @@ export default function Pc() {
           </Text>
           <View className="flex-row items-center gap-1.5">
             <View className={cn("size-2 rounded-full", connected ? "bg-working" : "bg-muted-foreground")} />
-            <Text className="text-sm text-muted-foreground">{status}</Text>
+            <Text className="shrink text-center text-sm text-muted-foreground">{status}</Text>
           </View>
         </View>
         <Text className="text-center text-sm text-muted-foreground">This iPhone uses the bots on this PC over Tailscale. Disconnect it to pair with a different PC.</Text>
