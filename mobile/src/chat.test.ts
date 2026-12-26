@@ -1,4 +1,5 @@
 import { beforeEach, expect, mock, test } from "bun:test";
+import * as React from "react";
 import type { Message, MessagePart, ServerEvent, Thread } from "../../shared/types";
 
 type Call = { path: string; body?: unknown; resolve(value: unknown): void; reject(error: unknown): void };
@@ -17,7 +18,7 @@ const forgotten: (() => void)[] = [];
 const listeners: ((event: ServerEvent) => void)[] = [];
 const navigate = mock((_: { params: { id: string } }) => {});
 
-mock.module("react", () => ({ useCallback: <T>(f: T) => f }));
+mock.module("react", () => ({ ...React, default: React, useCallback: <T>(f: T) => f }));
 mock.module("react-native", () => ({ Alert: { alert: () => {} }, AppState: { currentState: "active", addEventListener: () => {} } }));
 mock.module("expo-router", () => ({ router: { navigate }, useFocusEffect: (effect: () => void) => effect() }));
 mock.module("expo-file-system", () => ({ File: class {} }));
