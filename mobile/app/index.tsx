@@ -84,7 +84,6 @@ export default function Bots() {
   const { colors } = useTheme();
   const bots = useStore((s) => s.bots);
   const threads = useStore((s) => s.threads);
-  const hostname = useStore((s) => s.hostname);
   const connected = useStore((s) => s.connection === "connected");
   const offlineShown = useStore((s) => s.offlineShown);
   const loaded = useStore((s) => s.loaded);
@@ -96,7 +95,7 @@ export default function Bots() {
       <View className="min-h-14 flex-row items-center gap-2 px-4 py-1.5">
         {search === null ? (
           <>
-            <RoundButton icon={Monitor} label={`PC${hostname ? ` ${hostname}` : ""}, ${connected ? "connected" : "not connected"}`} onPress={() => router.navigate("/pc")}>
+            <RoundButton icon={Monitor} label={`PC and settings, ${connected ? "connected" : "not connected"}`} onPress={() => router.navigate("/settings")}>
               <View className={cn("absolute right-0.5 bottom-0.5 size-3 rounded-full border-2 border-background", connected ? "bg-working" : "bg-muted-foreground")} />
             </RoundButton>
             <View className="flex-1" />

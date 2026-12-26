@@ -1,7 +1,6 @@
 import { Monitor } from "lucide-react-native";
-import { Alert, ScrollView, useWindowDimensions, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Button } from "@/components/ui/button";
+import { Alert, Pressable, View } from "react-native";
+import { Group, Note, Section } from "@/components/settings/Section";
 import { Text } from "@/components/ui/text";
 import { disconnect } from "@/connection";
 import { busyCount, useStore } from "@/store";
@@ -17,11 +16,10 @@ function useStatus() {
   return offlineShown ? "Can't reach this PC" : "Connecting…";
 }
 
-export default function Pc() {
-  const insets = useSafeAreaInsets();
-  const { height } = useWindowDimensions();
+export function PcSection() {
   const { colors } = useTheme();
   const hostname = useStore((s) => s.hostname) ?? "Your PC";
+  const version = useStore((s) => s.version);
   const connected = useStore((s) => s.connection === "connected");
   const status = useStatus();
 
@@ -36,33 +34,37 @@ export default function Pc() {
   const confirm = () =>
     Alert.alert(`Disconnect from ${hostname}?`, "To connect again, scan a new pairing code from the PC.", [
       { text: "Cancel", style: "cancel" },
-      {
-        text: "Disconnect",
-        style: "destructive",
-        onPress: () => void leave(),
-      },
+      { text: "Disconnect", style: "destructive", onPress: () => void leave() },
     ]);
 
   return (
-    <ScrollView style={{ maxHeight: height - insets.top }} alwaysBounceVertical={false}>
-      <View className="gap-6 bg-background px-6 pt-10" style={{ paddingBottom: insets.bottom + 16 }}>
-        <View className="items-center gap-2">
-          <View className="mb-1 size-16 items-center justify-center rounded-full bg-secondary">
-            <Monitor size={28} color={colors.foreground} />
+    <Section title="PC">
+      <Group>
+        <View className="flex-row items-center gap-3 px-4 py-3">
+          <View className="size-11 items-center justify-center rounded-full bg-secondary">
+            <Monitor size={20} color={colors.foreground} />
           </View>
-          <Text role="heading" numberOfLines={1} className="text-xl font-semibold">
-            {hostname}
-          </Text>
-          <View className="flex-row items-center gap-1.5">
-            <View className={cn("size-2 rounded-full", connected ? "bg-working" : "bg-muted-foreground")} />
-            <Text className="shrink text-center text-sm text-muted-foreground">{status}</Text>
+          <View className="min-w-0 flex-1">
+            <Text numberOfLines={2} className="text-base font-semibold">
+              {hostname}
+            </Text>
+            <View className="flex-row items-center gap-1.5">
+              <View className={cn("size-2 rounded-full", connected ? "bg-working" : "bg-muted-foreground")} />
+              <Text className="shrink text-sm text-muted-foreground">{status}</Text>
+            </View>
           </View>
         </View>
-        <Text className="text-center text-sm text-muted-foreground">This iPhone uses the bots on this PC over Tailscale. Disconnect it to pair with a different PC.</Text>
-        <Button variant="secondary" onPress={confirm} className="h-auto min-h-12 rounded-[2rem] px-6 py-3">
+        {version && (
+          <View accessible className="flex-row flex-wrap justify-between gap-x-3 px-4 py-3">
+            <Text className="text-base">Fabs Bot version</Text>
+            <Text className="text-base text-muted-foreground">{version}</Text>
+          </View>
+        )}
+        <Pressable accessibilityRole="button" onPress={confirm} className="px-4 py-3 active:bg-accent">
           <Text className="text-base text-destructive">Disconnect this iPhone</Text>
-        </Button>
-      </View>
-    </ScrollView>
+        </Pressable>
+      </Group>
+      <Note>This iPhone uses the bots on this PC over Tailscale. Disconnect it to pair with a different PC.</Note>
+    </Section>
   );
 }

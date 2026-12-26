@@ -10,7 +10,7 @@ export class ApiError extends Error {
   }
 }
 
-const UNREACHABLE = "Can't reach your PC. Check that Tailscale is on.";
+export const UNREACHABLE = "Can't reach your PC. Check that Tailscale is on.";
 const NOT_SENT = "Something went wrong on this iPhone.";
 
 const isUnreachable = (e: unknown) => e instanceof Error && /^fetch failed|took longer than/.test(e.message);

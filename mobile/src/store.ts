@@ -7,6 +7,7 @@ export type Connection = "connecting" | "connected" | "offline";
 interface State {
   phase: Phase;
   hostname: string | null;
+  version: string | null;
   connection: Connection;
   offlineShown: boolean;
   loaded: boolean;
@@ -19,6 +20,7 @@ interface State {
 
 export const EMPTY = {
   hostname: null,
+  version: null,
   connection: "connecting",
   offlineShown: false,
   loaded: false,
