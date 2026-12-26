@@ -1,0 +1,107 @@
+import { useFocusEffect } from "expo-router";
+import { Alert } from "react-native";
+import { create } from "zustand";
+import { LIMITS_PROVIDERS } from "../../shared/limits";
+import type { Device, LimitsProviderId, ProviderInfo, ProviderLimits } from "../../shared/types";
+import { api, ApiError, UNREACHABLE } from "./api";
+import { currentPairing, currentSession, newestOnly, onForget, onServerEvent, reconnect } from "./connection";
+import { useStore, type Connection } from "./store";
+
+export type Loaded<T> = { data?: T; problem?: string };
+type Data = { devices: Device[]; providers: ProviderInfo[] } & Record<LimitsProviderId, ProviderLimits>;
+type Settings = { [K in keyof Data]: Loaded<Data[K]> } & { refreshing: boolean };
+
+const NOTHING: Settings = { devices: {}, providers: {}, claude: {}, codex: {}, agy: {}, refreshing: false };
+const TIMEOUT_MS = 30_000;
+const LIMITS_IDS = Object.keys(LIMITS_PROVIDERS) as LimitsProviderId[];
+
+export const useSettings = create<Settings>(() => NOTHING);
+
+const set = useSettings.setState;
+const get = useSettings.getState;
+
+const nextLoad = newestOnly();
+let opened = false;
+let latest: Partial<Record<keyof Data, object>> = {};
+
+export function unreachable({ connection, offlineShown }: { connection: Connection; offlineShown: boolean }) {
+  if (connection === "offline") return "This iPhone is offline.";
+  return offlineShown ? UNREACHABLE : null;
+}
+
+const show = (key: keyof Data, change: Loaded<unknown>) => set((s) => ({ ...s, [key]: { ...s[key], ...change } }));
+
+async function load(key: keyof Data, path: string) {
+  if (!opened) return false;
+  const session = currentSession();
+  const turn = {};
+  latest[key] = turn;
+  const current = () => session() && latest[key] === turn;
+  show(key, { problem: undefined });
+  const loaded = await api<unknown>(path, { timeoutMs: TIMEOUT_MS }).then(
+    (data) => ({ data }),
+    (e: Error) => ({ problem: e.message }),
+  );
+  if (current()) show(key, loaded);
+  return current();
+}
+
+const loadDevices = () => load("devices", "/api/devices");
+
+export const limitsProviders = (providers: ProviderInfo[]) => LIMITS_IDS.filter((id) => providers.some((p) => p.id === id && p.installed && p.settings.enabled));
+
+async function loadLimits(query: string) {
+  if (!(await load("providers", `/api/providers${query}`))) return;
+  await Promise.all(limitsProviders(get().providers.data ?? []).map((id) => load(id, `/api/providers/${id}/limits${query}`)));
+}
+
+async function loadSettings() {
+  const latestLoad = nextLoad();
+  const session = currentSession();
+  await Promise.all([loadDevices(), loadLimits(get().refreshing ? "?refresh=1" : "")]);
+  if (latestLoad() && session()) set({ refreshing: false });
+}
+
+export function refreshSettings() {
+  set({ refreshing: true });
+  reconnect();
+  return loadSettings();
+}
+
+onServerEvent((e) => {
+  if (!opened) return;
+  if (e.type === "hello") void loadSettings();
+  if (e.type === "devices") void loadDevices();
+});
+
+function clear() {
+  latest = {};
+  set(NOTHING);
+}
+
+onForget(clear);
+
+export function openSettings() {
+  opened = true;
+  void loadSettings();
+  return () => {
+    opened = false;
+    clear();
+  };
+}
+
+export const useOpenSettings = () => useFocusEffect(openSettings);
+
+export async function removeDevice({ id, label }: Device) {
+  const failed = (reason: string) => Alert.alert(`Couldn't remove ${label}`, reason);
+  const state = useStore.getState();
+  if (state.connection !== "connected") return failed(unreachable(state) ?? "Still reconnecting to your PC. Try again in a moment.");
+  const same = currentPairing();
+  try {
+    await api(`/api/devices/${id}`, { method: "DELETE" });
+  } catch (e) {
+    const gone = e instanceof ApiError && (e.status === 404 || e.status === 401);
+    if (same() && !gone) failed((e as Error).message);
+  }
+  if (same()) await loadDevices();
+}

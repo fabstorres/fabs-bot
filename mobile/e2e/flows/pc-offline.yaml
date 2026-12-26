@@ -6,6 +6,12 @@ appId: codes.fabs.bot.mobile
     timeout: 30000
 - assertVisible: Design Studio.*
 - runFlow: { file: shoot.yaml, env: { NAME: 10-offline } }
+- tapOn: PC and settings, not connected
+- assertVisible: Can't reach this PC
+- assertVisible: Couldn't load the usage limits.*
+- assertVisible: Disconnect this iPhone
+- runFlow: { file: shoot.yaml, env: { NAME: 10-settings-offline } }
+- tapOn: Back
 - runScript: { file: control.js, env: { ACTION: /server-start } }
 - extendedWaitUntil:
     notVisible: Can't reach .*

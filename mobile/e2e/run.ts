@@ -108,6 +108,9 @@ async function preflight() {
   await api("PUT", "/api/providers/claude", { binaryPath: standIn });
   const providers = await api<{ id: string; path: string | null }[]>("GET", "/api/providers?refresh");
   check(providers.find((p) => p.id === "claude")?.path === standIn, "bots run the stand-in claude, not a real agent CLI");
+  const scripts = join(root, ".claude/skills/verify-fabs-bot/scripts");
+  await api("PUT", "/api/providers/codex", { binaryPath: join(scripts, "limit-cli"), env: { FABS_LIMIT_CLI: "codex" } });
+  await api("PUT", "/api/providers/agy", { binaryPath: join(scripts, "agy-usage-cli"), env: { FABS_AGY_USAGE: "signed-out" } });
 }
 
 const MODEL = "claude-haiku-5-5";
@@ -233,14 +236,24 @@ async function pairingLink(kind: string) {
   return link.toString();
 }
 
+const pairAs = (userAgent: string, code: string) => fetch(`${tailnet}/pair`, { method: "POST", headers: { "Content-Type": "application/json", "User-Agent": userAgent }, body: JSON.stringify({ code }) });
+
 async function redeem(code: string) {
-  const res = await fetch(`${tailnet}/pair`, { method: "POST", headers: { "Content-Type": "application/json", "User-Agent": "fabs-e2e" }, body: JSON.stringify({ code }) });
+  const res = await pairAs("fabs-e2e", code);
   if (res.ok) await removeDevices((d) => d.label === "Browser");
   return res.status;
 }
 
 async function removeDevices(which: (d: Device) => boolean) {
   for (const d of (await api<Device[]>("GET", "/api/devices")).filter(which)) await api("DELETE", `/api/devices/${d.id}`);
+}
+
+const deviceLabels = async () => (await api<Device[]>("GET", "/api/devices")).map((d) => d.label);
+
+async function pairLaptop() {
+  const link = new URL(await pairingLink("name"));
+  await pairAs("Firefox/140.0 (X11; Linux x86_64)", link.searchParams.get("code")!);
+  record((await deviceLabels()).includes("Firefox on Linux"), "a second device is paired as Firefox on Linux");
 }
 
 async function screen() {
@@ -254,6 +267,16 @@ async function setTextSize(size: string) {
   run(["xcrun", "simctl", "ui", sim, "content_size", size]);
   await Bun.sleep(2000);
   record(!before.equals(await screen()), `the screenshot changed at the ${size} text size without a relaunch; whether the text grew is a visual check`);
+}
+
+async function checkFixedTheme() {
+  const screens: Buffer[] = [];
+  for (const mode of ["dark", "light"]) {
+    run(["xcrun", "simctl", "ui", sim, "appearance", mode]);
+    await Bun.sleep(1500);
+    screens.push(await screen());
+  }
+  record(screens[0]!.equals(screens[1]!), "a chosen Light or Dark stays when the iPhone switches its own");
 }
 
 async function shoot(name: string) {
@@ -270,7 +293,7 @@ const actions: Record<string, (q: URLSearchParams) => Promise<unknown>> = {
   paste: async (q) => run(["xcrun", "simctl", "pbcopy", sim], q.get("kind") === "not-fabs" ? "https://example.com/hello" : await pairingLink(q.get("kind")!)),
   "ats-check": async () => check((await redeem(lastOtherCode)) === 200, "the app refused plain HTTP to a name outside Tailscale before sending the code: it still worked afterwards"),
   "app-paired": async () => {
-    const labels = (await api<Device[]>("GET", "/api/devices")).map((d) => d.label);
+    const labels = await deviceLabels();
     check(labels.length === 1 && labels[0] === "App on iPhone", "the PC lists the iPhone as App on iPhone, so its User-Agent arrived");
   },
   "app-gone": async () => {
@@ -281,6 +304,9 @@ const actions: Record<string, (q: URLSearchParams) => Promise<unknown>> = {
   rename: async (q) => api("PUT", `/api/bots/${(await botByName(q.get("bot")!)).id}`, { name: q.get("to") }),
   "server-stop": stopServer,
   "server-start": startServer,
+  "pair-laptop": pairLaptop,
+  "laptop-gone": () => settled("removing a device in the app removed only that one on the PC", async () => (await deviceLabels()).join() === "App on iPhone"),
+  "fixed-theme": checkFixedTheme,
   "remove-devices": () => removeDevices(() => true),
   empty: async () => {
     for (const thread of await api<Thread[]>("GET", "/api/threads")) await api("DELETE", `/api/threads/${thread.id}`);
