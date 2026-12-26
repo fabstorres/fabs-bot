@@ -190,3 +190,18 @@ test("leaving frees every picture that's left, once, and a short loss of the con
   expect(freed).toEqual(["one", "two"]);
   expect(live.usePicture.getState()).toEqual({ frame: null, seenAt: null, live: false });
 });
+
+test("once the PC says the screen closed, its last picture is gone, and one that was never drawn still asks for the next", () => {
+  const live = createLiveScreen("a", "browser");
+  const leave = live.watch();
+  latest().onmessage!({ data: picture("one") });
+  live.taken(live.usePicture.getState().frame!, true);
+  latest().onmessage!({ data: '{"type":"blank"}' });
+  expect(live.usePicture.getState()).toEqual({ frame: null, seenAt: null, live: false });
+  latest().onmessage!({ data: picture("undrawn") });
+  latest().onmessage!({ data: '{"type":"blank"}' });
+  expect(freed).toEqual(["one", "undrawn"]);
+  jest.advanceTimersByTime(100);
+  expect(latest().sent).toEqual(['{"type":"ack"}', '{"type":"ack"}']);
+  leave();
+});

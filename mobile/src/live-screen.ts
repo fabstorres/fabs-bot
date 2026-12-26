@@ -36,7 +36,11 @@ export function createLiveScreen(botId: string, surface: ScreenSurface) {
     Object.assign(ws, { binaryType: "blob" });
     socket = ws;
     ws.onmessage = ({ data }) => {
-      if (typeof data === "string") return;
+      if (typeof data === "string") {
+        if ((JSON.parse(data) as { type: string }).type !== "blank") return;
+        if (waiting) ws.send(ACK);
+        return clear();
+      }
       const frame = { uri: blobUri(data), from: ws, at: Date.now(), free: () => data.close() };
       waiting = frame;
       kept.push(frame);

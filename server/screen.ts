@@ -154,6 +154,16 @@ function broadcast(botId: string, message: object) {
   for (const v of viewersOf(botId)) v.send(text);
 }
 
+const tellBlank = (v: Viewer) => v.send(JSON.stringify({ type: "blank" }));
+
+function forgetPicture(botId: string) {
+  lastFrames.delete(botId);
+  for (const v of viewersOf(botId)) {
+    v.pending = null;
+    tellBlank(v);
+  }
+}
+
 async function startCast(s: Screen) {
   if (s.cdp || !viewersOf(s.botId).size || screens.get(s.botId) !== s) return;
   const page = s.page;
@@ -468,6 +478,8 @@ async function chooseFor(s: Screen, v: Viewer, m: { id: unknown; fileIds: unknow
 function dropScreen(s: Screen) {
   if (screens.get(s.botId) !== s) return;
   screens.delete(s.botId);
+  s.cdp = null;
+  forgetPicture(s.botId);
   update(s.botId, { status: "closed", url: "", title: "", controller: "bot" });
 }
 
@@ -538,6 +550,7 @@ export function watchScreen(v: Viewer) {
   const s = screens.get(v.botId);
   const last = lastFrames.get(v.botId);
   if (s && last) push(v, last);
+  else tellBlank(v);
   if (s) void startCast(s);
 }
 

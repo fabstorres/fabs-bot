@@ -62,6 +62,7 @@ export function useScreenStream(botId: string, surface: ScreenSurface, takeOnOpe
   useEffect(() => {
     let stopped = false;
     let retry: ReturnType<typeof setTimeout> | undefined;
+    let blanks = 0;
     const connect = () => {
       const path = surface === "computer" ? "/computer" : "/screen";
       const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}${path}?bot=${encodeURIComponent(botId)}`);
@@ -70,6 +71,10 @@ export function useScreenStream(botId: string, surface: ScreenSurface, takeOnOpe
       ws.onmessage = async (m) => {
         if (typeof m.data === "string") {
           const e = JSON.parse(m.data);
+          if (e.type === "blank") {
+            blanks++;
+            setHasFrame(false);
+          }
           if (e.type === "pointer") setPointer({ x: e.x, y: e.y, at: Date.now() });
           if (e.type === "control") {
             wantsControl.current = e.mine;
@@ -82,9 +87,10 @@ export function useScreenStream(botId: string, surface: ScreenSurface, takeOnOpe
           }
           return;
         }
+        const before = blanks;
         const bitmap = await createImageBitmap(m.data as Blob).catch(() => null);
         const c = canvas.current;
-        if (bitmap && c) {
+        if (bitmap && c && before === blanks) {
           if (c.width !== bitmap.width) c.width = bitmap.width;
           if (c.height !== bitmap.height) c.height = bitmap.height;
           c.getContext("2d")?.drawImage(bitmap, 0, 0);

@@ -157,6 +157,16 @@ function broadcast(botId: string, message: object) {
   for (const v of viewersOf(botId)) v.send(text);
 }
 
+const tellBlank = (v: Viewer) => v.send(JSON.stringify({ type: "blank" }));
+
+function forgetPicture(botId: string) {
+  lastFrames.delete(botId);
+  for (const v of viewersOf(botId)) {
+    v.pending = null;
+    tellBlank(v);
+  }
+}
+
 const tellControl = (v: Viewer, mine: boolean) => v.send(JSON.stringify({ type: "control", mine }));
 
 const watchdog = (serverPid: number) => `#!/bin/sh
@@ -359,7 +369,9 @@ async function stop(c: Computer) {
   await removeRuntime(c.runtime);
   if (c.controller) tellControl(c.controller, false);
   c.controller = null;
-  if (!computers.has(c.botId) && !starting.has(c.botId)) update(c.botId, { status: "closed", controller: "bot" });
+  if (computers.has(c.botId)) return;
+  forgetPicture(c.botId);
+  if (!starting.has(c.botId)) update(c.botId, { status: "closed", controller: "bot" });
 }
 
 async function kwinPicture(busctl: string, bus: string): Promise<Picture> {
@@ -420,7 +432,7 @@ async function stream(c: Computer) {
   c.streaming = true;
   while (computers.get(c.botId) === c && viewersOf(c.botId).size) {
     const shot = await capture(c).catch(() => null);
-    if (shot && shot.hash !== c.frameHash) {
+    if (shot && shot.hash !== c.frameHash && computers.get(c.botId) === c) {
       c.frameHash = shot.hash;
       deliver(c.botId, encodePng(shot));
     }
@@ -620,6 +632,7 @@ export function watchComputer(v: Viewer) {
   const c = computers.get(v.botId);
   const last = lastFrames.get(v.botId);
   if (c && last) push(v, last);
+  else tellBlank(v);
   if (c) void stream(c);
 }
 
