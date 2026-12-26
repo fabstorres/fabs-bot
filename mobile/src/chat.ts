@@ -4,13 +4,14 @@ import { router, useFocusEffect } from "expo-router";
 import { useCallback } from "react";
 import { Alert, AppState } from "react-native";
 import { create } from "zustand";
-import type { Message, ServerEvent, Thread } from "../../shared/types";
+import type { Bot, Message, ServerEvent, Thread } from "../../shared/types";
 import { api, ApiError } from "./api";
 import { currentPairing, currentSession, newestOnly, onForget, onServerEvent } from "./connection";
 import { clearFiles } from "./files";
 import { EMPTY_WINDOW, mergeNewest, mergeOlder, PAGE_SIZE, removeMessage, upsertLive, type Window } from "./messages";
+import { madeSince, type BotDraft } from "./new-bot";
 import type { Row } from "./rows";
-import { useStore } from "./store";
+import { apply, useStore } from "./store";
 import { draftCard } from "./thread";
 
 export type Photo = { key: string; uri: string; name: string; type: string; width: number; height: number; fileId?: string };
@@ -38,6 +39,7 @@ const UPLOAD_TIMEOUT_MS = 120_000;
 const LIMIT_CHECK_TIMEOUT_MS = 30_000;
 const deleted = new Set<string>();
 const deletedThreads = new Set<string>();
+const deletedBots = new Set<string>();
 const nextOpen = newestOnly();
 const newest: Record<string, number> = {};
 const held: Record<string, Record<string, Message> | undefined> = {};
@@ -157,6 +159,8 @@ function applyChat(e: ServerEvent) {
       return markRead(e.thread.id);
     case "thread.deleted":
       return void deletedThreads.add(e.threadId);
+    case "bot.deleted":
+      return void deletedBots.add(e.botId);
     case "hello": {
       const open = focused ? get().windows[focused] : undefined;
       set({ windows: focused && open ? { [focused]: { ...open, stale: true } } : {}, older: {} });
@@ -177,6 +181,7 @@ onForget(() => {
   focused = null;
   deleted.clear();
   deletedThreads.clear();
+  deletedBots.clear();
   set(INITIAL);
   clearFiles();
 });
@@ -324,18 +329,39 @@ export function openThread(threadId: string) {
   router.navigate({ pathname: "/chat/[id]", params: { id: threadId } });
 }
 
-export async function openDirect(botId: string) {
+async function directWith(botId: string, current: () => boolean) {
   const known = useStore.getState().threads.find((t) => t.kind === "direct" && t.memberIds.length === 1 && t.memberIds[0] === botId);
-  if (known) return openThread(known.id);
+  if (known) return known.id;
+  const session = currentSession();
+  const thread = await api<Thread>(`/api/bots/${botId}/direct`, { method: "POST" });
+  if (!current() || deletedThreads.has(thread.id) || !(session() || threadOf(thread.id))) return null;
+  if (!threadOf(thread.id)) useStore.setState({ threads: [thread, ...useStore.getState().threads].sort((a, b) => b.updatedAt - a.updatedAt) });
+  return thread.id;
+}
+
+export async function openDirect(botId: string) {
   const latest = nextOpen();
   const session = currentSession();
   try {
-    const thread = await api<Thread>(`/api/bots/${botId}/direct`, { method: "POST" });
-    if (!latest() || deletedThreads.has(thread.id) || !(session() || threadOf(thread.id))) return;
-    if (!threadOf(thread.id)) useStore.setState({ threads: [thread, ...useStore.getState().threads].sort((a, b) => b.updatedAt - a.updatedAt) });
-    openThread(thread.id);
+    const threadId = await directWith(botId, latest);
+    if (threadId) openThread(threadId);
   } catch (e) {
     if (latest() && session()) Alert.alert("Can't open this chat", (e as Error).message);
+  }
+}
+
+export async function startBot(draft: BotDraft, before: ReadonlySet<string>) {
+  const latest = nextOpen();
+  const same = currentPairing();
+  const current = () => latest() && same();
+  try {
+    const bot = madeSince(before, useStore.getState().bots, draft) ?? (await api<Bot>("/api/bots", { method: "POST", body: draft }));
+    if (!current() || deletedBots.has(bot.id)) return null;
+    if (!useStore.getState().bots.some((b) => b.id === bot.id)) apply({ type: "bot", bot });
+    return await directWith(bot.id, current);
+  } catch (e) {
+    if (current()) throw e;
+    return null;
   }
 }
 
