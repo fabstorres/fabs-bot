@@ -195,7 +195,7 @@ export function useOpenChat(threadId: string) {
 }
 
 export function setText(threadId: string, text: string) {
-  updateDraft(threadId, (d) => ({ ...d, id: uuid.v4(), text, card: text.trim() ? draftCard(windowOf(get(), threadId).messages, d) : d.card }));
+  updateDraft(threadId, (d) => ({ ...d, id: uuid.v4(), text, card: text ? draftCard(windowOf(get(), threadId).messages, d) : undefined }));
   if (get().notices[threadId]) notice(threadId, null);
 }
 
@@ -296,8 +296,12 @@ export async function settleLimit(message: Message, action: "continue" | "cancel
 }
 
 export async function answer(message: Message, partIndex: number, input: { option?: number; options?: number[] }) {
+  const same = currentPairing();
+  const emptyBox = !draftOf(get(), message.threadId).text;
   try {
     await post(message.threadId, `/api/messages/${message.id}/answer`, { partIndex, ...input });
+    const { card } = draftOf(get(), message.threadId);
+    if (same() && emptyBox && card?.messageId === message.id && card.partIndex === partIndex) updateDraft(message.threadId, (d) => ({ ...d, card: undefined }));
     return null;
   } catch (e) {
     return e instanceof ApiError && e.status === 400 ? ALREADY_ANSWERED : (e as Error).message;
