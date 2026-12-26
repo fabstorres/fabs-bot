@@ -68,7 +68,7 @@ jobs:
           workspace=$(ls -d ios/*.xcworkspace)
           xcodebuild -workspace "$workspace" -scheme "$(basename "$workspace" .xcworkspace)" -configuration Release \
             -sdk iphonesimulator -destination "generic/platform=iOS Simulator" -derivedDataPath build \
-            CODE_SIGN_IDENTITY=- -quiet build
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGN_IDENTITY=- -quiet build
           app=$(ls -d build/Build/Products/Release-iphonesimulator/*.app)
           echo "APP=$PWD/$app" >> "$GITHUB_ENV"
 
