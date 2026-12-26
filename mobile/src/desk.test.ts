@@ -2,6 +2,7 @@ import { beforeEach, expect, mock, test } from "bun:test";
 import type { Routine, ServerEvent } from "../../shared/types";
 
 type Call = { path: string; resolve(value: unknown): void; reject(error: unknown): void };
+type Download = { wanted(): boolean; finish(result?: "gone"): void };
 
 class ApiError extends Error {
   constructor(
@@ -13,6 +14,7 @@ class ApiError extends Error {
 }
 
 let calls: Call[] = [];
+let downloads: Download[] = [];
 let alerts: string[] = [];
 let pairing = 0;
 let session = 0;
@@ -20,7 +22,7 @@ const forgotten: (() => void)[] = [];
 const listeners: ((event: ServerEvent) => void)[] = [];
 
 mock.module("react-native", () => ({ default: {}, Alert: { alert: (title: string, text: string) => alerts.push(`${title}: ${text}`) }, AppState: { currentState: "active", addEventListener: () => {} } }));
-mock.module("./files", () => ({ default: {}, clearFiles: () => {}, shareDeskFile: async () => "gone" }));
+mock.module("./files", () => ({ default: {}, clearFiles: () => {}, shareDeskFile: (_bot: string, _file: unknown, wanted: () => boolean) => new Promise((finish) => downloads.push({ wanted, finish })) }));
 mock.module("./api", () => ({
   default: {},
   ApiError,
@@ -86,6 +88,7 @@ async function openDesk() {
 
 beforeEach(() => {
   calls = [];
+  downloads = [];
   alerts = [];
   useStore.setState({ connection: "connected" });
 });
@@ -150,6 +153,7 @@ test("a folder or a file that was deleted on the PC loads the list again", async
   await settled();
   expect(contents().files.data).toEqual(folder("", "today.md"));
   void desk.openFile(contents().files.data!.entries[0]!);
+  downloads[0]!.finish("gone");
   await settled();
   callTo(filesOf("")).resolve(folder(""));
   await settled();
@@ -228,4 +232,38 @@ test("a switch or a run during a reconnect says so and never reaches the PC", as
   expect(contents().switching).toEqual({});
   const reason = "Still reconnecting to your PC. Try again in a moment.";
   expect(alerts).toEqual([`Couldn't turn off Brief: ${reason}`, `Couldn't run Brief: ${reason}`]);
+});
+
+test("a file on its way survives a short reconnect, but not opening another folder, and then doesn't get in that folder's way", async () => {
+  const { desk, contents } = await openDesk();
+  void desk.openFile(contents().files.data!.entries[0]!);
+  drop();
+  hello();
+  expect(downloads[0]!.wanted()).toBe(true);
+  void desk.openFolder("notes", "notes");
+  const asked = calls.length;
+  expect(downloads[0]!.wanted()).toBe(false);
+  downloads[0]!.finish("gone");
+  await settled();
+  expect(calls).toHaveLength(asked);
+  callTo(filesOf("notes")).resolve(folder("notes"));
+  await settled();
+  expect(contents().files.data!.path).toBe("notes");
+});
+
+test.each(["another bot's desk", "the same desk again"])("late answers of an earlier visit do nothing on %s, but still end the switch", async (where) => {
+  const { desk, leave, contents } = await openDesk();
+  const working = [desk.openFile(contents().files.data!.entries[0]!), desk.switchRoutine(routine(true), false), desk.runRoutine(routine(true))];
+  leave();
+  if (where === "the same desk again") desk.show();
+  else createDesk("b").show();
+  const asked = calls.length;
+  expect(downloads[0]!.wanted()).toBe(false);
+  downloads[0]!.finish("gone");
+  callTo("/api/routines/r1").reject(new ApiError(0, "Can't reach your PC."));
+  callTo("/api/routines/r1/run").reject(new ApiError(404, "This routine was deleted."));
+  await Promise.all(working);
+  expect(alerts).toEqual([]);
+  expect(calls).toHaveLength(asked);
+  expect(contents().switching.r1).toBeUndefined();
 });

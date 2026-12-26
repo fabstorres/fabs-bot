@@ -9,14 +9,19 @@ import { connected, notConnected, pullDown, showLoaded, type Loaded } from "./lo
 export type Entry = { name: string; dir: boolean; size: number; path: string };
 type Folder = { path: string; entries: Entry[] };
 type Contents = { files: Loaded<Folder>; routines: Loaded<Routine[]>; switching: Record<string, boolean | undefined>; refreshing: boolean };
-type Page = { load(): Promise<void>; clear(): void };
+type Visit = { load(): Promise<void>; clear(): void };
 export type Desk = ReturnType<typeof createDesk>;
 
 const NOTHING: Contents = { files: {}, routines: {}, switching: {}, refreshing: false };
 
 const isGone = (e: unknown) => e instanceof ApiError && e.status === 404;
 
-let shown: Page | null = null;
+let shown: Visit | null = null;
+
+function currentVisit() {
+  const visit = shown;
+  return () => visit !== null && shown === visit;
+}
 
 onServerEvent((e) => {
   if (e.type === "hello") void shown?.load();
@@ -33,13 +38,14 @@ export function createDesk(botId: string) {
   const nextLoad = newestOnly();
   const nextFiles = newestOnly();
   const nextRoutines = newestOnly();
-  const page: Page = { load, clear: () => set(NOTHING) };
-  const onScreen = () => shown === page;
+  const nextFolder = newestOnly();
+  let sameFolder = nextFolder();
 
   function reading(next: () => () => boolean) {
     const session = currentSession();
     const latest = next();
-    return () => session() && latest() && onScreen();
+    const here = currentVisit();
+    return () => session() && latest() && here();
   }
 
   const readFolder = (path: string) => api<Folder>(`/api/bots/${botId}/files?path=${encodeURIComponent(path)}`);
@@ -71,16 +77,18 @@ export function createDesk(botId: string) {
     useContents,
 
     show() {
-      shown = page;
+      const visit = { load, clear: () => set(NOTHING) };
+      shown = visit;
       if (connected()) void load();
       return () => {
-        if (onScreen()) shown = null;
+        if (shown === visit) shown = null;
       };
     },
 
     refresh: () => pullDown(set, load),
 
     async openFolder(path: string, name: string) {
+      sameFolder = nextFolder();
       const current = reading(nextFiles);
       try {
         const data = await readFolder(path);
@@ -93,7 +101,10 @@ export function createDesk(botId: string) {
     },
 
     async openFile(file: Entry) {
-      if ((await shareDeskFile(botId, file, onScreen)) === "gone") await loadFiles();
+      const here = currentVisit();
+      const inFolder = sameFolder;
+      const wanted = () => here() && inFolder();
+      if ((await shareDeskFile(botId, file, wanted)) === "gone" && wanted()) await loadFiles();
     },
 
     async switchRoutine({ id, name }: Routine, enabled: boolean) {
@@ -102,16 +113,16 @@ export function createDesk(botId: string) {
       const problem = notConnected();
       if (problem) return failed(problem);
       const same = currentPairing();
+      const here = currentVisit();
       setSwitching(enabled);
       try {
         const saved = await api<Routine>(`/api/routines/${id}`, { method: "PATCH", body: { enabled } });
         if (same()) set({ routines: { data: get().routines.data?.map((r) => (r.id === id ? saved : r)) } });
       } catch (e) {
-        if (same()) failed((e as Error).message);
+        if (here()) failed((e as Error).message);
       }
-      if (!same()) return;
       setSwitching();
-      await loadRoutines();
+      if (here()) await loadRoutines();
     },
 
     async runRoutine({ id, name }: Routine) {
@@ -121,12 +132,12 @@ export function createDesk(botId: string) {
       };
       const problem = notConnected();
       if (problem) return failed(problem);
-      const same = currentPairing();
+      const here = currentVisit();
       try {
         await api(`/api/routines/${id}/run`, { method: "POST" });
-        return same();
+        return here();
       } catch (e) {
-        return same() && failed((e as Error).message);
+        return here() && failed((e as Error).message);
       }
     },
   };
