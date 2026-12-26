@@ -14,6 +14,7 @@ class ApiError extends Error {
 
 let calls: Call[] = [];
 let pairing = 0;
+let session = 0;
 const forgotten: (() => void)[] = [];
 const listeners: ((event: ServerEvent) => void)[] = [];
 const navigate = mock((_: { params: { id: string } }) => {});
@@ -22,6 +23,7 @@ mock.module("react", () => ({ ...React, default: React, useCallback: <T>(f: T) =
 mock.module("react-native", () => ({ Alert: { alert: () => {} }, AppState: { currentState: "active", addEventListener: () => {} } }));
 mock.module("expo-router", () => ({ router: { navigate }, useFocusEffect: (effect: () => void) => effect() }));
 mock.module("expo-file-system", () => ({ File: class {} }));
+mock.module("expo", () => ({ uuid: { v4: () => crypto.randomUUID() } }));
 mock.module("./files", () => ({ clearFiles: () => {} }));
 mock.module("./api", () => ({
   ApiError,
@@ -32,6 +34,10 @@ mock.module("./connection", () => ({
   currentPairing: () => {
     const mine = pairing;
     return () => mine === pairing;
+  },
+  currentSession: () => {
+    const mine = session;
+    return () => mine === session;
   },
   newestOnly: () => {
     let last = 0;
@@ -48,6 +54,15 @@ const chat = await import("./chat");
 const { useStore } = await import("./store");
 
 const emit = (event: ServerEvent) => listeners.forEach((listener) => listener(event));
+const hello = () => {
+  session++;
+  emit({ type: "hello" } as ServerEvent);
+};
+const unpair = () => {
+  pairing++;
+  session++;
+  forgotten.forEach((listener) => listener());
+};
 const callTo = (path: string) => calls.findLast((c) => c.path === path)!;
 const posted = (threadId: string) => calls.filter((c) => c.path === `/api/threads/${threadId}/messages`);
 const draft = (threadId: string) => chat.draftOf(chat.useChat.getState(), threadId);
@@ -80,14 +95,16 @@ beforeEach(() => {
   navigate.mockClear();
 });
 
+const text = (t: string): MessagePart[] => [{ type: "text", text: t }];
+const page = (threadId: string) => Array.from({ length: 50 }, (_, i) => message(`${threadId}-${i + 51}`, threadId, i + 51, text(`${i + 51}`)));
+const photo = (key: string) => ({ key, uri: `file:///${key}.png`, name: `${key}.png`, type: "image/png", width: 1, height: 1 });
+
 test("a send started before pairing with another PC never reaches the new PC", async () => {
   await open("t1", []);
-  const photo = (key: string) => ({ key, uri: `file:///${key}.png`, name: `${key}.png`, type: "image/png", width: 1, height: 1 });
   chat.addPhotos("t1", [photo("one"), photo("two")]);
   chat.setText("t1", "Look");
   const sending = chat.send("t1");
-  pairing++;
-  forgotten.forEach((listener) => listener());
+  unpair();
   callTo("/api/upload").resolve([{ fileId: "f1" }]);
   expect(await sending).toBe(false);
   expect(calls.filter((c) => c.path === "/api/upload")).toHaveLength(1);
@@ -95,33 +112,36 @@ test("a send started before pairing with another PC never reaches the new PC", a
   expect(chat.useChat.getState().drafts).toEqual({});
 });
 
-test("after a lost answer, sending again waits for the reloaded chat, which shows the message already arrived", async () => {
+test("after a lost answer, sending again reuses the message id, and a page holding that id clears the draft", async () => {
   await open("t2", []);
   chat.setText("t2", "Hi");
   const first = chat.send("t2");
   await settled();
   posted("t2")[0]!.reject(new ApiError(0, "Can't reach your PC."));
   expect(await first).toBe(false);
-  emit({ type: "hello" } as ServerEvent);
-  expect(await chat.send("t2")).toBe(false);
-  expect(posted("t2")).toHaveLength(1);
-  expect(draft("t2").text).toBe("Hi");
-  callTo("/api/threads/t2/messages?limit=50").resolve([message("m1", "t2", 1, [{ type: "text", text: "Hi" }], "user")]);
+  void chat.send("t2");
+  await settled();
+  const [a, b] = posted("t2").map((c) => (c.body as { id: string }).id);
+  expect(typeof a).toBe("string");
+  expect(b).toBe(a!);
+  posted("t2")[1]!.reject(new ApiError(0, "Can't reach your PC."));
+  hello();
+  callTo("/api/threads/t2/messages?limit=50").resolve([message(a!, "t2", 1, text("Hi"), "user")]);
   await settled();
   expect(draft("t2").text).toBe("");
 });
 
-test("a typed answer stays with its question; once that question closes, the next send is a plain message", async () => {
+test("a Something else pick stays with its question even when that question closes before the first keystroke", async () => {
   await open("t3", [question("qa", "t3", 1), question("qb", "t3", 2)]);
   chat.pickCard("t3", { messageId: "qa", partIndex: 0 });
-  chat.setText("t3", "Saturday");
   emit({ type: "message", message: question("qa", "t3", 1, 1) });
+  chat.setText("t3", "Saturday");
   expect(await chat.send("t3")).toBe(false);
   expect(calls.some((c) => c.path.includes("/answer"))).toBe(false);
   expect(draft("t3").text).toBe("Saturday");
   void chat.send("t3");
   await settled();
-  expect(posted("t3")[0]!.body).toEqual({ text: "Saturday", fileIds: [] });
+  expect(posted("t3")[0]!.body).toEqual({ id: draft("t3").id, text: "Saturday", fileIds: [] });
 });
 
 test("a chat is only marked read once its messages loaded", async () => {
@@ -136,16 +156,61 @@ test("a chat is only marked read once its messages loaded", async () => {
   expect(calls.some((c) => c.path === "/api/threads/t4/read")).toBe(true);
 });
 
-test("a slow new direct chat neither beats a later tap nor comes back after it was deleted", async () => {
+test("a page asked for before a reconnect is dropped, so it neither marks the chat read nor hides the retry", async () => {
+  await open("t5", []);
+  void chat.loadNewest("t5");
+  useStore.setState({ threads: [thread("t5", 1)] });
+  hello();
+  const [, before, after] = calls.filter((c) => c.path === "/api/threads/t5/messages?limit=50");
+  before!.resolve([]);
+  await settled();
+  expect(chat.windowOf(chat.useChat.getState(), "t5").stale).toBe(true);
+  expect(calls.some((c) => c.path === "/api/threads/t5/read")).toBe(false);
+  after!.reject(new ApiError(0, "Can't reach your PC."));
+  await settled();
+  expect(chat.useChat.getState().loadFailed.t5).toBe(true);
+});
+
+test("an older page from an earlier pairing doesn't drop the live edits the next one collects", async () => {
+  await open("t6", page("t6"));
+  void chat.loadOlder("t6");
+  const first = callTo("/api/threads/t6/messages?limit=50&before=51");
+  unpair();
+  await open("t6", page("t6"));
+  void chat.loadOlder("t6");
+  const second = callTo("/api/threads/t6/messages?limit=50&before=51");
+  first.resolve([]);
+  await settled();
+  emit({ type: "message", message: message("t6-2", "t6", 2, text("edited")) });
+  second.resolve([message("t6-2", "t6", 2, text("old"))]);
+  await settled();
+  expect(chat.windowOf(chat.useChat.getState(), "t6").messages.find((m) => m.id === "t6-2")?.parts).toEqual(text("edited"));
+});
+
+test("a photo that finishes uploading while the chat catches up isn't sent, and its upload is kept", async () => {
+  await open("t7", []);
+  chat.addPhotos("t7", [photo("p")]);
+  const sending = chat.send("t7");
+  hello();
+  callTo("/api/upload").resolve([{ fileId: "f7" }]);
+  expect(await sending).toBe(false);
+  expect(posted("t7")).toHaveLength(0);
+  expect(draft("t7").photos[0]?.fileId).toBe("f7");
+});
+
+test("a slow new direct chat neither beats a later tap, nor comes back after it was deleted or missed a reconnect", async () => {
   const first = chat.openDirect("bot-a");
-  chat.openThread("t5");
+  chat.openThread("t8");
   callTo("/api/bots/bot-a/direct").resolve(thread("direct-a"));
   await first;
-  expect(navigate.mock.calls.map(([to]) => to.params.id)).toEqual(["t5"]);
   const second = chat.openDirect("bot-b");
   emit({ type: "thread.deleted", threadId: "direct-b" });
   callTo("/api/bots/bot-b/direct").resolve(thread("direct-b"));
   await second;
-  expect(navigate.mock.calls.map(([to]) => to.params.id)).toEqual(["t5"]);
-  expect(useStore.getState().threads.some((t) => t.id === "direct-a" || t.id === "direct-b")).toBe(false);
+  const third = chat.openDirect("bot-c");
+  hello();
+  callTo("/api/bots/bot-c/direct").resolve(thread("direct-c"));
+  await third;
+  expect(navigate.mock.calls.map(([to]) => to.params.id)).toEqual(["t8"]);
+  expect(useStore.getState().threads.some((t) => t.id.startsWith("direct-"))).toBe(false);
 });
