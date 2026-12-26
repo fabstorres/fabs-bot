@@ -170,6 +170,14 @@ test("an id that belongs to another chat posts nothing there", async () => {
   expect(db.listMessages(other.id)).toEqual([]);
 });
 
+test("a deleted bot's id stays used after its chat is gone too, and deleting an unknown bot uses up nothing", () => {
+  const retired = bot("Retired");
+  db.deleteThread(db.createThread("direct", [retired.id]).id);
+  removeBot(retired.id);
+  removeBot("never-made");
+  expect([db.wasDeleted(retired.id), db.wasDeleted("never-made")]).toEqual([true, false]);
+});
+
 test("when every group bot passes, no partial pass is shown and the user sees nobody took it", async () => {
   const writer = bot("Writer");
   replies.set("Design", ["[pa", "ss]"]).set("Writer", ["[PASS]"]);

@@ -96,6 +96,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const positiveWhole = (text: string) => (/^[1-9]\d*$/.test(text) && Number.isSafeInteger(Number(text)) ? Number(text) : null);
 const MESSAGE_PAGE_MAX = 200;
 const PAIR_BODY_MAX = 1024;
+const BOT_DELETED = "It was deleted on your PC.";
 const PAIRING_REFUSED = "This pairing link expired or was already used. On your PC, open This PC and choose Pair a device to get a new one.";
 
 class HttpError extends Error {
@@ -280,7 +281,7 @@ route("POST", "/api/bots", async (req) => {
   const b = await body<Partial<Bot>>(req);
   if (b.id !== undefined && !(typeof b.id === "string" && UUID.test(b.id))) return bad("id must be a UUID");
   const made = b.id ? db.getBot(b.id) : null;
-  if (b.id && !made && db.hasMessagesFrom(b.id)) return bad("It was deleted on your PC.", 410);
+  if (b.id && !made && db.wasDeleted(b.id)) return bad(BOT_DELETED, 410);
   return json(made ?? createBot(b));
 });
 route("PUT", "/api/bots/:id", async (req, p) => {
