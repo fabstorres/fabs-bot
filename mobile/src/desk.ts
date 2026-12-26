@@ -137,7 +137,10 @@ export function createDesk(botId: string) {
         await api(`/api/routines/${id}/run`, { method: "POST" });
         return here();
       } catch (e) {
-        return here() && failed((e as Error).message);
+        if (!here()) return false;
+        failed((e as Error).message);
+        if (isGone(e)) await loadRoutines();
+        return false;
       }
     },
   };

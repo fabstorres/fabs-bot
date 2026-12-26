@@ -5,6 +5,7 @@ import { SCHEDULES, scheduleLabel } from "../../../shared/routines";
 import { COLORS, SHAPES } from "../../../shared/templates";
 import { api, formatTime } from "../api";
 import { useLoad } from "../hooks";
+import { runRoutine } from "../routines";
 import { closeModal, useStore } from "../store";
 import { BotAvatar } from "./BotAvatar";
 import { Modal } from "./Modal";
@@ -277,7 +278,7 @@ function Routines({ bot }: { bot: Bot }) {
                 {r.nextRunAt ? ` · next ${formatTime(r.nextRunAt)}` : ""}
               </div>
             </div>
-            <Button variant="secondary" size="sm" className="rounded-full" onClick={() => api.post(`/api/routines/${r.id}/run`)}>
+            <Button variant="secondary" size="sm" className="rounded-full" onClick={() => runRoutine(r, routines.reload)}>
               <Play /> Run now
             </Button>
             <Button variant="ghost" size="icon-sm" onClick={() => api.del(`/api/routines/${r.id}`).then(routines.reload)} aria-label="Delete">
