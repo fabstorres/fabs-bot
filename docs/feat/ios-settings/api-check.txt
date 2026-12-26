@@ -10,6 +10,12 @@ ok   pulling down makes the PC check again
 ok   a check that fails: "Antigravity CLI stopped: couldn't reach the quota service for your account"
 ok   a provider turned off on the PC is left out
 
+# A limit resets while the page is open
+ok   the page plans one reload, a minute after the next reset
+ok   it asks the PC again by itself, without a spinner
+ok   when the PC still gives the old reset time, it doesn't ask again
+ok   a closed page asks for nothing
+
 # Paired devices
 ok   the list: App on iPhone (this iPhone), Firefox on Linux
 ok   removing the other device takes it off the list and off the PC
@@ -32,10 +38,24 @@ ok   the page loads again by itself once the PC is back
 ok   the device list asked for before the drop changes nothing when it arrives late
 ok   a provider list from before the drop asks for no limits any more
 
-# Pulling down while the app reconnects
+# The connection drops during a pull
 ok   the spinner stays while the app reconnects
 ok   once it's connected the PC checks again, and the spinner ends without waiting for the lost requests
 ok   the lost requests leave no error
+
+# Pulling down while the PC is slow to answer the reconnect
+ok   the pull stays pending, with no error during the reconnect
+ok   once it's connected the PC checks again
+
+# A device is paired while a pull waits for the device list
+ok   the older request doesn't hold the spinner
+
+# The PC's answer to Remove gets lost
+ok   the live list already shows it gone: no message
+ok   the live update got lost too, so the page still shows the device
+ok   the app asks for the list, and the device is gone: no message
+ok   the request never reached the PC, and the device is still there: "Couldn't remove Firefox on Linux: The connection to your PC dropped. Try again."
+ok   the list can't load either: "Couldn't confirm that Firefox on Linux was removed: The connection to your PC dropped. Check the list once it's back."
 
 # Remove while the app reconnects
 ok   nothing goes to the PC, and the app says so: "Still reconnecting to your PC. Try again in a moment."

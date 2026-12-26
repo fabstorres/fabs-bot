@@ -24,6 +24,7 @@ const sent: string[] = [];
 const answers: string[] = [];
 const alerts: { title: string; text: string }[] = [];
 let holds = (_call: string) => false;
+let loses = (_call: string) => false;
 let held: Held[] = [];
 let socket: WebSocket;
 
@@ -32,6 +33,7 @@ async function phoneFetch(url: string, init: RequestInit) {
   const call = `${init.method ?? "GET"} ${pathname}${search}`;
   const headers = { ...(init.headers as Record<string, string>), Host: host };
   sent.push(call);
+  if (loses(call)) throw new Error("fetch failed: the connection was lost");
   const waits = at === String(port) && holds(call);
   const res = await fetch(url.replace(pcName, "127.0.0.1"), { ...init, headers }).catch(() => null);
   const arrives = !waits || (await new Promise<boolean>((resolve) => held.push({ call, answer: () => resolve(true), lose: () => resolve(false) })));
@@ -40,8 +42,15 @@ async function phoneFetch(url: string, init: RequestInit) {
   return res;
 }
 
+const HOUR_MS = 3_600_000;
+const reloads: { run(): void; at: number }[] = [];
+const later = globalThis.setTimeout;
 const Socket = WebSocket;
 Object.assign(globalThis, {
+  setTimeout: (run: () => void, ms: number) => {
+    if (ms > HOUR_MS) reloads.push({ run, at: Date.now() + ms });
+    return later(run, ms);
+  },
   WebSocket: function (url: string, _protocols: null, { headers }: { headers: Record<string, string> }) {
     return (socket = new Socket(url.replace(pcName, "127.0.0.1"), { headers: { ...headers, Host: new URL(url).host } }));
   },
@@ -193,6 +202,32 @@ try {
   await refreshSettings();
   check(shown() === "claude", "a provider turned off on the PC is left out");
 
+  console.log("\n# A limit resets while the page is open");
+  const resetsAt = page().claude.data!.windows[0]!.resetsAt!;
+  const { run, at } = reloads.at(-1)!;
+  check(Math.abs(at - resetsAt - 60_000) < 1_000, "the page plans one reload, a minute after the next reset");
+  const clock = Date.now;
+  Date.now = () => clock() + 4 * HOUR_MS;
+  const plans = reloads.length;
+  const from = sent.length;
+  const stale = page().claude.data;
+  run();
+  await until("the reload", () => page().claude.data !== stale);
+  await Bun.sleep(50);
+  const asks = sent.slice(from).filter((call) => call === "GET /api/providers/claude/limits").length;
+  check(asks === 1 && !page().refreshing, "it asks the PC again by itself, without a spinner");
+  check(reloads.length === plans, "when the PC still gives the old reset time, it doesn't ask again");
+  Date.now = clock;
+  await refreshSettings();
+  close();
+  await Bun.sleep(50);
+  const closed = sent.length;
+  reloads.at(-1)!.run();
+  await Bun.sleep(50);
+  check(sent.length === closed, "a closed page asks for nothing");
+  close = openSettings();
+  await loaded();
+
   console.log("\n# Paired devices");
   check(devices() === "App on iPhone (this iPhone), Firefox on Linux", `the list: ${devices()}`);
   const laptop = page().devices.data!.find((d) => !d.current)!;
@@ -265,14 +300,13 @@ try {
   await Bun.sleep(50);
   check(sent.length === before, "a provider list from before the drop asks for no limits any more");
 
-  console.log("\n# Pulling down while the app reconnects");
+  console.log("\n# The connection drops during a pull");
   const checkedAt = page().claude.data!.checkedAt;
-  let pulls = 0;
-  hold((call) => call.includes("refresh=1") && !pulls++);
-  await drop();
+  hold((call) => call.includes("refresh=1"));
   void refreshSettings();
-  check(page().refreshing && useStore.getState().connection !== "connected", "the spinner stays while the app reconnects");
   await until("the request", () => held.length === 1);
+  await drop();
+  check(page().refreshing, "the spinner stays while the app reconnects");
   const dead = letGo();
   await connected();
   await until("the refresh to end", () => !page().refreshing);
@@ -280,6 +314,67 @@ try {
   dead.forEach((h) => h.lose());
   await Bun.sleep(50);
   check(!page().providers.problem && !page().claude.problem, "the lost requests leave no error");
+
+  console.log("\n# Pulling down while the PC is slow to answer the reconnect");
+  const lastCheck = page().claude.data!.checkedAt;
+  problems.clear();
+  hold((call) => call === "GET /api/host");
+  loses = (call) => call !== "GET /api/host";
+  await drop();
+  void refreshSettings();
+  await Bun.sleep(50);
+  check(page().refreshing && !problems.size, "the pull stays pending, with no error during the reconnect");
+  loses = () => false;
+  letGo().forEach((h) => h.answer());
+  await connected();
+  await until("the refresh to end", () => !page().refreshing);
+  check(page().claude.data!.checkedAt > lastCheck, "once it's connected the PC checks again");
+
+  console.log("\n# A device is paired while a pull waits for the device list");
+  hold((call) => call === "GET /api/devices" && !held.length);
+  void refreshSettings();
+  await until("the request", () => held.length === 1);
+  await pairLaptop();
+  await until("the new device", async () => listed() === (await deviceIds()));
+  const freed = await until("the refresh to end", () => !page().refreshing).then(() => true, () => false);
+  check(freed, "the older request doesn't hold the spinner");
+  letGo().forEach((h) => h.answer());
+
+  console.log("\n# The PC's answer to Remove gets lost");
+  const others = () => page().devices.data!.filter((d) => !d.current);
+  const saidBy = async (device: Device) => {
+    const from = alerts.length;
+    await removeDevice(device);
+    loses = () => false;
+    return alerts.slice(from).map(({ title, text }) => `${title}: ${text}`).join();
+  };
+  await pairLaptop();
+  await until("the new device", async () => listed() === (await deviceIds()));
+  hold((call) => call.startsWith("DELETE"));
+  const gone = others()[0]!;
+  const quietly = saidBy(gone);
+  await until("the live update", () => held.length === 1 && !listed().includes(gone.id));
+  letGo().forEach((h) => h.lose());
+  check((await quietly) === "", "the live list already shows it gone: no message");
+  hold((call) => call.startsWith("DELETE"));
+  let reads = 0;
+  loses = (call) => call === "GET /api/devices" && !reads++;
+  const missed = others()[0]!;
+  const unseen = saidBy(missed);
+  await until("the removal", async () => held.length === 1 && reads > 0 && !(await deviceIds()).includes(missed.id));
+  check(listed().includes(missed.id), "the live update got lost too, so the page still shows the device");
+  letGo().forEach((h) => h.lose());
+  check((await unseen) === "" && !listed().includes(missed.id), "the app asks for the list, and the device is gone: no message");
+  await pairLaptop();
+  await until("the new device", async () => listed() === (await deviceIds()));
+  loses = (call) => call.startsWith("DELETE");
+  const kept = await saidBy(others()[0]!);
+  check(kept.startsWith("Couldn't remove Firefox on Linux: ") && others().length > 0, `the request never reached the PC, and the device is still there: "${kept}"`);
+  loses = (call) => !call.startsWith("GET /api/host");
+  const unsure = await saidBy(others()[0]!);
+  check(unsure.startsWith("Couldn't confirm"), `the list can't load either: "${unsure}"`);
+  await connected();
+  await refreshSettings();
 
   console.log("\n# Remove while the app reconnects");
   const spare = page().devices.data!.find((d) => !d.current)!;
