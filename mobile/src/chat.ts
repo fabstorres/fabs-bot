@@ -230,14 +230,24 @@ function notReady(threadId: string) {
 function questionClosed(threadId: string) {
   updateDraft(threadId, (d) => ({ ...d, card: null }));
   notice(threadId, `Not sent. ${QUESTION_CLOSED}`);
+  return false;
+}
+
+function delivered(threadId: string) {
+  unsettled[threadId] = undefined;
+  updateDraft(threadId, () => EMPTY_DRAFT);
+  return true;
 }
 
 export async function send(threadId: string) {
   const draft = draftOf(get(), threadId);
   const text = draft.text.trim();
-  if ((!text && !draft.photos.length) || get().sending[threadId]) return;
+  if ((!text && !draft.photos.length) || get().sending[threadId]) return false;
   const problem = notReady(threadId);
-  if (problem) return notice(threadId, problem);
+  if (problem) {
+    notice(threadId, problem);
+    return false;
+  }
   const messages = windowOf(get(), threadId).messages;
   const card = draft.photos.length ? null : draftCard(messages, draft);
   if (card && !isOpenCard(messages, card)) return questionClosed(threadId);
@@ -245,21 +255,18 @@ export async function send(threadId: string) {
   set({ sending: { ...get().sending, [threadId]: true }, notices: { ...get().notices, [threadId]: null } });
   try {
     const photos = await upload(threadId, draft.photos, same);
-    if (!photos) return;
+    if (!photos) return false;
     const fileIds = photos.map((p) => p.fileId!);
     unsettled[threadId] = { text, fileIds, card, known: new Set(windowOf(get(), threadId).messages.map((m) => m.id)), delivered: false };
     if (card) await api(`/api/messages/${card.messageId}/answer`, { method: "POST", body: { partIndex: card.partIndex, text } });
     else await api(`/api/threads/${threadId}/messages`, { method: "POST", body: { text, fileIds } });
-    if (!same()) return;
-    unsettled[threadId] = undefined;
-    updateDraft(threadId, () => EMPTY_DRAFT);
+    return same() && delivered(threadId);
   } catch (e) {
-    if (!same()) return;
-    if (unsettled[threadId]?.delivered) {
-      unsettled[threadId] = undefined;
-      updateDraft(threadId, () => EMPTY_DRAFT);
-    } else if (e instanceof ApiError && e.status === 400 && card) questionClosed(threadId);
-    else notice(threadId, `Not sent. ${(e as Error).message} Your message is kept here.`);
+    if (!same()) return false;
+    if (unsettled[threadId]?.delivered) return delivered(threadId);
+    if (e instanceof ApiError && e.status === 400 && card) return questionClosed(threadId);
+    notice(threadId, `Not sent. ${(e as Error).message} Your message is kept here.`);
+    return false;
   } finally {
     if (same()) set({ sending: { ...get().sending, [threadId]: false } });
   }

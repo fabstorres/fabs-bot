@@ -93,8 +93,7 @@ function Conversation({ thread }: { thread: Thread }) {
   const toNewest = () => list.current?.scrollToOffset({ offset: 0, animated: true });
 
   const onSend = async () => {
-    await send(thread.id);
-    toNewest();
+    if (await send(thread.id)) toNewest();
   };
 
   const body = !chat.loaded ? (
