@@ -254,25 +254,53 @@ test("a slow new direct chat neither beats a later tap, nor comes back after it 
   expect(navigate.mock.calls.map(([to]) => to.params.id)).toEqual(["t8"]);
 });
 
-test("a new bot that finishes after a later tap, its deletion or a new pairing never opens or reaches the lists", async () => {
-  const pairAgain = () => {
-    pairing++;
-    forgotten.forEach((listener) => listener());
-  };
-  const meanwhile = [() => chat.openThread("t6"), () => emit({ type: "bot.deleted", botId: "bot-1" }), pairAgain];
-  for (const [i, happens] of meanwhile.entries()) {
-    const starting = chat.startBot(blankBot, new Set());
-    happens();
-    callTo("/api/bots").resolve({ ...blankBot, id: `bot-${i}` });
-    expect(await starting).toBeNull();
-  }
+async function makeBot(id: string, meanwhile: () => void) {
+  const starting = chat.startBot(blankBot, new Set()).catch((e: Error) => e.message);
+  callTo("/api/bots").resolve([]);
+  await settled();
+  meanwhile();
+  callTo("/api/bots").resolve({ ...blankBot, id });
+  return starting;
+}
+
+test("a new bot's late answer never opens its chat or reaches the lists, and only says so while New bot still waits for it", async () => {
+  useStore.setState({ connection: "connected" });
+  expect(await makeBot("new-1", () => chat.openThread("t9"))).toBeNull();
+  expect(await makeBot("new-2", () => emit({ type: "bot.deleted", botId: "new-2" }))).toMatch(/dropped/);
+  expect(await makeBot("new-3", hello)).toMatch(/dropped/);
+  expect(await makeBot("new-4", unpair)).toBeNull();
   expect(calls.some((c) => c.path.endsWith("/direct"))).toBe(false);
   expect(useStore.getState().bots).toEqual([]);
-  const starting = chat.startBot(blankBot, new Set());
-  callTo("/api/bots").resolve({ ...blankBot, id: "bot-3" });
+  const starting = makeBot("new-6", () => {});
   await settled();
-  pairAgain();
-  callTo("/api/bots/bot-3/direct").resolve(thread("direct-3"));
+  await settled();
+  unpair();
+  callTo("/api/bots/new-6/direct").resolve(thread("direct-6"));
   expect(await starting).toBeNull();
-  expect(useStore.getState().threads.some((t) => t.id === "direct-3")).toBe(false);
+  expect(useStore.getState().threads.some((t) => t.id === "direct-6")).toBe(false);
+});
+
+test("after a lost answer, trying again asks the PC for its bots, because the live list can miss the one it made", async () => {
+  useStore.setState({ connection: "connected" });
+  const before = new Set<string>();
+  const first = chat.startBot(blankBot, before).catch(() => null);
+  callTo("/api/bots").resolve([]);
+  await settled();
+  callTo("/api/bots").reject(new ApiError(0, "Can't reach your PC."));
+  await first;
+  const again = chat.startBot(blankBot, before);
+  callTo("/api/bots").resolve([{ ...blankBot, id: "new-5" }]);
+  await settled();
+  callTo("/api/bots/new-5/direct").resolve(thread("direct-5"));
+  expect(await again).toBe("direct-5");
+  expect(calls.filter((c) => c.path === "/api/bots" && c.body)).toHaveLength(1);
+});
+
+test("no bot is made when the connection drops while the PC lists its bots", async () => {
+  useStore.setState({ connection: "connected" });
+  const starting = chat.startBot(blankBot, new Set()).catch((e: Error) => e.message);
+  useStore.setState({ connection: "connecting" });
+  callTo("/api/bots").resolve([]);
+  expect(await starting).toMatch(/dropped/);
+  expect(calls).toHaveLength(1);
 });

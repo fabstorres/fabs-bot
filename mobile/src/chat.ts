@@ -79,6 +79,7 @@ export const ANSWERED_ELSEWHERE = "Already answered on another device.";
 const QUESTION_CLOSED = "This question was already answered. Your text is kept: send it again as a message, or pick Something else on another question.";
 const CATCHING_UP = "This chat is still catching up.";
 const STILL_LOADING = "Not sent: this chat is still loading. Your message is kept here.";
+const DROPPED = "The connection to your PC dropped. Try again.";
 
 function markRead(threadId: string) {
   if (focused === threadId && active() && ready(threadId) && threadOf(threadId)?.unread) void api(`/api/threads/${threadId}/read`, { method: "POST" }).catch(() => null);
@@ -350,15 +351,26 @@ export async function openDirect(botId: string) {
   }
 }
 
+async function findOrMake(draft: BotDraft, before: ReadonlySet<string>, current: () => boolean) {
+  const session = currentSession();
+  const bots = await api<Bot[]>("/api/bots");
+  if (!current() || !session() || useStore.getState().connection !== "connected") return null;
+  const bot = madeSince(before, bots, draft) ?? (await api<Bot>("/api/bots", { method: "POST", body: draft }));
+  const listed = useStore.getState().bots.some((b) => b.id === bot.id);
+  if (!current() || deletedBots.has(bot.id) || !(session() || listed)) return null;
+  if (!listed) apply({ type: "bot", bot });
+  return bot;
+}
+
 export async function startBot(draft: BotDraft, before: ReadonlySet<string>) {
   const latest = nextOpen();
   const same = currentPairing();
   const current = () => latest() && same();
   try {
-    const bot = madeSince(before, useStore.getState().bots, draft) ?? (await api<Bot>("/api/bots", { method: "POST", body: draft }));
-    if (!current() || deletedBots.has(bot.id)) return null;
-    if (!useStore.getState().bots.some((b) => b.id === bot.id)) apply({ type: "bot", bot });
-    return await directWith(bot.id, current);
+    const bot = await findOrMake(draft, before, current);
+    const threadId = bot && (await directWith(bot.id, current));
+    if (!threadId) throw new ApiError(0, DROPPED);
+    return threadId;
   } catch (e) {
     if (current()) throw e;
     return null;
