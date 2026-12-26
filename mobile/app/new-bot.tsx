@@ -105,7 +105,7 @@ export default function NewBot() {
               {problem}
             </Text>
           )}
-          <Button onPress={() => void start()} disabled={!ready} className="h-auto min-h-14 rounded-[2rem] px-6 py-3">
+          <Button cancelable={false} onPress={() => void start()} disabled={!ready} className="h-auto min-h-14 rounded-[2rem] px-6 py-3">
             <Text className="text-base">{busy ? "Starting…" : "Start chat"}</Text>
           </Button>
           {!own && (
