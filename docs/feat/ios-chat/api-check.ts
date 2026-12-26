@@ -1,6 +1,7 @@
-import { join } from "node:path";
+import { homedir } from "node:os";
+import { join, resolve } from "node:path";
 import { isCardAnswer } from "../../../shared/questions";
-import type { Bot, Message, MessagePart, PairingLink, ServerEvent, Thread } from "../../../shared/types";
+import type { Bot, HostInfo, Message, MessagePart, PairingLink, ServerEvent, Thread } from "../../../shared/types";
 import { EMPTY_WINDOW, mergeNewest, mergeOlder, PAGE_SIZE, removeMessage, upsertLive, type Window } from "../../../mobile/src/messages";
 import { buildRows } from "../../../mobile/src/rows";
 
@@ -99,6 +100,13 @@ const send = (threadId: string, text: string, fileIds?: string[]) => phoneJson<M
 const direct = (bot: Bot) => phoneJson<Thread>("POST", `/api/bots/${bot.id}/direct`);
 const newBot = (name: string) => pc<Bot>("POST", "/api/bots", { name, role: "Helps with checks", provider: "claude", model: "claude-haiku-5-5", shape: "blob", color: "#7A7A7A" });
 
+console.log("# Throwaway server");
+const scratchRoot = process.env.FABS_CHECK_WORK_ROOT;
+const host = await pc<HostInfo>("GET", "/api/host");
+const throwaway = !!scratchRoot && resolve(scratchRoot) !== join(homedir(), "FabsBot") && resolve(host.workRoot) === resolve(scratchRoot);
+check(throwaway, "the server on this port works in FABS_CHECK_WORK_ROOT, a scratch folder, so this run may change its settings");
+if (!throwaway) process.exit(1);
+
 await pc("PUT", "/api/providers/claude", { binaryPath: standIn });
 for (const bot of await pc<Bot[]>("GET", "/api/bots")) await pc("PUT", `/api/bots/${bot.id}`, { model: "claude-haiku-5-5" });
 const [longBot, helper, planner, inbox] = [await newBot("Long Chat"), await newBot("Helper"), await newBot("Trip Planner"), await newBot("Inbox Triage")];
@@ -149,8 +157,11 @@ socket?.close();
 await pc("POST", `/api/threads/${longThread.id}/messages`, { text: "Message 72 [now]" });
 await replied(longThread.id, (t) => t === "Reply 72", "reply 72");
 await connect();
+chat = { ...chat, stale: true };
 await loadNewest();
-await sameAsPc("messages sent from the PC while the app was away");
+check(chat.messages.length === PAGE_SIZE && !chat.start, `after reconnecting, the newest ${PAGE_SIZE} messages replace the old ones, as the app does on hello`);
+while (!chat.start) await loadOlder();
+await sameAsPc("messages sent from the PC while the app was away, after paging back");
 
 console.log("\n# Photos");
 const thread = await direct(helper);
