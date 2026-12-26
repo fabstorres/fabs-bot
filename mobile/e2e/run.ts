@@ -24,9 +24,16 @@ const tailnet = `http://${tailnetName}:${port}`;
 rmSync(out, { recursive: true, force: true });
 mkdirSync(join(out, "screens"), { recursive: true });
 
-const check = (ok: boolean, line: string) => {
+let failures = 0;
+
+const record = (ok: boolean, line: string) => {
   appendFileSync(join(out, "checks.txt"), `${ok ? "ok  " : "FAIL"} ${line}\n`);
-  if (!ok) throw new Error(line);
+  if (!ok) failures++;
+  return ok;
+};
+
+const check = (ok: boolean, line: string) => {
+  if (!record(ok, line)) throw new Error(line);
 };
 
 const run = (cmd: string[], stdin?: string) => {
@@ -171,7 +178,7 @@ async function setTextSize(size: string) {
   const before = await screen();
   run(["xcrun", "simctl", "ui", sim, "content_size", size]);
   await Bun.sleep(2000);
-  check(!before.equals(await screen()), `the open app redrew its text at the ${size} text size without a relaunch`);
+  record(!before.equals(await screen()), `the open app redrew its text at the ${size} text size without a relaunch`);
 }
 
 async function shoot(name: string) {
@@ -248,4 +255,4 @@ try {
   rmSync(scratch, { recursive: true, force: true });
 }
 console.log(await Bun.file(join(out, "checks.txt")).text());
-process.exit(code);
+process.exit(code || Number(failures > 0));
