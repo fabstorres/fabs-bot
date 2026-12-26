@@ -6,8 +6,9 @@ import { useStore } from "./store";
 
 const ACK = JSON.stringify({ type: "ack" });
 const RECONNECT_MS = 2_000;
+const PICTURE_EVERY_MS = 100;
 
-export type Frame = { uri: string; from: WebSocket; free(): void };
+export type Frame = { uri: string; from: WebSocket; at: number; free(): void };
 export type LiveScreen = ReturnType<typeof createLiveScreen>;
 
 type NativeBlob = { data: { blobId: string; offset: number }; size: number };
@@ -33,7 +34,7 @@ export function createLiveScreen(botId: string, surface: ScreenSurface) {
     socket = ws;
     ws.onmessage = ({ data }) => {
       if (typeof data === "string") return;
-      const frame = { uri: blobUri(data), from: ws, free: () => data.close() };
+      const frame = { uri: blobUri(data), from: ws, at: Date.now(), free: () => data.close() };
       waiting = frame;
       kept.push(frame);
       set({ frame });
@@ -83,7 +84,7 @@ export function createLiveScreen(botId: string, surface: ScreenSurface) {
       for (const old of kept) if (old !== frame) old.free();
       kept = [frame];
       set({ seenAt: drawn ? Date.now() : null });
-      if (frame.from === socket) frame.from.send(ACK);
+      setTimeout(() => frame.from === socket && frame.from.send(ACK), Math.max(0, frame.at + PICTURE_EVERY_MS - Date.now()));
     },
   };
 }

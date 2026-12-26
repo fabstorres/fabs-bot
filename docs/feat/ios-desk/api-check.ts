@@ -268,8 +268,11 @@ try {
   check(phone.frames === frames + 1 && sent.length === acks, "the page keeps moving, but no second picture comes until the first one is drawn");
   phone.on = true;
   live.taken(live.usePicture.getState().frame!, true);
+  const since = Date.now();
   await until("more pictures", () => phone.frames >= frames + 40);
+  const perSecond = 40_000 / (Date.now() - since);
   check(sent.length <= phone.frames && new Set(sent).size === 1 && sent[0] === '{"type":"ack"}', "then each drawn picture asks for one more, and the phone never sends anything else");
+  check(perSecond > 6 && perSecond <= 11, `the page moves 20 times a second, and the phone takes about ${Math.round(perSecond)} pictures a second`);
   check(mostKept <= 2, `after more than 40 pictures the phone never held more than ${mostKept} at once`);
 
   console.log("\n# Files");

@@ -85,6 +85,8 @@ test("the next picture is asked for once, only after this one is drawn, and draw
   expect(latest().sent).toEqual([]);
   live.taken(one, true);
   live.taken(one, true);
+  expect(latest().sent).toEqual([]);
+  jest.advanceTimersByTime(100);
   expect(latest().sent).toEqual(['{"type":"ack"}']);
   latest().onmessage!({ data: picture("two") });
   expect(freed).toEqual([]);
@@ -98,6 +100,7 @@ test("a picture that can't be drawn still asks for the next one, but doesn't cou
   const leave = live.watch();
   latest().onmessage!({ data: picture("broken") });
   live.taken(live.usePicture.getState().frame!, false);
+  jest.advanceTimersByTime(100);
   expect(latest().sent).toHaveLength(1);
   expect(live.usePicture.getState().seenAt).toBeNull();
   leave();
@@ -136,6 +139,17 @@ test("a picture drawn after its connection was replaced doesn't ask the new one 
   setApp("background");
   setApp("active");
   live.taken(old, true);
+  jest.advanceTimersByTime(100);
   expect(sockets.flatMap((s) => s.sent)).toEqual([]);
   leave();
+});
+
+test("leaving while the next picture is being held back asks for nothing", () => {
+  const live = createLiveScreen("a", "browser");
+  const leave = live.watch();
+  latest().onmessage!({ data: picture("one") });
+  live.taken(live.usePicture.getState().frame!, true);
+  leave();
+  jest.advanceTimersByTime(100);
+  expect(latest().sent).toEqual([]);
 });
