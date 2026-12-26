@@ -239,6 +239,20 @@ test("Try again after a photo upload failed halfway uploads only the photos that
   expect(posted("t12")[0]!.body).toMatchObject({ fileIds: ["fa", "fb"] });
 });
 
+test("a chat deleted on the PC uploads no more of its photos, and loses its outbox and draft", async () => {
+  await open("t15", []);
+  chat.addPhotos("t15", [photo("one"), photo("two")]);
+  chat.send("t15");
+  chat.setText("t15", "next");
+  useStore.setState({ threads: useStore.getState().threads.filter((t) => t.id !== "t15") });
+  emit({ type: "thread.deleted", threadId: "t15" });
+  callTo("/api/upload").resolve([{ fileId: "f1" }]);
+  await settled();
+  expect(calls.filter((c) => c.path === "/api/upload")).toHaveLength(1);
+  expect(chat.useChat.getState().outbox.t15).toBe(undefined);
+  expect(chat.useChat.getState().drafts.t15).toBe(undefined);
+});
+
 test("a chat is only marked read once its messages loaded", async () => {
   useStore.setState({ connection: "connected", threads: [...useStore.getState().threads, thread("t4", 1)] });
   chat.useOpenChat("t4");

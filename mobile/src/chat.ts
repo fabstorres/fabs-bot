@@ -150,6 +150,11 @@ export async function loadOlder(threadId: string) {
   }
 }
 
+function dropDeleted() {
+  const kept = <T>(byThread: Record<string, T>) => Object.fromEntries(Object.entries(byThread).filter(([threadId]) => threadOf(threadId)));
+  set({ outbox: kept(get().outbox), drafts: kept(get().drafts) });
+}
+
 function applyChat(e: ServerEvent) {
   switch (e.type) {
     case "message": {
@@ -165,10 +170,12 @@ function applyChat(e: ServerEvent) {
     case "thread":
       return markRead(e.thread.id);
     case "thread.deleted":
-      return void deletedThreads.add(e.threadId);
+      deletedThreads.add(e.threadId);
+      return dropDeleted();
     case "hello": {
       const open = focused ? get().windows[focused] : undefined;
       set({ windows: focused && open ? { [focused]: { ...open, stale: true } } : {}, older: {} });
+      dropDeleted();
       if (focused) void loadNewest(focused);
       return;
     }
