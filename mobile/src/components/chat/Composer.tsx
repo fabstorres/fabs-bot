@@ -1,10 +1,10 @@
 import * as ImagePicker from "expo-image-picker";
 import { ArrowUp, Plus, Square, WifiOff, X } from "lucide-react-native";
 import type { RefObject } from "react";
-import { ActionSheetIOS, ActivityIndicator, Image, Pressable, ScrollView, TextInput, type TextInputInstance, View } from "react-native";
+import { ActionSheetIOS, ActivityIndicator, Image, Pressable, ScrollView, TextInput, type TextInputInstance, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Thread } from "../../../../shared/types";
-import { addPhotos, draftOf, notice, removePhoto, send, setText, stop, useChat, type Card, type Photo } from "@/chat";
+import { addPhotos, draftOf, notice, removePhoto, setText, stop, useChat, type Card, type Photo } from "@/chat";
 import { RoundButton } from "@/components/RoundButton";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
@@ -91,8 +91,9 @@ function Thumbnail({ threadId, photo, disabled }: { threadId: string; photo: Pho
   );
 }
 
-export function Composer({ thread, name, card, working, input }: { thread: Thread; name: string; card: Card | null; working: boolean; input: RefObject<TextInputInstance | null> }) {
+export function Composer({ thread, name, card, working, input, onSend }: { thread: Thread; name: string; card: Card | null; working: boolean; input: RefObject<TextInputInstance | null>; onSend(): void }) {
   const insets = useSafeAreaInsets();
+  const { fontScale } = useWindowDimensions();
   const { colors } = useTheme();
   const draft = useChat((s) => draftOf(s, thread.id));
   const sending = useChat((s) => !!s.sending[thread.id]);
@@ -101,6 +102,10 @@ export function Composer({ thread, name, card, working, input }: { thread: Threa
   const ready = !!draft.text.trim() || draft.photos.length > 0;
   const room = MAX_PHOTOS - draft.photos.length;
   const noRoom = sending || room <= 0;
+
+  const onType = (text: string) => {
+    if (!sending) setText(thread.id, text);
+  };
 
   const pick = () => {
     if (noRoom) return;
@@ -129,21 +134,21 @@ export function Composer({ thread, name, card, working, input }: { thread: Threa
         <RoundButton icon={Plus} label="Add photos" onPress={pick} disabled={noRoom} />
         <View className="min-h-11 flex-1 flex-row items-end rounded-[22px] border border-border bg-secondary pr-1.5 pl-4">
           <TextInput
+            key={fontScale}
             ref={input}
             multiline
             value={draft.text}
-            onChangeText={(text) => setText(thread.id, text)}
-            editable={!sending}
+            onChangeText={onType}
             placeholder={card ? "Type your answer" : `Ask ${name}`}
             placeholderTextColor={colors["muted-foreground"]}
             accessibilityLabel="Message"
-            className="max-h-36 flex-1 py-2.5 text-base text-foreground"
+            className="max-h-36 flex-1 py-[11px] text-[1rem] text-foreground"
           />
           <View className="mb-1.5 ml-1 size-8 items-center justify-center">
             {sending ? (
               <ActivityIndicator accessibilityLabel="Sending" />
             ) : ready ? (
-              <Pressable accessibilityRole="button" accessibilityLabel="Send" hitSlop={6} onPress={() => void send(thread.id, card)} className="size-8 items-center justify-center rounded-full bg-primary active:opacity-80">
+              <Pressable accessibilityRole="button" accessibilityLabel="Send" hitSlop={6} onPress={onSend} className="size-8 items-center justify-center rounded-full bg-primary active:opacity-80">
                 <ArrowUp size={18} strokeWidth={2.6} color={colors["primary-foreground"]} />
               </Pressable>
             ) : working ? (

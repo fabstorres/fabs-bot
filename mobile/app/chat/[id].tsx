@@ -4,7 +4,7 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, KeyboardAvoidingView, Pressable, ScrollView, type TextInputInstance, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Bot, Thread } from "../../../shared/types";
-import { loadNewest, loadOlder, useChat, useOpenChat, windowOf, type Card } from "@/chat";
+import { loadNewest, loadOlder, send, useChat, useOpenChat, windowOf, type Card } from "@/chat";
 import { ShapeCluster } from "@/components/BotShape";
 import { ChatHeader, HEADER_HEIGHT } from "@/components/chat/ChatHeader";
 import { Composer } from "@/components/chat/Composer";
@@ -46,7 +46,7 @@ function Top({ thread, members }: { thread: Thread; members: Bot[] }) {
   return null;
 }
 
-function Gone() {
+function Gone({ what }: { what: "bot" | "chat" }) {
   const insets = useSafeAreaInsets();
   return (
     <View className="flex-1 bg-background px-4" style={{ paddingTop: insets.top + 4 }}>
@@ -57,7 +57,7 @@ function Gone() {
       </View>
       <View className="flex-1 items-center justify-center px-6">
         <Text role="alert" className="text-center text-base text-muted-foreground">
-          This chat was deleted on your PC.
+          This {what} was deleted on your PC.
         </Text>
       </View>
     </View>
@@ -86,6 +86,13 @@ function Conversation({ thread }: { thread: Thread }) {
     setPicked({ messageId, partIndex });
     input.current?.focus();
   }, []);
+
+  const toNewest = () => list.current?.scrollToOffset({ offset: 0, animated: true });
+
+  const onSend = async () => {
+    await send(thread.id, card);
+    toNewest();
+  };
 
   const body = !chat.loaded ? (
     <View className="flex-1 items-center justify-center gap-3" style={{ paddingTop: insets.top + HEADER_HEIGHT }}>
@@ -129,12 +136,12 @@ function Conversation({ thread }: { thread: Thread }) {
         {body}
         {away && (
           <View className="absolute right-4 bottom-3">
-            <RoundButton icon={ArrowDown} label="Newest messages" onPress={() => list.current?.scrollToOffset({ offset: 0, animated: true })} />
+            <RoundButton icon={ArrowDown} label="Newest messages" onPress={toNewest} />
           </View>
         )}
         <ChatHeader threadId={thread.id} title={title} members={members} />
       </View>
-      <Composer thread={thread} name={name} card={card} working={working} input={input} />
+      <Composer thread={thread} name={name} card={card} working={working} input={input} onSend={() => void onSend()} />
     </KeyboardAvoidingView>
   );
 }
@@ -143,5 +150,7 @@ export default function Chat() {
   const { id } = useLocalSearchParams<{ id: string }>();
   useOpenChat(id);
   const thread = useStore((s) => s.threads.find((t) => t.id === id));
-  return thread ? <Conversation thread={thread} /> : <Gone />;
+  const botGone = useStore((s) => thread?.kind === "direct" && !s.bots.some((b) => thread.memberIds.includes(b.id)));
+  if (!thread) return <Gone what="chat" />;
+  return botGone ? <Gone what="bot" /> : <Conversation thread={thread} />;
 }
