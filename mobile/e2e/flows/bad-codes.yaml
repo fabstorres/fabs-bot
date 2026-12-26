@@ -1,6 +1,9 @@
 appId: codes.fabs.bot.mobile
 ---
 - tapOn: Paste a link instead
+- tapOn:
+    text: Continue
+    optional: true
 - runFlow: { file: paste.yaml, env: { KIND: bogus } }
 - extendedWaitUntil:
     visible: .*expired or was already used.*
