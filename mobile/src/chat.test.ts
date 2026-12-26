@@ -52,6 +52,7 @@ mock.module("./connection", () => ({
 
 const chat = await import("./chat");
 const { useStore } = await import("./store");
+const { draftCard } = await import("./thread");
 
 const emit = (event: ServerEvent) => listeners.forEach((listener) => listener(event));
 const hello = () => {
@@ -164,6 +165,24 @@ test("a late answer to one send never changes which question the next draft is f
   await settled();
   expect(callTo("/api/messages/qb/answer").body).toEqual({ partIndex: 0, text: "Navy" });
   expect(calls.some((c) => c.path === "/api/messages/qc/answer")).toBe(false);
+});
+
+test("a question whose typed answer is going out isn't the next text's question, and after a failure only comes back while it's still open", async () => {
+  await open("t13", [question("qa", "t13", 1), question("qb", "t13", 2)]);
+  const placeholder = () => draftCard(chat.windowOf(chat.useChat.getState(), "t13").messages, draft("t13"), outbox("t13"));
+  chat.setText("t13", "Saturday");
+  chat.send("t13");
+  expect(placeholder()).toEqual({ messageId: "qa", partIndex: 0 });
+  chat.setText("t13", "Hi");
+  expect(draft("t13").card).toEqual({ messageId: "qa", partIndex: 0 });
+  chat.setText("t13", "");
+  await settled();
+  callTo("/api/messages/qb/answer").reject(new ApiError(0, "Can't reach your PC."));
+  await settled();
+  expect(outbox("t13")[0]?.card).toEqual({ messageId: "qb", partIndex: 0 });
+  expect(placeholder()).toEqual({ messageId: "qb", partIndex: 0 });
+  emit({ type: "message", message: question("qb", "t13", 2, 0) });
+  expect(placeholder()).toEqual({ messageId: "qa", partIndex: 0 });
 });
 
 test("an empty box keeps a question only after Something else: clearing the text or tapping a letter lets go of it", async () => {
