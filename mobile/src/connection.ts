@@ -35,7 +35,7 @@ function inOrder<T>(task: () => Promise<T>) {
   return run;
 }
 
-function newestOnly() {
+export function newestOnly() {
   let last = 0;
   return () => {
     const mine = ++last;
@@ -45,6 +45,8 @@ function newestOnly() {
 
 const nextAttempt = newestOnly();
 const nextCheck = newestOnly();
+const nextPairing = newestOnly();
+let samePairing = nextPairing();
 
 const save = (saved: SavedPc) => inOrder(() => SecureStore.setItemAsync(KEY, JSON.stringify(saved), { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY }));
 const erase = () => inOrder(() => SecureStore.deleteItemAsync(KEY)).then(() => true, () => false);
@@ -102,7 +104,7 @@ export async function disconnect() {
     void open();
     return false;
   }
-  reset({ phase: "unpaired", notice: null });
+  unpair(null);
   void removeDevice(current);
   return true;
 }
@@ -121,11 +123,16 @@ function stop() {
   closeSocket();
 }
 
+function unpair(notice: string | null) {
+  samePairing = nextPairing();
+  for (const listener of forgotten) listener();
+  reset({ phase: "unpaired", notice });
+}
+
 function forget(notice: string | null) {
   stop();
   void erase();
-  for (const listener of forgotten) listener();
-  reset({ phase: "unpaired", notice });
+  unpair(notice);
 }
 
 const removed = () => forget("This iPhone was removed on your PC. Scan a new pairing code to connect again.");
@@ -226,6 +233,8 @@ async function check(ws: WebSocket, { origin, token }: SavedPc) {
 }
 
 export const currentPc = () => pc;
+
+export const currentPairing = () => samePairing;
 
 export const onServerEvent = (listener: (event: ServerEvent) => void) => void listeners.add(listener);
 

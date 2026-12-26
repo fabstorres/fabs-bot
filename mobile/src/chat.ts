@@ -5,7 +5,7 @@ import { Alert, AppState } from "react-native";
 import { create } from "zustand";
 import type { Message, ServerEvent, Thread } from "../../shared/types";
 import { api, ApiError } from "./api";
-import { onForget, onServerEvent } from "./connection";
+import { currentPairing, onForget, onServerEvent } from "./connection";
 import { clearFiles } from "./files";
 import { EMPTY_WINDOW, mergeNewest, mergeOlder, PAGE_SIZE, removeMessage, upsertLive, type Window } from "./messages";
 import type { Row } from "./rows";
@@ -63,16 +63,17 @@ export const ANSWERED_ELSEWHERE = "Already answered on another device.";
 const markRead = (threadId: string) => void api(`/api/threads/${threadId}/read`, { method: "POST" }).catch(() => null);
 
 export async function loadNewest(threadId: string) {
+  const same = currentPairing();
   const startedAt = ++clock;
   set({ windows: { ...get().windows, [threadId]: get().windows[threadId] ?? EMPTY_WINDOW }, loadFailed: { ...get().loadFailed, [threadId]: false } });
   try {
     const page = await api<Message[]>(`/api/threads/${threadId}/messages?limit=${PAGE_SIZE}`);
-    if ((newestApplied[threadId] ?? 0) > startedAt) return;
+    if (!same() || (newestApplied[threadId] ?? 0) > startedAt) return;
     newestApplied[threadId] = startedAt;
     setWindow(threadId, (w) => mergeNewest(w, page, startedAt, PAGE_SIZE, deleted));
     settle(threadId, page);
   } catch {
-    set({ loadFailed: { ...get().loadFailed, [threadId]: true } });
+    if (same()) set({ loadFailed: { ...get().loadFailed, [threadId]: true } });
   }
 }
 
@@ -80,13 +81,15 @@ export async function loadOlder(threadId: string) {
   const w = get().windows[threadId];
   const before = w?.messages[0]?.seq;
   if (!w?.loaded || w.start || w.stale || before === undefined || get().older[threadId] === "loading") return;
+  const same = currentPairing();
   set({ older: { ...get().older, [threadId]: "loading" } });
   try {
     const page = await api<Message[]>(`/api/threads/${threadId}/messages?limit=${PAGE_SIZE}&before=${before}`);
+    if (!same()) return;
     setWindow(threadId, (current) => (current.messages[0]?.seq === before ? mergeOlder(current, page, PAGE_SIZE, deleted) : current));
     set({ older: { ...get().older, [threadId]: null } });
   } catch {
-    set({ older: { ...get().older, [threadId]: "failed" } });
+    if (same()) set({ older: { ...get().older, [threadId]: "failed" } });
   }
 }
 
@@ -183,7 +186,7 @@ export function removePhoto(threadId: string, key: string) {
   updateDraft(threadId, (d) => ({ ...d, photos: d.photos.filter((p) => p.key !== key) }));
 }
 
-async function upload(threadId: string, photos: Photo[]) {
+async function upload(threadId: string, photos: Photo[], same: () => boolean) {
   const done: Photo[] = [];
   for (const photo of photos) {
     if (photo.fileId) {
@@ -193,6 +196,7 @@ async function upload(threadId: string, photos: Photo[]) {
     const form = new FormData();
     form.append("file", { name: photo.name, type: photo.type, bytes: () => new File(photo.uri).bytes() });
     const [file] = await api<{ fileId: string }[]>("/api/upload", { method: "POST", form, timeoutMs: UPLOAD_TIMEOUT_MS });
+    if (!same()) return null;
     if (!file) throw new ApiError(0, "The photo didn't upload.");
     const uploaded = { ...photo, fileId: file.fileId };
     done.push(uploaded);
@@ -207,17 +211,21 @@ export async function send(threadId: string, card: Card | null) {
   if ((!text && !draft.photos.length) || get().sending[threadId]) return;
   const connection = useStore.getState().connection;
   if (connection !== "connected") return notice(threadId, connection === "offline" ? "Not sent: this iPhone is offline. Your message is kept here." : "Not sent: still reconnecting to your PC. Your message is kept here.");
+  const same = currentPairing();
   set({ sending: { ...get().sending, [threadId]: true }, notices: { ...get().notices, [threadId]: null } });
   try {
-    const photos = await upload(threadId, draft.photos);
+    const photos = await upload(threadId, draft.photos, same);
+    if (!photos) return;
     const fileIds = photos.map((p) => p.fileId!);
     const answering = card && !photos.length ? card : null;
     unsettled[threadId] = { text, fileIds, card: answering, known: new Set(windowOf(get(), threadId).messages.map((m) => m.id)), delivered: false };
     if (answering) await api(`/api/messages/${answering.messageId}/answer`, { method: "POST", body: { partIndex: answering.partIndex, text } });
     else await api(`/api/threads/${threadId}/messages`, { method: "POST", body: { text, fileIds } });
+    if (!same()) return;
     unsettled[threadId] = undefined;
     updateDraft(threadId, () => EMPTY_DRAFT);
   } catch (e) {
+    if (!same()) return;
     if (unsettled[threadId]?.delivered) {
       unsettled[threadId] = undefined;
       updateDraft(threadId, () => EMPTY_DRAFT);
@@ -226,7 +234,7 @@ export async function send(threadId: string, card: Card | null) {
       notice(threadId, `Not sent. ${reason} Your message is kept here.`);
     }
   } finally {
-    set({ sending: { ...get().sending, [threadId]: false } });
+    if (same()) set({ sending: { ...get().sending, [threadId]: false } });
   }
 }
 
