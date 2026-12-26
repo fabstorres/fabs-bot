@@ -132,7 +132,7 @@ export default function Bots() {
                 accessibilityLabel="Search bots and chats"
                 autoCorrect={false}
                 returnKeyType="search"
-                className="flex-1 text-base text-foreground"
+                className="flex-1 text-[1rem] text-foreground"
               />
             </View>
             <Button variant="ghost" onPress={() => setSearch(null)}>
