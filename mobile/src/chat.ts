@@ -206,7 +206,7 @@ export function useOpenChat(threadId: string) {
 }
 
 export function setText(threadId: string, text: string) {
-  updateDraft(threadId, (d) => ({ ...d, text, card: text ? draftCard(windowOf(get(), threadId).messages, d) : undefined }));
+  updateDraft(threadId, (d) => ({ ...d, text, card: text ? draftCard(windowOf(get(), threadId).messages, d, outboxOf(get(), threadId)) : undefined }));
   if (get().notices[threadId]) notice(threadId, null);
 }
 
@@ -272,7 +272,7 @@ export function send(threadId: string) {
     notice(threadId, problem);
     return false;
   }
-  const card = draft.photos.length ? null : draftCard(windowOf(get(), threadId).messages, draft);
+  const card = draft.photos.length ? null : draftCard(windowOf(get(), threadId).messages, draft, outboxOf(get(), threadId));
   const id = uuid.v4();
   set({ drafts: { ...get().drafts, [threadId]: EMPTY_DRAFT }, notices: { ...get().notices, [threadId]: null } });
   updateOutbox(threadId, (list) => [...list, { id, text, photos: draft.photos, card, problem: null }]);

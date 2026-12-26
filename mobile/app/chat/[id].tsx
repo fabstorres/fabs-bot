@@ -71,7 +71,7 @@ function Conversation({ thread }: { thread: Thread }) {
   const chat = useChat((s) => windowOf(s, thread.id));
   const loadFailed = useChat((s) => !!s.loadFailed[thread.id]);
   const draft = useChat((s) => draftOf(s, thread.id));
-  const waiting = useChat((s) => outboxOf(s, thread.id).length > 0);
+  const outbox = useChat((s) => outboxOf(s, thread.id));
   const [away, setAway] = useState(false);
   const list = useRef<FlatList<Item>>(null);
   const input = useRef<TextInputInstance>(null);
@@ -81,7 +81,7 @@ function Conversation({ thread }: { thread: Thread }) {
   const title = threadTitle(thread, bots);
   const name = members.length === 1 ? members[0]!.name : thread.kind === "backchannel" ? "both bots" : "the group";
   const items = useMemo(() => buildItems(chat.messages, multi), [chat.messages, multi]);
-  const card = draftCard(chat.messages, draft);
+  const card = draftCard(chat.messages, draft, outbox);
   const working = chat.messages.some((m) => m.status === "streaming" || m.parts.some((p) => p.type === "limit" && p.auto && !p.ended));
 
   const onSomethingElse = useCallback(
@@ -111,7 +111,7 @@ function Conversation({ thread }: { thread: Thread }) {
         <ActivityIndicator />
       )}
     </View>
-  ) : items.length === 0 && chat.start && !waiting ? (
+  ) : items.length === 0 && chat.start && !outbox.length ? (
     <View className="flex-1" style={{ paddingTop: insets.top + HEADER_HEIGHT }}>
       <Hello members={members} title={title} />
     </View>
