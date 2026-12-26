@@ -56,6 +56,7 @@ function RoutineRow({ routine, desk }: { routine: Routine; desk: Desk }) {
           value={switching ?? routine.enabled}
           disabled={switching !== undefined || !connected}
           onValueChange={(enabled) => void desk.switchRoutine(routine, enabled)}
+          className="self-center"
         />
       </View>
     </View>
