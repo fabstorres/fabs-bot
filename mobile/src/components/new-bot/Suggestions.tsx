@@ -58,6 +58,7 @@ export function Suggestions({ index, onIndex }: Props) {
   return (
     <View className="gap-6">
       <Pages key={page} index={index} onIndex={onIndex} page={page} side={(width - page) / 2} />
+      <View collapsable={false} className="absolute inset-y-0 left-0 w-6" />
       <View className="flex-row justify-center gap-1.5">
         {BOT_TEMPLATES.map((t, i) => (
           <View key={t.key} className={cn("size-1.5 rounded-full", i === index ? "bg-foreground" : "bg-muted-foreground/40")} />
