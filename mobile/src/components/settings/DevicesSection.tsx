@@ -4,6 +4,7 @@ import type { Device } from "../../../../shared/types";
 import { Group, LoadNote, Section } from "@/components/settings/Section";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
+import { currentPairing } from "@/connection";
 import { formatTime } from "@/rows";
 import { removeDevice, useSettings } from "@/settings";
 import { useStore } from "@/store";
@@ -21,11 +22,13 @@ function DeviceRow({ device }: { device: Device }) {
     setRemoving(false);
   };
 
-  const confirm = () =>
+  const confirm = () => {
+    const same = currentPairing();
     Alert.alert(`Remove ${device.label}?`, "To connect again, it needs a new pairing code from the PC.", [
       { text: "Cancel", style: "cancel" },
-      { text: "Remove", style: "destructive", onPress: () => void remove() },
+      { text: "Remove", style: "destructive", onPress: () => void (same() && remove()) },
     ]);
+  };
 
   return (
     <View className={cn("gap-x-3 gap-y-2 px-4 py-3", !stacked && "flex-row items-center")}>
