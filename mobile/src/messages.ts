@@ -43,7 +43,8 @@ export function mergeNewest(w: Window, page: Message[], startedAt: number, size 
   return { messages, start: !full || (overlaps && w.start), loaded: true, stale: false, liveAt: keepLiveAt(w.liveAt, messages) };
 }
 
-export function mergeOlder(w: Window, page: Message[], size = PAGE_SIZE, gone = NONE): Window {
+export function mergeOlder(w: Window, page: Message[], size = PAGE_SIZE, gone = NONE, edits: Readonly<Record<string, Message>> = {}): Window {
   const have = new Set(w.messages.map((m) => m.id));
-  return { ...w, messages: [...page.filter((m) => !have.has(m.id) && !gone.has(m.id)), ...w.messages].sort(bySeq), start: page.length < size };
+  const older = page.filter((m) => !have.has(m.id) && !gone.has(m.id)).map((m) => edits[m.id] ?? m);
+  return { ...w, messages: [...older, ...w.messages].sort(bySeq), start: page.length < size };
 }

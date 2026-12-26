@@ -83,3 +83,12 @@ test("a live edit to a message above the loaded page waits until scrolling up, s
   const neverLoaded = upsertLive(upsertLive(EMPTY_WINDOW, msg("f", 6), 1), msg("a", 1, "edited"), 2);
   expect(ids(mergeNewest(neverLoaded, page, 3, 3).messages)).toEqual(["d", "e", "f"]);
 });
+
+test("a live edit that arrives while its older page is loading replaces the page's older copy", () => {
+  const loaded = mergeNewest(EMPTY_WINDOW, [msg("c", 3), msg("d", 4)], 0, 2);
+  const ended = msg("a", 1, "Continues at 3:00 PM", "done");
+  expect(upsertLive(loaded, ended, 1)).toBe(loaded);
+  const w = mergeOlder(loaded, [msg("a", 1, "Continues at 3:00 PM", "streaming"), msg("b", 2)], 2, undefined, { a: ended });
+  expect(ids(w.messages)).toEqual(["a", "b", "c", "d"]);
+  expect(w.messages[0]!.status).toBe("done");
+});

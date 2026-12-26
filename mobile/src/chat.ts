@@ -37,6 +37,7 @@ const UPLOAD_TIMEOUT_MS = 120_000;
 const LIMIT_CHECK_TIMEOUT_MS = 30_000;
 const deleted = new Set<string>();
 let newestApplied: Record<string, number> = {};
+let held: Record<string, Record<string, Message> | undefined> = {};
 let unsettled: Record<string, { text: string; fileIds: string[]; card: Card | null; known: Set<string>; delivered: boolean } | undefined> = {};
 let clock = 0;
 let focused: string | null = null;
@@ -92,14 +93,18 @@ export async function loadOlder(threadId: string) {
   const before = w?.messages[0]?.seq;
   if (!w?.loaded || w.start || w.stale || before === undefined || get().older[threadId] === "loading") return;
   const same = currentPairing();
+  held[threadId] = {};
   set({ older: { ...get().older, [threadId]: "loading" } });
   try {
     const page = await api<Message[]>(`/api/threads/${threadId}/messages?limit=${PAGE_SIZE}&before=${before}`);
     if (!same()) return;
-    setWindow(threadId, (current) => (current.messages[0]?.seq === before ? mergeOlder(current, page, PAGE_SIZE, deleted) : current));
+    const edits = held[threadId] ?? {};
+    setWindow(threadId, (current) => (current.messages[0]?.seq === before ? mergeOlder(current, page, PAGE_SIZE, deleted, edits) : current));
     set({ older: { ...get().older, [threadId]: null } });
   } catch {
     if (same()) set({ older: { ...get().older, [threadId]: "failed" } });
+  } finally {
+    held[threadId] = undefined;
   }
 }
 
@@ -130,6 +135,8 @@ function applyChat(e: ServerEvent) {
   switch (e.type) {
     case "message": {
       const at = ++clock;
+      const edits = held[e.message.threadId];
+      if (edits) edits[e.message.id] = e.message;
       setWindow(e.message.threadId, (w) => upsertLive(w, e.message, at));
       return settle(e.message.threadId, [e.message]);
     }
@@ -157,6 +164,7 @@ onForget(() => {
   focused = null;
   deleted.clear();
   newestApplied = {};
+  held = {};
   unsettled = {};
   set(INITIAL);
   clearFiles();
