@@ -3,7 +3,7 @@ ok   the app knows the PC's Fabs Bot version once it's connected
 
 # Usage limits
 ok   Claude Code and Antigravity CLI are shown; Codex, whose program is missing, is left out
-ok   a provider that works: Max, Session 42% used, resets in 3h 12m; Weekly 71% used, resets in 4d 2h
+ok   a provider that works: Max, Session 58% left, resets in 3h 12m; Weekly 29% left, resets in 4d 2h
 ok   a provider that's signed out: "Antigravity CLI isn't signed in on this PC. Run "agy login" in a terminal to see its limits."
 ok   asked anyway, the PC says a missing provider isn't installed, and the app hides that answer too
 ok   pulling down makes the PC check again

@@ -1,6 +1,6 @@
 import { Fragment, useRef, useState, type ReactNode } from "react";
 import { Clock, Gauge, RefreshCw, RotateCcw, TrendingDown, TrendingUp, X } from "lucide-react";
-import { LIMITS_PROVIDERS, timeSpan } from "../../../shared/limits";
+import { LIMITS_PROVIDERS, percentLeft, timeSpan } from "../../../shared/limits";
 import type { LimitsProviderId, ProviderLimits, UsageWindow } from "../../../shared/types";
 import { api } from "../api";
 import { useLoad, useNow } from "../hooks";
@@ -156,7 +156,7 @@ function Usage({ limits, provider, now }: { limits: ProviderLimits; provider: Pr
 }
 
 function WindowCard({ window: w, color, now, children }: { window: UsageWindow; color: string; now: number; children?: ReactNode }) {
-  const left = Math.round(clamp(100 - w.usedPercent));
+  const left = percentLeft(w.usedPercent);
   const timeLeft = w.resetsAt && w.durationMins ? Math.round(clamp(((w.resetsAt - now) / (w.durationMins * 60_000)) * 100)) : undefined;
   const pace = timeLeft === undefined ? undefined : left < timeLeft - 5 ? PACE.ahead : left > timeLeft + 5 ? PACE.under : PACE.on;
   return (

@@ -6,7 +6,7 @@ appId: codes.fabs.bot.mobile
 - assertVisible: Fabs Bot version.*
 - assertVisible: Disconnect this iPhone
 - extendedWaitUntil:
-    visible: Session.*42% used.*
+    visible: Session.*58% left.*
     timeout: 30000
 - runFlow: { file: shoot.yaml, env: { NAME: 09-settings } }
 - scrollUntilVisible:

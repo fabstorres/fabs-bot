@@ -15,6 +15,8 @@ export const LIMITS_PROVIDERS: Record<LimitsProviderId, { label: string; unavail
   },
 };
 
+export const percentLeft = (usedPercent: number) => Math.round(Math.min(100, Math.max(0, 100 - usedPercent)));
+
 export function timeSpan(ms: number) {
   const mins = Math.max(0, Math.round(ms / 60_000));
   const days = Math.floor(mins / 1440);
