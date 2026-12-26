@@ -12,7 +12,7 @@ import { currentPairing, currentSession, newestOnly, onForget, onServerEvent } f
 import { clearFiles } from "./files";
 import { EMPTY_WINDOW, mergeNewest, mergeOlder, PAGE_SIZE, removeMessage, upsertLive, type Window } from "./messages";
 import type { Row } from "./rows";
-import { apply, useStore } from "./store";
+import { apply, useStore, wasDeleted } from "./store";
 import { draftCard } from "./thread";
 
 export type Photo = { key: string; uri: string; name: string; type: string; width: number; height: number; fileId?: string };
@@ -43,7 +43,6 @@ const UPLOAD_TIMEOUT_MS = 120_000;
 const LIMIT_CHECK_TIMEOUT_MS = 30_000;
 const deleted = new Set<string>();
 const deletedThreads = new Set<string>();
-const deletedBots = new Set<string>();
 const nextOpen = newestOnly();
 const newest: Record<string, number> = {};
 const held: Record<string, Record<string, Message> | undefined> = {};
@@ -184,8 +183,6 @@ function applyChat(e: ServerEvent) {
     case "thread.deleted":
       deletedThreads.add(e.threadId);
       return dropDeleted();
-    case "bot.deleted":
-      return void deletedBots.add(e.botId);
     case "hello": {
       const open = focused ? get().windows[focused] : undefined;
       set({ windows: focused && open ? { [focused]: { ...open, stale: true } } : {}, older: {} });
@@ -207,7 +204,6 @@ onForget(() => {
   focused = null;
   deleted.clear();
   deletedThreads.clear();
-  deletedBots.clear();
   set(INITIAL);
   clearFiles();
 });
@@ -371,10 +367,7 @@ async function directWith(botId: string, latest: () => boolean, session: () => b
 
 function reasonFor(e: Error, botId: string, session: () => boolean) {
   if (!session()) return new ApiError(0, DROPPED);
-  if (e instanceof ApiError && e.status === 410) {
-    deletedBots.add(botId);
-    apply({ type: "bot.deleted", botId });
-  }
+  if (e instanceof ApiError && e.status === 410) apply({ type: "bot.deleted", botId });
   return e;
 }
 
@@ -395,11 +388,11 @@ export async function startBot(draft: typeof blankBot & { id: string }) {
   const session = currentSession();
   try {
     if (useStore.getState().connection !== "connected") throw new ApiError(0, DROPPED);
-    if (deletedBots.has(draft.id)) throw new ApiError(410, GONE);
+    if (wasDeleted(draft.id)) throw new ApiError(410, GONE);
     const bot = await api<Bot>("/api/bots", { method: "POST", body: draft });
     if (!latest()) return null;
     if (!session()) throw new ApiError(0, DROPPED);
-    if (deletedBots.has(bot.id)) throw new ApiError(410, GONE);
+    if (wasDeleted(bot.id)) throw new ApiError(410, GONE);
     if (!botOf(bot.id)) apply({ type: "bot", bot });
     return await directWith(bot.id, latest, session);
   } catch (e) {

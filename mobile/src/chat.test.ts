@@ -54,7 +54,7 @@ mock.module("./connection", () => ({
 }));
 
 const chat = await import("./chat");
-const { apply, useStore } = await import("./store");
+const { apply, reset, useStore, wasDeleted } = await import("./store");
 const { draftCard } = await import("./thread");
 
 const emit = (event: ServerEvent) => listeners.forEach((listener) => listener(event));
@@ -365,10 +365,6 @@ test("a photo that finishes uploading while the chat catches up isn't sent, and 
 const bot = (id: string): Bot => ({ ...blankBot, id, createdAt: 1 });
 const direct = (id: string, botId: string): Thread => ({ ...thread(id), kind: "direct", memberIds: [botId] });
 const opened = () => navigate.mock.calls.map(([to]) => (typeof to === "string" ? to : to.params.id));
-const removeOnPc = (event: ServerEvent) => {
-  apply(event);
-  emit(event);
-};
 
 test("a slow new direct chat neither beats a later tap, nor comes back after it was deleted, missed a reconnect or belongs to an earlier pairing", async () => {
   useStore.setState({ bots: ["bot-a", "bot-b", "bot-c", "bot-d", "bot-e"].map(bot) });
@@ -385,7 +381,7 @@ test("a slow new direct chat neither beats a later tap, nor comes back after it 
   callTo("/api/bots/bot-c/direct").reject(new ApiError(0, "Can't reach your PC."));
   await third;
   const fourth = chat.openDirect("bot-e");
-  removeOnPc({ type: "bot.deleted", botId: "bot-e" });
+  apply({ type: "bot.deleted", botId: "bot-e" });
   callTo("/api/bots/bot-e/direct").resolve(direct("direct-e", "bot-e"));
   await fourth;
   expect(opened()).toEqual(["t8"]);
@@ -435,7 +431,7 @@ async function makeBot(id: string, meanwhile: () => void) {
 test("a new bot's late answer never opens its chat or reaches the lists, and only says why while New bot still waits for it", async () => {
   useStore.setState({ connection: "connected", bots: [], threads: [] });
   expect(await makeBot("new-1", () => chat.openThread("t9"))).toBeNull();
-  expect(await makeBot("new-2", () => emit({ type: "bot.deleted", botId: "new-2" }))).toMatch(/deleted/);
+  expect(await makeBot("new-2", () => apply({ type: "bot.deleted", botId: "new-2" }))).toMatch(/deleted/);
   expect(await makeBot("new-3", hello)).toMatch(/dropped/);
   expect(await makeBot("new-3", () => (hello(), callTo("/api/bots").reject(new ApiError(0, "Can't reach your PC."))))).toMatch(/dropped/);
   expect(await makeBot("new-4", unpair)).toBeNull();
@@ -443,7 +439,7 @@ test("a new bot's late answer never opens its chat or reaches the lists, and onl
   expect(calls.some((c) => c.path.endsWith("/direct"))).toBe(false);
   expect(useStore.getState().bots).toEqual([]);
   for (const [id, meanwhile, said] of [
-    ["new-5", () => removeOnPc({ type: "bot.deleted", botId: "new-5" }), "It was deleted on your PC."],
+    ["new-5", () => apply({ type: "bot.deleted", botId: "new-5" }), "It was deleted on your PC."],
     ["new-6", unpair, null],
     ["new-10", hello, "The connection to your PC dropped. Try again."],
   ] as const) {
@@ -471,12 +467,13 @@ test("a bot and chat already in the lists don't open once the connection dropped
   expect(await again).toBe("direct-7b");
 });
 
-test("when the PC says a bot is deleted, it leaves the list, unless a reconnect brought a newer one", async () => {
+test("when the PC says a bot is deleted, it leaves the list and a late update can't put it back, unless a reconnect brought a newer one", async () => {
   useStore.setState({ connection: "connected", bots: [bot("bot-h"), bot("bot-i"), bot("bot-j")], threads: [] });
   const gone = new ApiError(410, "It was deleted on your PC.");
   const tapped = chat.openDirect("bot-h");
   callTo("/api/bots/bot-h/direct").reject(gone);
   await tapped;
+  apply({ type: "bot", bot: bot("bot-h") });
   const missed = chat.openDirect("bot-i");
   hello();
   callTo("/api/bots/bot-i/direct").reject(gone);
@@ -487,6 +484,8 @@ test("when the PC says a bot is deleted, it leaves the list, unless a reconnect 
   calls = [];
   expect(await chat.startBot({ ...blankBot, id: "bot-j" }).catch((e: Error) => e.message)).toBe(gone.message);
   expect(calls).toHaveLength(0);
+  reset({ phase: "unpaired" });
+  expect(wasDeleted("bot-j")).toBe(false);
 });
 
 test("only a deleted bot uses up its id: a deleted chat doesn't, and a try with a used id asks the PC for nothing", async () => {
@@ -498,7 +497,7 @@ test("only a deleted bot uses up its id: a deleted chat doesn't, and a try with 
   emit({ type: "thread.deleted", threadId: "direct-8" });
   callTo("/api/bots/new-8/direct").resolve(direct("direct-8", "new-8"));
   expect(await first).toBe(0);
-  removeOnPc({ type: "bot.deleted", botId: "new-8" });
+  apply({ type: "bot.deleted", botId: "new-8" });
   calls = [];
   expect(await statusOf("new-8")).toBe(410);
   expect(calls).toHaveLength(0);

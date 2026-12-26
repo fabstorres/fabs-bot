@@ -40,13 +40,17 @@ function upsert<T extends { id: string }>(list: T[], item: T): T[] {
   return next;
 }
 
+const deletedBots = new Set<string>();
+export const wasDeleted = (botId: string) => deletedBots.has(botId);
+
 export function apply(e: ServerEvent) {
   switch (e.type) {
     case "hello":
       return set({ bots: e.bots, statuses: Object.fromEntries(e.statuses.map((s) => [s.botId, s])), threads: e.threads, loaded: true });
     case "bot":
-      return set({ bots: upsert(get().bots, e.bot) });
+      return wasDeleted(e.bot.id) ? undefined : set({ bots: upsert(get().bots, e.bot) });
     case "bot.deleted":
+      deletedBots.add(e.botId);
       return set({ bots: get().bots.filter((b) => b.id !== e.botId) });
     case "status":
       return set({ statuses: { ...get().statuses, [e.status.botId]: e.status } });
@@ -77,6 +81,7 @@ export function setConnection(connection: Connection) {
 export function reset(state: Partial<State>) {
   clearTimeout(graceTimer);
   graceTimer = undefined;
+  deletedBots.clear();
   set({ ...EMPTY, ...state });
 }
 
