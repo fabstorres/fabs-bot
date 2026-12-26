@@ -43,6 +43,11 @@ export function cardAnswer(part: QuestionPart, input: AnswerInput): { fields: Pa
   return { fields: { answered: input.option }, text: describe(input.option) };
 }
 
+export function isSameAnswer(part: QuestionPart, input: AnswerInput) {
+  const answer = cardAnswer(part, input);
+  return !!answer && Object.entries(answer.fields).every(([key, value]) => JSON.stringify(part[key as keyof QuestionPart]) === JSON.stringify(value));
+}
+
 export function openQuestion(messages: Message[]): { message: Message; index: number } | null {
   const isOpen = (p: MessagePart) => p.type === "question" && p.answered === undefined;
   const message = messages.findLast((m) => m.parts.some(isOpen));

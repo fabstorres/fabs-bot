@@ -1,0 +1,35 @@
+appId: codes.fabs.bot.mobile
+---
+- tapOn: Back
+- tapOn: { id: bot-Meal Prep }
+- tapOn: Message
+- inputText: Clean the build cache [approve]
+- tapOn: Send
+- hideKeyboard
+- extendedWaitUntil:
+    visible: Allow
+    timeout: 30000
+- assertVisible: Wants to use Bash
+- assertVisible: rm -rf ./build-cache && echo cleaned the build cache in the workspace
+- runFlow: { file: shoot.yaml, env: { NAME: 20-approval } }
+- tapOn: Allow
+- extendedWaitUntil:
+    visible: Done. I cleaned the build cache.
+    timeout: 20000
+- assertVisible: Allowed
+- tapOn: Message
+- inputText: Clean it again [approve]
+- tapOn: Send
+- hideKeyboard
+- extendedWaitUntil:
+    visible: Allow
+    timeout: 30000
+- runScript: { file: control.js, env: { ACTION: "/decide?bot=Meal%20Prep&decision=deny" } }
+- extendedWaitUntil:
+    visible: Denied
+    timeout: 10000
+- assertNotVisible: Allow
+- extendedWaitUntil:
+    visible: Okay, I left the build cache alone.
+    timeout: 20000
+- runFlow: { file: shoot.yaml, env: { NAME: 21-approval-answered-elsewhere } }

@@ -442,6 +442,7 @@ function rewindSeenSeq(threadId: string) {
   db.query("UPDATE thread_members SET last_seen_seq = MIN(last_seen_seq, ?) WHERE thread_id = ?").run(lastSeq(threadId), threadId);
 }
 export function addMessage(m: {
+  id?: string;
   threadId: string;
   author: Message["author"];
   botId?: string | null;
@@ -449,7 +450,7 @@ export function addMessage(m: {
   parts: MessagePart[];
   status?: Message["status"];
 }): Message {
-  const id = newId();
+  const id = m.id ?? newId();
   const seq = lastSeq(m.threadId) + 1;
   db.query(
     "INSERT INTO messages (id, thread_id, seq, author, bot_id, from_bot_id, parts, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",

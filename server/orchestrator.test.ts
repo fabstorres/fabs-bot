@@ -152,6 +152,24 @@ async function until(done: () => boolean) {
   for (let i = 0; i < 300 && !done(); i++) await Bun.sleep(10);
 }
 
+test("a message sent again with the same id is stored once and comes back as the first one", async () => {
+  const group = db.createThread("group", [], "Resend");
+  const id = crypto.randomUUID();
+  const first = await postUserMessage(group.id, [{ type: "text", text: "hi" }], undefined, id);
+  const again = await postUserMessage(group.id, [{ type: "text", text: "hi" }], undefined, id);
+  expect(again).toEqual(first);
+  expect(db.listMessages(group.id).filter((m) => m.author === "user").map((m) => m.id)).toEqual([id]);
+});
+
+test("an id that belongs to another chat posts nothing there", async () => {
+  const one = db.createThread("group", [], "One");
+  const other = db.createThread("group", [], "Other");
+  const id = crypto.randomUUID();
+  await postUserMessage(one.id, [{ type: "text", text: "hi" }], undefined, id);
+  expect(await postUserMessage(other.id, [{ type: "text", text: "hi" }], undefined, id)).toBe(null);
+  expect(db.listMessages(other.id)).toEqual([]);
+});
+
 test("when every group bot passes, no partial pass is shown and the user sees nobody took it", async () => {
   const writer = bot("Writer");
   replies.set("Design", ["[pa", "ss]"]).set("Writer", ["[PASS]"]);

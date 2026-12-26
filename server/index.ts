@@ -7,7 +7,7 @@ import { basename, join, relative } from "node:path";
 import type { Server, ServerWebSocket } from "bun";
 import { ENV_NAME, type Bot, type HostInfo, type MessagePart, type PairingLink, type ProviderSettings, type ScreenSurface, type ServerEvent, type WebhookSettings } from "../shared/types";
 import { duplicateName, sameDestination } from "../shared/connectors";
-import { type AnswerInput, cardAnswer } from "../shared/questions";
+import { type AnswerInput, cardAnswer, isSameAnswer } from "../shared/questions";
 import { BOT_TEMPLATES, CONNECTOR_PRESETS } from "../shared/templates";
 import { DATA_DIR, FILES_DIR, LOCAL_BASE, PORT, SERVE_TARGET_PORT, SHARED_DIR, TAILSCALE_SERVE_PORT, VERSION, WEB_DIST, WORK_ROOT } from "./config";
 import * as db from "./db";
@@ -92,6 +92,7 @@ function shutdown() {
 const json = (data: unknown, status = 200) => Response.json(data, { status });
 const API: db.EventOrigin = { actor: "api" };
 const bad = (message: string, status = 400) => json({ error: message }, status);
+const MESSAGE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const positiveWhole = (text: string) => (/^[1-9]\d*$/.test(text) && Number.isSafeInteger(Number(text)) ? Number(text) : null);
 const MESSAGE_PAGE_MAX = 200;
 const PAIR_BODY_MAX = 1024;
@@ -405,10 +406,12 @@ route("GET", "/api/usage", (_r, _p, url) => {
   return json({ turns, summary: db.usageSummary(turns) });
 });
 route("POST", "/api/threads/:id/messages", async (req, p) => {
-  const b = await body<{ text?: string; fileIds?: string[] }>(req);
+  const b = await body<{ id?: string; text?: string; fileIds?: string[] }>(req);
+  if (b.id !== undefined && !(typeof b.id === "string" && MESSAGE_ID.test(b.id))) return bad("id must be a UUID");
   const parts = messageParts(b.text, b.fileIds);
   if (!parts.length) return bad("empty message");
-  return json(await postUserMessage(p.id!, parts));
+  const m = await postUserMessage(p.id!, parts, undefined, b.id);
+  return m ? json(m) : bad("that id belongs to another chat", 409);
 });
 route("POST", "/api/threads/:id/read", (_r, p) => {
   const t = db.updateThread(p.id!, { unread: 0 });
@@ -464,7 +467,8 @@ route("POST", "/api/messages/:id/answer", async (req, p) => {
   const { partIndex, ...input } = await body<AnswerInput & { partIndex: number }>(req);
   const m = db.getMessage(p.id!);
   const part = m?.parts[partIndex];
-  if (!m || part?.type !== "question" || part.answered !== undefined) return bad("can't answer that");
+  if (!m || part?.type !== "question") return bad("can't answer that");
+  if (part.answered !== undefined) return isSameAnswer(part, input) ? json({ ok: true }) : bad("can't answer that");
   const answer = cardAnswer(part, input);
   if (!answer) return bad("Pick an option or type an answer.");
   editMessageParts(m.id, (parts) => {

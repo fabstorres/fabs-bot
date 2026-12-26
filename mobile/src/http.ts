@@ -5,9 +5,10 @@ import { Platform } from "react-native";
 const USER_AGENT = `FabsBotApp/${Constants.expoConfig?.version ?? "0"} (iPhone; iOS ${Platform.Version})`;
 const TIMEOUT_MS = 10_000;
 
-type RequestOptions = Omit<FetchRequestInit, "headers"> & { headers?: Record<string, string> };
+export type RequestOptions = Omit<FetchRequestInit, "headers"> & { headers?: Record<string, string> };
 
-type Reply = { status: number; ok: boolean; body: unknown };
+type FetchResponse = Awaited<ReturnType<typeof fetch>>;
+type Reply<T> = { status: number; ok: boolean; body: T };
 
 function parse(text: string) {
   try {
@@ -17,14 +18,14 @@ function parse(text: string) {
   }
 }
 
-export async function request(origin: string, path: string, init: RequestOptions = {}, token?: string): Promise<Reply> {
+async function send<T>(origin: string, path: string, init: RequestOptions, token: string | undefined, timeoutMs: number, read: (res: FetchResponse) => Promise<T>): Promise<Reply<T>> {
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const deadline = new Promise<never>((_, reject) => {
     timer = setTimeout(() => {
       controller.abort();
-      reject(new Error(`${path} took longer than ${TIMEOUT_MS / 1000} seconds`));
-    }, TIMEOUT_MS);
+      reject(new Error(`${path} took longer than ${timeoutMs / 1000} seconds`));
+    }, timeoutMs);
   });
   const reply = async () => {
     const res = await fetch(`${origin}${path}`, {
@@ -34,7 +35,7 @@ export async function request(origin: string, path: string, init: RequestOptions
       signal: controller.signal,
       headers: { "User-Agent": USER_AGENT, ...(token ? { Authorization: `Bearer ${token}` } : {}), ...init.headers },
     });
-    return { status: res.status, ok: res.ok, body: parse(await res.text()) };
+    return { status: res.status, ok: res.ok, body: await read(res) };
   };
   try {
     return await Promise.race([reply(), deadline]);
@@ -42,3 +43,8 @@ export async function request(origin: string, path: string, init: RequestOptions
     clearTimeout(timer);
   }
 }
+
+export const request = (origin: string, path: string, init: RequestOptions = {}, token?: string, timeoutMs = TIMEOUT_MS) =>
+  send(origin, path, init, token, timeoutMs, async (res) => parse(await res.text()));
+
+export const download = (origin: string, path: string, token: string, timeoutMs: number) => send(origin, path, {}, token, timeoutMs, (res) => res.bytes());

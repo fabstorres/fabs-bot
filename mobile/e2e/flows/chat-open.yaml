@@ -1,0 +1,21 @@
+appId: codes.fabs.bot.mobile
+---
+- tapOn: { id: bot-Meal Prep }
+- extendedWaitUntil:
+    visible: Meal Prep, Working on it
+    timeout: 15000
+- assertVisible: Plan Sunday \[work\]
+- assertVisible: Stop
+- runFlow: { file: shoot.yaml, env: { NAME: 14-chat-working } }
+- extendedWaitUntil:
+    notVisible: Stop
+    timeout: 30000
+- runScript: { file: control.js, env: { ACTION: "/check-read?bot=Meal%20Prep" } }
+- swipe:
+    start: 1%, 50%
+    end: 85%, 50%
+- assertVisible: Search
+- tapOn: { id: bot-Meal Prep }
+- extendedWaitUntil:
+    visible: Plan Sunday \[work\]
+    timeout: 15000

@@ -1,0 +1,31 @@
+appId: codes.fabs.bot.mobile
+---
+- runScript: { file: control.js, env: { ACTION: /add-photo } }
+- tapOn: Add photos
+- tapOn:
+    text: Choose from Library
+    optional: true
+- tapOn:
+    text: Photo.*
+    index: 0
+    optional: true
+- tapOn:
+    text: Add
+    optional: true
+- extendedWaitUntil:
+    visible: Remove .*\.jpg
+    timeout: 15000
+    optional: true
+- tapOn: Message
+- inputText: What is in this photo? [now]
+- hideKeyboard
+- runFlow: { file: shoot.yaml, env: { NAME: 24-photo-draft } }
+- tapOn: Send
+- extendedWaitUntil:
+    notVisible: Remove .*
+    timeout: 30000
+- runScript: { file: control.js, env: { ACTION: "/check-photo?bot=Meal%20Prep" } }
+- extendedWaitUntil:
+    visible: Reply
+    timeout: 20000
+- runFlow: { file: shoot.yaml, env: { NAME: 25-photo-sent } }

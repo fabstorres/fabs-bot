@@ -1,0 +1,9 @@
+appId: codes.fabs.bot.mobile
+---
+- tapOn: Back
+- tapOn: { id: "group-UX Research, Design Studio, Chief of Staff" }
+- extendedWaitUntil:
+    visible: "@Design sketch the welcome screen \\[work\\]"
+    timeout: 15000
+- assertVisible: Design Studio
+- runFlow: { file: shoot.yaml, env: { NAME: 28-group } }

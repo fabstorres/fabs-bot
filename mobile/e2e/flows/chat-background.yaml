@@ -1,0 +1,28 @@
+appId: codes.fabs.bot.mobile
+---
+- pressKey: Home
+- runScript: { file: control.js, env: { ACTION: "/say?bot=Long%20Chat&text=Message%2072%20%5Bnow%5D" } }
+- runScript: { file: control.js, env: { ACTION: "/wait-reply?bot=Long%20Chat&text=Reply%2072" } }
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible: Reply 72
+    timeout: 30000
+- runScript: { file: control.js, env: { ACTION: "/check-read?bot=Long%20Chat" } }
+- pressKey: Home
+- runScript: { file: control.js, env: { ACTION: "/say?bot=Long%20Chat&text=Message%2073%20%5Bnow%5D" } }
+- runScript: { file: control.js, env: { ACTION: "/wait-reply?bot=Long%20Chat&text=Reply%2073" } }
+- runScript: { file: control.js, env: { ACTION: /server-stop } }
+- runScript: { file: control.js, env: { ACTION: /server-start } }
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible: Reply 73
+    timeout: 30000
+- assertNotVisible:
+    text: Reply 73
+    index: 1
+- assertNotVisible:
+    text: Reply 72
+    index: 1
+- runScript: { file: control.js, env: { ACTION: "/check-read?bot=Long%20Chat" } }
