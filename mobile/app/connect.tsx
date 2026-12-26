@@ -1,7 +1,7 @@
 import { useCameraPermissions } from "expo-camera";
 import { router, useIsFocused } from "expo-router";
 import { useRef, useState } from "react";
-import { AccessibilityInfo, KeyboardAvoidingView, ScrollView, type ScrollViewInstance, useWindowDimensions, View } from "react-native";
+import { AccessibilityInfo, AppState, KeyboardAvoidingView, ScrollView, type ScrollViewInstance, useWindowDimensions, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { create } from "zustand";
@@ -23,6 +23,9 @@ void AccessibilityInfo.isReduceMotionEnabled().then(
   () => undefined,
 );
 AccessibilityInfo.addEventListener("reduceMotionChanged", (on) => useReduceMotion.setState(on));
+
+const useAppActive = create(() => AppState.currentState === "active");
+AppState.addEventListener("change", (state) => useAppActive.setState(state === "active"));
 
 const TURN = {
   animationName: { from: { transform: [{ rotate: "0deg" }] }, to: { transform: [{ rotate: "360deg" }] } },
@@ -48,7 +51,8 @@ function Shapes() {
   const { width, height } = useWindowDimensions();
   const focused = useIsFocused();
   const reduceMotion = useReduceMotion();
-  const animationPlayState = focused && reduceMotion === false ? "running" : "paused";
+  const active = useAppActive();
+  const animationPlayState = focused && active && reduceMotion === false ? "running" : "paused";
   const radius = Math.min(width * 0.56, height * 0.29);
   return (
     <View pointerEvents="none" accessibilityElementsHidden className="absolute inset-0 items-center justify-center">
