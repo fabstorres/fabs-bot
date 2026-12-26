@@ -24,6 +24,7 @@ name: iPhone app start
 - runFlow: chat-background.yaml
 - runFlow: chat-relay.yaml
 - runFlow: chat-deleted.yaml
+- runFlow: new-bot.yaml
 - runFlow: chat-copy.yaml
 - runFlow: chat-photo.yaml
 - runFlow: chat-files.yaml

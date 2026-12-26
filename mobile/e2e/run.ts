@@ -291,6 +291,12 @@ const actions: Record<string, (q: URLSearchParams) => Promise<unknown>> = {
   "long-chat": async () => void longChat().catch((e: Error) => console.error(e.message)),
   "add-photo": addPhoto,
   decide: (q) => decide(q.get("bot")!, q.get("decision")!),
+  "check-new-bot": async (q) => {
+    const made = (await api<Bot[]>("GET", "/api/bots")).filter((b) => b.name === q.get("name"));
+    const right = made.every((b) => b.shape === q.get("shape") && b.color === q.get("color") && b.role === q.get("role"));
+    record(made.length === 1 && right, `the PC has one ${q.get("name")}, with the shape, color and role picked on the iPhone`);
+  },
+  "delete-bot": async (q) => api("DELETE", `/api/bots/${(await botByName(q.get("name")!)).id}`),
   "delete-chat": async (q) => api("DELETE", `/api/threads/${(await directOf(q.get("bot")!)).id}`),
   "wait-reply": (q) => settled(`${q.get("bot")} answered "${q.get("text")}"`, () => replied(q.get("bot")!, q.get("text")!)),
   "check-read": (q) => settled(`opening ${q.get("bot")} marks its chat read, new replies too`, async () => (await directOf(q.get("bot")!)).unread === 0),

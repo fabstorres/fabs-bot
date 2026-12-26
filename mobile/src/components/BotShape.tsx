@@ -77,11 +77,14 @@ function Eyes({ eyes, squint }: { eyes: readonly [number, number, number]; squin
   );
 }
 
+export const shownColor = (color: string, dark: boolean) => (dark && color.toLowerCase() === "#111111" ? "#444444" : color);
+
 export function BotShape({ shape, color, size = 44, state = "idle" }: { shape: Shape; color: string; size?: number; state?: BotState }) {
   const { colors, dark } = useTheme();
   const body = BODIES[shape] ?? BODIES.blob;
-  const nearBlack = dark && color.toLowerCase() === "#111111";
-  const fill = state === "error" ? colors.failing : nearBlack ? (state === "thinking" || state === "blocked" ? colors["muted-foreground"] : "#444444") : color;
+  const shown = shownColor(color, dark);
+  const nearBlack = shown !== color;
+  const fill = state === "error" ? colors.failing : nearBlack && (state === "thinking" || state === "blocked") ? colors["muted-foreground"] : shown;
   const ribbons = state === "working" ? 2 : state === "done" ? 4 : 0;
   return (
     <View style={{ width: size, height: size }} accessibilityLabel={state === "idle" ? undefined : `Bot is ${state}`}>

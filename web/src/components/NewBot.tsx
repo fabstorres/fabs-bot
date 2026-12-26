@@ -1,11 +1,10 @@
 import { useState } from "react";
 import { ChevronLeft } from "lucide-react";
 import type { Bot, Shape } from "../../../shared/types";
-import { BOT_TEMPLATES, COLORS, SHAPES, type BotTemplate } from "../../../shared/templates";
+import { blankBot, BOT_TEMPLATES, COLORS, SHAPES, type BotTemplate } from "../../../shared/templates";
 import { api } from "../api";
 import { goBack, openDirect, useStore } from "../store";
 import { BotAvatar } from "./BotAvatar";
-import { blankBot } from "./BotEditor";
 import { Button } from "@/components/ui/button";
 import { SidebarToggle } from "./Sidebar";
 import { WindowControls } from "./WindowControls";
