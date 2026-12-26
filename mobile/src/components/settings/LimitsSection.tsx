@@ -28,7 +28,9 @@ function WindowRow({ window: w }: { window: UsageWindow }) {
       <View className="h-1.5 overflow-hidden rounded-full bg-secondary">
         <View className="h-full rounded-full bg-foreground" style={{ width: `${left}%` }} />
       </View>
-      {w.resetsAt ? <Text className="text-[13px] text-muted-foreground">Resets in {timeSpan(w.resetsAt - now)}</Text> : null}
+      {w.resetsAt ? (
+        <Text className="text-[13px] text-muted-foreground">{w.resetsAt > now ? `Resets in ${timeSpan(w.resetsAt - now)}` : "Already reset. Pull down to refresh."}</Text>
+      ) : null}
     </View>
   );
 }
