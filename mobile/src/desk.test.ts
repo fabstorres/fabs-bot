@@ -19,8 +19,8 @@ let session = 0;
 const forgotten: (() => void)[] = [];
 const listeners: ((event: ServerEvent) => void)[] = [];
 
-mock.module("react-native", () => ({ default: {}, Alert: { alert: (title: string) => alerts.push(title) }, AppState: { currentState: "active", addEventListener: () => {} } }));
-mock.module("./files", () => ({ default: {}, clearFiles: () => {}, shareDeskFile: () => {} }));
+mock.module("react-native", () => ({ default: {}, Alert: { alert: (title: string, text: string) => alerts.push(`${title}: ${text}`) }, AppState: { currentState: "active", addEventListener: () => {} } }));
+mock.module("./files", () => ({ default: {}, clearFiles: () => {}, shareDeskFile: async () => "gone" }));
 mock.module("./api", () => ({
   default: {},
   ApiError,
@@ -140,6 +140,22 @@ test("when the open folder was deleted on the PC, coming back online shows the d
   expect(contents().files).toEqual({ data: folder("", "plan.md") });
 });
 
+test("a folder or a file that was deleted on the PC loads the list again", async () => {
+  const { desk, contents } = await openDesk();
+  void desk.openFolder("notes", "notes");
+  callTo(filesOf("notes")).reject(new ApiError(404, "no such folder"));
+  await settled();
+  expect(alerts).toEqual(["Can't open notes: This folder isn't on your PC anymore."]);
+  callTo(filesOf("")).resolve(folder("", "today.md"));
+  await settled();
+  expect(contents().files.data).toEqual(folder("", "today.md"));
+  void desk.openFile(contents().files.data!.entries[0]!);
+  await settled();
+  callTo(filesOf("")).resolve(folder(""));
+  await settled();
+  expect(contents().files.data).toEqual(folder(""));
+});
+
 test("a switch that couldn't be saved goes back, even when the list can't reload", async () => {
   const { desk, contents } = await openDesk();
   const switching = desk.switchRoutine(routine(true), false);
@@ -150,7 +166,7 @@ test("a switch that couldn't be saved goes back, even when the list can't reload
   await switching;
   expect(contents().switching.r1).toBeUndefined();
   expect(contents().routines.data![0]!.enabled).toBe(true);
-  expect(alerts).toEqual(["Couldn't turn off Brief"]);
+  expect(alerts).toEqual(["Couldn't turn off Brief: Can't reach your PC."]);
 });
 
 test("a request lost with the connection leaves no error and asks for nothing else", async () => {
@@ -195,5 +211,6 @@ test("a switch or a run during a reconnect says so and never reaches the PC", as
   expect(await desk.runRoutine(routine(true))).toBe(false);
   expect(calls).toHaveLength(asked);
   expect(contents().switching).toEqual({});
-  expect(alerts).toEqual(["Couldn't turn off Brief", "Couldn't run Brief"]);
+  const reason = "Still reconnecting to your PC. Try again in a moment.";
+  expect(alerts).toEqual([`Couldn't turn off Brief: ${reason}`, `Couldn't run Brief: ${reason}`]);
 });

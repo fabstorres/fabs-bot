@@ -14,6 +14,8 @@ export type Desk = ReturnType<typeof createDesk>;
 
 const NOTHING: Contents = { files: {}, routines: {}, switching: {}, refreshing: false };
 
+const isGone = (e: unknown) => e instanceof ApiError && e.status === 404;
+
 let shown: Page | null = null;
 
 onServerEvent((e) => {
@@ -46,7 +48,7 @@ export function createDesk(botId: string) {
     const current = reading(nextFiles);
     const path = get().files.data?.path;
     const files = readFolder(path ?? "").catch((e: unknown) => {
-      if (path && e instanceof ApiError && e.status === 404 && current()) return readFolder("");
+      if (path && isGone(e) && current()) return readFolder("");
       throw e;
     });
     return showLoaded(files, (change) => set((s) => ({ files: { ...s.files, ...change } })), current);
@@ -88,11 +90,15 @@ export function createDesk(botId: string) {
         const data = await readFolder(path);
         if (current()) set({ files: { data } });
       } catch (e) {
-        if (current()) Alert.alert(`Can't open ${name}`, (e as Error).message);
+        if (!current()) return;
+        Alert.alert(`Can't open ${name}`, isGone(e) ? "This folder isn't on your PC anymore." : (e as Error).message);
+        if (isGone(e)) await loadFiles();
       }
     },
 
-    openFile: (file: Entry) => shareDeskFile(botId, file, onScreen),
+    async openFile(file: Entry) {
+      if ((await shareDeskFile(botId, file, onScreen)) === "gone") await loadFiles();
+    },
 
     async switchRoutine({ id, name }: Routine, enabled: boolean) {
       const failed = (reason: string) => Alert.alert(`Couldn't turn ${enabled ? "on" : "off"} ${name}`, reason);

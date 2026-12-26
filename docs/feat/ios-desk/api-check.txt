@@ -7,6 +7,7 @@ ok   in the background the connection closes and no picture arrives
 ok   back in front it opens again by itself
 ok   the page keeps moving, but no second picture comes until the first one is drawn
 ok   then each drawn picture asks for one more, and the phone never sends anything else
+ok   the page moves 20 times a second, and the phone takes about 10 pictures a second
 ok   after more than 40 pictures the phone never held more than 2 at once
 
 # Files
@@ -14,7 +15,9 @@ ok   the desk lists its files: notes & plans, notes, today.md, MEMORY.md
 ok   a folder opens in place: older, Résumé #1.md
 ok   a file with an accent and a # in its name reaches the share sheet whole
 ok   a missing file: "Can't open Résumé #1.md: This file isn't on your PC anymore."
-ok   when the open folder is deleted, pulling down goes back to the desk
+ok   and the list loads again without it
+ok   a missing folder: "Can't open older: This folder isn't on your PC anymore."
+ok   and when the open folder is gone as well, the list goes back to the desk
 
 # Routines
 ok   only this bot's routines are listed, with when they run next

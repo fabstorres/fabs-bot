@@ -35,7 +35,10 @@ async function share(path: string, name: string, wanted = () => true) {
   try {
     const res = await download(pc.origin, path, pc.token, DOWNLOAD_TIMEOUT_MS);
     if (!current()) return;
-    if (res.status === 404) return Alert.alert(`Can't open ${name}`, "This file isn't on your PC anymore.");
+    if (res.status === 404) {
+      Alert.alert(`Can't open ${name}`, "This file isn't on your PC anymore.");
+      return "gone";
+    }
     if (!res.ok) throw new Error(`Your PC answered ${res.status}.`);
     folder.create({ intermediates: true, idempotent: true });
     const file = new File(folder, safeFileName(name));

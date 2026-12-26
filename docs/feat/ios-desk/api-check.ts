@@ -294,9 +294,12 @@ try {
   rmSync(join(bot.cwd, file.path));
   await desk.openFile(file);
   check(alerts.at(-1) === "Can't open Résumé #1.md: This file isn't on your PC anymore.", `a missing file: "${alerts.at(-1)}"`);
+  check(names() === "older", "and the list loads again without it");
+  const older = contents().files.data!.entries[0]!;
   rmSync(join(bot.cwd, folder.path), { recursive: true });
-  await desk.refresh();
-  check(contents().files.data!.path === "" && names().includes("today.md"), "when the open folder is deleted, pulling down goes back to the desk");
+  await desk.openFolder(older.path, older.name);
+  check(alerts.at(-1) === "Can't open older: This folder isn't on your PC anymore.", `a missing folder: "${alerts.at(-1)}"`);
+  check(contents().files.data!.path === "" && names().includes("today.md"), "and when the open folder is gone as well, the list goes back to the desk");
 
   console.log("\n# Routines");
   const routine = (botId: string, name: string) => pc<Routine>("/api/routines", "POST", { botId, name, cron: "0 8 * * *", prompt: "Write the brief [now]" });
