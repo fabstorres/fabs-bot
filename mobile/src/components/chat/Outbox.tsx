@@ -10,7 +10,7 @@ const ratioOf = (p: Photo) => Math.min(2, Math.max(0.5, p.width / p.height || 1)
 function Photos({ photos }: { photos: Photo[] }) {
   const one = photos.length === 1;
   return (
-    <View className={cn("flex-row flex-wrap gap-1", !one && "w-[244px]")}>
+    <View className={cn("flex-row flex-wrap items-start gap-1", !one && "w-[244px]")}>
       {photos.map((p) => (
         <Image key={p.key} source={{ uri: p.uri }} style={{ width: one ? 240 : 120, aspectRatio: one ? ratioOf(p) : 1 }} className="rounded-2xl border border-border bg-muted" />
       ))}
