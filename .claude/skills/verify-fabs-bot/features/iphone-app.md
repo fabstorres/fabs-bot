@@ -8,15 +8,16 @@ The iPhone app in `mobile/` is a client for one PC. On first launch it opens on 
 - `app-scan` opens the camera with `Point the camera at the pairing code` and a `Close` button.
 - `app-bad-code` says in plain words when a code is expired or used, when the PC can't be reached (and that Tailscale must be on), when a link points outside Tailscale, and when a code isn't from Fabs Bot.
 - `app-pair` redeems the code through `POST /pair`, keeps the token in the Keychain, and shows `App on iPhone` in Paired devices.
-- `app-list` lists bots and groups by recency with unread and needs-you marks, the bot's label as a chip, and long names and large text sizes that still fit. At accessibility text sizes a row puts the name on up to two lines with the time under it, and leaves the label out. A text size change shows at once in the open app, without a relaunch; when the screen doesn't change, the harness writes a FAIL line to `checks.txt`, finishes the flow, and fails the run at the end.
+- `app-list` lists bots and groups by recency with unread and needs-you marks, the bot's label as a chip, and long names and large text sizes that still fit. At accessibility text sizes a row puts the name on up to two lines with the time under it, and leaves the label out. A text size change shows at once in the open app, without a relaunch. The harness sets the default `large` size before the flow, so the first change always changes the screen. When the screen doesn't change, the harness writes a FAIL line to `checks.txt`, finishes the flow, and fails the run at the end.
 - `app-live` shows `Working on it`, then `Unread` and the reply, then `Needs you`, and renames, as they happen on the PC.
 - `app-search` filters by name, label, role and last message, and says `Nothing matches "<text>".`
 - `app-pc` opens the PC sheet with `Connected, all quiet` or `Connected, N bots working`, and `Disconnect this iPhone`. At the largest text sizes the sheet scrolls to the button.
 - `app-offline` shows `Can't reach <PC>` and `Showing the last list` over the kept list, and clears it once the PC answers again. Opened while the PC is off, the app shows `Can't reach <PC>` within a few seconds instead of waiting forever.
 - `app-resume` reconnects after a relaunch and after coming back from the background, without pairing again.
-- `app-disconnect` forgets the PC on the iPhone and removes the device on the PC.
+- `app-disconnect` forgets the PC on the iPhone and removes the device on the PC. Removing the device is best effort, so disconnecting offline still works. If the Keychain can't delete the saved connection, the app says `Couldn't disconnect` with `Try Again` and stays connected. The simulator can't make the Keychain fail, so check that case in code.
 - `app-removed` goes back to the connect screen with `This iPhone was removed on your PC` when the PC removes it.
 - `app-empty` says `No bots yet` when the PC has no bots.
+- `app-links` opens any `fabsbot://` link on the first screen, the list or the connect screen, never on an inner screen such as the camera or the PC sheet.
 - `app-network` lets plain HTTP reach Tailscale names (`*.ts.net`) and Tailscale addresses (`100.64.0.0/10`) only. The app refuses any other plain-HTTP link before it sends anything, and iOS refuses the rest.
 
 ## How to get to it (user POV)
@@ -31,9 +32,9 @@ Preconditions:
 
 - `control-fabs` does not drive the app. iPhone builds and checks happen on a Mac with Xcode, never on GitHub: CI only installs the app's dependencies, checks its types and runs `bun test src`. Build the app and check the build as in **Build** below, then install it on a booted simulator.
 - The harness is `bun mobile/e2e/run.ts`, which also needs Maestro 2.13.0. Without Maestro, start the same test PC by hand and use the app yourself, in the order of the flows below.
-- The harness starts its own Fabs Bot server on port 4890 with scratch `FABS_DATA_DIR`, `FABS_WORK_ROOT` and `CLAUDE_CONFIG_DIR`. Stand-in `tailscale` and `claude` CLIs in `mobile/e2e/stand-ins` give the server a Tailscale name and address and answer bot turns without a login.
+- The harness starts its own Fabs Bot server on port 4890 with scratch `FABS_DATA_DIR`, `FABS_WORK_ROOT` and `CLAUDE_CONFIG_DIR`. On every start it checks that the server it started is still running and that `/api/host` reports the run's scratch `workRoot`, so it never drives another server on that port. Stand-in `tailscale` and `claude` CLIs in `mobile/e2e/stand-ins` give the server a Tailscale name and address and answer bot turns without a login.
 - The test PC needs the Tailscale address `100.64.0.10` on its loopback, `/etc/hosts` lines for `pc.fabs-e2e.ts.net` and `pc.fabs-e2e.test`, and the computer name `fabs-e2e`. The app then reaches the server by a Tailscale name, so the server treats it as a remote device.
-- `mobile/e2e/flows/app.yaml` runs every flow in order. Screenshots land in `mobile/e2e/out/screens/<step>-light.png` and `-dark.png`, the whole run in `mobile/e2e/out/run.mp4`, and each server-side check in `mobile/e2e/out/checks.txt`.
+- `mobile/e2e/flows/app.yaml` runs every flow in order. Screenshots land in `mobile/e2e/out/screens/<step>-light.png` and `-dark.png`, the whole run in `mobile/e2e/out/run.mp4`, and each server-side check in `mobile/e2e/out/checks.txt`. `FABS_E2E_OUT` picks another folder, which the harness clears first only when it is empty, new, or marked as its own by a `.fabs-e2e-out` file. Any other folder stops the run.
 
 - **Before the app starts.** `checks.txt` shows that both names resolve to the Tailscale address, that the computer is named `fabs-e2e`, that the API answers on loopback, and that it answers `401` over the Tailscale name with no token and with a made-up token.
 - **Build.** From `mobile/`, with the simulator's id in `SIM`:
