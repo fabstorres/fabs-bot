@@ -75,7 +75,7 @@ function Conversation({ thread }: { thread: Thread }) {
   const input = useRef<TextInputInstance>(null);
 
   const members = thread.memberIds.map((id) => bots.find((b) => b.id === id)).filter((b): b is Bot => !!b);
-  const multi = members.length > 1 || thread.kind === "backchannel";
+  const multi = thread.kind !== "direct";
   const title = threadTitle(thread, bots);
   const name = members.length === 1 ? members[0]!.name : thread.kind === "backchannel" ? "both bots" : "the group";
   const items = useMemo(() => buildItems(chat.messages, multi), [chat.messages, multi]);
