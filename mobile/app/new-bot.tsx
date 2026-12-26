@@ -78,6 +78,7 @@ export default function NewBot() {
       <ScrollView
         key={own ? "form" : "suggestions"}
         ref={scroll}
+        onLayout={showField}
         onContentSizeChange={showField}
         contentContainerClassName="grow"
         alwaysBounceVertical={false}
