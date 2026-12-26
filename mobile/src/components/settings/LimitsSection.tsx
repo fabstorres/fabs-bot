@@ -1,22 +1,13 @@
-import { useSyncExternalStore } from "react";
 import { ActivityIndicator, View } from "react-native";
 import { LIMITS_PROVIDERS, percentLeft, timeSpan } from "../../../../shared/limits";
 import type { LimitsProviderId, ProviderLimits, UsageWindow } from "../../../../shared/types";
 import { Group, LoadNote, Note, Section, useUnreachable } from "@/components/settings/Section";
 import { Text } from "@/components/ui/text";
+import { useNow } from "@/now";
 import { limitsProviders, useSettings } from "@/settings";
 
-const TICK_MS = 30_000;
-
-function onTick(update: () => void) {
-  const timer = setInterval(update, TICK_MS);
-  return () => clearInterval(timer);
-}
-
-const useNow = () => useSyncExternalStore(onTick, () => Math.floor(Date.now() / TICK_MS) * TICK_MS);
-
 function WindowRow({ window: w }: { window: UsageWindow }) {
-  const now = useNow();
+  const now = useNow(30_000);
   const label = w.group ? `${w.group} · ${w.label}` : w.label;
   const left = percentLeft(w.usedPercent);
   return (
