@@ -13,7 +13,7 @@ export class ApiError extends Error {
 const UNREACHABLE = "Can't reach your PC. Check that Tailscale is on.";
 const NOT_SENT = "Something went wrong on this iPhone.";
 
-const isFetchFailure = (e: unknown) => e instanceof Error && e.message.startsWith("fetch failed");
+const isUnreachable = (e: unknown) => e instanceof Error && /^fetch failed|took longer than/.test(e.message);
 
 export async function api<T>(path: string, { method = "GET", body, form, timeoutMs }: { method?: string; body?: unknown; form?: FormData; timeoutMs?: number } = {}): Promise<T> {
   const pc = currentPc();
@@ -22,12 +22,11 @@ export async function api<T>(path: string, { method = "GET", body, form, timeout
     ? { method, body: form }
     : { method, body: body === undefined ? undefined : JSON.stringify(body), headers: body === undefined ? undefined : { "Content-Type": "application/json" } };
   const res = await request(pc.origin, path, init, pc.token, timeoutMs).catch((e: unknown) => {
-    throw new ApiError(0, isFetchFailure(e) ? UNREACHABLE : NOT_SENT);
+    throw new ApiError(0, isUnreachable(e) ? UNREACHABLE : NOT_SENT);
   });
   if (res.status === 401) void reconnect();
-  const data: unknown = await res.json().catch(() => ({}));
-  if (!res.ok) throw new ApiError(res.status, (data as { error?: string }).error || `Your PC answered ${res.status}.`);
-  return data as T;
+  if (!res.ok) throw new ApiError(res.status, (res.body as { error?: string } | null)?.error || `Your PC answered ${res.status}.`);
+  return res.body as T;
 }
 
 export function fileSource(fileId: string) {

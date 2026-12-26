@@ -1,7 +1,7 @@
 import { Directory, File, Paths } from "expo-file-system";
 import { Alert, Share } from "react-native";
 import { currentPc } from "./connection";
-import { request } from "./http";
+import { download } from "./http";
 
 const SAFE_ID = /^[\w-]{1,80}$/;
 const DOWNLOAD_TIMEOUT_MS = 120_000;
@@ -29,13 +29,12 @@ export async function shareFile(fileId: string, name: string) {
   sharing.add(fileId);
   const folder = new Directory(filesFolder(), fileId);
   try {
-    const res = await request(pc.origin, filePath(fileId), {}, pc.token, DOWNLOAD_TIMEOUT_MS);
+    const res = await download(pc.origin, filePath(fileId), pc.token, DOWNLOAD_TIMEOUT_MS);
     if (!res.ok) throw new Error(`Your PC answered ${res.status}.`);
-    const bytes = await res.bytes();
     if (currentPc()?.token !== pc.token) return;
     folder.create({ intermediates: true, idempotent: true });
     const file = new File(folder, safeFileName(name));
-    await file.write(bytes);
+    await file.write(res.body);
     await Share.share({ url: file.uri }).catch(() => null);
   } catch {
     Alert.alert(`Can't open ${name}`, "Check that your PC is on and Tailscale is connected, then try again.");
