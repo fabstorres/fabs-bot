@@ -38,6 +38,6 @@ export async function redeem({ origin, code }: PairingLink): Promise<{ token: st
   const res = await request(origin, "/pair", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code }) }).catch(() => null);
   if (!res) return "unreachable";
   if (res.status === 403) return "expired";
-  const body = await res.json().catch(() => null);
+  const body = res.body as { token?: unknown } | null;
   return res.ok && typeof body?.token === "string" ? { token: body.token } : "not-fabs";
 }

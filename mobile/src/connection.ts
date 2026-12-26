@@ -87,9 +87,8 @@ export async function disconnect() {
 }
 
 async function removeDevice({ origin, token }: SavedPc) {
-  const devices = await request(origin, "/api/devices", {}, token)
-    .then((r) => (r.ok ? (r.json() as Promise<Device[]>) : []))
-    .catch(() => []);
+  const res = await request(origin, "/api/devices", {}, token).catch(() => null);
+  const devices = res?.ok && Array.isArray(res.body) ? (res.body as Device[]) : [];
   const mine = devices.find((d) => d.current);
   if (mine) await request(origin, `/api/devices/${mine.id}`, { method: "DELETE" }, token).catch(() => null);
 }
@@ -168,8 +167,7 @@ async function open() {
   if (id !== latest) return;
   if (res?.status === 401) return removed();
   if (!res?.ok) return lose();
-  const host = (await res.json().catch(() => null)) as HostInfo | null;
-  if (id !== latest) return;
+  const host = res.body as HostInfo | null;
   if (host?.hostname && host.hostname !== pc.hostname) {
     pc = { ...pc, hostname: host.hostname };
     save(pc).catch(() => undefined);
