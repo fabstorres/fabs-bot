@@ -217,16 +217,20 @@ function WorkingLine({ message, bot }: { message: Message; bot?: Bot }) {
   );
 }
 
+export function Bubble({ text, mine, error }: { text: string; mine: boolean; error?: boolean }) {
+  return (
+    <View className={cn("max-w-[85%] rounded-3xl px-4 py-2.5", mine ? "bg-primary" : "bg-secondary", error && "bg-red-100 dark:bg-red-500/20")}>
+      <Markdown source={text} tone={mine ? "user" : "bot"} />
+    </View>
+  );
+}
+
 function PartView({ part, index, message, bot, error, onSomethingElse }: { part: MessagePart; index: number; message: Message; bot?: Bot; error: boolean; onSomethingElse(messageId: string, partIndex: number): void }) {
   const bots = useStore((s) => s.bots);
   const mine = message.author === "user";
   switch (part.type) {
     case "text":
-      return (
-        <View className={cn("max-w-[85%] rounded-3xl px-4 py-2.5", mine ? "bg-primary" : "bg-secondary", error && "bg-red-100 dark:bg-red-500/20")}>
-          <Markdown source={part.text} tone={mine ? "user" : "bot"} />
-        </View>
-      );
+      return <Bubble text={part.text} mine={mine} error={error} />;
     case "file":
       return <FileChip fileId={part.fileId} name={part.name} size={part.size} />;
     case "tool":
