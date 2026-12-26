@@ -24,7 +24,7 @@ export async function api<T>(path: string, { method = "GET", body, form, timeout
   const res = await request(pc.origin, path, init, pc.token, timeoutMs).catch((e: unknown) => {
     throw new ApiError(0, isUnreachable(e) ? UNREACHABLE : NOT_SENT);
   });
-  if (res.status === 401) void reconnect();
+  if (res.status === 401) reconnect();
   if (!res.ok) throw new ApiError(res.status, (res.body as { error?: string } | null)?.error || `Your PC answered ${res.status}.`);
   return res.body as T;
 }
