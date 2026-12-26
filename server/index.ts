@@ -280,6 +280,7 @@ route("POST", "/api/bots", async (req) => {
   const b = await body<Partial<Bot>>(req);
   if (b.id !== undefined && !(typeof b.id === "string" && UUID.test(b.id))) return bad("id must be a UUID");
   const made = b.id ? db.getBot(b.id) : null;
+  if (b.id && !made && db.hasMessagesFrom(b.id)) return bad("It was deleted on your PC.", 410);
   return json(made ?? createBot(b));
 });
 route("PUT", "/api/bots/:id", async (req, p) => {

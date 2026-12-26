@@ -261,6 +261,7 @@ export const saveBot = db.transaction((bot: Omit<Bot, "createdAt"> & { createdAt
   });
   return getBot(bot.id)!;
 });
+export const hasMessagesFrom = (botId: string) => !!db.query("SELECT 1 FROM messages WHERE bot_id = ? LIMIT 1").get(botId);
 export function deleteBot(id: string) {
   db.query("DELETE FROM bots WHERE id = ?").run(id);
 }
