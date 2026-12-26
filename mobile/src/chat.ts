@@ -76,6 +76,7 @@ export const ALREADY_ANSWERED = "This question was already answered.";
 export const ANSWERED_ELSEWHERE = "Already answered on another device.";
 const QUESTION_CLOSED = "This question was already answered. Your text is kept: send it again as a message, or pick Something else on another question.";
 const CATCHING_UP = "This chat is still catching up.";
+const STILL_LOADING = "Not sent: this chat is still loading. Your message is kept here.";
 
 function markRead(threadId: string) {
   if (focused === threadId && active() && ready(threadId) && threadOf(threadId)?.unread) void api(`/api/threads/${threadId}/read`, { method: "POST" }).catch(() => null);
@@ -111,6 +112,7 @@ export async function loadNewest(threadId: string) {
     if (!latest()) return;
     setWindow(threadId, (w) => mergeNewest(w, page, startedAt, PAGE_SIZE, deleted));
     arrived(threadId, page);
+    if (get().notices[threadId] === STILL_LOADING) notice(threadId, null);
     markRead(threadId);
   } catch {
     if (latest()) set({ loadFailed: { ...get().loadFailed, [threadId]: true } });
@@ -242,7 +244,7 @@ function notReady(threadId: string) {
   const connection = useStore.getState().connection;
   if (connection === "offline") return "Not sent: this iPhone is offline. Your message is kept here.";
   if (connection !== "connected") return "Not sent: still reconnecting to your PC. Your message is kept here.";
-  if (!ready(threadId)) return "Not sent: this chat is still loading. Your message is kept here.";
+  if (!ready(threadId)) return STILL_LOADING;
   return null;
 }
 
