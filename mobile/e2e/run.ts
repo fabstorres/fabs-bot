@@ -196,12 +196,18 @@ async function addPhoto() {
   run(["xcrun", "simctl", "addmedia", sim, heic]);
 }
 
+async function sentPhoto(bot: string) {
+  const part = (await messagesOf(bot)).findLast((m) => m.author === "user")?.parts.find((p) => p.type === "file");
+  return part?.type === "file" ? part : undefined;
+}
+
 async function checkPhoto(bot: string) {
-  const file = (await messagesOf(bot)).findLast((m) => m.author === "user")?.parts.find((p) => p.type === "file");
-  const bytes = file?.type === "file" ? Buffer.from(await (await fetch(`${loopback}/files/${file.fileId}`)).arrayBuffer()) : Buffer.alloc(0);
+  for (let i = 0; i < 120 && !(await sentPhoto(bot)); i++) await Bun.sleep(250);
+  const file = await sentPhoto(bot);
+  const bytes = file ? Buffer.from(await (await fetch(`${loopback}/files/${file.fileId}`)).arrayBuffer()) : Buffer.alloc(0);
   const jpeg = bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
   const png = bytes.subarray(1, 4).toString() === "PNG";
-  record(jpeg || png, `the photo reached the PC as ${file?.type === "file" ? file.name : "nothing"}, a JPEG or PNG, not HEIC`);
+  record(jpeg || png, `the photo reached the PC as ${file?.name ?? "nothing"}, a JPEG or PNG, not HEIC`);
 }
 
 async function decide(bot: string, decision: string) {
