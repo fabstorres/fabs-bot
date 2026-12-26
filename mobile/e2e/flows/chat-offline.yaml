@@ -18,6 +18,9 @@ appId: codes.fabs.bot.mobile
 - extendedWaitUntil:
     notVisible: Can't reach .*
     timeout: 60000
+- extendedWaitUntil:
+    visible: Send
+    timeout: 20000
 - tapOn: Send
 - extendedWaitUntil:
     visible: Reply
