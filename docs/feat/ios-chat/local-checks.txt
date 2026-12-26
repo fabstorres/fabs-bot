@@ -1,7 +1,11 @@
 # bun test (root)
- 201 pass
+ 200 pass
+ 1 fail
+Ran 201 tests across 36 files. [40.76s]
+The failure was server/screen.test.ts ("a file picker opened while the user has control ..."), a headless browser test this PR doesn't touch. Run again on its own:
+ 5 pass
  0 fail
-Ran 201 tests across 36 files. [58.60s]
+Ran 5 tests across 1 file. [2.81s]
 
 # bun run lint (root)
 Lint passed: 141 files checked; 214 existing violations baselined.
@@ -9,8 +13,8 @@ Lint passed: 141 files checked; 214 existing violations baselined.
 # bun test src (mobile)
  11 pass
  0 fail
-Ran 11 tests across 2 files. [13.00ms]
+Ran 11 tests across 2 files. [12.00ms]
 
 # bunx expo export --platform ios (Hermes bytecode)
-iOS Bundled 77431ms node_modules/expo-router/entry.js (3919 modules)
-_expo/static/js/ios/entry-d6bcb42e90f01a65ca94f315019e547c.hbc (6.9MB)
+iOS Bundled 47180ms node_modules/expo-router/entry.js (3920 modules)
+_expo/static/js/ios/entry-bdde4adc4cd5f98750ba1489038f3875.hbc (6.9MB)
