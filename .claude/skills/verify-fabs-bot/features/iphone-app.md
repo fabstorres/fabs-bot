@@ -35,7 +35,7 @@ Preconditions:
 - `mobile/e2e/flows/app.yaml` runs every flow in order. Screenshots land in `mobile/e2e/out/screens/<step>-light.png` and `-dark.png`, the whole run in `mobile/e2e/out/run.mp4`, and each server-side check in `mobile/e2e/out/checks.txt`. The workflow uploads `mobile/e2e/out` as the `iphone-simulator` artifact.
 
 - **Before the app starts.** `checks.txt` shows that both names resolve to the Tailscale address, that the computer is named `fabs-e2e`, that the API answers on loopback, and that it answers `401` over the Tailscale name with no token and with a made-up token.
-- **Build.** The `Check network rules` step reads the built app's `Info.plist`: arbitrary loads off, no local networking, and only `ts.net` and `100.64.0.0/10` allowed over plain HTTP.
+- **Build.** The `Check the app's network rules and Keychain access` step reads the built app's `Info.plist`: arbitrary loads off, no local networking, and only `ts.net` and `100.64.0.0/10` allowed over plain HTTP. It also prints the simulated entitlements from the binary's `__TEXT,__entitlements` section and fails when `application-identifier` is missing.
 - **First launch** (`first-launch.yaml`). The app opens on `Connect to your PC`. Shot `01-connect`.
 - **Camera** (`scan.yaml`). `Connect to your PC` opens the camera screen. Shot `02-scan`. The simulator has no camera, so scanning itself is untested.
 - **Bad codes** (`bad-codes.yaml`). A made-up code says `expired or was already used` (shot `03-bad-code`). A closed port says `Can't reach your PC` and names Tailscale. A used code says `expired or was already used`. A link to `pc.fabs-e2e.test` over plain HTTP says `points outside Tailscale`, and `checks.txt` shows the code still works afterwards, so the app never sent it. A plain-HTTP link to a public address says `points outside Tailscale`, and a link to another site says `isn't from Fabs Bot`.
@@ -53,6 +53,7 @@ Preconditions:
 
 ## Gotchas
 
+- The simulator build is signed locally, ad hoc and without a team (`CODE_SIGN_IDENTITY=-`). Built with `CODE_SIGNING_ALLOWED=NO`, the app gets no simulated entitlements, the Keychain answers `-34018`, and pairing ends with `This iPhone couldn't save the connection`.
 - The harness pastes pairing links through the simulator's pasteboard (`simctl pbcopy`), so no link or code appears in Maestro's logs. Don't type them with `inputText`.
 - The app shows the name the PC's server reports, which is the computer's own name. On any computer not named `fabs-e2e`, the harness stops before the app starts, so a real name never reaches a screenshot. On your own Mac, run the workflow instead of renaming the Mac.
 - The simulator keeps JavaScript timers running while the app is in the background, so `background.yaml` can pass on the app's own retry even if reconnecting on return were broken. Check coming back from the background on a real iPhone.

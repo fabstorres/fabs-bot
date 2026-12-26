@@ -68,15 +68,21 @@ jobs:
           workspace=$(ls -d ios/*.xcworkspace)
           xcodebuild -workspace "$workspace" -scheme "$(basename "$workspace" .xcworkspace)" -configuration Release \
             -sdk iphonesimulator -destination "generic/platform=iOS Simulator" -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO -quiet build
+            CODE_SIGN_IDENTITY=- -quiet build
           app=$(ls -d build/Build/Products/Release-iphonesimulator/*.app)
           echo "APP=$PWD/$app" >> "$GITHUB_ENV"
 
-      - name: Check the app's network rules
+      - name: Check the app's network rules and Keychain access
         run: |
           plutil -extract NSAppTransportSecurity json -o - "$APP/Info.plist" | tee ats.json
           jq -e '.NSAllowsArbitraryLoads == false and (.NSAllowsLocalNetworking // false) == false and (.NSExceptionDomains | keys) == ["100.64.0.0/10", "ts.net"]' ats.json
           test "$(plutil -extract CFBundleIdentifier raw "$APP/Info.plist")" = codes.fabs.bot.mobile
+          bin="$APP/$(plutil -extract CFBundleExecutable raw "$APP/Info.plist")"
+          read -r offset size < <(otool -l "$bin" | awk '$1 == "sectname" {found = $2 == "__entitlements"} found && $1 == "size" {size = $2} found && $1 == "offset" {print $2, size; exit}') || true
+          test -n "$offset" || { echo "::error::The app has no simulated entitlements, so the Keychain will refuse it"; exit 1; }
+          dd if="$bin" of=entitlements.plist bs=1 skip="$offset" count="$((size))" 2>/dev/null
+          cat entitlements.plist
+          plutil -extract application-identifier raw entitlements.plist
 
       - name: Start an iPhone simulator
         run: |
