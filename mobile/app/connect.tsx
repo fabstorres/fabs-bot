@@ -1,7 +1,7 @@
 import { useCameraPermissions } from "expo-camera";
 import { router } from "expo-router";
 import { useRef, useState } from "react";
-import { KeyboardAvoidingView, ScrollView, View } from "react-native";
+import { KeyboardAvoidingView, ScrollView, type ScrollViewInstance, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { COLORS, SHAPES } from "../../shared/templates";
 import { BotShape } from "@/components/BotShape";
@@ -41,7 +41,7 @@ function Shapes() {
 export default function Connect() {
   const insets = useSafeAreaInsets();
   const accessibilityText = useAccessibilityText();
-  const scroll = useRef<ScrollView>(null);
+  const scroll = useRef<ScrollViewInstance>(null);
   const notice = useStore((s) => s.notice);
   const pairing = useStore((s) => s.pairing);
   const [pasting, setPasting] = useState(false);
