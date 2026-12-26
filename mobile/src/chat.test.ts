@@ -198,6 +198,14 @@ test("an empty box keeps a question only after Something else: clearing the text
   expect(draft("t10").card).toBe(undefined);
 });
 
+test("a letter tap on the question the box's text is for keeps that text on its question", async () => {
+  await open("t14", [question("qa", "t14", 1), question("qb", "t14", 2)]);
+  chat.pickCard("t14", { messageId: "qa", partIndex: 0 });
+  chat.setText("t14", "A only");
+  void chat.answer(question("qa", "t14", 1), 0, { option: 0 });
+  expect(draft("t14").card).toEqual({ messageId: "qa", partIndex: 0 });
+});
+
 test("a photo its live copy confirmed stays sent when its answer fails, and isn't sent again with the next text", async () => {
   await open("t9", []);
   chat.addPhotos("t9", [photo("p")]);

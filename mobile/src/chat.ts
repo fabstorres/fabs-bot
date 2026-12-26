@@ -299,8 +299,8 @@ export async function settleLimit(message: Message, action: "continue" | "cancel
 }
 
 export async function answer(message: Message, partIndex: number, input: { option?: number; options?: number[] }) {
-  const { card } = draftOf(get(), message.threadId);
-  if (card?.messageId === message.id && card.partIndex === partIndex) updateDraft(message.threadId, (d) => ({ ...d, card: undefined }));
+  const { text, card } = draftOf(get(), message.threadId);
+  if (!text && card?.messageId === message.id && card.partIndex === partIndex) updateDraft(message.threadId, (d) => ({ ...d, card: undefined }));
   try {
     await post(message.threadId, `/api/messages/${message.id}/answer`, { partIndex, ...input });
     return null;
