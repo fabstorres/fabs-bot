@@ -33,6 +33,7 @@ const get = useChat.getState;
 
 const EMPTY_DRAFT: Draft = { text: "", photos: [] };
 const UPLOAD_TIMEOUT_MS = 120_000;
+const LIMIT_CHECK_TIMEOUT_MS = 30_000;
 const deleted = new Set<string>();
 let newestApplied: Record<string, number> = {};
 let unsettled: Record<string, { text: string; fileIds: string[]; card: Card | null; known: Set<string>; delivered: boolean } | undefined> = {};
@@ -230,11 +231,13 @@ export async function send(threadId: string, card: Card | null) {
 }
 
 export async function stop(threadId: string) {
+  notice(threadId, null);
   await api(`/api/threads/${threadId}/stop`, { method: "POST" }).catch((e: Error) => notice(threadId, `Couldn't stop. ${e.message}`));
 }
 
 export async function settleLimit(message: Message, action: "continue" | "cancel") {
-  await api(`/api/messages/${message.id}/limit`, { method: "POST", body: { action } }).catch((e: Error) => notice(message.threadId, `Couldn't ${action}. ${e.message}`));
+  notice(message.threadId, null);
+  await api(`/api/messages/${message.id}/limit`, { method: "POST", body: { action }, timeoutMs: LIMIT_CHECK_TIMEOUT_MS }).catch((e: Error) => notice(message.threadId, `Couldn't ${action}. ${e.message}`));
 }
 
 export async function answer(messageId: string, partIndex: number, input: { option?: number; options?: number[] }) {
