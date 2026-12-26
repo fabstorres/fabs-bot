@@ -1,14 +1,14 @@
 import { router } from "expo-router";
-import { Monitor, Search, WifiOff } from "lucide-react-native";
+import { Monitor, Plus, Search } from "lucide-react-native";
 import { useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { openRow } from "@/chat";
 import { BotShape, ShapeCluster } from "@/components/BotShape";
+import { OfflineNote } from "@/components/OfflineNote";
 import { RoundButton } from "@/components/RoundButton";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
-import { reconnect } from "@/connection";
 import { botNote, buildRows, formatTime, type Flag, type Row } from "@/rows";
 import { useStore } from "@/store";
 import { useAccessibilityText } from "@/text-size";
@@ -64,33 +64,12 @@ function RowView({ row }: { row: Row }) {
   );
 }
 
-function OfflineNote() {
-  const { colors } = useTheme();
-  const connection = useStore((s) => s.connection);
-  const hostname = useStore((s) => s.hostname);
-  const loaded = useStore((s) => s.loaded);
-  const away = connection === "offline";
-  const hint = [loaded && "Showing the last list.", !away && "Check that Tailscale is on."].filter(Boolean).join(" ");
-  return (
-    <View accessibilityRole="alert" className="mx-4 mb-2 flex-row items-center gap-3 rounded-2xl bg-secondary py-2 pr-1 pl-4">
-      <WifiOff size={18} color={colors["muted-foreground"]} />
-      <View className="min-w-0 flex-1">
-        <Text className="text-sm font-medium">{away ? "This iPhone is offline" : `Can't reach ${hostname ?? "your PC"}`}</Text>
-        {hint ? <Text className="text-xs text-muted-foreground">{hint}</Text> : null}
-      </View>
-      <Button variant="ghost" size="sm" onPress={reconnect}>
-        <Text>Retry</Text>
-      </Button>
-    </View>
-  );
-}
-
 function Empty({ search }: { search: string | null }) {
   const loaded = useStore((s) => s.loaded);
   const offline = useStore((s) => s.offlineShown);
   const hostname = useStore((s) => s.hostname) ?? "your PC";
   if (search) return <Text className="mt-16 px-8 text-center text-muted-foreground">Nothing matches "{search}".</Text>;
-  if (loaded) return <Text className="mt-16 px-8 text-center text-muted-foreground">No bots yet. Create one in Fabs Bot on {hostname}.</Text>;
+  if (loaded) return <Text className="mt-16 px-8 text-center text-muted-foreground">No bots yet. Tap + to make one.</Text>;
   if (offline) return null;
   return (
     <View className="mt-16 items-center gap-3">
@@ -108,6 +87,7 @@ export default function Bots() {
   const hostname = useStore((s) => s.hostname);
   const connected = useStore((s) => s.connection === "connected");
   const offlineShown = useStore((s) => s.offlineShown);
+  const loaded = useStore((s) => s.loaded);
   const [search, setSearch] = useState<string | null>(null);
   const rows = buildRows(bots, threads, search ?? "");
 
@@ -121,6 +101,7 @@ export default function Bots() {
             </RoundButton>
             <View className="flex-1" />
             <RoundButton icon={Search} label="Search" onPress={() => setSearch("")} />
+            <RoundButton icon={Plus} label="New bot" onPress={() => router.navigate("/new-bot")} />
           </>
         ) : (
           <>
@@ -144,7 +125,7 @@ export default function Bots() {
           </>
         )}
       </View>
-      {offlineShown && <OfflineNote />}
+      {offlineShown && <OfflineNote showing={loaded ? "Showing the last list." : undefined} />}
       <FlatList
         data={rows}
         keyExtractor={(row) => row.key}
