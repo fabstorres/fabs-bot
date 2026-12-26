@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { ArrowDown } from "lucide-react-native";
 import { useCallback, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, FlatList, KeyboardAvoidingView, Pressable, type TextInputInstance, View } from "react-native";
+import { ActivityIndicator, FlatList, KeyboardAvoidingView, Pressable, ScrollView, type TextInputInstance, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Bot, Thread } from "../../../shared/types";
 import { loadNewest, loadOlder, useChat, useOpenChat, windowOf, type Card } from "@/chat";
@@ -21,13 +21,13 @@ const AWAY_PX = 320;
 function Hello({ members, title }: { members: Bot[]; title: string }) {
   const solo = members.length === 1 ? members[0] : undefined;
   return (
-    <View className="flex-1 items-center justify-center gap-2 px-10">
+    <ScrollView contentContainerClassName="grow items-center justify-center gap-2 px-10 py-4" alwaysBounceVertical={false}>
       <ShapeCluster bots={members} size={96} />
       <Text role="heading" className="mt-3 text-center text-xl font-semibold">
         {solo?.name ?? title}
       </Text>
       {solo && <Text className="text-center text-muted-foreground">{solo.role || "Ready when you are."}</Text>}
-    </View>
+    </ScrollView>
   );
 }
 

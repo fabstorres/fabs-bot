@@ -28,15 +28,17 @@ const SETTLED = { done: "Handed back", skipped: "Skipped", closed: "Closed" } as
 function InfoCard({ icon: Icon, title, detail, children }: { icon: LucideIcon; title: string; detail: string; children?: ReactNode }) {
   const { colors } = useTheme();
   return (
-    <View className="w-72 max-w-full flex-row items-center gap-3 rounded-2xl border border-border bg-card p-3">
-      <View className="size-10 items-center justify-center rounded-xl bg-secondary">
-        <Icon size={20} color={colors["muted-foreground"]} />
-      </View>
-      <View className="min-w-0 flex-1">
-        <Text numberOfLines={2} className="text-[15px] font-medium">
-          {title}
-        </Text>
-        <Text className="text-[13px] text-muted-foreground">{detail}</Text>
+    <View className="w-72 max-w-full gap-3 rounded-2xl border border-border bg-card p-3">
+      <View className="flex-row items-center gap-3">
+        <View className="size-10 items-center justify-center rounded-xl bg-secondary">
+          <Icon size={20} color={colors["muted-foreground"]} />
+        </View>
+        <View className="min-w-0 flex-1">
+          <Text numberOfLines={2} className="text-[15px] font-medium">
+            {title}
+          </Text>
+          <Text className="text-[13px] text-muted-foreground">{detail}</Text>
+        </View>
       </View>
       {children}
     </View>
@@ -83,9 +85,11 @@ function LimitCard({ part, message }: { part: LimitPart; message: Message }) {
   return (
     <InfoCard icon={Hourglass} title="Reached its usage limit" detail={`${continues ? "Continues" : "Resets"} at ${clockTime(part.until)}`}>
       {!part.ended && (
-        <Button variant={continues ? "ghost" : "outline"} size="sm" disabled={busy || !connected} onPress={() => void settle()} className="rounded-full">
-          <Text>{continues ? "Cancel" : "Continue"}</Text>
-        </Button>
+        <View className="flex-row justify-end">
+          <Button variant={continues ? "ghost" : "outline"} size="sm" disabled={busy || !connected} onPress={() => void settle()} className="rounded-full">
+            <Text>{continues ? "Cancel" : "Continue"}</Text>
+          </Button>
+        </View>
       )}
     </InfoCard>
   );

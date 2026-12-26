@@ -46,7 +46,7 @@ export function ApprovalCard({ part }: { part: Extract<MessagePart, { type: "app
           {part.decision === "allow" ? "Allowed" : "Denied"}
         </Text>
       ) : (
-        <View className="mt-4 flex-row items-center justify-end gap-1">
+        <View className="mt-4 flex-row flex-wrap items-center justify-end gap-1">
           <Button variant="ghost" disabled={busy || !connected} onPress={() => void choose("deny")} className="rounded-full">
             <Text className="text-muted-foreground">Deny</Text>
           </Button>
