@@ -58,4 +58,8 @@ appId: codes.fabs.bot.mobile
 - extendedWaitUntil:
     notVisible: Try again
     timeout: 15000
+- extendedWaitUntil:
+    notVisible: "Sending: Saturday"
+    timeout: 15000
+- assertNotVisible: "Not sent: Saturday.*"
 - runScript: { file: control.js, env: { ACTION: "/check-sent?bot=Inbox%20Triage&text=Saturday" } }
