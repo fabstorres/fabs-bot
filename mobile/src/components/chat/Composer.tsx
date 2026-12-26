@@ -9,6 +9,7 @@ import { RoundButton } from "@/components/RoundButton";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
 import { currentPairing, reconnect } from "@/connection";
+import { cn } from "@/lib/utils";
 import { useStore } from "@/store";
 import { useTheme } from "@/theme";
 
@@ -175,7 +176,15 @@ export function Composer({ thread, name, card, working, input, onSend }: { threa
                 <ArrowUp size={18} strokeWidth={2.6} color={colors["primary-foreground"]} />
               </Pressable>
             ) : working ? (
-              <Pressable accessibilityRole="button" accessibilityLabel="Stop" hitSlop={6} onPress={() => void stop(thread.id)} className="size-8 items-center justify-center rounded-full bg-primary active:opacity-80">
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Stop"
+                accessibilityState={{ disabled: !current }}
+                disabled={!current}
+                hitSlop={6}
+                onPress={() => void stop(thread.id)}
+                className={cn("size-8 items-center justify-center rounded-full bg-primary active:opacity-80", !current && "opacity-40")}
+              >
                 <Square size={12} fill={colors["primary-foreground"]} color={colors["primary-foreground"]} />
               </Pressable>
             ) : null}
