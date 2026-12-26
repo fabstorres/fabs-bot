@@ -1,7 +1,7 @@
-import { router, Stack, useNavigation } from "expo-router";
+import { router, Stack, useFocusEffect, useNavigation } from "expo-router";
 import { ChevronLeft } from "lucide-react-native";
-import { useRef, useState } from "react";
-import { KeyboardAvoidingView, ScrollView, type ScrollViewInstance, type TextInputInstance, View } from "react-native";
+import { useCallback, useRef, useState } from "react";
+import { Keyboard, KeyboardAvoidingView, ScrollView, type ScrollViewInstance, type TextInputInstance, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { blankBot, BOT_TEMPLATES } from "../../shared/templates";
 import { startBot } from "@/chat";
@@ -57,9 +57,16 @@ export default function NewBot() {
     else router.replace("/");
   };
 
-  const showField = () => {
+  const showField = useCallback(() => {
     if (input.current?.isFocused()) scroll.current?.scrollToEnd();
-  };
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      const shown = Keyboard.addListener("keyboardDidShow", showField);
+      return () => shown.remove();
+    }, [showField]),
+  );
 
   return (
     <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={-insets.bottom} className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
@@ -71,7 +78,6 @@ export default function NewBot() {
       <ScrollView
         key={own ? "form" : "suggestions"}
         ref={scroll}
-        onLayout={showField}
         onContentSizeChange={showField}
         contentContainerClassName="grow"
         alwaysBounceVertical={false}
