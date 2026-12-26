@@ -1,6 +1,7 @@
 import { useRef, useState, type ReactNode, type RefObject } from "react";
 import { Clock, KeyRound, Play, Plus, RefreshCw, Trash2 } from "lucide-react";
 import type { Bot, Connector, ProviderInfo, Routine, SecretInfo } from "../../../shared/types";
+import { SCHEDULES, scheduleLabel } from "../../../shared/routines";
 import { COLORS, SHAPES } from "../../../shared/templates";
 import { api, formatTime } from "../api";
 import { useLoad } from "../hooks";
@@ -19,17 +20,6 @@ import { onRadioGroupKeyDown, radioTabIndex } from "@/lib/radio";
 import { cn } from "@/lib/utils";
 
 type Draft = Omit<Bot, "id" | "createdAt">;
-
-const SCHEDULES: [string, string][] = [
-  ["Every day at 8:00 AM", "0 8 * * *"],
-  ["Weekdays at 8:00 AM", "0 8 * * 1-5"],
-  ["Every day at 9:00 PM", "0 21 * * *"],
-  ["Sundays at 8:41 AM", "41 8 * * 0"],
-  ["Every hour", "0 * * * *"],
-  ["Every 15 minutes", "*/15 * * * *"],
-];
-
-export const scheduleLabel = (cron: string) => SCHEDULES.find((s) => s[1] === cron)?.[0] ?? cron;
 
 export function BotEditor({ botId }: { botId: string }) {
   const existing = useStore((s) => s.bots.find((b) => b.id === botId));
