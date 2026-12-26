@@ -6,7 +6,7 @@ import { Alert, AppState } from "react-native";
 import { create } from "zustand";
 import type { Message, ServerEvent, Thread } from "../../shared/types";
 import { api, ApiError } from "./api";
-import { currentPairing, newestOnly, onForget, onServerEvent } from "./connection";
+import { currentPairing, currentSession, newestOnly, onForget, onServerEvent } from "./connection";
 import { clearFiles } from "./files";
 import { EMPTY_WINDOW, mergeNewest, mergeOlder, PAGE_SIZE, removeMessage, upsertLive, type Window } from "./messages";
 import type { Row } from "./rows";
@@ -39,8 +39,8 @@ const LIMIT_CHECK_TIMEOUT_MS = 30_000;
 const deleted = new Set<string>();
 const deletedThreads = new Set<string>();
 const nextOpen = newestOnly();
-let newestApplied: Record<string, number> = {};
-let held: Record<string, Record<string, Message> | undefined> = {};
+const newest: Record<string, number> = {};
+const held: Record<string, Record<string, Message> | undefined> = {};
 let clock = 0;
 let focused: string | null = null;
 
@@ -86,18 +86,19 @@ function clearIfSent(threadId: string, messages: Message[]) {
 }
 
 export async function loadNewest(threadId: string) {
-  const same = currentPairing();
+  const session = currentSession();
   const startedAt = ++clock;
+  newest[threadId] = startedAt;
+  const latest = () => session() && newest[threadId] === startedAt;
   set({ windows: { ...get().windows, [threadId]: get().windows[threadId] ?? EMPTY_WINDOW }, loadFailed: { ...get().loadFailed, [threadId]: false } });
   try {
     const page = await api<Message[]>(`/api/threads/${threadId}/messages?limit=${PAGE_SIZE}`);
-    if (!same() || (newestApplied[threadId] ?? 0) > startedAt) return;
-    newestApplied[threadId] = startedAt;
+    if (!latest()) return;
     setWindow(threadId, (w) => mergeNewest(w, page, startedAt, PAGE_SIZE, deleted));
     clearIfSent(threadId, page);
     markRead(threadId);
   } catch {
-    if (same()) set({ loadFailed: { ...get().loadFailed, [threadId]: true } });
+    if (latest()) set({ loadFailed: { ...get().loadFailed, [threadId]: true } });
   }
 }
 
@@ -105,20 +106,21 @@ export async function loadOlder(threadId: string) {
   const w = get().windows[threadId];
   const before = w?.messages[0]?.seq;
   if (!w?.loaded || w.start || w.stale || before === undefined || get().older[threadId] === "loading") return;
-  const same = currentPairing();
-  held[threadId] = {};
+  const session = currentSession();
+  const edits: Record<string, Message> = {};
+  held[threadId] = edits;
+  const mine = () => session() && held[threadId] === edits;
   set({ older: { ...get().older, [threadId]: "loading" } });
   try {
     const page = await api<Message[]>(`/api/threads/${threadId}/messages?limit=${PAGE_SIZE}&before=${before}`);
-    if (!same()) return;
-    const edits = held[threadId] ?? {};
+    if (!mine()) return;
     setWindow(threadId, (current) => (current.messages[0]?.seq === before ? mergeOlder(current, page, PAGE_SIZE, deleted, edits) : current));
     clearIfSent(threadId, page);
     set({ older: { ...get().older, [threadId]: null } });
   } catch {
-    if (same()) set({ older: { ...get().older, [threadId]: "failed" } });
+    if (mine()) set({ older: { ...get().older, [threadId]: "failed" } });
   } finally {
-    held[threadId] = undefined;
+    if (held[threadId] === edits) held[threadId] = undefined;
   }
 }
 
@@ -140,7 +142,7 @@ function applyChat(e: ServerEvent) {
       return void deletedThreads.add(e.threadId);
     case "hello": {
       const open = focused ? get().windows[focused] : undefined;
-      set({ windows: focused && open ? { [focused]: { ...open, stale: true } } : {} });
+      set({ windows: focused && open ? { [focused]: { ...open, stale: true } } : {}, older: {} });
       if (focused) void loadNewest(focused);
       return;
     }
@@ -157,8 +159,6 @@ onForget(() => {
   focused = null;
   deleted.clear();
   deletedThreads.clear();
-  newestApplied = {};
-  held = {};
   set(INITIAL);
   clearFiles();
 });
@@ -307,14 +307,14 @@ export async function openDirect(botId: string) {
   const known = useStore.getState().threads.find((t) => t.kind === "direct" && t.memberIds.length === 1 && t.memberIds[0] === botId);
   if (known) return openThread(known.id);
   const latest = nextOpen();
-  const same = currentPairing();
+  const session = currentSession();
   try {
     const thread = await api<Thread>(`/api/bots/${botId}/direct`, { method: "POST" });
-    if (!latest() || !same() || deletedThreads.has(thread.id)) return;
+    if (!latest() || deletedThreads.has(thread.id) || !(session() || threadOf(thread.id))) return;
     if (!threadOf(thread.id)) useStore.setState({ threads: [thread, ...useStore.getState().threads].sort((a, b) => b.updatedAt - a.updatedAt) });
     openThread(thread.id);
   } catch (e) {
-    if (latest() && same()) Alert.alert("Can't open this chat", (e as Error).message);
+    if (latest() && session()) Alert.alert("Can't open this chat", (e as Error).message);
   }
 }
 
