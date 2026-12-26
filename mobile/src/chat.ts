@@ -359,10 +359,9 @@ export function openScreen(href: Href) {
 
 export const openThread = (threadId: string) => openScreen({ pathname: "/chat/[id]", params: { id: threadId } });
 
-async function directWith(botId: string, latest: () => boolean) {
+async function directWith(botId: string, latest: () => boolean, session: () => boolean) {
   const known = useStore.getState().threads.find((t) => t.kind === "direct" && t.memberIds.length === 1 && t.memberIds[0] === botId);
   if (known) return known.id;
-  const session = currentSession();
   const thread = await api<Thread>(`/api/bots/${botId}/direct`, { method: "POST" });
   if (!latest()) return null;
   if (!session()) throw new ApiError(0, DROPPED);
@@ -374,11 +373,12 @@ async function directWith(botId: string, latest: () => boolean) {
 
 export async function openDirect(botId: string) {
   const latest = nextOpen();
+  const session = currentSession();
   try {
-    const threadId = await directWith(botId, latest);
+    const threadId = await directWith(botId, latest, session);
     if (threadId && latest()) openThread(threadId);
   } catch (e) {
-    if (latest()) Alert.alert("Can't open this chat", (e as Error).message);
+    if (latest()) Alert.alert("Can't open this chat", session() ? (e as Error).message : DROPPED);
   }
 }
 
@@ -393,9 +393,9 @@ export async function startBot(draft: typeof blankBot & { id: string }) {
     if (!session()) throw new ApiError(0, DROPPED);
     if (deletedBots.has(bot.id)) throw new ApiError(410, GONE);
     if (!botOf(bot.id)) apply({ type: "bot", bot });
-    return await directWith(bot.id, latest);
+    return await directWith(bot.id, latest, session);
   } catch (e) {
-    if (latest()) throw e;
+    if (latest()) throw session() ? e : new ApiError(0, DROPPED);
     return null;
   }
 }

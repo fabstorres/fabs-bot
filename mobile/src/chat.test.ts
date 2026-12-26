@@ -382,7 +382,7 @@ test("a slow new direct chat neither beats a later tap, nor comes back after it 
   await second;
   const third = chat.openDirect("bot-c");
   hello();
-  callTo("/api/bots/bot-c/direct").resolve(direct("direct-c", "bot-c"));
+  callTo("/api/bots/bot-c/direct").reject(new ApiError(0, "Can't reach your PC."));
   await third;
   const fourth = chat.openDirect("bot-e");
   removeOnPc({ type: "bot.deleted", botId: "bot-e" });
@@ -437,6 +437,7 @@ test("a new bot's late answer never opens its chat or reaches the lists, and onl
   expect(await makeBot("new-1", () => chat.openThread("t9"))).toBeNull();
   expect(await makeBot("new-2", () => emit({ type: "bot.deleted", botId: "new-2" }))).toMatch(/deleted/);
   expect(await makeBot("new-3", hello)).toMatch(/dropped/);
+  expect(await makeBot("new-3", () => (hello(), callTo("/api/bots").reject(new ApiError(0, "Can't reach your PC."))))).toMatch(/dropped/);
   expect(await makeBot("new-4", unpair)).toBeNull();
   expect(await makeBot("new-9", () => (chat.openScreen("/pc"), callTo("/api/bots").reject(new ApiError(0, "Can't reach your PC."))))).toBeNull();
   expect(calls.some((c) => c.path.endsWith("/direct"))).toBe(false);
