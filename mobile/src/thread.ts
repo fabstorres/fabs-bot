@@ -2,7 +2,7 @@ import { isCardAnswer, openQuestion } from "../../shared/questions";
 import type { Bot, Message, MessagePart } from "../../shared/types";
 import { cleanDisplayText } from "../../shared/visuals";
 import { isPicture } from "./api";
-import type { Card } from "./chat";
+import type { Card, Draft } from "./chat";
 
 export type Item = { message: Message; time: string | null; author: boolean; gap: boolean };
 
@@ -38,12 +38,18 @@ export function buildItems(messages: Message[], multi: boolean): Item[] {
     .reverse();
 }
 
-export function activeCard(messages: Message[], picked: Card | null): Card | null {
-  const part = picked && messages.find((m) => m.id === picked.messageId)?.parts[picked.partIndex];
-  if (picked && part?.type === "question" && part.answered === undefined) return picked;
+export function isOpenCard(messages: Message[], card: Card) {
+  const part = messages.find((m) => m.id === card.messageId)?.parts[card.partIndex];
+  return part?.type === "question" && part.answered === undefined;
+}
+
+function activeCard(messages: Message[], picked: Card | null): Card | null {
+  if (picked && isOpenCard(messages, picked)) return picked;
   const open = openQuestion(messages);
   return open ? { messageId: open.message.id, partIndex: open.index } : null;
 }
+
+export const draftCard = (messages: Message[], draft: Draft) => (draft.text.trim() ? draft.card : activeCard(messages, draft.card));
 
 export const exchangeTarget = (p: ToolPart, bots: Bot[]) => (/message_bot$/.test(p.name) ? bots.find((b) => p.summary.startsWith(`${b.name}: `)) : undefined);
 

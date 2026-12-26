@@ -4,7 +4,7 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, KeyboardAvoidingView, Pressable, ScrollView, type TextInputInstance, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Bot, Thread } from "../../../shared/types";
-import { loadNewest, loadOlder, send, useChat, useOpenChat, windowOf, type Card } from "@/chat";
+import { draftOf, loadNewest, loadOlder, pickCard, send, useChat, useOpenChat, windowOf } from "@/chat";
 import { ShapeCluster } from "@/components/BotShape";
 import { ChatHeader, HEADER_HEIGHT } from "@/components/chat/ChatHeader";
 import { Composer } from "@/components/chat/Composer";
@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
 import { threadTitle } from "@/rows";
 import { useStore } from "@/store";
-import { activeCard, buildItems, type Item } from "@/thread";
+import { buildItems, draftCard, type Item } from "@/thread";
 
 const AWAY_PX = 320;
 
@@ -69,7 +69,7 @@ function Conversation({ thread }: { thread: Thread }) {
   const bots = useStore((s) => s.bots);
   const chat = useChat((s) => windowOf(s, thread.id));
   const loadFailed = useChat((s) => !!s.loadFailed[thread.id]);
-  const [picked, setPicked] = useState<Card | null>(null);
+  const draft = useChat((s) => draftOf(s, thread.id));
   const [away, setAway] = useState(false);
   const list = useRef<FlatList<Item>>(null);
   const input = useRef<TextInputInstance>(null);
@@ -79,18 +79,21 @@ function Conversation({ thread }: { thread: Thread }) {
   const title = threadTitle(thread, bots);
   const name = members.length === 1 ? members[0]!.name : thread.kind === "backchannel" ? "both bots" : "the group";
   const items = useMemo(() => buildItems(chat.messages, multi), [chat.messages, multi]);
-  const card = activeCard(chat.messages, picked);
+  const card = draftCard(chat.messages, draft);
   const working = chat.messages.some((m) => m.status === "streaming" || m.parts.some((p) => p.type === "limit" && p.auto && !p.ended));
 
-  const onSomethingElse = useCallback((messageId: string, partIndex: number) => {
-    setPicked({ messageId, partIndex });
-    input.current?.focus();
-  }, []);
+  const onSomethingElse = useCallback(
+    (messageId: string, partIndex: number) => {
+      pickCard(thread.id, { messageId, partIndex });
+      input.current?.focus();
+    },
+    [thread.id],
+  );
 
   const toNewest = () => list.current?.scrollToOffset({ offset: 0, animated: true });
 
   const onSend = async () => {
-    await send(thread.id, card);
+    await send(thread.id);
     toNewest();
   };
 
