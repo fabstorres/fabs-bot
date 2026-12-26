@@ -1,8 +1,7 @@
 import { Children, isValidElement, type ReactNode } from "react";
 import { ActivityIndicator, View } from "react-native";
-import { UNREACHABLE } from "@/api";
 import { Text } from "@/components/ui/text";
-import type { Loaded } from "@/settings";
+import { unreachable, type Loaded } from "@/settings";
 import { useStore } from "@/store";
 import { cn } from "@/lib/utils";
 
@@ -33,12 +32,7 @@ export function Note({ children }: { children: ReactNode }) {
   return <Text className="px-4 text-[13px] text-muted-foreground">{children}</Text>;
 }
 
-export function useUnreachable() {
-  const away = useStore((s) => s.connection === "offline");
-  const offlineShown = useStore((s) => s.offlineShown);
-  if (away) return "This iPhone is offline.";
-  return offlineShown ? UNREACHABLE : null;
-}
+export const useUnreachable = () => useStore(unreachable);
 
 export function LoadNote({ loaded, what }: { loaded: Loaded<unknown>; what: string }) {
   const reason = useUnreachable() ?? loaded.problem;
