@@ -101,7 +101,11 @@ export async function removeDevice({ id, label }: Device) {
   let error = await ask();
   if (error?.status === 0 && same() && connected()) error = await ask();
   if (!same() || error?.status === 401) return;
-  if (!error || error.status === 404) return show("devices", { data: get().devices.data?.filter((d) => d.id !== id) });
+  if (!error || error.status === 404) {
+    show("devices", { data: get().devices.data?.filter((d) => d.id !== id) });
+    if (opened) void loadDevices();
+    return;
+  }
   if (error.status) return failed(error.message);
   Alert.alert(`Couldn't confirm that ${label} was removed`, "The connection to your PC dropped. Check the list once it's back.");
 }

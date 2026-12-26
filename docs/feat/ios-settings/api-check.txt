@@ -56,6 +56,10 @@ ok   the list is right again once the PC is back
 ok   disconnected in between: nothing more goes out, and there is no message
 ok   this iPhone is removed in between: the second answer is 401, and there is no message
 
+# A device list from before Remove arrives after it
+ok   removed with 200: the row stays away, also when every newer list fails
+ok   removed with 404 on the second try: the row stays away, also when every newer list fails
+
 # Remove while the app reconnects
 ok   nothing goes to the PC, and the app says so: "Still reconnecting to your PC. Try again in a moment."
 ok   once it's connected, Remove works

@@ -394,6 +394,37 @@ try {
   await pairPhone();
   await loaded();
 
+  console.log("\n# A device list from before Remove arrives after it");
+  const isList = (call: string) => call === "GET /api/devices";
+  for (const retried of [false, true]) {
+    device = await other();
+    const deliver = socket.onmessage!;
+    const updates: MessageEvent[] = [];
+    socket.onmessage = (update) => void updates.push(update);
+    hold((call) => (isList(call) && !held.length) || (retried && isRemove(call) && tries(device) === 1));
+    void refreshSettings();
+    await until("the older list", () => held.length === 1);
+    loses = isList;
+    const removed = remove(device);
+    if (retried) {
+      await until("the removal", () => held.length === 2);
+      held.pop()!.lose();
+    }
+    await removed;
+    const left = !onPage(device);
+    letGo().forEach((h) => h.answer());
+    await Bun.sleep(50);
+    const stayedAway = !onPage(device);
+    loses = isList;
+    socket.onmessage = deliver;
+    updates.forEach((update) => deliver.call(socket, update));
+    await until("the live list to fail", () => !!page().devices.problem);
+    loses = () => false;
+    check(left && stayedAway && !onPage(device) && tries(device) === (retried ? 2 : 1), `removed with ${retried ? "404 on the second try" : "200"}: the row stays away, also when every newer list fails`);
+    await refreshSettings();
+    await until("the right list", async () => listed() === (await deviceIds()));
+  }
+
   console.log("\n# Remove while the app reconnects");
   const spare = await other();
   const shownAlerts = alerts.length;
