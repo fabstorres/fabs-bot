@@ -4,11 +4,12 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, KeyboardAvoidingView, Pressable, ScrollView, type TextInputInstance, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Bot, Thread } from "../../../shared/types";
-import { draftOf, loadNewest, loadOlder, pickCard, send, useChat, useOpenChat, windowOf } from "@/chat";
+import { draftOf, loadNewest, loadOlder, outboxOf, pickCard, send, useChat, useOpenChat, windowOf } from "@/chat";
 import { ShapeCluster } from "@/components/BotShape";
 import { ChatHeader, HEADER_HEIGHT } from "@/components/chat/ChatHeader";
 import { Composer } from "@/components/chat/Composer";
 import { MessageView } from "@/components/chat/MessageView";
+import { Outbox } from "@/components/chat/Outbox";
 import { RoundButton } from "@/components/RoundButton";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
@@ -70,6 +71,7 @@ function Conversation({ thread }: { thread: Thread }) {
   const chat = useChat((s) => windowOf(s, thread.id));
   const loadFailed = useChat((s) => !!s.loadFailed[thread.id]);
   const draft = useChat((s) => draftOf(s, thread.id));
+  const waiting = useChat((s) => outboxOf(s, thread.id).length > 0);
   const [away, setAway] = useState(false);
   const list = useRef<FlatList<Item>>(null);
   const input = useRef<TextInputInstance>(null);
@@ -92,8 +94,8 @@ function Conversation({ thread }: { thread: Thread }) {
 
   const toNewest = () => list.current?.scrollToOffset({ offset: 0, animated: true });
 
-  const onSend = async () => {
-    if (await send(thread.id)) toNewest();
+  const onSend = () => {
+    if (send(thread.id)) toNewest();
   };
 
   const body = !chat.loaded ? (
@@ -109,7 +111,7 @@ function Conversation({ thread }: { thread: Thread }) {
         <ActivityIndicator />
       )}
     </View>
-  ) : items.length === 0 && chat.start ? (
+  ) : items.length === 0 && chat.start && !waiting ? (
     <View className="flex-1" style={{ paddingTop: insets.top + HEADER_HEIGHT }}>
       <Hello members={members} title={title} />
     </View>
@@ -122,6 +124,7 @@ function Conversation({ thread }: { thread: Thread }) {
       renderItem={({ item }) => <MessageView item={item} onSomethingElse={onSomethingElse} />}
       onEndReached={() => void loadOlder(thread.id)}
       onEndReachedThreshold={0.6}
+      ListHeaderComponent={<Outbox threadId={thread.id} />}
       ListFooterComponent={<Top thread={thread} members={members} />}
       maintainVisibleContentPosition={{ minIndexForVisible: 0, autoscrollToTopThreshold: 40 }}
       contentContainerStyle={{ paddingTop: 8, paddingBottom: insets.top + HEADER_HEIGHT + 8 }}
@@ -143,7 +146,7 @@ function Conversation({ thread }: { thread: Thread }) {
         )}
         <ChatHeader threadId={thread.id} title={title} members={members} />
       </View>
-      <Composer thread={thread} name={name} card={card} working={working} input={input} onSend={() => void onSend()} />
+      <Composer thread={thread} name={name} card={card} working={working} input={input} onSend={onSend} />
     </KeyboardAvoidingView>
   );
 }

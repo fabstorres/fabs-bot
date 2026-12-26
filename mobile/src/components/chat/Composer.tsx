@@ -4,7 +4,7 @@ import type { RefObject } from "react";
 import { ActionSheetIOS, ActivityIndicator, Image, Pressable, ScrollView, TextInput, type TextInputInstance, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Thread } from "../../../../shared/types";
-import { addPhotos, draftOf, loadNewest, notice, removePhoto, setText, stop, useChat, useReady, windowOf, type Card, type Photo } from "@/chat";
+import { addPhotos, draftOf, isSending, loadNewest, notice, removePhoto, setText, stop, useChat, useReady, windowOf, type Card, type Photo } from "@/chat";
 import { RoundButton } from "@/components/RoundButton";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
@@ -89,22 +89,20 @@ function RefreshNote({ threadId }: { threadId: string }) {
   );
 }
 
-function Thumbnail({ threadId, photo, disabled }: { threadId: string; photo: Photo; disabled: boolean }) {
+function Thumbnail({ threadId, photo }: { threadId: string; photo: Photo }) {
   const { colors } = useTheme();
   return (
     <View className="size-16">
       <Image source={{ uri: photo.uri }} accessible accessibilityLabel={photo.name} className="size-16 rounded-xl border border-border bg-muted" />
-      {!disabled && (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Remove ${photo.name}`}
-          hitSlop={8}
-          onPress={() => removePhoto(threadId, photo.key)}
-          className="absolute -top-1.5 -right-1.5 size-6 items-center justify-center rounded-full border border-border bg-background"
-        >
-          <X size={13} color={colors["muted-foreground"]} />
-        </Pressable>
-      )}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Remove ${photo.name}`}
+        hitSlop={8}
+        onPress={() => removePhoto(threadId, photo.key)}
+        className="absolute -top-1.5 -right-1.5 size-6 items-center justify-center rounded-full border border-border bg-background"
+      >
+        <X size={13} color={colors["muted-foreground"]} />
+      </Pressable>
     </View>
   );
 }
@@ -114,7 +112,7 @@ export function Composer({ thread, name, card, working, input, onSend }: { threa
   const { fontScale } = useWindowDimensions();
   const { colors } = useTheme();
   const draft = useChat((s) => draftOf(s, thread.id));
-  const sending = useChat((s) => !!s.sending[thread.id]);
+  const sending = useChat((s) => isSending(s, thread.id));
   const problem = useChat((s) => s.notices[thread.id]);
   const offlineShown = useStore((s) => s.offlineShown);
   const refreshFailed = useChat((s) => {
@@ -127,10 +125,9 @@ export function Composer({ thread, name, card, working, input, onSend }: { threa
   const catchingUp = connected && !current && !loadFailed;
   const ready = !!draft.text.trim() || draft.photos.length > 0;
   const room = MAX_PHOTOS - draft.photos.length;
-  const noRoom = sending || room <= 0;
 
   const pick = () => {
-    if (noRoom) return;
+    if (room <= 0) return;
     const same = currentPairing();
     ActionSheetIOS.showActionSheetWithOptions({ options: ["Take Photo", "Choose from Library", "Cancel"], cancelButtonIndex: 2 }, (choice) => {
       if (!same()) return;
@@ -150,12 +147,12 @@ export function Composer({ thread, name, card, working, input, onSend }: { threa
       {draft.photos.length > 0 && (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} className="grow-0" contentContainerClassName="gap-3 px-1 pt-2">
           {draft.photos.map((photo) => (
-            <Thumbnail key={photo.key} threadId={thread.id} photo={photo} disabled={sending} />
+            <Thumbnail key={photo.key} threadId={thread.id} photo={photo} />
           ))}
         </ScrollView>
       )}
       <View className="flex-row items-end gap-2">
-        <RoundButton icon={Plus} label="Add photos" onPress={pick} disabled={noRoom} />
+        <RoundButton icon={Plus} label="Add photos" onPress={pick} disabled={room <= 0} />
         <View className="min-h-11 flex-1 flex-row items-end rounded-[22px] border border-border bg-secondary pr-1.5 pl-4">
           <TextInput
             key={fontScale}

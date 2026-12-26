@@ -15,25 +15,27 @@ import { draftCard } from "./thread";
 
 export type Photo = { key: string; uri: string; name: string; type: string; width: number; height: number; fileId?: string };
 export type Card = { messageId: string; partIndex: number };
-export type Draft = { id: string; text: string; photos: Photo[]; card?: Card | null };
+export type Draft = { text: string; photos: Photo[]; card?: Card | null };
+export type Outgoing = { id: string; text: string; photos: Photo[]; card: Card | null; problem: string | null };
 
 interface Chat {
   windows: Record<string, Window>;
   older: Record<string, "loading" | "failed" | null>;
   loadFailed: Record<string, boolean>;
   drafts: Record<string, Draft>;
-  sending: Record<string, string | undefined>;
+  outbox: Record<string, Outgoing[]>;
   notices: Record<string, string | null>;
 }
 
-const INITIAL: Chat = { windows: {}, older: {}, loadFailed: {}, drafts: {}, sending: {}, notices: {} };
+const INITIAL: Chat = { windows: {}, older: {}, loadFailed: {}, drafts: {}, outbox: {}, notices: {} };
 
 export const useChat = create<Chat>(() => INITIAL);
 
 const set = useChat.setState;
 const get = useChat.getState;
 
-const EMPTY_DRAFT: Draft = { id: "", text: "", photos: [] };
+const EMPTY_DRAFT: Draft = { text: "", photos: [] };
+const EMPTY_OUTBOX: Outgoing[] = [];
 const UPLOAD_TIMEOUT_MS = 120_000;
 const LIMIT_CHECK_TIMEOUT_MS = 30_000;
 const deleted = new Set<string>();
@@ -60,6 +62,9 @@ export function useReady(threadId: string) {
 
 export const windowOf = (s: Chat, threadId: string) => s.windows[threadId] ?? EMPTY_WINDOW;
 export const draftOf = (s: Chat, threadId: string) => s.drafts[threadId] ?? EMPTY_DRAFT;
+export const outboxOf = (s: Chat, threadId: string) => s.outbox[threadId] ?? EMPTY_OUTBOX;
+export const isSending = (s: Chat, threadId: string) => outboxOf(s, threadId).some((o) => !o.problem);
+const outgoing = (threadId: string, id: string) => outboxOf(get(), threadId).find((o) => o.id === id);
 
 function setWindow(threadId: string, update: (w: Window) => Window) {
   const w = get().windows[threadId];
@@ -70,11 +75,19 @@ function updateDraft(threadId: string, update: (d: Draft) => Draft) {
   set({ drafts: { ...get().drafts, [threadId]: update(draftOf(get(), threadId)) } });
 }
 
+function updateOutbox(threadId: string, update: (list: Outgoing[]) => Outgoing[]) {
+  set({ outbox: { ...get().outbox, [threadId]: update(outboxOf(get(), threadId)) } });
+}
+
+const updateOutgoing = (threadId: string, id: string, update: (o: Outgoing) => Outgoing) => updateOutbox(threadId, (list) => list.map((o) => (o.id === id ? update(o) : o)));
+
+export const discard = (threadId: string, id: string) => updateOutbox(threadId, (list) => list.filter((o) => o.id !== id));
+
 export const notice = (threadId: string, text: string | null) => set({ notices: { ...get().notices, [threadId]: text } });
 
 export const ALREADY_ANSWERED = "This question was already answered.";
 export const ANSWERED_ELSEWHERE = "Already answered on another device.";
-const QUESTION_CLOSED = "This question was already answered. Your text is kept: send it again as a message, or pick Something else on another question.";
+const QUESTION_CLOSED = "This question was already answered. Try again sends it as a message.";
 const CATCHING_UP = "This chat is still catching up.";
 const STILL_LOADING = "Not sent: this chat is still loading. Your message is kept here.";
 
@@ -86,19 +99,15 @@ function post<T>(threadId: string, path: string, body?: unknown, timeoutMs?: num
   return ready(threadId) ? api<T>(path, { method: "POST", body, timeoutMs }) : Promise.reject(new ApiError(0, CATCHING_UP));
 }
 
-function settle(threadId: string, id: string, fileIds: string[]) {
-  const d = draftOf(get(), threadId);
-  const inFlight = get().sending[threadId] === id;
-  if (!inFlight && d.id !== id) return;
-  if (inFlight) set({ sending: { ...get().sending, [threadId]: undefined } });
-  updateDraft(threadId, () => (d.id === id ? EMPTY_DRAFT : { ...d, card: undefined, photos: d.photos.filter((p) => !p.fileId || !fileIds.includes(p.fileId)) }));
-  notice(threadId, null);
+function delivered(o: Outgoing, m: Message) {
+  if (m.id === o.id) return true;
+  const part = o.card && m.id === o.card.messageId ? m.parts[o.card.partIndex] : undefined;
+  return part?.type === "question" && part.customAnswer === o.text;
 }
 
 function arrived(threadId: string, messages: Message[]) {
-  const { sending, drafts } = get();
-  const sent = messages.find((m) => m.id === sending[threadId] || m.id === drafts[threadId]?.id);
-  if (sent) settle(threadId, sent.id, sent.parts.flatMap((p) => (p.type === "file" ? [p.fileId] : [])));
+  const list = outboxOf(get(), threadId);
+  if (list.some((o) => messages.some((m) => delivered(o, m)))) updateOutbox(threadId, () => list.filter((o) => !messages.some((m) => delivered(o, m))));
 }
 
 export async function loadNewest(threadId: string) {
@@ -197,7 +206,7 @@ export function useOpenChat(threadId: string) {
 }
 
 export function setText(threadId: string, text: string) {
-  updateDraft(threadId, (d) => ({ ...d, id: uuid.v4(), text, card: text ? draftCard(windowOf(get(), threadId).messages, d) : undefined }));
+  updateDraft(threadId, (d) => ({ ...d, text, card: text ? draftCard(windowOf(get(), threadId).messages, d) : undefined }));
   if (get().notices[threadId]) notice(threadId, null);
 }
 
@@ -207,12 +216,12 @@ export function pickCard(threadId: string, card: Card) {
 }
 
 export function addPhotos(threadId: string, photos: Photo[]) {
-  updateDraft(threadId, (d) => ({ ...d, id: uuid.v4(), photos: [...d.photos, ...photos] }));
+  updateDraft(threadId, (d) => ({ ...d, photos: [...d.photos, ...photos] }));
   notice(threadId, null);
 }
 
 export function removePhoto(threadId: string, key: string) {
-  updateDraft(threadId, (d) => ({ ...d, id: uuid.v4(), photos: d.photos.filter((p) => p.key !== key) }));
+  updateDraft(threadId, (d) => ({ ...d, photos: d.photos.filter((p) => p.key !== key) }));
 }
 
 function uploadName(name: string) {
@@ -221,23 +230,15 @@ function uploadName(name: string) {
   return `${plain || "photo"}${extension}`;
 }
 
-async function upload(threadId: string, photos: Photo[], same: () => boolean) {
-  const done: Photo[] = [];
-  for (const photo of photos) {
-    if (photo.fileId) {
-      done.push(photo);
-      continue;
-    }
+async function upload(threadId: string, id: string) {
+  for (const photo of outgoing(threadId, id)?.photos.filter((p) => !p.fileId) ?? []) {
     const form = new FormData();
     form.append("file", { name: uploadName(photo.name), type: photo.type, bytes: () => new File(photo.uri).bytes() });
     const [file] = await api<{ fileId: string }[]>("/api/upload", { method: "POST", form, timeoutMs: UPLOAD_TIMEOUT_MS });
-    if (!same()) return null;
+    if (!outgoing(threadId, id)) return;
     if (!file) throw new ApiError(0, "The photo didn't upload.");
-    const uploaded = { ...photo, fileId: file.fileId };
-    done.push(uploaded);
-    updateDraft(threadId, (d) => ({ ...d, photos: d.photos.map((p) => (p.key === photo.key ? uploaded : p)) }));
+    updateOutgoing(threadId, id, (o) => ({ ...o, photos: o.photos.map((p) => (p.key === photo.key ? { ...p, fileId: file.fileId } : p)) }));
   }
-  return done;
 }
 
 function notReady(threadId: string) {
@@ -248,41 +249,41 @@ function notReady(threadId: string) {
   return null;
 }
 
-function questionClosed(threadId: string) {
-  updateDraft(threadId, (d) => ({ ...d, card: null }));
-  notice(threadId, `Not sent. ${QUESTION_CLOSED}`);
-  return false;
+async function deliver(threadId: string, id: string) {
+  try {
+    await upload(threadId, id);
+    const out = outgoing(threadId, id);
+    if (!out) return;
+    if (out.card) await post(threadId, `/api/messages/${out.card.messageId}/answer`, { partIndex: out.card.partIndex, text: out.text });
+    else await post(threadId, `/api/threads/${threadId}/messages`, { id, text: out.text, fileIds: out.photos.map((p) => p.fileId!) });
+    discard(threadId, id);
+  } catch (e) {
+    const closed = e instanceof ApiError && e.status === 400 && !!outgoing(threadId, id)?.card;
+    updateOutgoing(threadId, id, (o) => (closed ? { ...o, card: null, problem: QUESTION_CLOSED } : { ...o, problem: (e as Error).message }));
+  }
 }
 
-export async function send(threadId: string) {
+export function send(threadId: string) {
   const draft = draftOf(get(), threadId);
   const text = draft.text.trim();
-  if ((!text && !draft.photos.length) || get().sending[threadId]) return false;
+  if ((!text && !draft.photos.length) || isSending(get(), threadId)) return false;
   const problem = notReady(threadId);
   if (problem) {
     notice(threadId, problem);
     return false;
   }
   const card = draft.photos.length ? null : draftCard(windowOf(get(), threadId).messages, draft);
-  const same = currentPairing();
-  const mine = () => same() && get().sending[threadId] === draft.id;
-  set({ sending: { ...get().sending, [threadId]: draft.id }, notices: { ...get().notices, [threadId]: null } });
-  try {
-    const photos = await upload(threadId, draft.photos, mine);
-    if (!photos) return false;
-    const fileIds = photos.map((p) => p.fileId!);
-    if (card) await post(threadId, `/api/messages/${card.messageId}/answer`, { partIndex: card.partIndex, text });
-    else await post(threadId, `/api/threads/${threadId}/messages`, { id: draft.id, text, fileIds });
-    if (same()) settle(threadId, draft.id, fileIds);
-    return same();
-  } catch (e) {
-    if (!mine()) return false;
-    if (e instanceof ApiError && e.status === 400 && card) return questionClosed(threadId);
-    notice(threadId, `Not sent. ${(e as Error).message} Your message is kept here.`);
-    return false;
-  } finally {
-    if (mine()) set({ sending: { ...get().sending, [threadId]: undefined } });
-  }
+  const id = uuid.v4();
+  set({ drafts: { ...get().drafts, [threadId]: EMPTY_DRAFT }, notices: { ...get().notices, [threadId]: null } });
+  updateOutbox(threadId, (list) => [...list, { id, text, photos: draft.photos, card, problem: null }]);
+  void deliver(threadId, id);
+  return true;
+}
+
+export function retry(threadId: string, id: string) {
+  if (isSending(get(), threadId)) return;
+  updateOutgoing(threadId, id, (o) => ({ ...o, problem: null }));
+  void deliver(threadId, id);
 }
 
 export async function stop(threadId: string) {
