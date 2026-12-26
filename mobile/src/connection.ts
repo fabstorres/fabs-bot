@@ -46,7 +46,9 @@ export function newestOnly() {
 const nextAttempt = newestOnly();
 const nextCheck = newestOnly();
 const nextPairing = newestOnly();
+const nextSession = newestOnly();
 let samePairing = nextPairing();
+let sameSession = nextSession();
 
 const save = (saved: SavedPc) => inOrder(() => SecureStore.setItemAsync(KEY, JSON.stringify(saved), { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY }));
 const erase = () => inOrder(() => SecureStore.deleteItemAsync(KEY)).then(() => true, () => false);
@@ -125,6 +127,7 @@ function stop() {
 
 function unpair(notice: string | null) {
   samePairing = nextPairing();
+  sameSession = nextSession();
   for (const listener of forgotten) listener();
   reset({ phase: "unpaired", notice });
 }
@@ -211,6 +214,7 @@ async function open() {
     const event = socket === ws ? parse(message.data) : null;
     if (event?.type === "heartbeat") watch(ws, 2 * event.everyMs + HEARTBEAT_SLACK_MS);
     else if (event) {
+      if (event.type === "hello") sameSession = nextSession();
       apply(event);
       for (const listener of listeners) listener(event);
     }
@@ -235,6 +239,8 @@ async function check(ws: WebSocket, { origin, token }: SavedPc) {
 export const currentPc = () => pc;
 
 export const currentPairing = () => samePairing;
+
+export const currentSession = () => sameSession;
 
 export const onServerEvent = (listener: (event: ServerEvent) => void) => void listeners.add(listener);
 
