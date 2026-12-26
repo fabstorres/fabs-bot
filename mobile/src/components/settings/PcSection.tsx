@@ -2,7 +2,7 @@ import { Monitor } from "lucide-react-native";
 import { Alert, Pressable, View } from "react-native";
 import { Group, Note, Section } from "@/components/settings/Section";
 import { Text } from "@/components/ui/text";
-import { disconnect } from "@/connection";
+import { currentPairing, disconnect } from "@/connection";
 import { busyCount, useStore } from "@/store";
 import { useTheme } from "@/theme";
 import { cn } from "@/lib/utils";
@@ -23,19 +23,21 @@ export function PcSection() {
   const connected = useStore((s) => s.connection === "connected");
   const status = useStatus();
 
-  const leave = async () => {
-    if (await disconnect()) return;
+  const leave = async (same: () => boolean) => {
+    if (!same() || (await disconnect())) return;
     Alert.alert("Couldn't disconnect", `This iPhone couldn't delete its saved connection and is still paired with ${hostname}. Try again.`, [
       { text: "Cancel", style: "cancel" },
-      { text: "Try Again", onPress: () => void leave() },
+      { text: "Try Again", onPress: () => void leave(same) },
     ]);
   };
 
-  const confirm = () =>
+  const confirm = () => {
+    const same = currentPairing();
     Alert.alert(`Disconnect from ${hostname}?`, "To connect again, scan a new pairing code from the PC.", [
       { text: "Cancel", style: "cancel" },
-      { text: "Disconnect", style: "destructive", onPress: () => void leave() },
+      { text: "Disconnect", style: "destructive", onPress: () => void leave(same) },
     ]);
+  };
 
   return (
     <Section title="PC">
