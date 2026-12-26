@@ -78,6 +78,7 @@ function Conversation({ thread }: { thread: Thread }) {
   const list = useRef<FlatList<Item>>(null);
   const input = useRef<TextInputInstance>(null);
   const following = useRef(true);
+  const dragging = useRef(false);
 
   const members = thread.memberIds.map((id) => bots.find((b) => b.id === id)).filter((b): b is Bot => !!b);
   const multi = thread.kind !== "direct";
@@ -101,7 +102,7 @@ function Conversation({ thread }: { thread: Thread }) {
   };
 
   const followAtNewest = (y: number) => {
-    if (y <= 0) following.current = true;
+    if (y <= 0 && !dragging.current) following.current = true;
   };
 
   const onSend = () => {
@@ -144,9 +145,13 @@ function Conversation({ thread }: { thread: Thread }) {
       keyboardShouldPersistTaps="handled"
       onContentSizeChange={() => following.current && toNewest()}
       onScrollBeginDrag={() => {
+        dragging.current = true;
         following.current = false;
       }}
-      onScrollEndDrag={(e) => followAtNewest(e.nativeEvent.contentOffset.y)}
+      onScrollEndDrag={(e) => {
+        dragging.current = false;
+        followAtNewest(e.nativeEvent.contentOffset.y);
+      }}
       onMomentumScrollEnd={(e) => followAtNewest(e.nativeEvent.contentOffset.y)}
       onScroll={(e) => {
         const { y } = e.nativeEvent.contentOffset;
