@@ -1,0 +1,35 @@
+# A suggestion
+ok   the PC has one bot named Engineer
+ok   it is a hex in #1478FF
+ok   its role is "Builds and fixes code in your repos", its instructions match and it uses codex
+ok   the chat that opens is its direct chat
+ok   it says hello as Engineer and asks its first question
+ok   the app's own list has the bot and the chat once
+
+# A made-up bot
+ok   the PC has one bot named Garden Helper
+ok   it is a flower in #FF2E93
+ok   its role is "", its instructions match and it uses claude
+ok   the chat that opens is its direct chat
+ok   it says hello as Garden Helper and asks its first question
+ok   the app's own list has the bot and the chat once
+
+# The PC's answer gets lost
+ok   the screen gets the app's usual reason
+ok   the PC has one bot named Trip Planner
+ok   it is a blob in #7B3FF2
+ok   its role is "", its instructions match and it uses claude
+ok   the chat that opens is its direct chat
+ok   it says hello as Trip Planner and asks its first question
+ok   the app's own list has the bot and the chat once
+ok   trying again opened the bot the PC had already made
+
+# The PC says no
+ok   the screen gets the PC's own reason
+ok   no bot was made
+
+# The PC is off
+ok   the screen gets the app's usual reason
+ok   no bot was made
+
+All passed
