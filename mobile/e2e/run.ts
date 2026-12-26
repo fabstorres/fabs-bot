@@ -1,7 +1,7 @@
-import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { lookup } from "node:dns/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import type { Subprocess } from "bun";
 import type { Bot, Device, HostInfo, PairingLink, Thread } from "../../shared/types";
 
@@ -15,14 +15,22 @@ const tailnetName = env.FABS_E2E_TAILNET_NAME ?? "pc.fabs-e2e.ts.net";
 const tailnetIp = env.FABS_E2E_TAILNET_IP ?? "100.64.0.10";
 const otherName = env.FABS_E2E_OTHER_NAME ?? "pc.fabs-e2e.test";
 const machineName = "fabs-e2e";
-const out = env.FABS_E2E_OUT ?? join(mobile, "e2e/out");
+const defaultOut = join(mobile, "e2e/out");
+const out = resolve(env.FABS_E2E_OUT ?? defaultOut);
+const outMark = join(out, ".fabs-e2e-out");
 const flow = env.FABS_E2E_FLOW ?? join(mobile, "e2e/flows/app.yaml");
-const scratch = mkdtempSync(join(tmpdir(), "fabs-e2e-"));
 const loopback = `http://127.0.0.1:${port}`;
 const tailnet = `http://${tailnetName}:${port}`;
 
+if (out !== defaultOut && existsSync(out) && readdirSync(out).length > 0 && !existsSync(outMark)) {
+  console.error(`${out} already has files this harness didn't make. Pick an empty or new folder for FABS_E2E_OUT.`);
+  process.exit(1);
+}
 rmSync(out, { recursive: true, force: true });
 mkdirSync(join(out, "screens"), { recursive: true });
+writeFileSync(outMark, "");
+
+const scratch = mkdtempSync(join(tmpdir(), "fabs-e2e-"));
 
 let failures = 0;
 
