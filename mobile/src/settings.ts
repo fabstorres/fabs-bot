@@ -4,7 +4,7 @@ import { create } from "zustand";
 import { LIMITS_PROVIDERS } from "../../shared/limits";
 import type { Device, LimitsProviderId, ProviderInfo, ProviderLimits } from "../../shared/types";
 import { api, ApiError, UNREACHABLE } from "./api";
-import { currentPairing, currentSession, newestOnly, onForget, onServerEvent, reconnect } from "./connection";
+import { currentPairing, currentSession, onForget, onServerEvent, reconnect } from "./connection";
 import { useStore, type Connection } from "./store";
 
 export type Loaded<T> = { data?: T; problem?: string };
@@ -20,7 +20,6 @@ export const useSettings = create<Settings>(() => NOTHING);
 const set = useSettings.setState;
 const get = useSettings.getState;
 
-const nextLoad = newestOnly();
 let opened = false;
 let latest: Partial<Record<keyof Data, object>> = {};
 
@@ -28,6 +27,8 @@ export function unreachable({ connection, offlineShown }: { connection: Connecti
   if (connection === "offline") return "This iPhone is offline.";
   return offlineShown ? UNREACHABLE : null;
 }
+
+const connected = () => useStore.getState().connection === "connected";
 
 const show = (key: keyof Data, change: Loaded<unknown>) => set((s) => ({ ...s, [key]: { ...s[key], ...change } }));
 
@@ -51,21 +52,22 @@ const loadDevices = () => load("devices", "/api/devices");
 export const limitsProviders = (providers: ProviderInfo[]) => LIMITS_IDS.filter((id) => providers.some((p) => p.id === id && p.installed && p.settings.enabled));
 
 async function loadLimits(query: string) {
-  if (!(await load("providers", `/api/providers${query}`))) return;
-  await Promise.all(limitsProviders(get().providers.data ?? []).map((id) => load(id, `/api/providers/${id}/limits${query}`)));
+  if (!(await load("providers", `/api/providers${query}`))) return false;
+  const used = await Promise.all(limitsProviders(get().providers.data ?? []).map((id) => load(id, `/api/providers/${id}/limits${query}`)));
+  return used.every(Boolean);
 }
 
 async function loadSettings() {
-  const latestLoad = nextLoad();
-  const session = currentSession();
-  await Promise.all([loadDevices(), loadLimits(get().refreshing ? "?refresh=1" : "")]);
-  if (latestLoad() && session()) set({ refreshing: false });
+  const fresh = get().refreshing;
+  void loadDevices();
+  if (!(await loadLimits(fresh ? "?refresh=1" : ""))) return;
+  if (fresh) set({ refreshing: false });
 }
 
-export function refreshSettings() {
+export async function refreshSettings() {
   set({ refreshing: true });
   reconnect();
-  return loadSettings();
+  if (connected()) await loadSettings();
 }
 
 onServerEvent((e) => {
@@ -83,7 +85,7 @@ onForget(clear);
 
 export function openSettings() {
   opened = true;
-  void loadSettings();
+  if (connected()) void loadSettings();
   return () => {
     opened = false;
     clear();
