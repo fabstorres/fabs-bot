@@ -25,6 +25,7 @@ const answers: string[] = [];
 const alerts: { title: string; text: string }[] = [];
 let holds = (_call: string) => false;
 let loses = (_call: string) => false;
+let refuses = (_call: string) => false;
 let held: Held[] = [];
 let socket: WebSocket;
 
@@ -34,6 +35,7 @@ async function phoneFetch(url: string, init: RequestInit) {
   const headers = { ...(init.headers as Record<string, string>), Host: host };
   sent.push(call);
   if (loses(call)) throw new Error("fetch failed: the connection was lost");
+  if (refuses(call)) return Response.json({ error: "The PC said no." }, { status: 500 });
   const waits = at === String(port) && holds(call);
   const res = await fetch(url.replace(pcName, "127.0.0.1"), { ...init, headers }).catch(() => null);
   const arrives = !waits || (await new Promise<boolean>((resolve) => held.push({ call, answer: () => resolve(true), lose: () => resolve(false) })));
@@ -310,83 +312,97 @@ try {
   letGo().forEach((h) => h.answer());
 
   console.log("\n# The PC's answer to Remove gets lost");
-  const others = () => page().devices.data!.filter((d) => !d.current);
-  const saidBy = async (device: Device) => {
+  const isRemove = (call: string) => call.startsWith("DELETE");
+  const tries = ({ id }: Device) => sent.filter((call) => call === `DELETE /api/devices/${id}`).length;
+  const onPage = ({ id }: Device) => listed().includes(id);
+  const stillOnPc = async ({ id }: Device) => (await deviceIds()).includes(id);
+  const other = async () => {
+    if (!page().devices.data!.some((d) => !d.current)) await pairLaptop();
+    await until("the other device", () => page().devices.data!.some((d) => !d.current));
+    return page().devices.data!.find((d) => !d.current)!;
+  };
+  const remove = async (target: Device) => {
     const from = alerts.length;
-    await removeDevice(device);
-    loses = () => false;
+    await removeDevice(target);
+    loses = refuses = () => false;
     return alerts.slice(from).map(({ title, text }) => `${title}: ${text}`).join();
   };
-  const deviceList = (call: string) => call === "GET /api/devices";
-  const pairOne = async () => {
-    await pairLaptop();
-    await until("the new device", async () => listed() === (await deviceIds()));
+  const holdAnswer = async (target: Device) => {
+    hold(isRemove);
+    const said = remove(target);
+    await until("the removal", async () => held.length === 1 && !(await stillOnPc(target)));
+    return { said, lose: () => letGo().forEach((h) => h.lose()) };
   };
-  await pairOne();
-  hold((call) => call.startsWith("DELETE"));
-  const gone = others()[0]!;
-  const quietly = saidBy(gone);
-  await until("the live update", () => held.length === 1 && !listed().includes(gone.id));
-  loses = deviceList;
-  letGo().forEach((h) => h.lose());
-  check((await quietly) === "", "the live list already shows it gone: no message, also when the list can't load again");
-  await pairOne();
-  hold((call) => call.startsWith("DELETE"));
-  let reads = 0;
-  loses = (call) => deviceList(call) && ++reads !== 2;
-  const missed = others()[0]!;
-  const unseen = saidBy(missed);
-  await until("the removal", async () => held.length === 1 && reads > 0 && !(await deviceIds()).includes(missed.id));
-  check(listed().includes(missed.id), "the live update got lost too, so the page still shows the device");
-  letGo().forEach((h) => h.lose());
-  check((await unseen) === "" && !listed().includes(missed.id), "the app asks for the list once, and the device is gone: no message, and the row goes away");
-  await pairOne();
-  hold((call) => call.startsWith("DELETE"));
-  reads = 0;
-  loses = (call) => deviceList(call) && ++reads === 1;
-  const late = others()[0]!;
-  const decided = saidBy(late);
-  await until("the removal", async () => held.length === 1 && reads > 0 && !(await deviceIds()).includes(late.id));
-  const [reply] = letGo();
-  hold((call) => deviceList(call) && !held.length);
-  reply!.lose();
-  await until("the list", () => held.length === 1);
-  await pairOne();
-  letGo().forEach((h) => h.lose());
-  check((await decided) === "" && !listed().includes(late.id), "a live update shows it gone while the app waits for the list, and that list gets lost: no message");
-  loses = (call) => call.startsWith("DELETE");
-  hold(deviceList);
-  const elsewhere = others()[0]!;
-  const said = saidBy(elsewhere);
-  await until("the list", () => held.length === 1);
-  await pc(`/api/devices/${elsewhere.id}`, "DELETE");
-  await until("the live update", () => held.length === 2);
-  const [older, newer] = letGo();
-  older!.answer();
-  await Bun.sleep(50);
-  newer!.answer();
-  check((await said) === "" && !listed().includes(elsewhere.id), "the list still has it, but a newer live update doesn't: no message");
-  await pairOne();
-  loses = (call) => call.startsWith("DELETE");
-  const kept = await saidBy(others()[0]!);
-  check(kept.startsWith("Couldn't remove Firefox on Linux: ") && others().length > 0, `the request never reached the PC, and the device is still there: "${kept}"`);
-  loses = (call) => !call.startsWith("GET /api/host");
-  const unsure = await saidBy(others()[0]!);
-  check(unsure.startsWith("Couldn't confirm"), `the list can't load either: "${unsure}"`);
+
+  let device = await other();
+  loses = (call) => isRemove(call) && tries(device) === 1;
+  check((await remove(device)) === "" && tries(device) === 2 && !(await stillOnPc(device)) && !onPage(device), "the first request never reached the PC: the app sends it again, and the device is gone");
+
+  device = await other();
+  loses = (call) => call === "GET /api/devices";
+  let answer = await holdAnswer(device);
+  await until("the live list to fail", () => !!page().devices.problem);
+  const stale = onPage(device);
+  answer.lose();
+  check(stale && (await answer.said) === "" && tries(device) === 2 && !onPage(device), "the PC removed it, and the live list fails too: the second answer takes the row away, with no message");
+
+  device = await other();
+  answer = await holdAnswer(device);
+  await until("the live list", () => !onPage(device));
+  close();
+  answer.lose();
+  check((await answer.said) === "" && !page().devices.data, "Back before the answer gets lost: no message on the next screen");
+  close = openSettings();
+  await loaded();
+
+  device = await other();
+  loses = isRemove;
+  const unsure = await remove(device);
+  check(unsure.startsWith("Couldn't confirm that Firefox on Linux was removed: ") && tries(device) === 2 && onPage(device), `the second answer gets lost too: "${unsure}"`);
+
+  loses = (call) => isRemove(call) && tries(device) === 3;
+  refuses = isRemove;
+  const refused = await remove(device);
+  check(refused === "Couldn't remove Firefox on Linux: The PC said no." && tries(device) === 4 && onPage(device), `the PC says no to the second one: "${refused}"`);
+  refuses = isRemove;
+  check((await remove(device)) === refused && tries(device) === 5, "the PC says no right away: the same message, and the app doesn't ask again");
+
+  answer = await holdAnswer(device);
+  await drop();
+  answer.lose();
+  check((await answer.said) === unsure && tries(device) === 6, "the connection drops before the second try: nothing more goes out, and the app can't confirm it");
   await connected();
-  await refreshSettings();
+  await loaded();
+  check(!onPage(device), "the list is right again once the PC is back");
+
+  device = await other();
+  answer = await holdAnswer(device);
+  holds = () => false;
+  await disconnect();
+  answer.lose();
+  check((await answer.said) === "" && tries(device) === 1, "disconnected in between: nothing more goes out, and there is no message");
+  await pairPhone();
+  await loaded();
+
+  device = await other();
+  answer = await holdAnswer(device);
+  socket.onclose = null;
+  await pc(`/api/devices/${page().devices.data!.find((d) => d.current)!.id}`, "DELETE");
+  answer.lose();
+  check((await answer.said) === "" && answers.includes(`DELETE /api/devices/${device.id} 401`), "this iPhone is removed in between: the second answer is 401, and there is no message");
+  await until("the connect screen", () => useStore.getState().phase === "unpaired");
+  await pairPhone();
+  await loaded();
 
   console.log("\n# Remove while the app reconnects");
-  const spare = page().devices.data!.find((d) => !d.current)!;
-  const deletes = () => sent.filter((call) => call.startsWith("DELETE")).length;
-  const asked = deletes();
+  const spare = await other();
   const shownAlerts = alerts.length;
   await drop();
   await removeDevice(spare);
-  check(deletes() === asked && alerts.length === shownAlerts + 1, `nothing goes to the PC, and the app says so: "${alerts.at(-1)?.text}"`);
+  check(!tries(spare) && alerts.length === shownAlerts + 1, `nothing goes to the PC, and the app says so: "${alerts.at(-1)?.text}"`);
   await connected();
   await removeDevice(spare);
-  check(deletes() === asked + 1 && !(await deviceIds()).includes(spare.id) && !listed().includes(spare.id), "once it's connected, Remove works");
+  check(tries(spare) === 1 && !(await stillOnPc(spare)) && !onPage(spare), "once it's connected, Remove works");
 
   console.log("\n# Disconnecting while the page loads, then pairing again");
   const quiet = alerts.length;
@@ -426,7 +442,7 @@ try {
   await until("the new device", () => devices().includes("Firefox on Linux"));
   const old = page().devices.data!.find((d) => !d.current)!;
   hold(() => true);
-  const other = alerts.length;
+  const alertsBefore = alerts.length;
   const waiting = [refreshSettings(), removeDevice(old)];
   await until("the requests", () => held.length >= 3);
   await disconnect();
@@ -436,7 +452,7 @@ try {
   for (const h of letGo()) h.call.startsWith("DELETE") ? h.lose() : h.answer();
   await Promise.all(waiting);
   check(listed() === (await deviceIds(port + 1)) && shown() === "claude,agy", "the first PC's late answers change nothing: the page shows the second PC's devices and providers");
-  check(alerts.length === other, "a removal that fails on the first PC shows no error on the second");
+  check(alerts.length === alertsBefore, "a removal that fails on the first PC shows no error on the second");
 } catch (e) {
   check(false, (e as Error).message);
 } finally {

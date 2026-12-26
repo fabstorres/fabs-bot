@@ -13,7 +13,6 @@ type Settings = { [K in keyof Data]: Loaded<Data[K]> } & { refreshing: boolean }
 
 const NOTHING: Settings = { devices: {}, providers: {}, claude: {}, codex: {}, agy: {}, refreshing: false };
 const TIMEOUT_MS = 30_000;
-const DROPPED = "The connection to your PC dropped.";
 const LIMITS_IDS = Object.keys(LIMITS_PROVIDERS) as LimitsProviderId[];
 
 export const useSettings = create<Settings>(() => NOTHING);
@@ -23,7 +22,6 @@ const get = useSettings.getState;
 
 let opened = false;
 let latest: Partial<Record<keyof Data, object>> = {};
-let newestDevices: Promise<boolean>;
 
 export function unreachable({ connection, offlineShown }: { connection: Connection; offlineShown: boolean }) {
   if (connection === "offline") return "This iPhone is offline.";
@@ -35,7 +33,6 @@ const connected = () => useStore.getState().connection === "connected";
 const show = (key: keyof Data, change: Loaded<unknown>) => set((s) => ({ ...s, [key]: { ...s[key], ...change } }));
 
 async function load(key: keyof Data, path: string) {
-  if (!opened) return false;
   const session = currentSession();
   const turn = {};
   latest[key] = turn;
@@ -49,14 +46,7 @@ async function load(key: keyof Data, path: string) {
   return current();
 }
 
-function loadDevices() {
-  const mine: Promise<boolean> = load("devices", "/api/devices").then((used) => {
-    if (mine !== newestDevices) return newestDevices;
-    return used && !get().devices.problem;
-  });
-  newestDevices = mine;
-  return mine;
-}
+const loadDevices = () => load("devices", "/api/devices");
 
 export const limitsProviders = (providers: ProviderInfo[]) => LIMITS_IDS.filter((id) => providers.some((p) => p.id === id && p.installed && p.settings.enabled));
 
@@ -107,12 +97,11 @@ export async function removeDevice({ id, label }: Device) {
   const failed = (reason: string) => Alert.alert(`Couldn't remove ${label}`, reason);
   if (!connected()) return failed(unreachable(useStore.getState()) ?? "Still reconnecting to your PC. Try again in a moment.");
   const same = currentPairing();
-  const error = await api(`/api/devices/${id}`, { method: "DELETE" }).then(() => null, (e: ApiError) => e);
-  if (!same()) return;
-  const fresh = await loadDevices();
-  const devices = get().devices.data;
-  const gone = devices && !devices.some((d) => d.id === id);
-  if (!same() || !error || error.status === 404 || error.status === 401 || gone) return;
-  if (fresh) failed(error.status ? error.message : `${DROPPED} Try again.`);
-  else Alert.alert(`Couldn't confirm that ${label} was removed`, `${DROPPED} Check the list once it's back.`);
+  const ask = () => api(`/api/devices/${id}`, { method: "DELETE" }).then(() => null, (e: ApiError) => e);
+  let error = await ask();
+  if (error?.status === 0 && same() && connected()) error = await ask();
+  if (!same() || error?.status === 401) return;
+  if (!error || error.status === 404) return show("devices", { data: get().devices.data?.filter((d) => d.id !== id) });
+  if (error.status) return failed(error.message);
+  Alert.alert(`Couldn't confirm that ${label} was removed`, "The connection to your PC dropped. Check the list once it's back.");
 }

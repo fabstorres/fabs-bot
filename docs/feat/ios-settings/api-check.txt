@@ -45,13 +45,16 @@ ok   once it's connected the PC checks again
 ok   the older request doesn't hold the spinner
 
 # The PC's answer to Remove gets lost
-ok   the live list already shows it gone: no message, also when the list can't load again
-ok   the live update got lost too, so the page still shows the device
-ok   the app asks for the list once, and the device is gone: no message, and the row goes away
-ok   a live update shows it gone while the app waits for the list, and that list gets lost: no message
-ok   the list still has it, but a newer live update doesn't: no message
-ok   the request never reached the PC, and the device is still there: "Couldn't remove Firefox on Linux: The connection to your PC dropped. Try again."
-ok   the list can't load either: "Couldn't confirm that Firefox on Linux was removed: The connection to your PC dropped. Check the list once it's back."
+ok   the first request never reached the PC: the app sends it again, and the device is gone
+ok   the PC removed it, and the live list fails too: the second answer takes the row away, with no message
+ok   Back before the answer gets lost: no message on the next screen
+ok   the second answer gets lost too: "Couldn't confirm that Firefox on Linux was removed: The connection to your PC dropped. Check the list once it's back."
+ok   the PC says no to the second one: "Couldn't remove Firefox on Linux: The PC said no."
+ok   the PC says no right away: the same message, and the app doesn't ask again
+ok   the connection drops before the second try: nothing more goes out, and the app can't confirm it
+ok   the list is right again once the PC is back
+ok   disconnected in between: nothing more goes out, and there is no message
+ok   this iPhone is removed in between: the second answer is 401, and there is no message
 
 # Remove while the app reconnects
 ok   nothing goes to the PC, and the app says so: "Still reconnecting to your PC. Try again in a moment."
