@@ -24,35 +24,40 @@ const COLOR_NAMES: Record<string, string> = {
 
 const capitalized = (word: string) => word[0]!.toUpperCase() + word.slice(1);
 
-function Choice({ label, selected, onPress, className, children }: { label: string; selected: boolean; onPress(): void; className: string; children: ReactNode }) {
+type ChoiceProps = { label: string; selected: boolean; disabled: boolean; onPress(): void; className: string; children: ReactNode };
+
+function Choice({ label, selected, disabled, onPress, className, children }: ChoiceProps) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ selected }}
+      accessibilityState={{ selected, disabled }}
+      disabled={disabled}
       onPress={onPress}
-      className={cn("size-11 items-center justify-center border-2", selected ? "border-foreground" : "border-transparent", className)}
+      className={cn("size-11 items-center justify-center border-2", selected ? "border-foreground" : "border-transparent", disabled && "opacity-50", className)}
     >
       {children}
     </Pressable>
   );
 }
 
-export function BotForm({ draft, input, onChange, onSubmit }: { draft: BotDraft; input: RefObject<TextInputInstance | null>; onChange(draft: BotDraft): void; onSubmit(): void }) {
+type Props = { draft: BotDraft; input: RefObject<TextInputInstance | null>; disabled: boolean; onChange(draft: BotDraft): void; onSubmit(): void };
+
+export function BotForm({ draft, input, disabled, onChange, onSubmit }: Props) {
   const { dark } = useTheme();
   return (
     <View className="items-center gap-5 px-6">
       <BotShape shape={draft.shape} color={draft.color} size={128} />
       <View className="max-w-[300px] flex-row flex-wrap justify-center gap-1.5">
         {COLORS.map((color) => (
-          <Choice key={color} label={`${COLOR_NAMES[color] ?? color} color`} selected={draft.color === color} onPress={() => onChange({ ...draft, color })} className="rounded-full">
+          <Choice key={color} label={`${COLOR_NAMES[color] ?? color} color`} selected={draft.color === color} disabled={disabled} onPress={() => onChange({ ...draft, color })} className="rounded-full">
             <View className="size-8 rounded-full" style={{ backgroundColor: shownColor(color, dark) }} />
           </Choice>
         ))}
       </View>
       <View className="max-w-[260px] flex-row flex-wrap justify-center gap-1.5">
         {SHAPES.map((shape) => (
-          <Choice key={shape} label={`${capitalized(shape)} shape`} selected={draft.shape === shape} onPress={() => onChange({ ...draft, shape })} className="rounded-xl">
+          <Choice key={shape} label={`${capitalized(shape)} shape`} selected={draft.shape === shape} disabled={disabled} onPress={() => onChange({ ...draft, shape })} className="rounded-xl">
             <BotShape shape={shape} color={draft.color} size={32} />
           </Choice>
         ))}
@@ -60,6 +65,7 @@ export function BotForm({ draft, input, onChange, onSubmit }: { draft: BotDraft;
       <Input
         ref={input}
         value={draft.name}
+        editable={!disabled}
         onChangeText={(name) => onChange({ ...draft, name })}
         onSubmitEditing={onSubmit}
         placeholder="Name"

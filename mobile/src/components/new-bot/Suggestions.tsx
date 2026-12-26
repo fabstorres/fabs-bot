@@ -8,9 +8,9 @@ import { cn } from "@/lib/utils";
 
 const LAST = BOT_TEMPLATES.length - 1;
 
-type Props = { index: number; onIndex(index: number): void };
+type Props = { index: number; disabled: boolean; onIndex(index: number): void };
 
-function Pages({ index, onIndex, page, side }: Props & { page: number; side: number }) {
+function Pages({ index, disabled, onIndex, page, side }: Props & { page: number; side: number }) {
   const [start] = useState(index * page);
   const offset = useAnimatedValue(start);
   const scroll = useRef<ScrollViewInstance>(null);
@@ -19,6 +19,7 @@ function Pages({ index, onIndex, page, side }: Props & { page: number; side: num
     <Animated.ScrollView
       ref={scroll}
       horizontal
+      scrollEnabled={!disabled}
       showsHorizontalScrollIndicator={false}
       snapToInterval={page}
       disableIntervalMomentum
@@ -37,7 +38,8 @@ function Pages({ index, onIndex, page, side }: Props & { page: number; side: num
               accessibilityRole="button"
               accessibilityLabel={`${t.name}, ${t.role}`}
               accessibilityValue={{ text: `${i + 1} of ${BOT_TEMPLATES.length}` }}
-              accessibilityState={{ selected: i === index }}
+              accessibilityState={{ selected: i === index, disabled }}
+              disabled={disabled}
               onPress={() => scroll.current?.scrollTo({ x: i * page })}
               className="items-center px-2"
             >
@@ -52,12 +54,12 @@ function Pages({ index, onIndex, page, side }: Props & { page: number; side: num
   );
 }
 
-export function Suggestions({ index, onIndex }: Props) {
+export function Suggestions({ index, disabled, onIndex }: Props) {
   const { width } = useWindowDimensions();
   const page = Math.round(width * (useAccessibilityText() ? 0.86 : 0.64));
   return (
     <View className="gap-6">
-      <Pages key={page} index={index} onIndex={onIndex} page={page} side={(width - page) / 2} />
+      <Pages key={page} index={index} disabled={disabled} onIndex={onIndex} page={page} side={(width - page) / 2} />
       <View collapsable={false} className="absolute inset-y-0 left-0 w-6" />
       <View className="flex-row justify-center gap-1.5">
         {BOT_TEMPLATES.map((t, i) => (

@@ -85,14 +85,14 @@ export default function NewBot() {
         keyboardShouldPersistTaps="handled"
       >
         {own ? (
-          <BotForm draft={draft} input={input} onChange={setDraft} onSubmit={() => void start()} />
+          <BotForm draft={draft} input={input} disabled={busy} onChange={setDraft} onSubmit={() => void start()} />
         ) : (
           <>
             <Text role="heading" className="px-6 text-center text-2xl font-semibold tracking-tight">
               New bot
             </Text>
             <View className="grow justify-center py-6">
-              <Suggestions index={index} onIndex={setIndex} />
+              <Suggestions index={index} onIndex={setIndex} disabled={busy} />
             </View>
           </>
         )}
