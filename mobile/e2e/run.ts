@@ -250,6 +250,7 @@ try {
   writeFileSync(join(out, "checks.txt"), "");
   await preflight();
   await seed();
+  run(["xcrun", "simctl", "ui", sim, "content_size", "large"]);
   run(["xcrun", "simctl", "status_bar", sim, "override", "--time", "9:41", "--batteryState", "charged", "--batteryLevel", "100", "--wifiBars", "3", "--cellularBars", "4"]);
   const video = Bun.spawn(["xcrun", "simctl", "io", sim, "recordVideo", "--codec=h264", "--force", join(out, "run.mp4")], { stdout: "ignore", stderr: "ignore" });
   await Bun.sleep(2000);
