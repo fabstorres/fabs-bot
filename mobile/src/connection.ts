@@ -141,6 +141,7 @@ function forget(notice: string | null) {
 const removed = () => forget("This iPhone was removed on your PC. Scan a new pairing code to connect again.");
 
 function closeSocket() {
+  sameSession = nextSession();
   clearTimeout(heartbeatTimer);
   if (!socket) return;
   socket.onopen = null;
