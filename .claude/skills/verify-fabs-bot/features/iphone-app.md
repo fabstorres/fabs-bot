@@ -11,7 +11,7 @@ The iPhone app in `mobile/` is a client for one PC. On first launch it opens on 
 - `app-list` lists bots and groups by recency with unread and needs-you marks, the bot's label as a chip, and long names and large text sizes that still fit. A text size change shows at once in the open app, without a relaunch; the harness fails the flow when the screen doesn't change.
 - `app-live` shows `Working on it`, then `Unread` and the reply, then `Needs you`, and renames, as they happen on the PC.
 - `app-search` filters by name, label, role and last message, and says `Nothing matches "<text>".`
-- `app-pc` opens the PC sheet with `Connected, all quiet` or `Connected, N bots working`, and `Disconnect this iPhone`.
+- `app-pc` opens the PC sheet with `Connected, all quiet` or `Connected, N bots working`, and `Disconnect this iPhone`. At the largest text sizes the sheet scrolls to the button.
 - `app-offline` shows `Can't reach <PC>` and `Showing the last list` over the kept list, and clears it once the PC answers again. Opened while the PC is off, the app shows `Can't reach <PC>` within a few seconds instead of waiting forever.
 - `app-resume` reconnects after a relaunch and after coming back from the background, without pairing again.
 - `app-disconnect` forgets the PC on the iPhone and removes the device on the PC.
