@@ -79,9 +79,9 @@ function updateOutbox(threadId: string, update: (list: Outgoing[]) => Outgoing[]
   set({ outbox: { ...get().outbox, [threadId]: update(outboxOf(get(), threadId)) } });
 }
 
-const updateOutgoing = (threadId: string, id: string, update: (o: Outgoing) => Outgoing) => updateOutbox(threadId, (list) => list.map((o) => (o.id === id ? update(o) : o)));
+const updateOutgoing = (threadId: string, id: string, update: (o: Outgoing) => Outgoing) => outgoing(threadId, id) && updateOutbox(threadId, (list) => list.map((o) => (o.id === id ? update(o) : o)));
 
-export const discard = (threadId: string, id: string) => updateOutbox(threadId, (list) => list.filter((o) => o.id !== id));
+export const discard = (threadId: string, id: string) => outgoing(threadId, id) && updateOutbox(threadId, (list) => list.filter((o) => o.id !== id));
 
 export const notice = (threadId: string, text: string | null) => set({ notices: { ...get().notices, [threadId]: text } });
 
