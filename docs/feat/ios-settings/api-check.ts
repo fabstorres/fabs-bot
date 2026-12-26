@@ -98,9 +98,11 @@ async function startServer(at = port) {
   servers.set(at, server);
   await until("the server", async () => {
     if (server.exitCode !== null || server.signalCode !== null) throw new Error(`the server this run started stopped, maybe another server already uses port ${at}`);
-    const host = await fetch(`http://127.0.0.1:${at}/api/host`).then((r) => r.json() as Promise<HostInfo>).catch(() => null);
-    if (host && host.workRoot !== workRoot) throw new Error(`a server this run didn't start answers on port ${at}`);
-    return host !== null;
+    const answer = await fetch(`http://127.0.0.1:${at}/api/host`).catch(() => null);
+    if (!answer) return false;
+    const host = answer.ok ? ((await answer.json().catch(() => null)) as HostInfo | null) : null;
+    if (host?.workRoot !== workRoot) throw new Error(`a server this run didn't start answers on port ${at}`);
+    return true;
   });
 }
 
