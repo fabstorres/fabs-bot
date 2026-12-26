@@ -171,6 +171,7 @@ AppState.addEventListener("change", (state) => {
 });
 
 onForget(() => {
+  nextOpen();
   focused = null;
   deleted.clear();
   deletedThreads.clear();
