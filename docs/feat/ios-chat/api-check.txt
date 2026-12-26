@@ -1,3 +1,5 @@
+# Throwaway server
+ok   the server on this port works in FABS_CHECK_WORK_ROOT, a scratch folder, so this run may change its settings
 ok   every bot in this run uses claude-haiku-5-5 and the stand-in claude
 
 # Pairing
@@ -15,7 +17,8 @@ ok   after paging: the app holds all 141 messages once, in order
 ok   live reply during the first load: the app holds all 143 messages once, in order
 
 # Reconnecting
-ok   messages sent from the PC while the app was away: the app holds all 145 messages once, in order
+ok   after reconnecting, the newest 50 messages replace the old ones, as the app does on hello
+ok   messages sent from the PC while the app was away, after paging back: the app holds all 145 messages once, in order
 
 # Photos
 ok   a photo uploads as multipart with the bearer token
