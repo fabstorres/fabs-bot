@@ -24,6 +24,30 @@ ok   it says hello as Trip Planner and asks its first question
 ok   the app's own list has the bot and the chat once
 ok   trying again opened the bot the PC had already made
 
+# The answer gets lost, and the live connection stopped delivering without closing
+ok   the app still says connected and hasn't heard about the bot
+ok   the PC has one bot named Quiet Line
+ok   it is a blob in #7B3FF2
+ok   its role is "", its instructions match and it uses claude
+ok   the chat that opens is its direct chat
+ok   it says hello as Quiet Line and asks its first question
+ok   the app's own list has the bot and the chat once
+
+# The PC drops between making the bot and opening its chat
+ok   the screen says why: "The connection to your PC dropped. Try again."
+ok   the PC has one bot named Dropped Line
+ok   it is a blob in #7B3FF2
+ok   its role is "", its instructions match and it uses claude
+ok   the chat that opens is its direct chat
+ok   it says hello as Dropped Line and asks its first question
+ok   the app's own list has the bot and the chat once
+
+# The PC drops between making the bot and the first message
+ok   the message is kept: "Not sent: still reconnecting to your PC. Your message is kept here."
+ok   the PC hasn't got it yet
+ok   once the PC is back it goes out as the answer to the bot's first question, but the PC's reply gets lost
+ok   sending again clears the draft, and the PC has the message once
+
 # The PC says no
 ok   the screen gets the PC's own reason
 ok   no bot was made
@@ -31,6 +55,14 @@ ok   no bot was made
 # The PC is off
 ok   the screen gets the app's usual reason
 ok   no bot was made
+
+# The connection drops while the app asks for the PC's bots
+ok   nothing goes out after that: "The connection to your PC dropped. Try again."
+ok   no bot was made
+
+# This iPhone disconnects while the PC makes the bot
+ok   there is no chat to open
+ok   the app is on the connect screen with nothing from the PC
 
 # Another PC is paired while the first one makes the bot
 ok   there is no chat to open
