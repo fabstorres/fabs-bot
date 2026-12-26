@@ -19,12 +19,35 @@ ok   a device paired while the page is open shows up by itself
 # The PC is off
 ok   pulling down keeps the last list and gives the app's usual reason
 ok   opening the page now has nothing old to show, only the reason
-ok   removing a device says it didn't work
+ok   removing a device says it didn't work: "Can't reach your PC. Check that Tailscale is on."
 ok   the open page loads by itself once the PC is back
 
 # This iPhone removed on the PC
 ok   the app goes back to the connect screen: "This iPhone was removed on your PC. Scan a new pairing code to connect again."
 ok   being removed in the middle of a refresh ends the same way, with no error on top
+
+# The connection drops while the page loads
+ok   a limits request lost with the connection leaves no error on the page
+ok   the page loads again by itself once the PC is back
+ok   the device list asked for before the drop changes nothing when it arrives late
+ok   a provider list from before the drop asks for no limits any more
+
+# Pulling down while the app reconnects
+ok   the spinner stays while the app reconnects
+ok   once it's connected the PC checks again, and the spinner ends without waiting for the lost requests
+ok   the lost requests leave no error
+
+# Remove while the app reconnects
+ok   nothing goes to the PC, and the app says so: "Still reconnecting to your PC. Try again in a moment."
+ok   once it's connected, Remove works
+
+# Disconnecting while the page loads, then pairing again
+ok   disconnecting empties the page at once
+ok   the page shows this pairing's list, also after the first pairing's late answers
+
+# Another device removes this iPhone while the page loads
+ok   the page is empty and stays empty after the late answer
+ok   there is no error on the way out
 
 # Another PC is paired while the first one is still answering
 ok   disconnecting empties the page at once
