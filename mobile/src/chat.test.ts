@@ -459,12 +459,13 @@ test("a tap on Start chat in the moment the connection drops asks the PC for not
 });
 
 test("a bot and chat already in the lists don't open once the connection dropped, and then the PC says which chat is the bot's", async () => {
-  useStore.setState({ connection: "connected", bots: [bot("new-7")], threads: [direct("direct-7", "new-7")] });
+  useStore.setState({ connection: "connected", bots: [bot("new-7")], threads: [direct("direct-7", "new-7"), thread("t12")] });
   expect(await makeBot("new-7", hello)).toMatch(/dropped/);
   const again = makeBot("new-7", () => {});
   await settled();
   callTo("/api/bots/new-7/direct").resolve(direct("direct-7b", "new-7"));
   expect(await again).toBe("direct-7b");
+  expect(useStore.getState().threads.map((t) => t.id)).toEqual(["direct-7b", "t12"]);
 });
 
 test("when the PC says a bot is deleted, it leaves the list and a late update can't put it back, unless a reconnect brought a newer one", async () => {

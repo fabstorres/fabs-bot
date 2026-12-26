@@ -6,7 +6,7 @@ export type Row =
   | { kind: "bot"; key: string; bot: Bot; latest?: Thread; pending?: Thread; flag: Flag; at: number }
   | { kind: "group"; key: string; thread: Thread; title: string; members: Bot[]; flag: Flag; at: number };
 
-const isDirectWith = (t: Thread, botId: string) => t.kind === "direct" && t.memberIds.length === 1 && t.memberIds[0] === botId;
+export const isDirectWith = (t: Thread, botId: string) => t.kind === "direct" && t.memberIds.length === 1 && t.memberIds[0] === botId;
 
 export function threadTitle(t: Thread, bots: Bot[]) {
   if (t.title) return t.title;

@@ -11,7 +11,7 @@ import { api, ApiError } from "./api";
 import { currentPairing, currentSession, newestOnly, onForget, onServerEvent } from "./connection";
 import { clearFiles } from "./files";
 import { EMPTY_WINDOW, mergeNewest, mergeOlder, PAGE_SIZE, removeMessage, upsertLive, type Window } from "./messages";
-import type { Row } from "./rows";
+import { isDirectWith, type Row } from "./rows";
 import { apply, useStore, wasDeleted } from "./store";
 import { draftCard } from "./thread";
 
@@ -361,7 +361,8 @@ async function directWith(botId: string, latest: () => boolean, session: () => b
   if (!session()) throw new ApiError(0, DROPPED);
   if (!botOf(botId)) throw new ApiError(410, GONE);
   if (deletedThreads.has(thread.id)) throw new ApiError(0, CHAT_GONE);
-  if (!threadOf(thread.id)) useStore.setState({ threads: [thread, ...useStore.getState().threads].sort((a, b) => b.updatedAt - a.updatedAt) });
+  const others = useStore.getState().threads.filter((t) => t.id !== thread.id && !isDirectWith(t, botId));
+  useStore.setState({ threads: [threadOf(thread.id) ?? thread, ...others].sort((a, b) => b.updatedAt - a.updatedAt) });
   return thread.id;
 }
 
@@ -374,7 +375,7 @@ function reasonFor(e: Error, botId: string, session: () => boolean) {
 export async function openDirect(botId: string) {
   const latest = nextOpen();
   const session = currentSession();
-  const known = useStore.getState().threads.find((t) => t.kind === "direct" && t.memberIds.length === 1 && t.memberIds[0] === botId);
+  const known = useStore.getState().threads.find((t) => isDirectWith(t, botId));
   try {
     const threadId = await (known?.id ?? directWith(botId, latest, session));
     if (threadId && latest()) openThread(threadId);
