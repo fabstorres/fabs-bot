@@ -191,7 +191,7 @@ async function setTextSize(size: string) {
   const before = await screen();
   run(["xcrun", "simctl", "ui", sim, "content_size", size]);
   await Bun.sleep(2000);
-  record(!before.equals(await screen()), `the open app redrew its text at the ${size} text size without a relaunch`);
+  record(!before.equals(await screen()), `the screenshot changed at the ${size} text size without a relaunch; whether the text grew is a visual check`);
 }
 
 async function shoot(name: string) {
