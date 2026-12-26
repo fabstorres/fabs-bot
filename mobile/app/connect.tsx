@@ -1,7 +1,7 @@
 import { useCameraPermissions } from "expo-camera";
 import { router } from "expo-router";
-import { useState } from "react";
-import { KeyboardAvoidingView, ScrollView, useWindowDimensions, View } from "react-native";
+import { useRef, useState } from "react";
+import { KeyboardAvoidingView, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { COLORS, SHAPES } from "../../shared/templates";
 import { BotShape } from "@/components/BotShape";
@@ -11,6 +11,7 @@ import { Text } from "@/components/ui/text";
 import { pair } from "@/connection";
 import { readPairingLink } from "@/pairing";
 import { useStore } from "@/store";
+import { useAccessibilityText } from "@/text-size";
 
 const SPOTS = [
   { left: "62%", top: "16%", size: 54, rotate: 12 },
@@ -24,8 +25,6 @@ const SPOTS = [
   { left: "86%", top: "28%", size: 56, rotate: 14 },
   { left: "44%", top: "2%", size: 40, rotate: -4 },
 ] as const;
-
-const LARGEST_TEXT_WITH_SHAPES = 1.5;
 
 function Shapes() {
   return (
@@ -41,7 +40,8 @@ function Shapes() {
 
 export default function Connect() {
   const insets = useSafeAreaInsets();
-  const { fontScale } = useWindowDimensions();
+  const accessibilityText = useAccessibilityText();
+  const scroll = useRef<ScrollView>(null);
   const notice = useStore((s) => s.notice);
   const pairing = useStore((s) => s.pairing);
   const [pasting, setPasting] = useState(false);
@@ -64,11 +64,15 @@ export default function Connect() {
     if (pasted) void pair(text);
   };
 
+  const showField = () => {
+    if (pasting) scroll.current?.scrollToEnd();
+  };
+
   return (
     <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={-insets.bottom} className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
-      <ScrollView contentContainerClassName="grow" alwaysBounceVertical={false} keyboardShouldPersistTaps="handled">
+      <ScrollView ref={scroll} onLayout={showField} contentContainerClassName="grow" alwaysBounceVertical={false} keyboardShouldPersistTaps="handled">
         <View className="grow items-center justify-center px-12">
-          {!pasting && fontScale <= LARGEST_TEXT_WITH_SHAPES && <Shapes />}
+          {!pasting && !accessibilityText && <Shapes />}
           <Text role="heading" className="text-center text-4xl font-semibold tracking-tight">
             Fabs Bot
           </Text>
