@@ -24,7 +24,7 @@ export default function Root() {
           </Stack.Protected>
           <Stack.Protected guard={phase === "unpaired"} redirectTo="index">
             <Stack.Screen name="connect" />
-            <Stack.Screen name="scan" options={{ presentation: "fullScreenModal" }} />
+            <Stack.Screen name="scan" options={{ presentation: "fullScreenModal", statusBarStyle: "light" }} />
           </Stack.Protected>
         </Stack>
       )}
