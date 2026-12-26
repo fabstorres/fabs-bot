@@ -484,6 +484,9 @@ test("when the PC says a bot is deleted, it leaves the list, unless a reconnect 
   expect(alerts).toEqual(["It was deleted on your PC.", "The connection to your PC dropped. Try again."]);
   expect(await makeBot("bot-j", () => callTo("/api/bots").reject(gone))).toBe(gone.message);
   expect(useStore.getState().bots.map((b) => b.id)).toEqual(["bot-i"]);
+  calls = [];
+  expect(await chat.startBot({ ...blankBot, id: "bot-j" }).catch((e: Error) => e.message)).toBe(gone.message);
+  expect(calls).toHaveLength(0);
 });
 
 test("only a deleted bot uses up its id: a deleted chat doesn't, and a try with a used id asks the PC for nothing", async () => {
