@@ -48,7 +48,7 @@ A round + button on the list opens `New bot`. It shows the web app's six suggest
 
 - First launch of the app on an iPhone, then `Connect to your PC` (camera) or `Paste a link instead`.
 - On the PC, Settings → This PC → `Pair a device` shows the code and link the app takes.
-- The round `PC and settings` button at the top left of the list, and the round search button at the top right.
+- The round gear button (`PC and settings`) at the top left of the list, and the round search button at the top right.
 - Any row in the list opens its chat.
 - The round + button right of the search button opens `New bot`.
 

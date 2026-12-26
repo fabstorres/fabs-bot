@@ -1,4 +1,4 @@
-import { Monitor, Plus, Search } from "lucide-react-native";
+import { Plus, Search, Settings } from "lucide-react-native";
 import { useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -94,7 +94,7 @@ export default function Bots() {
       <View className="min-h-14 flex-row items-center gap-2 px-4 py-1.5">
         {search === null ? (
           <>
-            <RoundButton icon={Monitor} label={`PC and settings, ${connected ? "connected" : "not connected"}`} onPress={() => openScreen("/settings")}>
+            <RoundButton icon={Settings} label={`PC and settings, ${connected ? "connected" : "not connected"}`} onPress={() => openScreen("/settings")}>
               <View className={cn("absolute right-0.5 bottom-0.5 size-3 rounded-full border-2 border-background", connected ? "bg-working" : "bg-muted-foreground")} />
             </RoundButton>
             <View className="flex-1" />
