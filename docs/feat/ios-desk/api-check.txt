@@ -1,0 +1,51 @@
+# The live screen
+ok   a bot with nothing open: the PC takes the connection and sends no picture
+ok   without a token, or with a made-up one, the PC refuses the connection (401)
+ok   once its browser is open the first picture arrives by itself, a JPEG
+ok   the caption says Active
+ok   in the background the connection closes and no picture arrives
+ok   back in front it opens again by itself
+ok   the page keeps moving, but no second picture comes until the first one is drawn
+ok   then each drawn picture asks for one more, and the phone never sends anything else
+ok   after more than 40 pictures the phone never held more than 2 at once
+
+# Files
+ok   the desk lists its files: notes & plans, notes, today.md, MEMORY.md
+ok   a folder opens in place: older, Résumé #1.md
+ok   a file with an accent and a # in its name reaches the share sheet whole
+ok   a missing file: "Can't open Résumé #1.md: This file isn't on your PC anymore."
+ok   when the open folder is deleted, pulling down goes back to the desk
+
+# Routines
+ok   only this bot's routines are listed, with when they run next
+ok   switched off on the phone, it's off on the PC
+ok   and on again
+ok   Run now is taken
+ok   and the bot runs it on the PC
+ok   one that was deleted on the PC can't be switched: the phone says so and takes it off the list
+
+# The connection drops for a moment
+ok   the screen's connection ends with it
+ok   a request lost on the way leaves no error, and the spinner stays
+ok   once it's back the lists load again and the spinner ends
+ok   the list asked for before the drop changes nothing when it arrives late
+ok   the screen connects again and shows a new picture
+ok   a switch or Run now during the reconnect sends nothing: "Couldn't turn on Evening brief: Still reconnecting to your PC. Try again in a moment."
+ok   a file that was on its way still opens
+ok   a switch that reached the PC before the drop ends up as the PC has it
+
+# The PC goes off with the page open
+ok   the last picture stays, with the moment it was last live, and its connection is closed
+ok   pulling down keeps the last lists and gives the app's usual reason
+ok   a switch that can't be saved goes back: "Couldn't turn on Evening brief: Can't reach your PC. Check that Tailscale is on."
+ok   once the PC is back the lists load and the screen connects, all by themselves
+
+# The bot's computer
+ok   leaving the page closes the connection
+ok   once the bot's computer is on, the page shows it instead of the browser
+
+# This iPhone disconnects with the page open
+ok   the lists empty at once and the screen's connection closes
+ok   after pairing again, late answers of the first pairing fill no list, open no file and show no error
+
+All passed
