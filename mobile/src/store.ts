@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { Bot, BotStatus, ServerEvent, Thread } from "../../shared/types";
+import type { Bot, BotStatus, ScreenState, ServerEvent, Thread } from "../../shared/types";
 
 export type Phase = "starting" | "unpaired" | "paired";
 export type Connection = "connecting" | "connected" | "offline";
@@ -14,6 +14,9 @@ interface State {
   bots: Bot[];
   statuses: Record<string, BotStatus>;
   threads: Thread[];
+  screens: Record<string, ScreenState>;
+  computers: Record<string, ScreenState>;
+  chromium: boolean;
   pairing: boolean;
   notice: string | null;
 }
@@ -27,6 +30,9 @@ export const EMPTY = {
   bots: [],
   statuses: {},
   threads: [],
+  screens: {},
+  computers: {},
+  chromium: true,
 } satisfies Partial<State>;
 
 export const useStore = create<State>(() => ({ ...EMPTY, phase: "starting", pairing: false, notice: null }));
@@ -42,10 +48,12 @@ function upsert<T extends { id: string }>(list: T[], item: T): T[] {
   return next;
 }
 
+const byBot = <T extends { botId: string }>(list: T[]) => Object.fromEntries(list.map((x) => [x.botId, x]));
+
 export function apply(e: ServerEvent) {
   switch (e.type) {
     case "hello":
-      return set({ bots: e.bots, statuses: Object.fromEntries(e.statuses.map((s) => [s.botId, s])), threads: e.threads, loaded: true });
+      return set({ bots: e.bots, statuses: byBot(e.statuses), threads: e.threads, screens: byBot(e.screens), computers: byBot(e.computers), chromium: e.chromium, loaded: true });
     case "bot":
       return set({ bots: upsert(get().bots, e.bot) });
     case "bot.deleted":
@@ -56,6 +64,10 @@ export function apply(e: ServerEvent) {
       return set({ threads: upsert(get().threads, e.thread).sort((a, b) => b.updatedAt - a.updatedAt) });
     case "thread.deleted":
       return set({ threads: get().threads.filter((t) => t.id !== e.threadId) });
+    case "screen":
+      return set({ screens: { ...get().screens, [e.screen.botId]: e.screen } });
+    case "computer":
+      return set({ computers: { ...get().computers, [e.computer.botId]: e.computer } });
   }
 }
 

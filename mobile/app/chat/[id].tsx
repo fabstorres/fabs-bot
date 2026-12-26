@@ -141,7 +141,7 @@ function Conversation({ thread }: { thread: Thread }) {
             <RoundButton icon={ArrowDown} label="Newest messages" onPress={toNewest} />
           </View>
         )}
-        <ChatHeader threadId={thread.id} title={title} members={members} />
+        <ChatHeader threadId={thread.id} title={title} members={members} desk={thread.kind !== "backchannel" && members.length > 0} />
       </View>
       <Composer thread={thread} name={name} card={card} working={working} input={input} onSend={() => void onSend()} />
     </KeyboardAvoidingView>
