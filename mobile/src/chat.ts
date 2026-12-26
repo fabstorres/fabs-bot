@@ -213,6 +213,12 @@ export function removePhoto(threadId: string, key: string) {
   updateDraft(threadId, (d) => ({ ...d, photos: d.photos.filter((p) => p.key !== key) }));
 }
 
+function uploadName(name: string) {
+  const extension = /\.[a-z]+$/i.exec(name)?.[0] ?? "";
+  const plain = name.slice(0, name.length - extension.length).replace(/[^\w-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
+  return `${plain || "photo"}${extension}`;
+}
+
 async function upload(threadId: string, photos: Photo[], same: () => boolean) {
   const done: Photo[] = [];
   for (const photo of photos) {
@@ -221,7 +227,7 @@ async function upload(threadId: string, photos: Photo[], same: () => boolean) {
       continue;
     }
     const form = new FormData();
-    form.append("file", { name: photo.name, type: photo.type, bytes: () => new File(photo.uri).bytes() });
+    form.append("file", { name: uploadName(photo.name), type: photo.type, bytes: () => new File(photo.uri).bytes() });
     const [file] = await api<{ fileId: string }[]>("/api/upload", { method: "POST", form, timeoutMs: UPLOAD_TIMEOUT_MS });
     if (!same()) return null;
     if (!file) throw new ApiError(0, "The photo didn't upload.");
