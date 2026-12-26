@@ -52,7 +52,7 @@ export default function NewBot() {
   };
 
   const back = () => {
-    if (own) showForm(false);
+    if (own && !busy) showForm(false);
     else if (router.canGoBack()) router.back();
     else router.replace("/");
   };
