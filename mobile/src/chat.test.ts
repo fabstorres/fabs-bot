@@ -406,52 +406,49 @@ test("a chat the phone already knows opens offline, but never over what was tapp
 });
 
 async function makeBot(id: string, meanwhile: () => void) {
-  const starting = chat.startBot(blankBot, new Set()).catch((e: Error) => e.message);
-  callTo("/api/bots").resolve([]);
-  await settled();
+  const starting = chat.startBot({ ...blankBot, id }).catch((e: Error) => e.message);
   meanwhile();
-  callTo("/api/bots").resolve({ ...blankBot, id });
+  callTo("/api/bots").resolve(bot(id));
+  await settled();
   return starting;
 }
 
-test("a new bot's late answer never opens its chat or reaches the lists, and only says so while New bot still waits for it", async () => {
+test("a new bot's late answer never opens its chat or reaches the lists, and only says why while New bot still waits for it", async () => {
   useStore.setState({ connection: "connected", bots: [], threads: [] });
   expect(await makeBot("new-1", () => chat.openThread("t9"))).toBeNull();
-  expect(await makeBot("new-2", () => emit({ type: "bot.deleted", botId: "new-2" }))).toMatch(/dropped/);
+  expect(await makeBot("new-2", () => emit({ type: "bot.deleted", botId: "new-2" }))).toMatch(/deleted/);
   expect(await makeBot("new-3", hello)).toMatch(/dropped/);
   expect(await makeBot("new-4", unpair)).toBeNull();
+  expect(await makeBot("new-9", () => (chat.openScreen("/pc"), callTo("/api/bots").reject(new ApiError(0, "Can't reach your PC."))))).toBeNull();
   expect(calls.some((c) => c.path.endsWith("/direct"))).toBe(false);
   expect(useStore.getState().bots).toEqual([]);
-  const starting = makeBot("new-6", () => {});
-  await settled();
-  await settled();
-  unpair();
-  callTo("/api/bots/new-6/direct").resolve(thread("direct-6"));
-  expect(await starting).toBeNull();
-  expect(useStore.getState().threads.some((t) => t.id === "direct-6")).toBe(false);
+  for (const [id, meanwhile, said] of [
+    ["new-5", () => removeOnPc({ type: "bot.deleted", botId: "new-5" }), "It was deleted on your PC."],
+    ["new-6", unpair, null],
+  ] as const) {
+    const starting = makeBot(id, () => {});
+    await settled();
+    meanwhile();
+    callTo(`/api/bots/${id}/direct`).resolve(direct(`direct-${id}`, id));
+    expect(await starting).toBe(said);
+  }
+  expect(useStore.getState().threads).toEqual([]);
 });
 
-test("after a lost answer, trying again asks the PC for its bots, because the live list can miss the one it made", async () => {
-  useStore.setState({ connection: "connected" });
-  const before = new Set<string>();
-  const first = chat.startBot(blankBot, before).catch(() => null);
-  callTo("/api/bots").resolve([]);
-  await settled();
-  callTo("/api/bots").reject(new ApiError(0, "Can't reach your PC."));
-  await first;
-  const again = chat.startBot(blankBot, before);
-  callTo("/api/bots").resolve([{ ...blankBot, id: "new-5" }]);
-  await settled();
-  callTo("/api/bots/new-5/direct").resolve(thread("direct-5"));
-  expect(await again).toBe("direct-5");
-  expect(calls.filter((c) => c.path === "/api/bots" && c.body)).toHaveLength(1);
-});
-
-test("no bot is made when the connection drops while the PC lists its bots", async () => {
-  useStore.setState({ connection: "connected" });
-  const starting = chat.startBot(blankBot, new Set()).catch((e: Error) => e.message);
+test("a tap on Start chat in the moment the connection drops asks the PC for nothing", async () => {
   useStore.setState({ connection: "connecting" });
-  callTo("/api/bots").resolve([]);
-  expect(await starting).toMatch(/dropped/);
-  expect(calls).toHaveLength(1);
+  expect(await chat.startBot({ ...blankBot, id: "new-0" }).catch((e: Error) => e.message)).toMatch(/dropped/);
+  expect(calls).toHaveLength(0);
+});
+
+test("a bot and chat already in the lists don't open once the connection dropped", async () => {
+  useStore.setState({ connection: "connected", bots: [bot("new-7")], threads: [direct("direct-7", "new-7")] });
+  expect(await makeBot("new-7", hello)).toMatch(/dropped/);
+  expect(await makeBot("new-7", () => {})).toBe("direct-7");
+});
+
+test("trying again after the bot was deleted on the PC makes it anew", async () => {
+  useStore.setState({ connection: "connected", bots: [], threads: [direct("direct-8", "new-8")] });
+  expect(await makeBot("new-8", () => emit({ type: "bot.deleted", botId: "new-8" }))).toMatch(/deleted/);
+  expect(await makeBot("new-8", () => {})).toBe("direct-8");
 });

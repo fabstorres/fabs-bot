@@ -1,11 +1,12 @@
 import type { ReactNode, RefObject } from "react";
 import { Pressable, type TextInputInstance, View } from "react-native";
-import { COLORS, SHAPES } from "../../../../shared/templates";
+import { type blankBot, COLORS, SHAPES } from "../../../../shared/templates";
 import { BotShape, shownColor } from "@/components/BotShape";
 import { Input } from "@/components/ui/input";
-import type { BotDraft } from "@/new-bot";
 import { useTheme } from "@/theme";
 import { cn } from "@/lib/utils";
+
+type BotDraft = typeof blankBot;
 
 const COLOR_NAMES: Record<string, string> = {
   "#FF5A00": "Orange",

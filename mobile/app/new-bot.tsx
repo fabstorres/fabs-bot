@@ -1,3 +1,4 @@
+import { uuid } from "expo";
 import { router, Stack, useFocusEffect, useNavigation } from "expo-router";
 import { ChevronLeft } from "lucide-react-native";
 import { useCallback, useRef, useState } from "react";
@@ -20,25 +21,24 @@ export default function NewBot() {
   const offlineShown = useStore((s) => s.offlineShown);
   const scroll = useRef<ScrollViewInstance>(null);
   const input = useRef<TextInputInstance>(null);
-  const before = useRef<Set<string> | null>(null);
   const starting = useRef(false);
+  const [id] = useState(() => uuid.v4());
   const [index, setIndex] = useState(0);
   const [own, setOwn] = useState(false);
   const [draft, setDraft] = useState(blankBot);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const bot = own ? { ...draft, name: draft.name.trim() } : { ...blankBot, ...BOT_TEMPLATES[index]! };
+  const bot = { ...(own ? { ...draft, name: draft.name.trim() } : { ...blankBot, ...BOT_TEMPLATES[index]! }), id };
   const ready = connected && !busy && bot.name !== "";
 
   const start = async () => {
     if (!ready || starting.current) return;
     starting.current = true;
-    const known = (before.current ??= new Set(useStore.getState().bots.map((b) => b.id)));
     setBusy(true);
     setProblem(null);
     try {
-      const id = await startBot(bot, known);
-      if (id && navigation.isFocused()) return router.replace({ pathname: "/chat/[id]", params: { id } });
+      const threadId = await startBot(bot);
+      if (threadId && navigation.isFocused()) return router.replace({ pathname: "/chat/[id]", params: { id: threadId } });
     } catch (e) {
       setProblem(`Couldn't start the chat. ${(e as Error).message}`);
     }

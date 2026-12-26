@@ -5,12 +5,12 @@ import { useCallback } from "react";
 import { Alert, AppState } from "react-native";
 import { create } from "zustand";
 import type { AnswerInput } from "../../shared/questions";
+import type { blankBot } from "../../shared/templates";
 import type { Bot, Message, ServerEvent, Thread } from "../../shared/types";
 import { api, ApiError } from "./api";
 import { currentPairing, currentSession, newestOnly, onForget, onServerEvent } from "./connection";
 import { clearFiles } from "./files";
 import { EMPTY_WINDOW, mergeNewest, mergeOlder, PAGE_SIZE, removeMessage, upsertLive, type Window } from "./messages";
-import { madeSince, type BotDraft } from "./new-bot";
 import type { Row } from "./rows";
 import { apply, useStore } from "./store";
 import { draftCard } from "./thread";
@@ -379,28 +379,20 @@ export async function openDirect(botId: string) {
   }
 }
 
-async function findOrMake(draft: BotDraft, before: ReadonlySet<string>, current: () => boolean) {
-  const session = currentSession();
-  const bots = await api<Bot[]>("/api/bots");
-  if (!current() || !session() || useStore.getState().connection !== "connected") return null;
-  const bot = madeSince(before, bots, draft) ?? (await api<Bot>("/api/bots", { method: "POST", body: draft }));
-  const listed = useStore.getState().bots.some((b) => b.id === bot.id);
-  if (!current() || deletedBots.has(bot.id) || !(session() || listed)) return null;
-  if (!listed) apply({ type: "bot", bot });
-  return bot;
-}
-
-export async function startBot(draft: BotDraft, before: ReadonlySet<string>) {
+export async function startBot(draft: typeof blankBot & { id: string }) {
   const latest = nextOpen();
-  const same = currentPairing();
-  const current = () => latest() && same();
+  const session = currentSession();
   try {
-    const bot = await findOrMake(draft, before, current);
-    const threadId = bot && (await directWith(bot.id, current));
-    if (!threadId) throw new ApiError(0, DROPPED);
-    return threadId;
+    if (useStore.getState().connection !== "connected") throw new ApiError(0, DROPPED);
+    deletedBots.delete(draft.id);
+    const bot = await api<Bot>("/api/bots", { method: "POST", body: draft });
+    if (!latest()) return null;
+    if (!session()) throw new ApiError(0, DROPPED);
+    if (deletedBots.has(bot.id)) throw new ApiError(0, GONE);
+    if (!botOf(bot.id)) apply({ type: "bot", bot });
+    return await directWith(bot.id, latest);
   } catch (e) {
-    if (current()) throw e;
+    if (latest()) throw e;
     return null;
   }
 }
