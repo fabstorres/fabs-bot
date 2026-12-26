@@ -47,7 +47,7 @@ function ProviderUsage({ id }: { id: LimitsProviderId }) {
   const unreachable = useUnreachable();
   const windows = limits?.windows.filter((w) => w.id !== "extra_usage");
   const extra = limits?.windows.find((w) => w.id === "extra_usage");
-  const note = unreachable ? null : explain(id, limits, problem ?? limits?.error);
+  const note = explain(id, limits, unreachable ? undefined : (problem ?? limits?.error));
   if (limits?.status === "not-installed" || (unreachable && !limits)) return null;
   return (
     <Group>
