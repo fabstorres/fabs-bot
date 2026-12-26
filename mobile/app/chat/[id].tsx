@@ -3,8 +3,9 @@ import { ArrowDown } from "lucide-react-native";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, KeyboardAvoidingView, Pressable, ScrollView, type TextInputInstance, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useShallow } from "zustand/react/shallow";
 import type { Bot, Thread } from "../../../shared/types";
-import { draftOf, loadNewest, loadOlder, outboxOf, pickCard, send, useChat, useOpenChat, windowOf } from "@/chat";
+import { draftOf, loadNewest, loadOlder, outboxOf, pickCard, send, takenOf, useChat, useOpenChat, windowOf } from "@/chat";
 import { ShapeCluster } from "@/components/BotShape";
 import { ChatHeader, HEADER_HEIGHT } from "@/components/chat/ChatHeader";
 import { Composer } from "@/components/chat/Composer";
@@ -72,6 +73,7 @@ function Conversation({ thread }: { thread: Thread }) {
   const loadFailed = useChat((s) => !!s.loadFailed[thread.id]);
   const draft = useChat((s) => draftOf(s, thread.id));
   const outbox = useChat((s) => outboxOf(s, thread.id));
+  const taken = useChat(useShallow((s) => takenOf(s, thread.id)));
   const [away, setAway] = useState(false);
   const list = useRef<FlatList<Item>>(null);
   const input = useRef<TextInputInstance>(null);
@@ -82,7 +84,7 @@ function Conversation({ thread }: { thread: Thread }) {
   const title = threadTitle(thread, bots);
   const name = members.length === 1 ? members[0]!.name : thread.kind === "backchannel" ? "both bots" : "the group";
   const items = useMemo(() => buildItems(chat.messages, multi), [chat.messages, multi]);
-  const card = draftCard(chat.messages, draft, outbox);
+  const card = draftCard(chat.messages, draft, taken);
   const working = chat.messages.some((m) => m.status === "streaming" || m.parts.some((p) => p.type === "limit" && p.auto && !p.ended));
 
   const onSomethingElse = useCallback(

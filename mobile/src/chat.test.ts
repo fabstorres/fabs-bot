@@ -68,6 +68,7 @@ const callTo = (path: string) => calls.findLast((c) => c.path === path)!;
 const posted = (threadId: string) => calls.filter((c) => c.path === `/api/threads/${threadId}/messages`);
 const draft = (threadId: string) => chat.draftOf(chat.useChat.getState(), threadId);
 const outbox = (threadId: string) => chat.outboxOf(chat.useChat.getState(), threadId);
+const nextCard = (threadId: string) => draftCard(chat.windowOf(chat.useChat.getState(), threadId).messages, draft(threadId), chat.takenOf(chat.useChat.getState(), threadId));
 const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 const thread = (id: string, unread = 0): Thread => ({ id, title: "", topic: "", kind: "group", memberIds: ["a", "b"], createdAt: 1, updatedAt: 1, preview: "", unread, needsYou: false });
@@ -170,10 +171,9 @@ test("a late answer to one send never changes which question the next draft is f
 
 test("a question whose typed answer is going out isn't the next text's question, and after a failure only comes back while it's still open", async () => {
   await open("t13", [question("qa", "t13", 1), question("qb", "t13", 2)]);
-  const placeholder = () => draftCard(chat.windowOf(chat.useChat.getState(), "t13").messages, draft("t13"), outbox("t13"));
   chat.setText("t13", "Saturday");
   chat.send("t13");
-  expect(placeholder()).toEqual({ messageId: "qa", partIndex: 0 });
+  expect(nextCard("t13")).toEqual({ messageId: "qa", partIndex: 0 });
   chat.setText("t13", "Hi");
   expect(draft("t13").card).toEqual({ messageId: "qa", partIndex: 0 });
   chat.setText("t13", "");
@@ -181,9 +181,50 @@ test("a question whose typed answer is going out isn't the next text's question,
   callTo("/api/messages/qb/answer").reject(new ApiError(0, "Can't reach your PC."));
   await settled();
   expect(outbox("t13")[0]?.card).toEqual({ messageId: "qb", partIndex: 0 });
-  expect(placeholder()).toEqual({ messageId: "qb", partIndex: 0 });
+  expect(nextCard("t13")).toEqual({ messageId: "qb", partIndex: 0 });
   emit({ type: "message", message: question("qb", "t13", 2, 0) });
-  expect(placeholder()).toEqual({ messageId: "qa", partIndex: 0 });
+  expect(nextCard("t13")).toEqual({ messageId: "qa", partIndex: 0 });
+});
+
+test("right after the PC's 200 for a typed answer, with its live update held, the next text goes to the next question, the same text or not", async () => {
+  await open("t16", [question("qa", "t16", 1), question("qb", "t16", 2)]);
+  chat.setText("t16", "Teal");
+  chat.send("t16");
+  await settled();
+  callTo("/api/messages/qb/answer").resolve({ ok: true });
+  await settled();
+  chat.setText("t16", "Teal");
+  expect(draft("t16").card).toEqual({ messageId: "qa", partIndex: 0 });
+  chat.setText("t16", "");
+  chat.setText("t16", "Navy");
+  expect(draft("t16").card).toEqual({ messageId: "qa", partIndex: 0 });
+});
+
+test("a letter on its way keeps its question from the next text, and a refused one gives it back only while the chat shows it open", async () => {
+  await open("t17", [question("qa", "t17", 1), question("qb", "t17", 2)]);
+  const tapped = chat.answer(question("qb", "t17", 2), 0, { option: 0 });
+  chat.setText("t17", "Hi");
+  expect(draft("t17").card).toEqual({ messageId: "qa", partIndex: 0 });
+  chat.setText("t17", "");
+  callTo("/api/messages/qb/answer").reject(new ApiError(400, "can't answer that"));
+  await tapped;
+  expect(nextCard("t17")).toEqual({ messageId: "qb", partIndex: 0 });
+  emit({ type: "message", message: question("qb", "t17", 2, 1) });
+  expect(nextCard("t17")).toEqual({ messageId: "qa", partIndex: 0 });
+});
+
+test("a page loaded after a reconnect doesn't reopen a question the PC confirmed while it loaded", async () => {
+  await open("t18", [question("qa", "t18", 1), question("qb", "t18", 2)]);
+  chat.setText("t18", "Teal");
+  chat.send("t18");
+  await settled();
+  hello();
+  callTo("/api/messages/qb/answer").resolve({ ok: true });
+  await settled();
+  callTo("/api/threads/t18/messages?limit=50").resolve([question("qa", "t18", 1), question("qb", "t18", 2)]);
+  await settled();
+  expect(outbox("t18")).toEqual([]);
+  expect(nextCard("t18")).toEqual({ messageId: "qa", partIndex: 0 });
 });
 
 test("an empty box keeps a question only after Something else: clearing the text or tapping a letter lets go of it", async () => {

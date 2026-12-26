@@ -4,7 +4,8 @@ import { router, useFocusEffect } from "expo-router";
 import { useCallback } from "react";
 import { Alert, AppState } from "react-native";
 import { create } from "zustand";
-import type { Message, ServerEvent, Thread } from "../../shared/types";
+import { type AnswerInput, cardAnswer } from "../../shared/questions";
+import type { Message, MessagePart, ServerEvent, Thread } from "../../shared/types";
 import { api, ApiError } from "./api";
 import { currentPairing, currentSession, newestOnly, onForget, onServerEvent } from "./connection";
 import { clearFiles } from "./files";
@@ -24,10 +25,11 @@ interface Chat {
   loadFailed: Record<string, boolean>;
   drafts: Record<string, Draft>;
   outbox: Record<string, Outgoing[]>;
+  answering: Record<string, Card[]>;
   notices: Record<string, string | null>;
 }
 
-const INITIAL: Chat = { windows: {}, older: {}, loadFailed: {}, drafts: {}, outbox: {}, notices: {} };
+const INITIAL: Chat = { windows: {}, older: {}, loadFailed: {}, drafts: {}, outbox: {}, answering: {}, notices: {} };
 
 export const useChat = create<Chat>(() => INITIAL);
 
@@ -64,6 +66,7 @@ export const windowOf = (s: Chat, threadId: string) => s.windows[threadId] ?? EM
 export const draftOf = (s: Chat, threadId: string) => s.drafts[threadId] ?? EMPTY_DRAFT;
 export const outboxOf = (s: Chat, threadId: string) => s.outbox[threadId] ?? EMPTY_OUTBOX;
 export const isSending = (s: Chat, threadId: string) => outboxOf(s, threadId).some((o) => !o.problem);
+export const takenOf = (s: Chat, threadId: string) => [...outboxOf(s, threadId).flatMap((o) => (o.card && !o.problem ? [o.card] : [])), ...(s.answering[threadId] ?? [])];
 const outgoing = (threadId: string, id: string) => outboxOf(get(), threadId).find((o) => o.id === id);
 
 function setWindow(threadId: string, update: (w: Window) => Window) {
@@ -82,6 +85,8 @@ function updateOutbox(threadId: string, update: (list: Outgoing[]) => Outgoing[]
 const updateOutgoing = (threadId: string, id: string, update: (o: Outgoing) => Outgoing) => outgoing(threadId, id) && updateOutbox(threadId, (list) => list.map((o) => (o.id === id ? update(o) : o)));
 
 export const discard = (threadId: string, id: string) => outgoing(threadId, id) && updateOutbox(threadId, (list) => list.filter((o) => o.id !== id));
+
+const setAnswering = (threadId: string, update: (list: Card[]) => Card[]) => set({ answering: { ...get().answering, [threadId]: update(get().answering[threadId] ?? []) } });
 
 export const notice = (threadId: string, text: string | null) => set({ notices: { ...get().notices, [threadId]: text } });
 
@@ -214,7 +219,7 @@ export function useOpenChat(threadId: string) {
 }
 
 export function setText(threadId: string, text: string) {
-  updateDraft(threadId, (d) => ({ ...d, text, card: text ? draftCard(windowOf(get(), threadId).messages, d, outboxOf(get(), threadId)) : undefined }));
+  updateDraft(threadId, (d) => ({ ...d, text, card: text ? draftCard(windowOf(get(), threadId).messages, d, takenOf(get(), threadId)) : undefined }));
   if (get().notices[threadId]) notice(threadId, null);
 }
 
@@ -259,12 +264,26 @@ function notReady(threadId: string) {
   return null;
 }
 
+function showAnswer(threadId: string, card: Card, input: AnswerInput) {
+  const message = windowOf(get(), threadId).messages.find((m) => m.id === card.messageId);
+  const part = message?.parts[card.partIndex];
+  if (!message || part?.type !== "question") return;
+  const fields = cardAnswer(part, input)?.fields;
+  const answered: MessagePart = { ...part, ...fields };
+  if (fields) applyChat({ type: "message", message: { ...message, parts: message.parts.map((p, i) => (i === card.partIndex ? answered : p)) } });
+}
+
+async function postAnswer(threadId: string, card: Card, input: AnswerInput) {
+  await post(threadId, `/api/messages/${card.messageId}/answer`, { partIndex: card.partIndex, ...input });
+  showAnswer(threadId, card, input);
+}
+
 async function deliver(threadId: string, id: string) {
   try {
     await upload(threadId, id);
     const out = outgoing(threadId, id);
     if (!out) return;
-    if (out.card) await post(threadId, `/api/messages/${out.card.messageId}/answer`, { partIndex: out.card.partIndex, text: out.text });
+    if (out.card) await postAnswer(threadId, out.card, { text: out.text });
     else await post(threadId, `/api/threads/${threadId}/messages`, { id, text: out.text, fileIds: out.photos.map((p) => p.fileId!) });
     discard(threadId, id);
   } catch (e) {
@@ -282,7 +301,7 @@ export function send(threadId: string) {
     notice(threadId, problem);
     return false;
   }
-  const card = draft.photos.length ? null : draftCard(windowOf(get(), threadId).messages, draft, outboxOf(get(), threadId));
+  const card = draft.photos.length ? null : draftCard(windowOf(get(), threadId).messages, draft, takenOf(get(), threadId));
   const id = uuid.v4();
   set({ drafts: { ...get().drafts, [threadId]: EMPTY_DRAFT }, notices: { ...get().notices, [threadId]: null } });
   updateOutbox(threadId, (list) => [...list, { id, text, photos: draft.photos, card, problem: null }]);
@@ -309,13 +328,18 @@ export async function settleLimit(message: Message, action: "continue" | "cancel
 }
 
 export async function answer(message: Message, partIndex: number, input: { option?: number; options?: number[] }) {
-  const { text, card } = draftOf(get(), message.threadId);
-  if (!text && card?.messageId === message.id && card.partIndex === partIndex) updateDraft(message.threadId, (d) => ({ ...d, card: undefined }));
+  const card = { messageId: message.id, partIndex };
+  const { text, card: picked } = draftOf(get(), message.threadId);
+  if (!text && picked?.messageId === message.id && picked.partIndex === partIndex) updateDraft(message.threadId, (d) => ({ ...d, card: undefined }));
+  const same = currentPairing();
+  setAnswering(message.threadId, (list) => [...list, card]);
   try {
-    await post(message.threadId, `/api/messages/${message.id}/answer`, { partIndex, ...input });
+    await postAnswer(message.threadId, card, input);
     return null;
   } catch (e) {
     return e instanceof ApiError && e.status === 400 ? ALREADY_ANSWERED : (e as Error).message;
+  } finally {
+    if (same()) setAnswering(message.threadId, (list) => list.filter((c) => c !== card));
   }
 }
 
