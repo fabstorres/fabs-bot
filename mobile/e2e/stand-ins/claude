@@ -10,7 +10,7 @@ if (!args.includes("-p")) process.exit(0);
 
 const prompt = await Bun.stdin.text();
 const mcpUrl: string = JSON.parse(args[args.indexOf("--mcp-config") + 1]!).mcpServers.fabsbot.url;
-const MARKERS = ["work", "ask", "now", "markdown", "slow", "approve", "file", "multi", "other", "relay", "cards"] as const;
+const MARKERS = ["work", "ask", "now", "markdown", "slow", "approve", "file", "multi", "other", "relay", "cards", "limit"] as const;
 const marker = MARKERS.reduce<string>((best, m) => (prompt.lastIndexOf(`[${m}]`) > prompt.lastIndexOf(`[${best}]`) ? m : best), "work");
 const sessionId = crypto.randomUUID();
 const say = (event: object) => console.log(JSON.stringify(event));
@@ -51,6 +51,11 @@ function reply(text: string) {
 }
 
 say({ type: "system", subtype: "init", session_id: sessionId });
+if (marker === "limit") {
+  say({ type: "rate_limit_event", rate_limit_info: { status: "rejected", resetsAt: Math.floor(Date.now() / 1000) + 7200, rateLimitType: "five_hour" } });
+  say({ type: "result", subtype: "success", is_error: true, result: "You've hit your limit", session_id: sessionId, usage: { input_tokens: 0, output_tokens: 0 } });
+  process.exit(1);
+}
 if (marker !== "now") {
   say({ type: "assistant", message: { content: [{ type: "tool_use", id: "work", name: "Bash", input: { command: "true" } }] } });
   await Bun.sleep(Number(process.env.FABS_E2E_WORK_MS ?? 5000));

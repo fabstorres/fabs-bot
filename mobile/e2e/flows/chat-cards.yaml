@@ -16,3 +16,10 @@ appId: codes.fabs.bot.mobile
 - assertVisible: Monthly budget
 - assertVisible: Weather API key
 - runFlow: { file: shoot.yaml, env: { NAME: 27-pc-only-cards } }
+- runScript: { file: control.js, env: { ACTION: "/say?bot=Chief%20of%20Staff&text=Book%20the%20flights%20%5Blimit%5D" } }
+- extendedWaitUntil:
+    visible: Reached its usage limit
+    timeout: 30000
+- assertVisible: Resets at .*
+- assertVisible: Continue
+- runFlow: { file: shoot.yaml, env: { NAME: 27-usage-limit } }
