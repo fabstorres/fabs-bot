@@ -1,11 +1,13 @@
 import { uuid } from "expo";
 import { Directory, File, Paths } from "expo-file-system";
 import { Alert, Share } from "react-native";
+import { formatSize } from "../../shared/files";
 import { currentPairing, currentPc } from "./connection";
 import { download } from "./http";
 
 const SAFE_ID = /^[\w-]{1,80}$/;
 const DOWNLOAD_TIMEOUT_MS = 120_000;
+const MAX_DESK_FILE = 200 * 1024 * 1024;
 const sharing = new Map<string, () => boolean>();
 
 const filesFolder = () => new Directory(Paths.cache, "files");
@@ -23,27 +25,38 @@ export function clearFiles() {
   } catch {}
 }
 
-export async function shareFile(fileId: string, name: string) {
+async function share(path: string, name: string, wanted = () => true) {
   const pc = currentPc();
-  if (!pc || sharing.get(fileId)?.()) return;
-  if (!SAFE_ID.test(fileId)) return Alert.alert(`Can't open ${name}`, "This file can't be opened on the iPhone.");
+  if (!pc || sharing.get(path)?.()) return;
   const same = currentPairing();
-  sharing.set(fileId, same);
+  const current = () => same() && wanted();
+  sharing.set(path, current);
   const folder = new Directory(filesFolder(), uuid.v4());
   try {
-    const res = await download(pc.origin, filePath(fileId), pc.token, DOWNLOAD_TIMEOUT_MS);
-    if (!same()) return;
+    const res = await download(pc.origin, path, pc.token, DOWNLOAD_TIMEOUT_MS);
+    if (!current()) return;
+    if (res.status === 404) return Alert.alert(`Can't open ${name}`, "This file isn't on your PC anymore.");
     if (!res.ok) throw new Error(`Your PC answered ${res.status}.`);
     folder.create({ intermediates: true, idempotent: true });
     const file = new File(folder, safeFileName(name));
     await file.write(res.body);
-    if (same()) await Share.share({ url: file.uri }).catch(() => null);
+    if (current()) await Share.share({ url: file.uri }).catch(() => null);
   } catch {
-    if (same()) Alert.alert(`Can't open ${name}`, "Check that your PC is on and Tailscale is connected, then try again.");
+    if (current()) Alert.alert(`Can't open ${name}`, "Check that your PC is on and Tailscale is connected, then try again.");
   } finally {
-    if (sharing.get(fileId) === same) sharing.delete(fileId);
+    if (sharing.get(path) === current) sharing.delete(path);
     try {
       if (folder.exists) folder.delete();
     } catch {}
   }
+}
+
+export async function shareFile(fileId: string, name: string) {
+  if (SAFE_ID.test(fileId)) return share(filePath(fileId), name);
+  Alert.alert(`Can't open ${name}`, "This file can't be opened on the iPhone.");
+}
+
+export async function shareDeskFile(botId: string, { path, name, size }: { path: string; name: string; size: number }, wanted: () => boolean) {
+  if (size <= MAX_DESK_FILE) return share(`/api/bots/${botId}/file?path=${encodeURIComponent(path)}`, name, wanted);
+  Alert.alert(`Can't open ${name}`, `It's larger than ${formatSize(MAX_DESK_FILE)}. Open it on your PC.`);
 }

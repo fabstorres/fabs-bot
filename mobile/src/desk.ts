@@ -1,0 +1,131 @@
+import { Alert } from "react-native";
+import { create } from "zustand";
+import type { Routine } from "../../shared/types";
+import { api, ApiError } from "./api";
+import { currentPairing, currentSession, newestOnly, onForget, onServerEvent, reconnect } from "./connection";
+import { shareDeskFile } from "./files";
+import { notConnected, showLoaded, type Loaded } from "./loading";
+
+export type Entry = { name: string; dir: boolean; size: number; path: string };
+type Folder = { path: string; entries: Entry[] };
+type Contents = { files: Loaded<Folder>; routines: Loaded<Routine[]>; switching: Record<string, boolean | undefined>; refreshing: boolean };
+type Page = { load(): Promise<void>; clear(): void };
+export type Desk = ReturnType<typeof createDesk>;
+
+const NOTHING: Contents = { files: {}, routines: {}, switching: {}, refreshing: false };
+
+let shown: Page | null = null;
+
+onServerEvent((e) => {
+  if (e.type === "hello") void shown?.load();
+});
+
+onForget(() => {
+  shown?.clear();
+  shown = null;
+});
+
+export function createDesk(botId: string) {
+  const useContents = create<Contents>(() => NOTHING);
+  const { setState: set, getState: get } = useContents;
+  const nextLoad = newestOnly();
+  const nextFiles = newestOnly();
+  const nextRoutines = newestOnly();
+  const page: Page = { load, clear: () => set(NOTHING) };
+  const onScreen = () => shown === page;
+
+  function reading(next: () => () => boolean) {
+    const session = currentSession();
+    const latest = next();
+    return () => session() && latest() && onScreen();
+  }
+
+  const readFolder = (path: string) => api<Folder>(`/api/bots/${botId}/files?path=${encodeURIComponent(path)}`);
+
+  function loadFiles() {
+    const current = reading(nextFiles);
+    const path = get().files.data?.path;
+    const files = readFolder(path ?? "").catch((e: unknown) => {
+      if (path && e instanceof ApiError && e.status === 404 && current()) return readFolder("");
+      throw e;
+    });
+    return showLoaded(files, (change) => set((s) => ({ files: { ...s.files, ...change } })), current);
+  }
+
+  function loadRoutines() {
+    const current = reading(nextRoutines);
+    const routines = api<Routine[]>("/api/routines").then((all) => all.filter((r) => r.botId === botId));
+    return showLoaded(routines, (change) => set((s) => ({ routines: { ...s.routines, ...change } })), current);
+  }
+
+  async function load() {
+    const session = currentSession();
+    const latest = nextLoad();
+    await Promise.all([loadFiles(), loadRoutines()]);
+    if (session() && latest()) set({ refreshing: false });
+  }
+
+  return {
+    useContents,
+
+    show() {
+      shown = page;
+      void load();
+      return () => {
+        if (onScreen()) shown = null;
+      };
+    },
+
+    refresh() {
+      set({ refreshing: true });
+      reconnect();
+      return load();
+    },
+
+    async openFolder(path: string, name: string) {
+      const current = reading(nextFiles);
+      try {
+        const data = await readFolder(path);
+        if (current()) set({ files: { data } });
+      } catch (e) {
+        if (current()) Alert.alert(`Can't open ${name}`, (e as Error).message);
+      }
+    },
+
+    openFile: (file: Entry) => shareDeskFile(botId, file, onScreen),
+
+    async switchRoutine({ id, name }: Routine, enabled: boolean) {
+      const failed = (reason: string) => Alert.alert(`Couldn't turn ${enabled ? "on" : "off"} ${name}`, reason);
+      const setSwitching = (value?: boolean) => set({ switching: { ...get().switching, [id]: value } });
+      const problem = notConnected();
+      if (problem) return failed(problem);
+      const same = currentPairing();
+      setSwitching(enabled);
+      try {
+        const saved = await api<Routine>(`/api/routines/${id}`, { method: "PATCH", body: { enabled } });
+        if (same()) set({ routines: { data: get().routines.data?.map((r) => (r.id === id ? saved : r)) } });
+      } catch (e) {
+        if (same()) failed((e as Error).message);
+      }
+      if (!same()) return;
+      setSwitching();
+      await loadRoutines();
+    },
+
+    async runRoutine({ id, name }: Routine) {
+      const failed = (reason: string) => {
+        Alert.alert(`Couldn't run ${name}`, reason);
+        return false;
+      };
+      const problem = notConnected();
+      if (problem) return failed(problem);
+      const same = currentPairing();
+      try {
+        await api(`/api/routines/${id}/run`, { method: "POST" });
+        return same();
+      } catch (e) {
+        return same() && failed((e as Error).message);
+      }
+    },
+  };
+}
