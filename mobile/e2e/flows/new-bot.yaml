@@ -1,0 +1,56 @@
+appId: codes.fabs.bot.mobile
+---
+- tapOn: New bot
+- assertVisible: { text: "Chief of Staff, .*", selected: true }
+- runFlow: { file: shoot.yaml, env: { NAME: 35-new-bot } }
+- runScript: { file: control.js, env: { ACTION: "/text-size?size=accessibility-extra-large" } }
+- runFlow: { file: shoot.yaml, env: { NAME: 36-new-bot-large-text } }
+- runScript: { file: control.js, env: { ACTION: "/text-size?size=large" } }
+- repeat:
+    times: 4
+    commands:
+      - swipe:
+          start: 80%, 40%
+          end: 20%, 40%
+      - waitForAnimationToEnd
+- assertVisible: { text: "Engineer, .*", selected: true }
+- runFlow: { file: shoot.yaml, env: { NAME: 37-new-bot-engineer } }
+- tapOn: Start chat
+- extendedWaitUntil:
+    visible: What should I own for you\?
+    timeout: 15000
+- runScript: { file: control.js, env: { ACTION: "/check-new-bot?name=Engineer&shape=hex&color=%231478FF&role=Builds%20and%20fixes%20code%20in%20your%20repos" } }
+- runFlow: { file: shoot.yaml, env: { NAME: 38-new-bot-chat } }
+- tapOn: Back
+- assertVisible: Search
+- tapOn: New bot
+- tapOn: Make your own
+- assertVisible: { text: Start chat, enabled: false }
+- tapOn: Pink color
+- assertVisible: { text: Pink color, selected: true }
+- tapOn: Flower shape
+- assertVisible: { text: Flower shape, selected: true }
+- tapOn: { id: new-bot-name }
+- inputText: Garden Helper
+- assertVisible: { text: Start chat, enabled: true }
+- runFlow: { file: shoot.yaml, env: { NAME: 39-make-your-own } }
+- runScript: { file: control.js, env: { ACTION: /server-stop } }
+- extendedWaitUntil:
+    visible: Can't reach .*
+    timeout: 30000
+- assertVisible: { text: Start chat, enabled: false }
+- assertVisible: Garden Helper
+- runFlow: { file: shoot.yaml, env: { NAME: 40-make-your-own-offline } }
+- runScript: { file: control.js, env: { ACTION: /server-start } }
+- extendedWaitUntil:
+    notVisible: Can't reach .*
+    timeout: 60000
+- tapOn: Start chat
+- extendedWaitUntil:
+    visible: What should I own for you\?
+    timeout: 15000
+- runScript: { file: control.js, env: { ACTION: "/check-new-bot?name=Garden%20Helper&shape=flower&color=%23FF2E93&role=" } }
+- tapOn: Back
+- assertVisible: Garden Helper, .*
+- runScript: { file: control.js, env: { ACTION: "/delete-bot?name=Engineer" } }
+- runScript: { file: control.js, env: { ACTION: "/delete-bot?name=Garden%20Helper" } }
