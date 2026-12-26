@@ -3,7 +3,7 @@ import { Alert } from "react-native";
 import { create } from "zustand";
 import { LIMITS_PROVIDERS } from "../../shared/limits";
 import type { Device, LimitsProviderId, ProviderInfo, ProviderLimits } from "../../shared/types";
-import { api, ApiError, UNREACHABLE } from "./api";
+import { api, UNREACHABLE, type ApiError } from "./api";
 import { currentPairing, currentSession, onForget, onServerEvent, reconnect } from "./connection";
 import { useStore, type Connection } from "./store";
 
@@ -13,6 +13,7 @@ type Settings = { [K in keyof Data]: Loaded<Data[K]> } & { refreshing: boolean }
 
 const NOTHING: Settings = { devices: {}, providers: {}, claude: {}, codex: {}, agy: {}, refreshing: false };
 const TIMEOUT_MS = 30_000;
+const DROPPED = "The connection to your PC dropped.";
 const LIMITS_IDS = Object.keys(LIMITS_PROVIDERS) as LimitsProviderId[];
 
 export const useSettings = create<Settings>(() => NOTHING);
@@ -94,16 +95,27 @@ export function openSettings() {
 
 export const useOpenSettings = () => useFocusEffect(openSettings);
 
+async function isPaired(id: string) {
+  const list = get().devices.data;
+  if (list && !list.some((d) => d.id === id)) return false;
+  try {
+    return (await api<Device[]>("/api/devices")).some((d) => d.id === id);
+  } catch (e) {
+    return (e as ApiError).status === 401 ? false : null;
+  }
+}
+
 export async function removeDevice({ id, label }: Device) {
   const failed = (reason: string) => Alert.alert(`Couldn't remove ${label}`, reason);
-  const state = useStore.getState();
-  if (state.connection !== "connected") return failed(unreachable(state) ?? "Still reconnecting to your PC. Try again in a moment.");
+  if (!connected()) return failed(unreachable(useStore.getState()) ?? "Still reconnecting to your PC. Try again in a moment.");
   const same = currentPairing();
-  try {
-    await api(`/api/devices/${id}`, { method: "DELETE" });
-  } catch (e) {
-    const gone = e instanceof ApiError && (e.status === 404 || e.status === 401);
-    if (same() && !gone) failed((e as Error).message);
+  const error = await api(`/api/devices/${id}`, { method: "DELETE" }).then(() => null, (e: ApiError) => e);
+  if (!same()) return;
+  if (error && error.status !== 404 && error.status !== 401) {
+    const paired = await isPaired(id);
+    if (!same()) return;
+    if (paired) failed(error.status ? error.message : `${DROPPED} Try again.`);
+    if (paired === null) Alert.alert(`Couldn't confirm that ${label} was removed`, `${DROPPED} Check the list once it's back.`);
   }
-  if (same()) await loadDevices();
+  await loadDevices();
 }
