@@ -371,6 +371,15 @@ async function directWith(botId: string, latest: () => boolean, session: () => b
   return thread.id;
 }
 
+function reasonFor(e: Error, botId: string, session: () => boolean) {
+  if (!session()) return new ApiError(0, DROPPED);
+  if (e instanceof ApiError && e.status === 410) {
+    deletedBots.add(botId);
+    apply({ type: "bot.deleted", botId });
+  }
+  return e;
+}
+
 export async function openDirect(botId: string) {
   const latest = nextOpen();
   const session = currentSession();
@@ -378,7 +387,7 @@ export async function openDirect(botId: string) {
     const threadId = await directWith(botId, latest, session);
     if (threadId && latest()) openThread(threadId);
   } catch (e) {
-    if (latest()) Alert.alert("Can't open this chat", session() ? (e as Error).message : DROPPED);
+    if (latest()) Alert.alert("Can't open this chat", reasonFor(e as Error, botId, session).message);
   }
 }
 
@@ -395,7 +404,7 @@ export async function startBot(draft: typeof blankBot & { id: string }) {
     if (!botOf(bot.id)) apply({ type: "bot", bot });
     return await directWith(bot.id, latest, session);
   } catch (e) {
-    if (latest()) throw session() ? e : new ApiError(0, DROPPED);
+    if (latest()) throw reasonFor(e as Error, draft.id, session);
     return null;
   }
 }

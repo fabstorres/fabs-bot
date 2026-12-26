@@ -468,6 +468,21 @@ test("a bot and chat already in the lists don't open once the connection dropped
   expect(await makeBot("new-7", () => {})).toBe("direct-7");
 });
 
+test("when the PC says a bot is deleted, it leaves the list, unless a reconnect brought a newer one", async () => {
+  useStore.setState({ connection: "connected", bots: [bot("bot-h"), bot("bot-i"), bot("bot-j")], threads: [] });
+  const gone = new ApiError(410, "It was deleted on your PC.");
+  const tapped = chat.openDirect("bot-h");
+  callTo("/api/bots/bot-h/direct").reject(gone);
+  await tapped;
+  const missed = chat.openDirect("bot-i");
+  hello();
+  callTo("/api/bots/bot-i/direct").reject(gone);
+  await missed;
+  expect(alerts).toEqual(["It was deleted on your PC.", "The connection to your PC dropped. Try again."]);
+  expect(await makeBot("bot-j", () => callTo("/api/bots").reject(gone))).toBe(gone.message);
+  expect(useStore.getState().bots.map((b) => b.id)).toEqual(["bot-i"]);
+});
+
 test("only a deleted bot uses up its id: a deleted chat doesn't, and a try with a used id asks the PC for nothing", async () => {
   useStore.setState({ connection: "connected", bots: [], threads: [] });
   const statusOf = (id: string) => chat.startBot({ ...blankBot, id }).then(() => null, (e: ApiError) => e.status);
