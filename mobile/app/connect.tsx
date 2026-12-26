@@ -1,7 +1,7 @@
 import { useCameraPermissions } from "expo-camera";
 import { router } from "expo-router";
 import { useState } from "react";
-import { KeyboardAvoidingView, View } from "react-native";
+import { KeyboardAvoidingView, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { COLORS, SHAPES } from "../../shared/templates";
 import { BotShape } from "@/components/BotShape";
@@ -25,6 +25,8 @@ const SPOTS = [
   { left: "44%", top: "2%", size: 40, rotate: -4 },
 ] as const;
 
+const LARGEST_TEXT_WITH_SHAPES = 1.5;
+
 function Shapes() {
   return (
     <View pointerEvents="none" className="absolute inset-0">
@@ -39,6 +41,7 @@ function Shapes() {
 
 export default function Connect() {
   const insets = useSafeAreaInsets();
+  const { fontScale } = useWindowDimensions();
   const notice = useStore((s) => s.notice);
   const pairing = useStore((s) => s.pairing);
   const [pasting, setPasting] = useState(false);
@@ -64,7 +67,7 @@ export default function Connect() {
   return (
     <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={-insets.bottom} className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
       <View className="flex-1 items-center justify-center px-12">
-        {!pasting && <Shapes />}
+        {!pasting && fontScale <= LARGEST_TEXT_WITH_SHAPES && <Shapes />}
         <Text role="heading" className="text-4xl font-semibold tracking-tight">
           Fabs Bot
         </Text>
