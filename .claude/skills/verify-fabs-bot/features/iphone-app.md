@@ -28,7 +28,8 @@ Tapping a row opens the chat the web app would open, including a chat between bo
 - `chat-files` shows file chips and pictures loaded with the token header, and opens files in the share sheet.
 - `chat-photos` adds photos from the library or camera and sends them as JPEG or PNG, never HEIC.
 - `chat-stop` stops a working bot.
-- `chat-pc-only` shows a card that says to open Fabs Bot on the PC for visuals, screens, app sign-ins, secrets, webhooks and unknown parts.
+- `chat-pc-only` shows a card that says to open Fabs Bot on the PC for visuals, screens, app sign-ins, secrets and webhooks. Parts a newer PC sends that the app doesn't know are left out, and live updates it doesn't know are ignored.
+- `chat-limit` shows a bot's usage limit like the PC does: `Reached its usage limit` with `Resets at <time>` and `Continue`, or `Continues at <time>` and `Cancel` when the PC continues by itself, and no button once the wait ends. `Stop` shows during a wait the PC continues by itself.
 - `chat-paging` loads the newest 50 messages first and older pages while scrolling up, keeps the place while replies arrive, and offers `Newest messages`.
 - `chat-offline` keeps the text and photos with `Not sent: …` when the PC can't be reached, and sends once when it is back.
 - `chat-read` marks the open chat read, including replies that arrive while it is open or while the app was in the background.
@@ -94,7 +95,7 @@ Preconditions:
 - **Files** (`chat-files.yaml`). `[file]` shows the `week-plan.md` chip and the `chart.png` picture (shot `22-files`). Tapping the chip opens the share sheet (shot `23-share-sheet`).
 - **Photos** (`chat-photo.yaml`). The harness adds a HEIC photo to the simulator. `Add photos` → `Choose from Library` picks it (shot `24-photo-draft`), and after sending, `checks.txt` shows the PC got a JPEG or PNG (shot `25-photo-sent`).
 - **Stop** (`chat-stop.yaml`). `[slow]` then `Stop` ends the reply with `Stopped.` (shot `26-stopped`), and `checks.txt` shows it ended early.
-- **PC-only cards** (`chat-cards.yaml`). `Chief of Staff` still has its opening question, and `A Day-to-day ops` answers it. Then `[cards]` shows `Monthly budget` and `Weather API key` cards that say to open Fabs Bot on the PC (shot `27-pc-only-cards`).
+- **PC-only cards** (`chat-cards.yaml`). `Chief of Staff` still has its opening question, and `A Day-to-day ops` answers it. Then `[cards]` shows `Monthly budget` and `Weather API key` cards that say to open Fabs Bot on the PC (shot `27-pc-only-cards`). `[limit]` then shows `Reached its usage limit`, `Resets at <time>` and `Continue` (shot `27-usage-limit`). The flow doesn't tap `Continue`: the PC would check the stand-in's usage and run the turn into the limit again. The API check covers `Cancel` from the app.
 - **Group** (`chat-group.yaml`). The group chat names who is speaking (shot `28-group`).
 - **Long chat** (`chat-long.yaml`). The harness makes `Long Chat` with 70 messages and 70 replies. It opens on `Reply 70` (shot `29-long-chat`), loads older pages up to `Message 1 [now]` (shot `30-long-chat-start`), stays there while `Reply 71` arrives, and `Newest messages` jumps down to it.
 - **Offline** (`chat-offline.yaml`). With the server stopped, sending keeps the text with `Not sent: …` (shot `31-offline-not-sent`). Once the server is back, `Send` delivers it exactly once (`checks.txt`).
@@ -114,7 +115,7 @@ Preconditions:
 - The app shows the name the PC's server reports, which is the computer's own name. On any computer not named `fabs-e2e`, the harness stops before the app starts, so a real name never reaches a screenshot. Don't rename your Mac: start the server with a scratch `bun --preload` script that makes `os.hostname()` return `fabs-e2e`.
 - The simulator keeps JavaScript timers running while the app is in the background, so `background.yaml` can pass on the app's own retry even if reconnecting on return were broken. Check coming back from the background on a real iPhone.
 - The app counts as remote only because it uses a Tailscale name. Pointing it at `127.0.0.1` or `localhost` makes the server treat it as the PC's owner, and the checks prove nothing.
-- Bot turns come from the stand-in `claude`. A message ending in `[work]` finishes with a reply, and one ending in `[ask]` asks a question. Each turn takes 10 s, so `Working on it` stays long enough to see. The chat flows add `[now]` (an instant `Reply N`), `[markdown]`, `[slow]`, `[approve]`, `[file]`, `[multi]`, `[other]`, `[relay]` and `[cards]`.
+- Bot turns come from the stand-in `claude`. A message ending in `[work]` finishes with a reply, and one ending in `[ask]` asks a question. Each turn takes 10 s, so `Working on it` stays long enough to see. The chat flows add `[now]` (an instant `Reply N`), `[markdown]`, `[slow]`, `[approve]`, `[file]`, `[multi]`, `[other]`, `[relay]`, `[cards]` and `[limit]` (a usage limit that resets in two hours).
 - Every new bot opens its chat with a question. Any message sent to the chat, including the harness's `say`, closes open questions, so only `Chief of Staff` and the trip planner still have theirs when the chat flows start. While a question is open, the message box answers it instead of sending a message, like the web app.
 - A bot that asked a question has the status `Waiting for your answer`, and the row shows that instead of `Waiting for you in …` until it is answered.
 - A new message while a bot works stops that turn and starts a new one with the message, so flows don't need to wait for a reply before sending the next one.
