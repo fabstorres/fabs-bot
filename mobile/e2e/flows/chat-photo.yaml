@@ -24,6 +24,10 @@ appId: codes.fabs.bot.mobile
 - extendedWaitUntil:
     notVisible: Remove .*
     timeout: 30000
+- extendedWaitUntil:
+    notVisible: "Sending: .*"
+    timeout: 60000
+- assertNotVisible: Try again
 - runScript: { file: control.js, env: { ACTION: "/check-photo?bot=Meal%20Prep" } }
 - extendedWaitUntil:
     visible: Reply

@@ -3,6 +3,7 @@ import { lookup } from "node:dns/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { Subprocess } from "bun";
+import { openQuestion } from "../../shared/questions";
 import type { Bot, Device, HostInfo, Message, PairingLink, Thread } from "../../shared/types";
 
 const mobile = join(import.meta.dir, "..");
@@ -291,6 +292,11 @@ const actions: Record<string, (q: URLSearchParams) => Promise<unknown>> = {
   "long-chat": async () => void longChat().catch((e: Error) => console.error(e.message)),
   "add-photo": addPhoto,
   decide: (q) => decide(q.get("bot")!, q.get("decision")!),
+  "answer-on-pc": async (q) => {
+    const open = openQuestion(await messagesOf(q.get("bot")!));
+    if (!open) throw new Error(`${q.get("bot")} has no open question`);
+    await api("POST", `/api/messages/${open.message.id}/answer`, { partIndex: open.index, option: Number(q.get("option")) });
+  },
   "delete-chat": async (q) => api("DELETE", `/api/threads/${(await directOf(q.get("bot")!)).id}`),
   "wait-reply": (q) => settled(`${q.get("bot")} answered "${q.get("text")}"`, () => replied(q.get("bot")!, q.get("text")!)),
   "check-read": (q) => settled(`opening ${q.get("bot")} marks its chat read, new replies too`, async () => (await directOf(q.get("bot")!)).unread === 0),

@@ -34,3 +34,28 @@ appId: codes.fabs.bot.mobile
 - hideKeyboard
 - assertVisible: Teal
 - runFlow: { file: shoot.yaml, env: { NAME: 19-typed-answer } }
+- runScript: { file: control.js, env: { ACTION: "/say?bot=Inbox%20Triage&text=One%20more%20invite%20%5Bother%5D" } }
+- extendedWaitUntil:
+    visible: C Something else
+    timeout: 60000
+- tapOn: C Something else
+- inputText: Saturday
+- runScript: { file: control.js, env: { ACTION: "/answer-on-pc?bot=Inbox%20Triage&option=0" } }
+- extendedWaitUntil:
+    notVisible: C Something else
+    timeout: 15000
+- tapOn: Send
+- extendedWaitUntil:
+    visible: "Not sent: Saturday. This question was already answered.*"
+    timeout: 15000
+- hideKeyboard
+- assertVisible: Delete
+- runFlow: { file: shoot.yaml, env: { NAME: 19-not-sent } }
+- runScript: { file: control.js, env: { ACTION: "/text-size?size=accessibility-extra-large" } }
+- runFlow: { file: shoot.yaml, env: { NAME: 19-not-sent-large-text } }
+- runScript: { file: control.js, env: { ACTION: "/text-size?size=large" } }
+- tapOn: Try again
+- extendedWaitUntil:
+    notVisible: Try again
+    timeout: 15000
+- runScript: { file: control.js, env: { ACTION: "/check-sent?bot=Inbox%20Triage&text=Saturday" } }
