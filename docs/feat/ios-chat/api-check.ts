@@ -181,6 +181,15 @@ check(picture.status === 200 && picture.headers.get("content-type")?.startsWith(
 check((await fetch(`${origin}/files/${uploaded[0]!.fileId}`, { headers: { Host: phoneHost } })).status === 401, "without the header /files refuses it (401)");
 check((await fetch(`${origin}/files/${uploaded[0]!.fileId}?token=${encodeURIComponent(token)}`, { headers: { Host: phoneHost } })).status === 401, "a token in the address is refused too (401)");
 
+console.log("\n# Sending again");
+const draftId = crypto.randomUUID();
+const once = await phoneJson<Message>("POST", `/api/threads/${thread.id}/messages`, { id: draftId, text: "Only once [now]" });
+const again = await phoneJson<Message>("POST", `/api/threads/${thread.id}/messages`, { id: draftId, text: "Only once [now]" });
+check(once.id === draftId && again.id === draftId && (await all(thread.id)).filter((m) => m.author === "user" && textOf(m) === "Only once [now]").length === 1, "sending again with the draft's message id returns the first message and stores it once");
+await replied(thread.id, () => true, "reply to the message sent twice");
+check((await phonePost(`/api/threads/${longThread.id}/messages`, { id: draftId, text: "Not here" })).status === 409, "the same message id in another chat is refused (409)");
+check((await phonePost(`/api/threads/${thread.id}/messages`, { id: "draft-1", text: "Not sent" })).status === 400, "a message id that isn't a UUID is refused (400)");
+
 console.log("\n# Files from a bot");
 await send(thread.id, "Share the plan [file]");
 const withFiles = await replied(thread.id, (t) => t.startsWith("Here's the plan"), "file reply");

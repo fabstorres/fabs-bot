@@ -27,6 +27,11 @@ ok   the photo loads from /files with the bearer header
 ok   without the header /files refuses it (401)
 ok   a token in the address is refused too (401)
 
+# Sending again
+ok   sending again with the draft's message id returns the first message and stores it once
+ok   the same message id in another chat is refused (409)
+ok   a message id that isn't a UUID is refused (400)
+
 # Files from a bot
 ok   the bot's reply carries week-plan.md and chart.png as file parts
 ok   week-plan.md downloads with the bearer header (603 bytes)

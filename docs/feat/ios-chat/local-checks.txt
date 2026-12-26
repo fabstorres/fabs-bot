@@ -1,19 +1,24 @@
 # bun test (root)
- 206 pass
- 1 fail
-Ran 207 tests across 37 files. [60.90s]
-The failure was server/screen.test.ts ("a file picker opened while the user has control ..."), a headless browser test this PR doesn't touch. Run again on its own, three times:
- 5 pass
+ 212 pass
  0 fail
+Ran 212 tests across 37 files. [48.99s]
 
 # bun run lint (root)
 Lint passed: 141 files checked; 214 existing violations baselined.
 
-# bun test src (mobile)
- 17 pass
+# bun test src (mobile, Bun 1.5.0)
+ 20 pass
  0 fail
-Ran 17 tests across 3 files. [29.00ms]
+Ran 20 tests across 3 files. [25.00ms]
+
+# bun test src (mobile, Bun 1.4.5, the version CI uses)
+ 20 pass
+ 0 fail
+Ran 20 tests across 3 files. [42.00ms]
 
 # bunx expo export --platform ios (Hermes bytecode)
-iOS Bundled 78723ms node_modules/expo-router/entry.js (3921 modules)
-_expo/static/js/ios/entry-63ccec718667114639c43b0f740281fa.hbc (6.9MB)
+iOS Bundled 91042ms node_modules/expo-router/entry.js (3921 modules)
+_expo/static/js/ios/entry-dcd040f3cf1a30d134e6aa0cd5c7af2a.hbc (6.9MB)
+
+# bun docs/feat/ios-chat/api-check.ts (throwaway server)
+46 checks passed, 0 failed. The output is in api-check.txt.
