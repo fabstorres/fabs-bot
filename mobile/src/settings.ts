@@ -4,9 +4,8 @@ import { create } from "zustand";
 import { LIMITS_PROVIDERS } from "../../shared/limits";
 import type { Device, LimitsProviderId, ProviderInfo, ProviderLimits } from "../../shared/types";
 import { api, type ApiError } from "./api";
-import { currentPairing, currentSession, onForget, onServerEvent, reconnect } from "./connection";
-import { notConnected, showLoaded, type Loaded } from "./loading";
-import { useStore } from "./store";
+import { currentPairing, currentSession, onForget, onServerEvent } from "./connection";
+import { connected, notConnected, pullDown, showLoaded, type Loaded } from "./loading";
 
 type Data = { devices: Device[]; providers: ProviderInfo[] } & Record<LimitsProviderId, ProviderLimits>;
 type Settings = { [K in keyof Data]: Loaded<Data[K]> } & { refreshing: boolean };
@@ -22,8 +21,6 @@ const get = useSettings.getState;
 
 let opened = false;
 let latest: Partial<Record<keyof Data, object>> = {};
-
-const connected = () => useStore.getState().connection === "connected";
 
 const show = (key: keyof Data, change: Loaded<unknown>) => set((s) => ({ ...s, [key]: { ...s[key], ...change } }));
 
@@ -53,11 +50,7 @@ async function loadSettings() {
   if (fresh && used) set({ refreshing: false });
 }
 
-export async function refreshSettings() {
-  set({ refreshing: true });
-  reconnect();
-  if (connected()) await loadSettings();
-}
+export const refreshSettings = () => pullDown(set, loadSettings);
 
 onServerEvent((e) => {
   if (!opened) return;
