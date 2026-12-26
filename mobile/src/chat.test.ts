@@ -147,6 +147,21 @@ test("a Something else pick stays with its question even when that question clos
   expect(posted("t3")[0]!.body).toEqual({ id: draft("t3").id, text: "Saturday", fileIds: [] });
 });
 
+test("an empty box keeps a question only after Something else: clearing the text or answering by option lets go of it", async () => {
+  await open("t10", [question("qa", "t10", 1)]);
+  chat.setText("t10", "x");
+  chat.setText("t10", "");
+  emit({ type: "message", message: question("qb", "t10", 2) });
+  chat.setText("t10", "Sat");
+  expect(draft("t10").card).toEqual({ messageId: "qb", partIndex: 0 });
+  chat.setText("t10", "");
+  chat.pickCard("t10", { messageId: "qb", partIndex: 0 });
+  const answering = chat.answer(question("qb", "t10", 2), 0, { option: 0 });
+  callTo("/api/messages/qb/answer").resolve({ ok: true });
+  await answering;
+  expect(draft("t10").card).toBe(undefined);
+});
+
 test("a send its live copy confirmed stays sent when its answer fails, and text typed meanwhile is the next draft", async () => {
   await open("t9", []);
   chat.setText("t9", "First");
