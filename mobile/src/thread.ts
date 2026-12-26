@@ -43,13 +43,12 @@ export function isOpenCard(messages: Message[], card: Card) {
   return part?.type === "question" && part.answered === undefined;
 }
 
-function activeCard(messages: Message[], picked: Card | null): Card | null {
-  if (picked && isOpenCard(messages, picked)) return picked;
+function openCard(messages: Message[]): Card | null {
   const open = openQuestion(messages);
   return open ? { messageId: open.message.id, partIndex: open.index } : null;
 }
 
-export const draftCard = (messages: Message[], draft: Draft) => (draft.text.trim() ? draft.card : activeCard(messages, draft.card));
+export const draftCard = (messages: Message[], draft: Draft) => (draft.card === undefined ? openCard(messages) : draft.card);
 
 export const exchangeTarget = (p: ToolPart, bots: Bot[]) => (/message_bot$/.test(p.name) ? bots.find((b) => p.summary.startsWith(`${b.name}: `)) : undefined);
 

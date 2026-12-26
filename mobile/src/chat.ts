@@ -15,7 +15,7 @@ import { draftCard, isOpenCard } from "./thread";
 
 export type Photo = { key: string; uri: string; name: string; type: string; width: number; height: number; fileId?: string };
 export type Card = { messageId: string; partIndex: number };
-export type Draft = { id: string; text: string; photos: Photo[]; card: Card | null };
+export type Draft = { id: string; text: string; photos: Photo[]; card?: Card | null };
 
 interface Chat {
   windows: Record<string, Window>;
@@ -33,7 +33,7 @@ export const useChat = create<Chat>(() => INITIAL);
 const set = useChat.setState;
 const get = useChat.getState;
 
-const EMPTY_DRAFT: Draft = { id: "", text: "", photos: [], card: null };
+const EMPTY_DRAFT: Draft = { id: "", text: "", photos: [] };
 const UPLOAD_TIMEOUT_MS = 120_000;
 const LIMIT_CHECK_TIMEOUT_MS = 30_000;
 const deleted = new Set<string>();
@@ -190,7 +190,7 @@ export function useOpenChat(threadId: string) {
 }
 
 export function setText(threadId: string, text: string) {
-  updateDraft(threadId, (d) => ({ ...d, id: uuid.v4(), text, card: draftCard(windowOf(get(), threadId).messages, d) }));
+  updateDraft(threadId, (d) => ({ ...d, id: uuid.v4(), text, card: text.trim() ? draftCard(windowOf(get(), threadId).messages, d) : d.card }));
   if (get().notices[threadId]) notice(threadId, null);
 }
 
