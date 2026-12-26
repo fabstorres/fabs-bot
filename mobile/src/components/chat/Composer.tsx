@@ -8,7 +8,7 @@ import { addPhotos, draftOf, loadNewest, notice, removePhoto, setText, stop, use
 import { RoundButton } from "@/components/RoundButton";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
-import { reconnect } from "@/connection";
+import { currentPairing, reconnect } from "@/connection";
 import { useStore } from "@/store";
 import { useTheme } from "@/theme";
 
@@ -33,23 +33,24 @@ function toPhotos(threadId: string, assets: ImagePicker.ImagePickerAsset[]) {
   if (readable.length < assets.length) notice(threadId, "A photo was left out because bots can't read its format. Try another one.");
 }
 
-async function choosePhotos(threadId: string, room: number) {
+async function choosePhotos(threadId: string, room: number, same: () => boolean) {
   try {
     const result = await ImagePicker.launchImageLibraryAsync({ ...PICKER, allowsMultipleSelection: true, selectionLimit: room, orderedSelection: true });
-    if (!result.canceled) toPhotos(threadId, result.assets.slice(0, room));
+    if (same() && !result.canceled) toPhotos(threadId, result.assets.slice(0, room));
   } catch {
-    notice(threadId, "Couldn't open your photos. Try again.");
+    if (same()) notice(threadId, "Couldn't open your photos. Try again.");
   }
 }
 
-async function takePhoto(threadId: string) {
+async function takePhoto(threadId: string, same: () => boolean) {
   try {
     const permission = await ImagePicker.requestCameraPermissionsAsync();
+    if (!same()) return;
     if (!permission.granted) return notice(threadId, "The camera is off for Fabs Bot. Turn it on in Settings to take photos.");
     const result = await ImagePicker.launchCameraAsync(PICKER);
-    if (!result.canceled) toPhotos(threadId, result.assets);
+    if (same() && !result.canceled) toPhotos(threadId, result.assets);
   } catch {
-    notice(threadId, "Couldn't take a photo. Try again.");
+    if (same()) notice(threadId, "Couldn't take a photo. Try again.");
   }
 }
 
@@ -133,9 +134,11 @@ export function Composer({ thread, name, card, working, input, onSend }: { threa
 
   const pick = () => {
     if (noRoom) return;
+    const same = currentPairing();
     ActionSheetIOS.showActionSheetWithOptions({ options: ["Take Photo", "Choose from Library", "Cancel"], cancelButtonIndex: 2 }, (choice) => {
-      if (choice === 0) void takePhoto(thread.id);
-      if (choice === 1) void choosePhotos(thread.id, room);
+      if (!same()) return;
+      if (choice === 0) void takePhoto(thread.id, same);
+      if (choice === 1) void choosePhotos(thread.id, room, same);
     });
   };
 

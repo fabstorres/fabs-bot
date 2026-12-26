@@ -282,13 +282,15 @@ export async function send(threadId: string) {
 }
 
 export async function stop(threadId: string) {
+  const same = currentPairing();
   notice(threadId, null);
-  await post(threadId, `/api/threads/${threadId}/stop`).catch((e: Error) => notice(threadId, `Couldn't stop. ${e.message}`));
+  await post(threadId, `/api/threads/${threadId}/stop`).catch((e: Error) => same() && notice(threadId, `Couldn't stop. ${e.message}`));
 }
 
 export async function settleLimit(message: Message, action: "continue" | "cancel") {
+  const same = currentPairing();
   notice(message.threadId, null);
-  await post(message.threadId, `/api/messages/${message.id}/limit`, { action }, LIMIT_CHECK_TIMEOUT_MS).catch((e: Error) => notice(message.threadId, `Couldn't ${action}. ${e.message}`));
+  await post(message.threadId, `/api/messages/${message.id}/limit`, { action }, LIMIT_CHECK_TIMEOUT_MS).catch((e: Error) => same() && notice(message.threadId, `Couldn't ${action}. ${e.message}`));
 }
 
 export async function answer(message: Message, partIndex: number, input: { option?: number; options?: number[] }) {

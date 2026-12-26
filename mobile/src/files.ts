@@ -1,6 +1,6 @@
 import { Directory, File, Paths } from "expo-file-system";
 import { Alert, Share } from "react-native";
-import { currentPc } from "./connection";
+import { currentPairing, currentPc } from "./connection";
 import { download } from "./http";
 
 const SAFE_ID = /^[\w-]{1,80}$/;
@@ -26,18 +26,19 @@ export async function shareFile(fileId: string, name: string) {
   const pc = currentPc();
   if (!pc || sharing.has(fileId)) return;
   if (!SAFE_ID.test(fileId)) return Alert.alert(`Can't open ${name}`, "This file can't be opened on the iPhone.");
+  const same = currentPairing();
   sharing.add(fileId);
   const folder = new Directory(filesFolder(), fileId);
   try {
     const res = await download(pc.origin, filePath(fileId), pc.token, DOWNLOAD_TIMEOUT_MS);
+    if (!same()) return;
     if (!res.ok) throw new Error(`Your PC answered ${res.status}.`);
-    if (currentPc()?.token !== pc.token) return;
     folder.create({ intermediates: true, idempotent: true });
     const file = new File(folder, safeFileName(name));
     await file.write(res.body);
-    await Share.share({ url: file.uri }).catch(() => null);
+    if (same()) await Share.share({ url: file.uri }).catch(() => null);
   } catch {
-    Alert.alert(`Can't open ${name}`, "Check that your PC is on and Tailscale is connected, then try again.");
+    if (same()) Alert.alert(`Can't open ${name}`, "Check that your PC is on and Tailscale is connected, then try again.");
   } finally {
     sharing.delete(fileId);
     try {
