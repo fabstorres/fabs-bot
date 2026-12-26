@@ -1,6 +1,6 @@
 import { Marked, type Token, type Tokens } from "marked";
 import { Fragment, useMemo, type ReactNode } from "react";
-import { Linking, PixelRatio, ScrollView, Text, View } from "react-native";
+import { Linking, ScrollView, Text, useWindowDimensions, View } from "react-native";
 import type { Bot } from "../../../shared/types";
 import { openDirect } from "@/chat";
 import { useStore } from "@/store";
@@ -100,14 +100,15 @@ function Inline({ tokens, tone, bots }: { tokens: Token[]; tone: Tone; bots: Bot
   );
 }
 
-const columnWidth = (cells: Tokens.TableCell[]) => Math.min(240, Math.max(72, Math.max(...cells.map((c) => c.text.length)) * 9 + 24)) * PixelRatio.getFontScale();
+const columnWidth = (cells: Tokens.TableCell[]) => Math.min(240, Math.max(72, Math.max(...cells.map((c) => c.text.length)) * 9 + 24));
 
 function Table({ token, tone, bots, text }: { token: Tokens.Table; tone: Tone; bots: Bot[]; text: string }) {
+  const { fontScale } = useWindowDimensions();
   const widths = token.header.map((_, i) => columnWidth([token.header[i]!, ...token.rows.map((r) => r[i]).filter((c): c is Tokens.TableCell => !!c)]));
   const row = (cells: Tokens.TableCell[], header: boolean, key: number) => (
     <View key={key} className={cn("flex-row", header ? "bg-background/60" : "border-t border-border")}>
       {cells.map((cell, i) => (
-        <Text key={i} selectable style={{ width: widths[i] }} className={cn("px-3 py-2 text-[15px]", text, header && "font-semibold", cell.align === "right" && "text-right", cell.align === "center" && "text-center")}>
+        <Text key={i} selectable style={{ width: widths[i]! * fontScale }} className={cn("px-3 py-2 text-[15px]", text, header && "font-semibold", cell.align === "right" && "text-right", cell.align === "center" && "text-center")}>
           <Inline tokens={cell.tokens} tone={tone} bots={bots} />
         </Text>
       ))}
