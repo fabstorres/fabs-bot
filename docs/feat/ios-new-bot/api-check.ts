@@ -173,6 +173,30 @@ async function checkBot(draft: typeof blankBot, threadId: string | null) {
   check(bots.filter((b) => b.id === bot?.id).length === 1 && threads.filter((t) => t.id === threadId).length === 1, "the app's own list has the bot and the chat once");
 }
 
+async function hearAgain() {
+  deaf = false;
+  await stopServer();
+  await backOn();
+}
+
+async function loseAnswer(name: string, attempt: () => Promise<string | null>) {
+  beforeAnswer = { "POST /api/bots": lost };
+  await reasonOf(attempt());
+  beforeAnswer = {};
+  const [bot] = await named(name);
+  await until("the app to hear about the bot", () => inApp(bot!.id) && !!directIn(useStore.getState().threads, bot!.id));
+  return [bot!.id, directIn(useStore.getState().threads, bot!.id)!.id] as const;
+}
+
+async function checkFirstMessage(threadId: string) {
+  await loadNewest(threadId);
+  setText(threadId, "Water the plants");
+  send(threadId);
+  await wentOut(threadId);
+  const arrived = await fromUser(threadId).catch(() => 0);
+  check(arrived === 1 && !outboxOf(useChat.getState(), threadId).length, "its chat on the PC gets the first message");
+}
+
 try {
   await startServer();
   const { url } = await pc<PairingLink>("/api/pairing-links", "POST");
@@ -281,31 +305,58 @@ try {
   check(whyDeleted === GONE, `the screen says why: "${whyDeleted}"`);
   check(!directIn(useStore.getState().threads, answered[0]!), "its chat doesn't reach the app's list");
 
-  for (const heard of [true, false]) {
-    console.log(`\n# The bot is deleted on the PC after a lost answer, and the app ${heard ? "hears about it" : "doesn't hear about it"}`);
-    const name = heard ? "Second Life" : "Third Life";
+  const lives = [
+    { name: "Second Life", what: "and the app hears about it", heard: true },
+    { name: "Third Life", what: "and the app doesn't hear about it" },
+    { name: "Fourth Life", what: "after its chat, and the app doesn't hear about either", chatFirst: true },
+    { name: "Fifth Life", what: "after its chat, and the PC restarts", chatFirst: true, restarts: true },
+  ];
+  for (const { name, what, heard, chatFirst, restarts } of lives) {
+    console.log(`\n# The bot is deleted on the PC after a lost answer, ${what}`);
+    if (deaf) await hearAgain();
     const attempt = newBotScreen(name);
-    beforeAnswer = { "POST /api/bots": lost };
-    await reasonOf(attempt());
-    beforeAnswer = {};
-    const [gone] = await named(name);
-    await until("the app to hear about the bot", () => inApp(gone!.id) && !!directIn(useStore.getState().threads, gone!.id));
+    const [gone, oldChat] = await loseAnswer(name, attempt);
     deaf = !heard;
-    await pc(`/api/bots/${gone!.id}`, "DELETE");
-    if (heard) await until("the app to hear about it", () => !inApp(gone!.id));
+    if (chatFirst) await pc(`/api/threads/${oldChat}`, "DELETE");
+    await pc(`/api/bots/${gone}`, "DELETE");
+    if (heard) await until("the app to hear about it", () => !inApp(gone));
+    if (restarts) await hearAgain();
     const whyGone = await reasonOf(attempt());
     check(whyGone === GONE && !(await named(name)).length, `the next try makes nothing and says why: "${whyGone}"`);
+    check(!inApp(gone), "the deleted bot is out of the app's list");
     const freshChat = await attempt();
     await checkBot(newBot(name), freshChat);
-    await loadNewest(freshChat!);
-    setText(freshChat!, "Water the plants");
-    send(freshChat!);
-    await wentOut(freshChat!);
-    check((await fromUser(freshChat!)) === 1 && !outboxOf(useChat.getState(), freshChat!).length, "the try after that made a new bot, and its chat gets the first message");
+    await checkFirstMessage(freshChat!);
   }
-  deaf = false;
-  await stopServer();
-  await backOn();
+
+  console.log("\n# Only the chat is deleted on the PC after a lost answer, and the app doesn't hear about it");
+  const talker = newBotScreen("New Chat");
+  const [talkerId, deletedChat] = await loseAnswer("New Chat", talker);
+  deaf = true;
+  await pc(`/api/threads/${deletedChat}`, "DELETE");
+  const reopened = await pc<Thread>(`/api/bots/${talkerId}/direct`, "POST");
+  const talkerChat = await talker();
+  check(talkerChat === reopened.id && (await named("New Chat")).length === 1, "trying again opens the same bot's chat of today");
+  await checkFirstMessage(talkerChat!);
+  opened.length = 0;
+  await openDirect(talkerId);
+  check(opened.join() === reopened.id, "a tap on its row opens that one too");
+
+  console.log("\n# The bot is deleted on the PC before the app asks for its chat, and the app doesn't hear about it");
+  const early = newBotScreen("Early Exit");
+  let exited = "";
+  beforeAnswer = {
+    "POST /api/bots": async () => {
+      exited = (await named("Early Exit"))[0]!.id;
+      await pc(`/api/bots/${exited}`, "DELETE");
+    },
+  };
+  const whyEarly = await reasonOf(early());
+  beforeAnswer = {};
+  check(whyEarly === GONE && !inApp(exited), `the screen says why, and the bot is out of the app's list: "${whyEarly}"`);
+  await early();
+  check((await named("Early Exit")).length === 1, "the next try makes a new bot");
+  await hearAgain();
 
   console.log("\n# The same id twice at once, and ids that aren't lowercase UUIDs");
   const events: ServerEvent[] = [];
