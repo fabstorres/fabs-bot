@@ -32,4 +32,10 @@ ok   no bot was made
 ok   the screen gets the app's usual reason
 ok   no bot was made
 
+# Another PC is paired while the first one makes the bot
+ok   there is no chat to open
+ok   the first PC has the bot
+ok   the app shows the second PC's own bots and chats, nothing else
+ok   the app never asks the second PC for its chat
+
 All passed
