@@ -360,8 +360,6 @@ export function openScreen(href: Href) {
 export const openThread = (threadId: string) => openScreen({ pathname: "/chat/[id]", params: { id: threadId } });
 
 async function directWith(botId: string, latest: () => boolean, session: () => boolean) {
-  const known = useStore.getState().threads.find((t) => t.kind === "direct" && t.memberIds.length === 1 && t.memberIds[0] === botId);
-  if (known) return known.id;
   const thread = await api<Thread>(`/api/bots/${botId}/direct`, { method: "POST" });
   if (!latest()) return null;
   if (!session()) throw new ApiError(0, DROPPED);
@@ -383,8 +381,9 @@ function reasonFor(e: Error, botId: string, session: () => boolean) {
 export async function openDirect(botId: string) {
   const latest = nextOpen();
   const session = currentSession();
+  const known = useStore.getState().threads.find((t) => t.kind === "direct" && t.memberIds.length === 1 && t.memberIds[0] === botId);
   try {
-    const threadId = await directWith(botId, latest, session);
+    const threadId = await (known?.id ?? directWith(botId, latest, session));
     if (threadId && latest()) openThread(threadId);
   } catch (e) {
     if (latest()) Alert.alert("Can't open this chat", reasonFor(e as Error, botId, session).message);
