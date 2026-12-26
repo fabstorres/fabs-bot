@@ -21,7 +21,6 @@ const set = useStore.setState;
 let pc: SavedPc | null = null;
 let socket: WebSocket | null = null;
 let online = true;
-let latest = 0;
 let failures = 0;
 let openedAt = 0;
 let retryTimer: ReturnType<typeof setTimeout> | undefined;
@@ -33,6 +32,18 @@ function inOrder<T>(task: () => Promise<T>) {
   keychain = run.catch(() => undefined);
   return run;
 }
+
+function newestOnly() {
+  let last = 0;
+  return () => {
+    const mine = ++last;
+    return () => mine === last;
+  };
+}
+
+const nextAttempt = newestOnly();
+const nextCheck = newestOnly();
+const nextNetworkRead = newestOnly();
 
 const save = (saved: SavedPc) => inOrder(() => SecureStore.setItemAsync(KEY, JSON.stringify(saved), { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY }));
 const erase = () => inOrder(() => SecureStore.deleteItemAsync(KEY)).catch(() => undefined);
@@ -50,14 +61,19 @@ function readSaved(raw: string | null): SavedPc | null {
 export async function start() {
   AppState.addEventListener("change", (state) => state === "active" && void reconnect());
   Network.addNetworkStateListener((network) => onNetwork(network.isConnected !== false));
-  const [raw, network] = await Promise.all([SecureStore.getItemAsync(KEY).catch(() => null), Network.getNetworkStateAsync().catch(() => null)]);
-  online = network?.isConnected !== false;
+  const [raw] = await Promise.all([SecureStore.getItemAsync(KEY).catch(() => null), readNetwork()]);
   pc = readSaved(raw);
   if (raw && !pc) void erase();
   if (!pc) return set({ phase: "unpaired" });
   set({ phase: "paired", hostname: pc.hostname });
   if (online) void open();
   else setConnection("offline");
+}
+
+async function readNetwork() {
+  const current = nextNetworkRead();
+  const network = await Network.getNetworkStateAsync().catch(() => null);
+  if (current()) online = network?.isConnected !== false;
 }
 
 export async function pair(text: string) {
@@ -94,7 +110,7 @@ async function removeDevice({ origin, token }: SavedPc) {
 }
 
 function forget(notice: string | null) {
-  latest++;
+  nextAttempt();
   pc = null;
   clearTimeout(retryTimer);
   closeSocket();
@@ -130,18 +146,17 @@ function lose() {
 }
 
 function goOffline() {
-  latest++;
+  nextAttempt();
   clearTimeout(retryTimer);
   closeSocket();
   setConnection("offline");
 }
 
 function onNetwork(connected: boolean) {
-  const was = online;
+  nextNetworkRead();
+  const changed = connected !== online;
   online = connected;
-  if (!pc || connected === was) return;
-  if (connected) void reconnect();
-  else goOffline();
+  if (changed) refresh();
 }
 
 function parse(data: unknown) {
@@ -158,13 +173,13 @@ function watch(ws: WebSocket, ms: number) {
 }
 
 async function open() {
-  const id = ++latest;
+  const current = nextAttempt();
   clearTimeout(retryTimer);
   closeSocket();
   if (!pc || !online) return;
   const { origin, token } = pc;
   const res = await request(origin, "/api/host", {}, token).catch(() => null);
-  if (id !== latest) return;
+  if (!current()) return;
   if (res?.status === 401) return removed();
   if (!res?.ok) return lose();
   const host = res.body as HostInfo | null;
@@ -195,19 +210,22 @@ async function open() {
 }
 
 async function check(ws: WebSocket, { origin, token }: SavedPc) {
-  const id = latest;
+  const current = nextCheck();
   const res = await request(origin, "/api/host", {}, token).catch(() => null);
-  if (id !== latest || socket !== ws) return;
+  if (!current() || socket !== ws) return;
   if (res?.status === 401) removed();
   else if (!res?.ok) lose();
 }
 
 export async function reconnect() {
-  const network = await Network.getNetworkStateAsync().catch(() => null);
-  online = network?.isConnected !== false;
+  await readNetwork();
+  refresh();
+}
+
+function refresh() {
   if (!pc) return;
   if (!online) return goOffline();
-  if (socket && useStore.getState().connection === "connected") return check(socket, pc);
+  if (socket && useStore.getState().connection === "connected") return void check(socket, pc);
   failures = 0;
   void open();
 }
