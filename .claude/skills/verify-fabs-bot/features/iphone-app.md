@@ -8,7 +8,7 @@ The iPhone app in `mobile/` is a client for one PC. On first launch it opens on 
 - `app-scan` opens the camera with `Point the camera at the pairing code` and a `Close` button.
 - `app-bad-code` says in plain words when a code is expired or used, when the PC can't be reached (and that Tailscale must be on), when a link points outside Tailscale, and when a code isn't from Fabs Bot.
 - `app-pair` redeems the code through `POST /pair`, keeps the token in the Keychain, and shows `App on iPhone` in Paired devices.
-- `app-list` lists bots and groups by recency with unread and needs-you marks, the bot's label as a chip, and long names and large text sizes that still fit.
+- `app-list` lists bots and groups by recency with unread and needs-you marks, the bot's label as a chip, and long names and large text sizes that still fit. A text size change shows at once in the open app, without a relaunch; the harness fails the flow when the screen doesn't change.
 - `app-live` shows `Working on it`, then `Unread` and the reply, then `Needs you`, and renames, as they happen on the PC.
 - `app-search` filters by name, label, role and last message, and says `Nothing matches "<text>".`
 - `app-pc` opens the PC sheet with `Connected, all quiet` or `Connected, N bots working`, and `Disconnect this iPhone`.

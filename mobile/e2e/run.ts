@@ -161,6 +161,19 @@ async function removeDevices(which: (d: Device) => boolean) {
   for (const d of (await api<Device[]>("GET", "/api/devices")).filter(which)) await api("DELETE", `/api/devices/${d.id}`);
 }
 
+async function screen() {
+  const file = join(scratch, "screen.png");
+  run(["xcrun", "simctl", "io", sim, "screenshot", "--type=png", file]);
+  return Buffer.from(await Bun.file(file).arrayBuffer());
+}
+
+async function setTextSize(size: string) {
+  const before = await screen();
+  run(["xcrun", "simctl", "ui", sim, "content_size", size]);
+  await Bun.sleep(2000);
+  check(!before.equals(await screen()), `the open app redrew its text at the ${size} text size without a relaunch`);
+}
+
 async function shoot(name: string) {
   for (const mode of ["light", "dark"]) {
     run(["xcrun", "simctl", "ui", sim, "appearance", mode]);
@@ -191,7 +204,7 @@ const actions: Record<string, (q: URLSearchParams) => Promise<unknown>> = {
     for (const thread of await api<Thread[]>("GET", "/api/threads")) await api("DELETE", `/api/threads/${thread.id}`);
     for (const bot of await api<Bot[]>("GET", "/api/bots")) await api("DELETE", `/api/bots/${bot.id}`);
   },
-  "text-size": async (q) => run(["xcrun", "simctl", "ui", sim, "content_size", q.get("size")!]),
+  "text-size": (q) => setTextSize(q.get("size")!),
   shoot: (q) => shoot(q.get("name")!),
 };
 

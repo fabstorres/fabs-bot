@@ -4,6 +4,7 @@ import { StatusBar } from "expo-status-bar";
 import { View } from "react-native";
 import { start } from "@/connection";
 import { useStore } from "@/store";
+import { useRelayoutOnTextSize } from "@/text-size";
 import { useTheme } from "@/theme";
 
 void start();
@@ -11,8 +12,9 @@ void start();
 export default function Root() {
   const phase = useStore((s) => s.phase);
   const theme = useTheme();
+  const relayout = useRelayoutOnTextSize();
   return (
-    <View style={theme.vars} className="flex-1 bg-background">
+    <View style={[theme.vars, relayout]} className="flex-1 bg-background">
       <StatusBar style={theme.dark ? "light" : "dark"} />
       {phase !== "starting" && (
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.colors.background } }}>
