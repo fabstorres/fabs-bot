@@ -11,7 +11,11 @@ import { useStore } from "@/store";
 import { useAccessibilityText } from "@/text-size";
 import { cn } from "@/lib/utils";
 
-function DeviceRow({ device }: { device: Device }) {
+const formatExact = (ts: number) => new Date(ts).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit" });
+
+function DeviceRow({ device, sharesName }: { device: Device; sharesName: boolean }) {
+  const paired = sharesName ? formatExact(device.createdAt) : formatTime(device.createdAt);
+  const name = sharesName ? `${device.label}, paired ${paired}` : device.label;
   const connected = useStore((s) => s.connection === "connected");
   const stacked = useAccessibilityText();
   const [removing, setRemoving] = useState(false);
@@ -24,7 +28,7 @@ function DeviceRow({ device }: { device: Device }) {
 
   const confirm = () => {
     const same = currentPairing();
-    Alert.alert(`Remove ${device.label}?`, "To connect again, it needs a new pairing code from the PC.", [
+    Alert.alert(`Remove ${name}?`, "To connect again, it needs a new pairing code from the PC.", [
       { text: "Cancel", style: "cancel" },
       { text: "Remove", style: "destructive", onPress: () => void (same() && remove()) },
     ]);
@@ -35,13 +39,13 @@ function DeviceRow({ device }: { device: Device }) {
       <View accessible className={cn("min-w-0", !stacked && "flex-1")}>
         <Text className="text-base">{device.label}</Text>
         <Text className="text-[13px] text-muted-foreground">
-          Paired {formatTime(device.createdAt)} · last seen {formatTime(device.lastSeenAt)}
+          Paired {paired} · last seen {formatTime(device.lastSeenAt)}
         </Text>
       </View>
       {device.current ? (
         <Text className="text-sm text-muted-foreground">This iPhone</Text>
       ) : (
-        <Button variant="secondary" accessibilityLabel={`Remove ${device.label}`} disabled={removing || !connected} onPress={confirm} className="min-h-11 self-start rounded-full px-4">
+        <Button variant="secondary" accessibilityLabel={`Remove ${name}`} disabled={removing || !connected} onPress={confirm} className="min-h-11 self-start rounded-full px-4">
           <Text>Remove</Text>
         </Button>
       )}
@@ -56,7 +60,7 @@ export function DevicesSection() {
       {devices.data && (
         <Group>
           {devices.data.map((d) => (
-            <DeviceRow key={d.id} device={d} />
+            <DeviceRow key={d.id} device={d} sharesName={devices.data!.some((o) => o.id !== d.id && o.label === d.label)} />
           ))}
         </Group>
       )}
