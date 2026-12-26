@@ -234,8 +234,9 @@ async function check(ws: WebSocket, { origin, token }: SavedPc) {
 }
 
 export async function reconnect() {
+  const current = nextAttempt();
   await readNetwork();
-  refresh();
+  if (current()) refresh();
 }
 
 function refresh() {
