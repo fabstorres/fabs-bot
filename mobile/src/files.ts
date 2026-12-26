@@ -1,3 +1,4 @@
+import { uuid } from "expo";
 import { Directory, File, Paths } from "expo-file-system";
 import { Alert, Share } from "react-native";
 import { currentPairing, currentPc } from "./connection";
@@ -5,7 +6,7 @@ import { download } from "./http";
 
 const SAFE_ID = /^[\w-]{1,80}$/;
 const DOWNLOAD_TIMEOUT_MS = 120_000;
-const sharing = new Set<string>();
+const sharing = new Map<string, () => boolean>();
 
 const filesFolder = () => new Directory(Paths.cache, "files");
 
@@ -24,11 +25,11 @@ export function clearFiles() {
 
 export async function shareFile(fileId: string, name: string) {
   const pc = currentPc();
-  if (!pc || sharing.has(fileId)) return;
+  if (!pc || sharing.get(fileId)?.()) return;
   if (!SAFE_ID.test(fileId)) return Alert.alert(`Can't open ${name}`, "This file can't be opened on the iPhone.");
   const same = currentPairing();
-  sharing.add(fileId);
-  const folder = new Directory(filesFolder(), fileId);
+  sharing.set(fileId, same);
+  const folder = new Directory(filesFolder(), uuid.v4());
   try {
     const res = await download(pc.origin, filePath(fileId), pc.token, DOWNLOAD_TIMEOUT_MS);
     if (!same()) return;
@@ -40,7 +41,7 @@ export async function shareFile(fileId: string, name: string) {
   } catch {
     if (same()) Alert.alert(`Can't open ${name}`, "Check that your PC is on and Tailscale is connected, then try again.");
   } finally {
-    sharing.delete(fileId);
+    if (sharing.get(fileId) === same) sharing.delete(fileId);
     try {
       if (folder.exists) folder.delete();
     } catch {}
