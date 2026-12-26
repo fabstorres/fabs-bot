@@ -125,7 +125,7 @@ function FileChip({ fileId, name, size }: { fileId: string; name: string; size: 
         </RNText>
       </View>
       <View className="min-w-0 flex-1">
-        <Text numberOfLines={1} className="text-[15px] font-medium">
+        <Text numberOfLines={2} className="text-[15px] font-medium">
           {name}
         </Text>
         <Text className="text-[13px] text-muted-foreground">{formatSize(size)}</Text>
