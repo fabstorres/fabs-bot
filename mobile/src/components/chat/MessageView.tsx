@@ -17,6 +17,7 @@ import { ApprovalCard } from "./ApprovalCard";
 import { QuestionCard } from "./QuestionCard";
 
 type ToolPart = Extract<MessagePart, { type: "tool" }>;
+type PcPart = Extract<MessagePart, { type: "html" | "screen" | "connector" | "secret" | "webhook" | "webhook-setup" }>;
 
 const ACTIVE: BotState[] = ["thinking", "working", "waiting", "blocked"];
 const SETTLED = { done: "Handed back", skipped: "Skipped", closed: "Closed" } as const;
@@ -38,7 +39,7 @@ export function PcOnlyCard({ icon: Icon, title, detail }: { icon: LucideIcon; ti
   );
 }
 
-function describe(part: MessagePart, bots: Bot[]): { icon: LucideIcon; title: string; detail: string } {
+function describe(part: PcPart, bots: Bot[]): { icon: LucideIcon; title: string; detail: string } {
   switch (part.type) {
     case "html":
       return { icon: Shapes, title: part.title || "Visual", detail: "A visual. Open Fabs Bot on your PC to see it." };
@@ -63,8 +64,6 @@ function describe(part: MessagePart, bots: Bot[]): { icon: LucideIcon; title: st
       };
     case "webhook-setup":
       return { icon: Webhook, title: "Set up a webhook", detail: "Open Fabs Bot on your PC to set it up." };
-    default:
-      return { icon: FileQuestionMark, title: "Something this iPhone can't show yet", detail: "Open Fabs Bot on your PC to see it." };
   }
 }
 
@@ -206,8 +205,15 @@ function PartView({ part, index, message, bot, error, onSomethingElse }: { part:
       return <QuestionCard part={part} index={index} message={message} onSomethingElse={onSomethingElse} />;
     case "approval":
       return <ApprovalCard part={part} />;
-    default:
+    case "html":
+    case "screen":
+    case "connector":
+    case "secret":
+    case "webhook":
+    case "webhook-setup":
       return <PcOnlyCard {...describe(part, bots)} />;
+    default:
+      return null;
   }
 }
 
@@ -222,7 +228,7 @@ function MessageBody({ item, onSomethingElse }: { item: Item; onSomethingElse(me
       </Text>
     );
   const mine = m.author === "user";
-  const { groups, strippedVisual } = groupParts(m.parts, bots, !mine);
+  const { groups, strippedVisual, skipped } = groupParts(m.parts, bots, !mine);
   return (
     <View className={cn("gap-1.5", mine ? "items-end" : "items-start")}>
       {item.author && (
@@ -238,7 +244,7 @@ function MessageBody({ item, onSomethingElse }: { item: Item; onSomethingElse(me
           <PartView key={i} part={g.part} index={g.index} message={m} bot={bot} error={m.status === "error" && i === groups.length - 1} onSomethingElse={onSomethingElse} />
         ),
       )}
-      {!mine && m.status !== "streaming" && groups.length === 0 && (
+      {!mine && m.status !== "streaming" && groups.length === 0 && !skipped && (
         <View className="rounded-2xl border border-border px-4 py-2.5">
           <Text className="text-sm text-muted-foreground">{strippedVisual ? "This visual isn't available here." : "No reply"}</Text>
         </View>

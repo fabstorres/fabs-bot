@@ -11,6 +11,7 @@ export type FilePart = Extract<MessagePart, { type: "file" }>;
 export type Group = { kind: "pictures"; files: FilePart[] } | { kind: "part"; part: MessagePart; index: number };
 
 const TIME_GAP_MS = 30 * 60_000;
+const SHOWN = new Set<string>(["text", "tool", "file", "html", "question", "approval", "screen", "webhook", "webhook-setup", "connector", "secret"]);
 
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 
@@ -51,16 +52,21 @@ export const routineName = (p: ToolPart) => (/schedule_routine$/.test(p.name) &&
 export function groupParts(parts: MessagePart[], bots: Bot[], fromBot: boolean) {
   const groups: Group[] = [];
   let strippedVisual = false;
+  let skipped = false;
   parts.forEach((p, index) => {
-    if (p?.type === "tool" && !routineName(p) && !exchangeTarget(p, bots)) return;
     if (p?.type === "answer") return;
-    if (p?.type === "file" && isPicture(p.name)) {
+    if (!p || !SHOWN.has(p.type)) {
+      skipped = true;
+      return;
+    }
+    if (p.type === "tool" && !routineName(p) && !exchangeTarget(p, bots)) return;
+    if (p.type === "file" && isPicture(p.name)) {
       const last = groups[groups.length - 1];
       if (last?.kind === "pictures") last.files.push(p);
       else groups.push({ kind: "pictures", files: [p] });
       return;
     }
-    if (p?.type === "text") {
+    if (p.type === "text") {
       const cleaned = fromBot ? cleanDisplayText(p.text) : { text: p.text, hadVisual: false };
       if (cleaned.hadVisual) strippedVisual = true;
       if (cleaned.text.trim()) groups.push({ kind: "part", part: { type: "text", text: cleaned.text }, index });
@@ -68,5 +74,5 @@ export function groupParts(parts: MessagePart[], bots: Bot[], fromBot: boolean) 
     }
     groups.push({ kind: "part", part: p, index });
   });
-  return { groups, strippedVisual };
+  return { groups, strippedVisual, skipped };
 }
