@@ -1,13 +1,14 @@
 import { uuid } from "expo";
 import { Directory, File, Paths } from "expo-file-system";
 import { Alert, Share } from "react-native";
-import { formatSize } from "../../shared/files";
 import { currentPairing, currentPc } from "./connection";
-import { download } from "./http";
+import { download, TooLarge } from "./http";
 
 const SAFE_ID = /^[\w-]{1,80}$/;
 const DOWNLOAD_TIMEOUT_MS = 120_000;
-const MAX_DESK_FILE = 200 * 1024 * 1024;
+const MAX_DESK_MB = 200;
+const MAX_DESK_FILE = MAX_DESK_MB * 1024 * 1024;
+const TOO_LARGE = `The iPhone opens files up to ${MAX_DESK_MB} MB. Open this one on your PC.`;
 const sharing = new Map<string, () => boolean>();
 
 const filesFolder = () => new Directory(Paths.cache, "files");
@@ -25,7 +26,7 @@ export function clearFiles() {
   } catch {}
 }
 
-async function share(path: string, name: string, wanted = () => true) {
+async function share(path: string, name: string, wanted = () => true, maxBytes = Infinity) {
   const pc = currentPc();
   if (!pc || sharing.get(path)?.()) return;
   const same = currentPairing();
@@ -33,7 +34,7 @@ async function share(path: string, name: string, wanted = () => true) {
   sharing.set(path, current);
   const folder = new Directory(filesFolder(), uuid.v4());
   try {
-    const res = await download(pc.origin, path, pc.token, DOWNLOAD_TIMEOUT_MS);
+    const res = await download(pc.origin, path, pc.token, DOWNLOAD_TIMEOUT_MS, maxBytes);
     if (!current()) return;
     if (res.status === 404) {
       Alert.alert(`Can't open ${name}`, "This file isn't on your PC anymore.");
@@ -44,8 +45,8 @@ async function share(path: string, name: string, wanted = () => true) {
     const file = new File(folder, safeFileName(name));
     await file.write(res.body);
     if (current()) await Share.share({ url: file.uri }).catch(() => null);
-  } catch {
-    if (current()) Alert.alert(`Can't open ${name}`, "Check that your PC is on and Tailscale is connected, then try again.");
+  } catch (e) {
+    if (current()) Alert.alert(`Can't open ${name}`, e instanceof TooLarge ? TOO_LARGE : "Check that your PC is on and Tailscale is connected, then try again.");
   } finally {
     if (sharing.get(path) === current) sharing.delete(path);
     try {
@@ -60,6 +61,6 @@ export async function shareFile(fileId: string, name: string) {
 }
 
 export async function shareDeskFile(botId: string, { path, name, size }: { path: string; name: string; size: number }, wanted: () => boolean) {
-  if (size <= MAX_DESK_FILE) return share(`/api/bots/${botId}/file?path=${encodeURIComponent(path)}`, name, wanted);
-  Alert.alert(`Can't open ${name}`, `It's larger than ${formatSize(MAX_DESK_FILE)}. Open it on your PC.`);
+  if (size <= MAX_DESK_FILE) return share(`/api/bots/${botId}/file?path=${encodeURIComponent(path)}`, name, wanted, MAX_DESK_FILE);
+  Alert.alert(`Can't open ${name}`, TOO_LARGE);
 }
