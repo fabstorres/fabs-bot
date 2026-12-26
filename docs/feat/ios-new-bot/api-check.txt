@@ -108,8 +108,8 @@ ok   one it doesn't have says why: "Can't reach your PC. Check that Tailscale is
 # The PC drops between making the bot and the first message
 ok   the message is kept: "Not sent: still reconnecting to your PC. Your message is kept here."
 ok   the PC hasn't got it yet
-ok   once the PC is back it goes out as the answer to the bot's first question, but the PC's reply gets lost
-ok   sending again clears the draft, and the PC has the message once
+ok   once the PC is back it goes out as the answer to the bot's first question, but the PC's reply and the live update get lost: "Can't reach your PC. Check that Tailscale is on."
+ok   Try again settles it, and the PC has the message once
 
 # The PC says no
 ok   the screen gets the PC's own reason

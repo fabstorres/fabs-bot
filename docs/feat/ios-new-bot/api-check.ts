@@ -69,7 +69,7 @@ plugin({
 });
 
 const { pair, disconnect, reconnect } = await import("../../../mobile/src/connection");
-const { draftOf, loadNewest, openDirect, openScreen, openThread, send, setText, startBot, useChat } = await import("../../../mobile/src/chat");
+const { draftOf, isSending, loadNewest, openDirect, openScreen, openThread, outboxOf, retry, send, setText, startBot, useChat } = await import("../../../mobile/src/chat");
 const { useStore } = await import("../../../mobile/src/store");
 
 const servers = new Map<number, Subprocess>();
@@ -135,6 +135,7 @@ const named = async (name: string) => (await pc<Bot[]>("/api/bots")).filter((b) 
 const inApp = (id: string) => useStore.getState().bots.some((b) => b.id === id);
 const directIn = (threads: Thread[], botId: string) => threads.find((t) => t.kind === "direct" && t.memberIds.join() === botId);
 const newBot = (name: string, look: Partial<typeof blankBot> = {}) => ({ ...blankBot, ...look, name, id: crypto.randomUUID() });
+const wentOut = (threadId: string) => until("the message to go out", () => !isSending(useChat.getState(), threadId));
 const connected = () => until("the app to connect", () => useStore.getState().connection === "connected" && useStore.getState().loaded);
 const made = () => sent.filter((call) => call === "POST /api/bots").length;
 const DROPPED = "The connection to your PC dropped. Try again.";
@@ -298,7 +299,9 @@ try {
     await checkBot(newBot(name), freshChat);
     await loadNewest(freshChat!);
     setText(freshChat!, "Water the plants");
-    check((await send(freshChat!)) && (await fromUser(freshChat!)) === 1, "the try after that made a new bot, and its chat gets the first message");
+    send(freshChat!);
+    await wentOut(freshChat!);
+    check((await fromUser(freshChat!)) === 1 && !outboxOf(useChat.getState(), freshChat!).length, "the try after that made a new bot, and its chat gets the first message");
   }
   deaf = false;
   await stopServer();
@@ -361,15 +364,22 @@ try {
   await loadNewest(chatId);
   setText(chatId, text);
   await stopServer();
-  check(!(await send(chatId)) && draftOf(useChat.getState(), chatId).text === text, `the message is kept: "${useChat.getState().notices[chatId]}"`);
+  check(!send(chatId) && draftOf(useChat.getState(), chatId).text === text, `the message is kept: "${useChat.getState().notices[chatId]}"`);
   await backOn();
   await loadNewest(chatId);
   check((await fromUser(chatId)) === 0, "the PC hasn't got it yet");
   const [greeting] = await pc<Message[]>(`/api/threads/${chatId}/messages`);
   beforeAnswer = { [`POST /api/messages/${greeting!.id}/answer`]: lost };
-  check(!(await send(chatId)) && draftOf(useChat.getState(), chatId).text === text, "once the PC is back it goes out as the answer to the bot's first question, but the PC's reply gets lost");
+  deaf = true;
+  send(chatId);
+  await wentOut(chatId);
+  deaf = false;
   beforeAnswer = {};
-  check((await send(chatId)) && (await fromUser(chatId)) === 1, "sending again clears the draft, and the PC has the message once");
+  const [unsent] = outboxOf(useChat.getState(), chatId);
+  check(unsent?.text === text && !!unsent.problem && !draftOf(useChat.getState(), chatId).text, `once the PC is back it goes out as the answer to the bot's first question, but the PC's reply and the live update get lost: "${unsent?.problem}"`);
+  retry(chatId, unsent!.id);
+  await wentOut(chatId);
+  check(!outboxOf(useChat.getState(), chatId).length && (await fromUser(chatId)) === 1, "Try again settles it, and the PC has the message once");
 
   console.log("\n# The PC says no");
   writeFileSync(join(scratch, String(port), "work/no-room"), "");
