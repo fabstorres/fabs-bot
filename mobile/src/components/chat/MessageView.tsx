@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
 import { shareFile } from "@/files";
 import { useStore } from "@/store";
+import { useAccessibilityText } from "@/text-size";
 import { exchangeTarget, groupParts, routineName, type FilePart, type Item } from "@/thread";
 import { useTheme } from "@/theme";
 import { cn } from "@/lib/utils";
@@ -27,8 +28,9 @@ const SETTLED = { done: "Handed back", skipped: "Skipped", closed: "Closed" } as
 
 function InfoCard({ icon: Icon, title, detail, wrapTitle, children }: { icon: LucideIcon; title: string; detail: string; wrapTitle?: boolean; children?: ReactNode }) {
   const { colors } = useTheme();
+  const largeText = useAccessibilityText();
   return (
-    <View className="w-72 max-w-full gap-3 rounded-2xl border border-border bg-card p-3">
+    <View className={cn("max-w-full gap-3 rounded-2xl border border-border bg-card p-3", largeText ? "w-full" : "w-72")}>
       <View className="flex-row items-center gap-3">
         <View className="size-10 items-center justify-center rounded-xl bg-secondary">
           <Icon size={20} color={colors["muted-foreground"]} />
