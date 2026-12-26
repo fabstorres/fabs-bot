@@ -1,5 +1,6 @@
 import { Fragment, useRef, useState, type ReactNode } from "react";
 import { Clock, Gauge, RefreshCw, RotateCcw, TrendingDown, TrendingUp, X } from "lucide-react";
+import { LIMITS_PROVIDERS, timeSpan } from "../../../shared/limits";
 import type { LimitsProviderId, ProviderLimits, UsageWindow } from "../../../shared/types";
 import { api } from "../api";
 import { useLoad, useNow } from "../hooks";
@@ -12,24 +13,9 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { cn } from "@/lib/utils";
 
 const PROVIDERS: { id: LimitsProviderId; label: string; color: string; unavailable: string }[] = [
-  {
-    id: "claude",
-    label: "Claude Code",
-    color: "#c4704f",
-    unavailable: "Claude Code doesn't report usage limits for this login. Sign in with a Claude subscription to see them.",
-  },
-  {
-    id: "codex",
-    label: "Codex",
-    color: "var(--muted-foreground)",
-    unavailable: "Codex doesn't report usage limits for this login. Sign in with ChatGPT to see them.",
-  },
-  {
-    id: "agy",
-    label: "Antigravity CLI",
-    color: "#3b82f6",
-    unavailable: `Antigravity CLI isn't signed in on this PC. Run "agy login" in a terminal to see its limits.`,
-  },
+  { id: "claude", color: "#c4704f", ...LIMITS_PROVIDERS.claude },
+  { id: "codex", color: "var(--muted-foreground)", ...LIMITS_PROVIDERS.codex },
+  { id: "agy", color: "#3b82f6", ...LIMITS_PROVIDERS.agy },
 ];
 
 const PACE = {
@@ -211,7 +197,7 @@ function WindowCard({ window: w, color, now, children }: { window: UsageWindow; 
             <Exact at={w.resetsAt} className="absolute top-1/2 right-1.5 -translate-y-1/2 rounded-md bg-background/85 px-1.5 py-0.5 text-xs">
               <Clock className="size-3" />
               <span className="sr-only">Resets in </span>
-              {span(w.resetsAt - now)}
+              {timeSpan(w.resetsAt - now)}
             </Exact>
           )}
         </div>
@@ -229,7 +215,7 @@ function ResetCredits({ available, nextExpiresAt, now }: { available: number; ne
       {nextExpiresAt && (
         <>
           {" · "}
-          <Exact at={nextExpiresAt}>next expires in {span(nextExpiresAt - now)}</Exact>
+          <Exact at={nextExpiresAt}>next expires in {timeSpan(nextExpiresAt - now)}</Exact>
         </>
       )}
     </p>
@@ -267,13 +253,4 @@ function Loading() {
 
 const clamp = (n: number) => Math.min(100, Math.max(0, n));
 
-function span(ms: number) {
-  const mins = Math.max(0, Math.round(ms / 60_000));
-  const days = Math.floor(mins / 1440);
-  const hours = Math.floor((mins % 1440) / 60);
-  if (days) return hours ? `${days}d ${hours}h` : `${days}d`;
-  if (hours) return mins % 60 ? `${hours}h ${mins % 60}m` : `${hours}h`;
-  return mins ? `${mins}m` : "under a minute";
-}
-
-const ago = (at: number, now: number) => (now - at < 60_000 ? "just now" : `${span(now - at)} ago`);
+const ago = (at: number, now: number) => (now - at < 60_000 ? "just now" : `${timeSpan(now - at)} ago`);
