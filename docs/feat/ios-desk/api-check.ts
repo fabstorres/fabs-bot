@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import { plugin, type Subprocess } from "bun";
 import { scheduleLabel } from "../../../shared/routines";
 import { closedScreen, screenStatus, shownSurface } from "../../../shared/screens";
-import type { Bot, Message, PairingLink, Routine, Thread } from "../../../shared/types";
+import type { Bot, HostInfo, Message, PairingLink, Routine, Thread } from "../../../shared/types";
 
 const root = join(import.meta.dir, "../../..");
 const standIns = join(root, "mobile/e2e/stand-ins");
@@ -154,7 +154,8 @@ const page = Bun.serve({
 let server: Subprocess | null = null;
 
 async function startServer() {
-  server = Bun.spawn(["bun", "server/index.ts"], {
+  const workRoot = join(scratch, "work");
+  const started = Bun.spawn(["bun", "server/index.ts"], {
     cwd: root,
     env: {
       HOME: scratch,
@@ -162,7 +163,7 @@ async function startServer() {
       FABS_HOST: "127.0.0.1",
       FABS_PORT: String(port),
       FABS_DATA_DIR: join(scratch, "data"),
-      FABS_WORK_ROOT: join(scratch, "work"),
+      FABS_WORK_ROOT: workRoot,
       CLAUDE_CONFIG_DIR: join(scratch, "claude"),
       XDG_RUNTIME_DIR: runtime,
       FABS_E2E_TAILNET_NAME: pcName,
@@ -174,7 +175,13 @@ async function startServer() {
     stdout: Bun.file(join(scratch, "server.log")),
     stderr: "inherit",
   });
-  await until("the server", () => fetch(`http://127.0.0.1:${port}/api/host`).then((r) => r.ok, () => false));
+  server = started;
+  await until("the server", async () => {
+    if (started.exitCode !== null || started.signalCode !== null) throw new Error(`the server this run started stopped, maybe another server already uses port ${port}`);
+    const host = await fetch(`http://127.0.0.1:${port}/api/host`).then((r) => r.json() as Promise<HostInfo>).catch(() => null);
+    if (host && host.workRoot !== workRoot) throw new Error(`a server this run didn't start answers on port ${port}`);
+    return host !== null;
+  });
 }
 
 async function stopServer() {
