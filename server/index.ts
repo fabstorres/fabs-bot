@@ -285,9 +285,10 @@ route("POST", "/api/bots", async (req) => {
   return json(made ?? createBot(b));
 });
 route("PUT", "/api/bots/:id", async (req, p) => {
+  const input = await body<Partial<Bot>>(req);
   const existing = db.getBot(p.id!);
   if (!existing) return bad("not found", 404);
-  const next = sanitizeBot(await body(req), existing);
+  const next = sanitizeBot(input, existing);
   if (next.provider !== existing.provider || next.cwd !== existing.cwd) db.resetSessionsForBot(existing.id);
   const bot = saveAndPublish({ ...next, createdAt: existing.createdAt });
   botSaved(existing, bot);
