@@ -22,7 +22,7 @@ const navigate = mock((_: { params: { id: string } }) => {});
 mock.module("react", () => ({ ...React, default: React, useCallback: <T>(f: T) => f }));
 mock.module("react-native", () => ({ Alert: { alert: () => {} }, AppState: { currentState: "active", addEventListener: () => {} } }));
 mock.module("expo-router", () => ({ router: { navigate }, useFocusEffect: (effect: () => void) => effect() }));
-mock.module("expo-file-system", () => ({ File: class {} }));
+mock.module("expo-file-system", () => ({ File: class { bytes = async () => new Uint8Array(1); } }));
 mock.module("expo", () => ({ uuid: { v4: () => crypto.randomUUID() } }));
 mock.module("./files", () => ({ clearFiles: () => {} }));
 mock.module("./api", () => ({
@@ -106,6 +106,7 @@ test("a send started before pairing with another PC never reaches the new PC", a
   chat.addPhotos("t1", [photo("one"), photo("two")]);
   chat.setText("t1", "Look");
   chat.send("t1");
+  await settled();
   unpair();
   callTo("/api/upload").resolve([{ fileId: "f1" }]);
   await settled();
@@ -210,6 +211,7 @@ test("a photo its live copy confirmed stays sent when its answer fails, and isn'
   await open("t9", []);
   chat.addPhotos("t9", [photo("p")]);
   chat.send("t9");
+  await settled();
   chat.setText("t9", "Next");
   callTo("/api/upload").resolve([{ fileId: "f9" }]);
   await settled();
@@ -227,6 +229,7 @@ test("Try again after a photo upload failed halfway uploads only the photos that
   await open("t12", []);
   chat.addPhotos("t12", [photo("a"), photo("b")]);
   chat.send("t12");
+  await settled();
   callTo("/api/upload").resolve([{ fileId: "fa" }]);
   await settled();
   callTo("/api/upload").reject(new ApiError(0, "Can't reach your PC."));
@@ -243,6 +246,7 @@ test("a chat deleted on the PC uploads no more of its photos, and loses its outb
   await open("t15", []);
   chat.addPhotos("t15", [photo("one"), photo("two")]);
   chat.send("t15");
+  await settled();
   chat.setText("t15", "next");
   useStore.setState({ threads: useStore.getState().threads.filter((t) => t.id !== "t15") });
   emit({ type: "thread.deleted", threadId: "t15" });
@@ -300,6 +304,7 @@ test("a photo that finishes uploading while the chat catches up isn't sent, and 
   await open("t7", []);
   chat.addPhotos("t7", [photo("p")]);
   chat.send("t7");
+  await settled();
   hello();
   callTo("/api/upload").resolve([{ fileId: "f7" }]);
   await settled();

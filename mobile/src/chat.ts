@@ -90,6 +90,7 @@ export const ANSWERED_ELSEWHERE = "Already answered on another device.";
 const QUESTION_CLOSED = "This question was already answered. Try again sends it as a message.";
 const CATCHING_UP = "This chat is still catching up.";
 const STILL_LOADING = "Not sent: this chat is still loading. Your message is kept here.";
+const PHOTO_GONE = "A photo is no longer on this iPhone. Delete this message and add the photo again.";
 
 function markRead(threadId: string) {
   if (focused === threadId && active() && ready(threadId) && threadOf(threadId)?.unread) void api(`/api/threads/${threadId}/read`, { method: "POST" }).catch(() => null);
@@ -239,10 +240,12 @@ function uploadName(name: string) {
 
 async function upload(threadId: string, id: string) {
   for (const photo of outgoing(threadId, id)?.photos.filter((p) => !p.fileId) ?? []) {
-    const form = new FormData();
-    form.append("file", { name: uploadName(photo.name), type: photo.type, bytes: () => new File(photo.uri).bytes() });
-    const [file] = await api<{ fileId: string }[]>("/api/upload", { method: "POST", form, timeoutMs: UPLOAD_TIMEOUT_MS });
+    const bytes = await new File(photo.uri).bytes().catch(() => null);
     if (!outgoing(threadId, id)) return;
+    if (!bytes) throw new ApiError(0, PHOTO_GONE);
+    const form = new FormData();
+    form.append("file", { name: uploadName(photo.name), type: photo.type, bytes: () => bytes });
+    const [file] = await api<{ fileId: string }[]>("/api/upload", { method: "POST", form, timeoutMs: UPLOAD_TIMEOUT_MS });
     if (!file) throw new ApiError(0, "The photo didn't upload.");
     updateOutgoing(threadId, id, (o) => ({ ...o, photos: o.photos.map((p) => (p.key === photo.key ? { ...p, fileId: file.fileId } : p)) }));
   }
