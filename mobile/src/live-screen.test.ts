@@ -153,3 +153,24 @@ test("leaving while the next picture is being held back asks for nothing", () =>
   jest.advanceTimersByTime(100);
   expect(latest().sent).toEqual([]);
 });
+
+test("when only the picture's connection drops, the last one gets old at once and is live again with the next one drawn", () => {
+  const live = createLiveScreen("a", "browser");
+  const leave = live.watch();
+  const now = () => live.usePicture.getState();
+  latest().onmessage!({ data: picture("one") });
+  live.taken(now().frame!, true);
+  const { frame, seenAt } = now();
+  expect(now().live).toBe(true);
+  for (let i = 0; i < 2; i++) {
+    latest().onclose!();
+    jest.advanceTimersByTime(2_000);
+    expect(now()).toEqual({ frame, seenAt, live: false });
+  }
+  latest().onmessage!({ data: picture("two") });
+  expect(now()).toMatchObject({ seenAt, live: false });
+  live.taken(now().frame!, true);
+  expect(now().live).toBe(true);
+  expect(now().seenAt).toBeGreaterThan(seenAt!);
+  leave();
+});

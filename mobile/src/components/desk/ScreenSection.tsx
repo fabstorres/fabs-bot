@@ -9,7 +9,7 @@ import { BotShape } from "@/components/BotShape";
 import { RoundButton } from "@/components/RoundButton";
 import { Note, Section, useUnreachable } from "@/components/settings/Section";
 import { Text } from "@/components/ui/text";
-import { createLiveScreen, type Frame, type LiveScreen } from "@/live-screen";
+import { createLiveScreen, type Frame, type LivePicture, type LiveScreen } from "@/live-screen";
 import { useNow } from "@/now";
 import { useStore } from "@/store";
 import { useRelayoutOnTextSize } from "@/text-size";
@@ -23,13 +23,13 @@ type Look = { picture?: "live" | "old"; mark?: "bot" | "missing" | "busy"; words
 
 const useScreenState = (bot: Bot, surface: ScreenSurface) => useStore((s) => (surface === "computer" ? s.computers : s.screens)[bot.id]) ?? closedScreen(bot.id);
 
-function useLook(bot: Bot, surface: ScreenSurface, seenAt: number | null): Look {
+function useLook(bot: Bot, surface: ScreenSurface, { seenAt, live }: LivePicture): Look {
   const state = useScreenState(bot, surface);
   const chromium = useStore((s) => s.chromium);
   const unreachable = useUnreachable();
   const now = useNow(5_000);
   const open = state.status !== "closed";
-  if (open && seenAt) return unreachable ? { picture: "old", words: `Last seen ${ago(now - seenAt)}` } : { picture: "live" };
+  if (open && seenAt) return live ? { picture: "live" } : { picture: "old", words: `Last seen ${ago(now - seenAt)}` };
   if (unreachable) return { mark: "missing" };
   if (open) return { mark: "busy", words: surface === "computer" ? "Starting…" : displayUrl(state.url) || "Opening…" };
   if (surface === "browser" && !chromium) return { mark: "missing", words: "No Chromium browser found" };
@@ -98,10 +98,11 @@ function Enlarged({ name, look, onClose, children }: { name: string; look: Look;
 function LiveTile({ bot, surface }: { bot: Bot; surface: ScreenSurface }) {
   const [live] = useState(() => createLiveScreen(bot.id, surface));
   useFocusEffect(live.watch);
-  const { frame, seenAt } = live.usePicture();
+  const picture = live.usePicture();
+  const { frame } = picture;
   const [tapped, setTapped] = useState<Frame | null>(null);
   const status = screenStatus(useScreenState(bot, surface), useNow(5_000));
-  const look = useLook(bot, surface, seenAt);
+  const look = useLook(bot, surface, picture);
   const unreachable = useUnreachable();
   const name = `${bot.name}'s ${surfaceName(surface)}`;
   const canEnlarge = look.picture === "live";

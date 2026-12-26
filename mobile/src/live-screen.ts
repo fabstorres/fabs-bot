@@ -9,6 +9,7 @@ const RECONNECT_MS = 2_000;
 const PICTURE_EVERY_MS = 100;
 
 export type Frame = { uri: string; from: WebSocket; at: number; free(): void };
+export type LivePicture = { frame: Frame | null; seenAt: number | null; live: boolean };
 export type LiveScreen = ReturnType<typeof createLiveScreen>;
 
 type NativeBlob = { data: { blobId: string; offset: number }; size: number };
@@ -18,8 +19,8 @@ const blobUri = ({ data, size }: NativeBlob) => `blob:${data.blobId}?offset=${da
 const canWatch = () => AppState.currentState !== "background" && useStore.getState().connection === "connected";
 
 export function createLiveScreen(botId: string, surface: ScreenSurface) {
-  const usePicture = create<{ frame: Frame | null; seenAt: number | null }>(() => ({ frame: null, seenAt: null }));
-  const { setState: set, getState: get } = usePicture;
+  const usePicture = create<LivePicture>(() => ({ frame: null, seenAt: null, live: false }));
+  const set = usePicture.setState;
   let socket: WebSocket | null = null;
   let retry: ReturnType<typeof setTimeout> | undefined;
   let waiting: Frame | null = null;
@@ -56,7 +57,7 @@ export function createLiveScreen(botId: string, surface: ScreenSurface) {
     socket.onclose = null;
     socket.close();
     socket = null;
-    if (get().seenAt) set({ seenAt: Date.now() });
+    set({ live: false });
   }
 
   function follow() {
@@ -83,7 +84,7 @@ export function createLiveScreen(botId: string, surface: ScreenSurface) {
       waiting = null;
       for (const old of kept) if (old !== frame) old.free();
       kept = [frame];
-      set({ seenAt: drawn ? Date.now() : null });
+      set({ seenAt: drawn ? frame.at : null, live: drawn && frame.from === socket });
       setTimeout(() => frame.from === socket && frame.from.send(ACK), Math.max(0, frame.at + PICTURE_EVERY_MS - Date.now()));
     },
   };
