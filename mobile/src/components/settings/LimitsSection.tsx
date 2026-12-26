@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { ActivityIndicator, View } from "react-native";
-import { LIMITS_PROVIDERS, timeSpan } from "../../../../shared/limits";
+import { LIMITS_PROVIDERS, percentLeft, timeSpan } from "../../../../shared/limits";
 import type { LimitsProviderId, ProviderLimits, UsageWindow } from "../../../../shared/types";
 import { Group, LoadNote, Note, Section, useUnreachable } from "@/components/settings/Section";
 import { Text } from "@/components/ui/text";
@@ -18,15 +18,15 @@ const useNow = () => useSyncExternalStore(onTick, () => Math.floor(Date.now() / 
 function WindowRow({ window: w }: { window: UsageWindow }) {
   const now = useNow();
   const label = w.group ? `${w.group} · ${w.label}` : w.label;
-  const used = Math.min(100, Math.round(w.usedPercent));
+  const left = percentLeft(w.usedPercent);
   return (
     <View accessible className="gap-1.5 px-4 py-3">
       <View className="flex-row flex-wrap justify-between gap-x-3">
         <Text className="shrink text-base">{label}</Text>
-        <Text className="text-base text-muted-foreground">{used}% used</Text>
+        <Text className="text-base text-muted-foreground">{left}% left</Text>
       </View>
       <View className="h-1.5 overflow-hidden rounded-full bg-secondary">
-        <View className="h-full rounded-full bg-foreground" style={{ width: `${used}%` }} />
+        <View className="h-full rounded-full bg-foreground" style={{ width: `${left}%` }} />
       </View>
       {w.resetsAt ? <Text className="text-[13px] text-muted-foreground">Resets in {timeSpan(w.resetsAt - now)}</Text> : null}
     </View>
@@ -45,6 +45,8 @@ function explain(id: LimitsProviderId, limits: ProviderLimits | undefined, probl
 function ProviderUsage({ id }: { id: LimitsProviderId }) {
   const { data: limits, problem } = useSettings((s) => s[id]);
   const unreachable = useUnreachable();
+  const windows = limits?.windows.filter((w) => w.id !== "extra_usage");
+  const extra = limits?.windows.find((w) => w.id === "extra_usage");
   const note = unreachable ? null : explain(id, limits, problem ?? limits?.error);
   if (limits?.status === "not-installed" || (unreachable && !limits)) return null;
   return (
@@ -53,7 +55,8 @@ function ProviderUsage({ id }: { id: LimitsProviderId }) {
         <Text className="text-base font-semibold">{LIMITS_PROVIDERS[id].label}</Text>
         {limits?.plan && <Text className="text-sm text-muted-foreground">{limits.plan}</Text>}
       </View>
-      {limits?.windows.map((w) => <WindowRow key={w.id} window={w} />)}
+      {windows?.map((w) => <WindowRow key={w.id} window={w} />)}
+      {extra && <Text className="px-4 py-3 text-sm text-muted-foreground">Extra usage · {Math.round(extra.usedPercent)}% used</Text>}
       {note && <Text className="px-4 py-3 text-sm text-muted-foreground">{note}</Text>}
       {!limits && !problem && <ActivityIndicator accessibilityLabel={`Loading ${LIMITS_PROVIDERS[id].label}`} className="py-3" />}
     </Group>

@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { plugin, type Subprocess } from "bun";
-import { LIMITS_PROVIDERS, timeSpan } from "../../../shared/limits";
+import { LIMITS_PROVIDERS, percentLeft, timeSpan } from "../../../shared/limits";
 import type { Device, PairingLink, ProviderLimits } from "../../../shared/types";
 
 const root = join(import.meta.dir, "../../..");
@@ -109,7 +109,7 @@ const page = () => useSettings.getState();
 const shown = () => limitsProviders(page().providers.data ?? []).join();
 const loaded = () => until("the page to load", () => !!page().devices.data && !!page().providers.data && limitsProviders(page().providers.data!).every((id) => page()[id].data));
 const devices = () => (page().devices.data ?? []).map((d) => `${d.label}${d.current ? " (this iPhone)" : ""}`).join(", ");
-const describe = (limits: ProviderLimits) => limits.windows.map((w) => `${w.label} ${Math.round(w.usedPercent)}% used, resets in ${timeSpan(w.resetsAt! - Date.now())}`).join("; ");
+const describe = (limits: ProviderLimits) => limits.windows.map((w) => `${w.label} ${percentLeft(w.usedPercent)}% left, resets in ${timeSpan(w.resetsAt! - Date.now())}`).join("; ");
 
 try {
   await startServer();
@@ -129,7 +129,7 @@ try {
   await loaded();
   const claude = page().claude.data!;
   check(shown() === "claude,agy", "Claude Code and Antigravity CLI are shown; Codex, whose program is missing, is left out");
-  check(claude.status === "ok" && describe(claude).startsWith("Session 42% used, resets in 3h 12m; Weekly 71% used, resets in 4d"), `a provider that works: ${claude.plan}, ${describe(claude)}`);
+  check(claude.status === "ok" && describe(claude).startsWith("Session 58% left, resets in 3h 12m; Weekly 29% left, resets in 4d"), `a provider that works: ${claude.plan}, ${describe(claude)}`);
   check(page().agy.data?.status === "unavailable", `a provider that's signed out: "${LIMITS_PROVIDERS.agy.unavailable}"`);
   const missing = await pc<ProviderLimits>("/api/providers/codex/limits");
   check(missing.status === "not-installed", "asked anyway, the PC says a missing provider isn't installed, and the app hides that answer too");
