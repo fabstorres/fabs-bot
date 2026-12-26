@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, truncateSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { plugin, type Subprocess } from "bun";
@@ -26,6 +26,8 @@ const alerts: string[] = [];
 const asked: string[] = [];
 let holds = (_call: string) => false;
 let held: Held[] = [];
+let hidesLength = false;
+let lastAnswer: { res: Response; signal?: AbortSignal | null };
 let socket: WebSocket;
 const shared: { name: string; text: string }[] = [];
 const sent: string[] = [];
@@ -41,6 +43,8 @@ async function phoneFetch(url: string, init: RequestInit) {
   const res = await fetch(url.replace(pcName, "127.0.0.1"), { ...init, headers: { ...(init.headers as Record<string, string>), Host: host } }).catch(() => null);
   const arrives = !waits || (await new Promise<boolean>((resolve) => held.push({ call, answer: () => resolve(true), lose: () => resolve(false) })));
   if (!res || !arrives) throw new Error("fetch failed: the connection was lost");
+  if (hidesLength) res.headers.delete("content-length");
+  lastAnswer = { res, signal: init.signal };
   return res;
 }
 
@@ -145,10 +149,12 @@ const { createLiveScreen } = await import("../../../mobile/src/live-screen");
 const { unreachable } = await import("../../../mobile/src/loading");
 const { useStore } = await import("../../../mobile/src/store");
 
+const MOVING = "<title>Moving</title><body><script>let n = 0; setInterval(() => (document.body.textContent = ++n), 50)</script>";
+let slowScript: Promise<Response> | null = null;
 const page = Bun.serve({
   hostname: "127.0.0.1",
   port: 0,
-  fetch: () => new Response("<title>Moving</title><body><script>let n = 0; setInterval(() => (document.body.textContent = ++n), 50)</script>", { headers: { "Content-Type": "text/html" } }),
+  fetch: ({ url }) => (url.endsWith("/slow.js") && slowScript) || new Response(`${slowScript ? "<script src=/slow.js></script>" : ""}${MOVING}`, { headers: { "Content-Type": "text/html" } }),
 });
 
 let server: Subprocess | null = null;
@@ -282,6 +288,25 @@ try {
   check(perSecond > 6 && perSecond <= 11, `the page moves 20 times a second, and the phone takes about ${Math.round(perSecond)} pictures a second`);
   check(mostKept <= 2, `after more than 40 pictures the phone never held more than ${mostKept} at once`);
 
+  console.log("\n# The bot's browser closes and opens again");
+  await say(bot, "Close it [close]");
+  await until("the browser to close", () => state().status === "closed");
+  const script = Promise.withResolvers<Response>();
+  slowScript = script.promise;
+  await say(bot, "Open the page [screen]");
+  await until("the page to load", () => state().status === "loading");
+  const newcomer = createLiveScreen(bot.id, "browser");
+  const second = draw(newcomer);
+  const leaveSecond = newcomer.watch();
+  const drawn = phone.frames;
+  await Bun.sleep(1000);
+  check(!live.usePicture.getState().frame && !second.frames, "while the new page still loads, neither this phone nor a second one shows the picture of the closed browser");
+  script.resolve(new Response(""));
+  await until("new pictures", () => phone.frames > drawn + 3 && second.frames > 3);
+  slowScript = null;
+  check(live.usePicture.getState().live, "once the page is there, both get its moving picture");
+  leaveSecond();
+
   console.log("\n# Files");
   mkdirSync(join(bot.cwd, "notes & plans/older"), { recursive: true });
   writeFileSync(join(bot.cwd, "notes & plans/Résumé #1.md"), "Hello from the desk");
@@ -302,6 +327,18 @@ try {
   await desk.openFile(file);
   check(alerts.at(-1) === "Can't open Résumé #1.md: This file isn't on your PC anymore.", `a missing file: "${alerts.at(-1)}"`);
   check(names() === "older", "and the list loads again without it");
+  const video = join(bot.cwd, folder.path, "video.mp4");
+  writeFileSync(video, "tiny");
+  await desk.refresh();
+  const clip = contents().files.data!.entries.find((e) => e.name === "video.mp4")!;
+  const notRead = () => !lastAnswer.res.bodyUsed && lastAnswer.signal!.aborted;
+  hidesLength = true;
+  await desk.openFile(clip);
+  hidesLength = false;
+  check(notRead() && shared.length === 1, `a file whose size the PC doesn't send isn't read: "${alerts.at(-1)}"`);
+  truncateSync(video, 201 * 1024 * 1024);
+  await desk.openFile(clip);
+  check(notRead() && shared.length === 1, `one that grew to 201 MB since the list loaded isn't read either: "${alerts.at(-1)}"`);
   const older = contents().files.data!.entries[0]!;
   rmSync(join(bot.cwd, folder.path), { recursive: true });
   await desk.openFolder(older.path, older.name);
@@ -332,6 +369,10 @@ try {
   await pc(`/api/routines/${brief.id}`, "DELETE");
   await desk.switchRoutine(gone, false);
   check(alerts.at(-1)!.startsWith("Couldn't turn off Morning brief") && !contents().routines.data!.length, "one that was deleted on the PC can't be switched: the phone says so and takes it off the list");
+  const lunch = await routine(bot.id, "Lunch");
+  await desk.refresh();
+  await pc(`/api/routines/${lunch.id}`, "DELETE");
+  check(!(await desk.runRoutine(lunch)) && !contents().routines.data!.length, `and one that's gone can't be run: "${alerts.at(-1)}"`);
 
   console.log("\n# The connection drops for a moment");
   const evening = await routine(bot.id, "Evening brief");
@@ -400,7 +441,7 @@ try {
   console.log("\n# The bot's computer");
   leave();
   await until("the connection to close", () => !watching.size);
-  check(true, "leaving the page closes the connection");
+  check(!kept.size, "leaving the page closes the connection and frees the last picture");
   await say(bot, "Turn on your computer [computer]");
   await until("the computer", () => shownSurface(useStore.getState().computers, bot.id) === "computer");
   const computer = createLiveScreen(bot.id, "computer");
@@ -408,6 +449,10 @@ try {
   leave = computer.watch();
   await until("the computer's picture", () => desktop.frames > 0);
   check(watching.has("/computer") && !watching.has("/screen"), "once the bot's computer is on, the page shows it instead of the browser");
+  await say(bot, "Close it [close]");
+  await until("the computer to close", () => shownSurface(useStore.getState().computers, bot.id) === "browser");
+  await Bun.sleep(200);
+  check(!computer.usePicture.getState().frame, "once it's off, its last picture is gone");
 
   console.log("\n# This iPhone disconnects with the page open");
   const [quiet, opened] = [alerts.length, shared.length];
