@@ -349,6 +349,15 @@ try {
   await until("a new picture", () => phone.frames > pictures);
   check(watching.has("/screen"), "the screen connects again and shows a new picture");
 
+  writeFileSync(join(bot.cwd, "pulled.md"), "Pulled");
+  await drop();
+  const beforePull = asked.length;
+  await desk.refresh();
+  check(contents().refreshing && !asked.slice(beforePull).some((call) => /files|routines/.test(call)), "pulling down while the app reconnects sends nothing yet, and the spinner stays");
+  await connected();
+  await until("the refresh to end", () => !contents().refreshing);
+  check(names().includes("pulled.md"), "once it's back the pull loads the lists");
+
   const today = contents().files.data!.entries.find((e) => e.name === "today.md")!;
   hold((call) => call.startsWith("PATCH") || call.includes("/file?"));
   const working = [desk.openFile(today), desk.switchRoutine(evening, false)];

@@ -203,6 +203,21 @@ test("the spinner stays through a reconnect until the lists have loaded again", 
   expect(contents().refreshing).toBe(false);
 });
 
+test("pulling down during a reconnect sends nothing, and ends once the PC is back and the lists have loaded", async () => {
+  const { desk, contents } = await openDesk();
+  drop();
+  const asked = calls.length;
+  await desk.refresh();
+  expect(calls).toHaveLength(asked);
+  expect(contents().refreshing).toBe(true);
+  hello();
+  callTo(filesOf("")).resolve(folder("", "new.md"));
+  callTo("/api/routines").resolve([]);
+  await settled();
+  expect(contents().refreshing).toBe(false);
+  expect(contents().files.data).toEqual(folder("", "new.md"));
+});
+
 test("a switch or a run during a reconnect says so and never reaches the PC", async () => {
   const { desk, contents } = await openDesk();
   drop();

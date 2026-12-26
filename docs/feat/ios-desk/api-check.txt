@@ -33,6 +33,8 @@ ok   a request lost on the way leaves no error, and the spinner stays
 ok   once it's back the lists load again and the spinner ends
 ok   the list asked for before the drop changes nothing when it arrives late
 ok   the screen connects again and shows a new picture
+ok   pulling down while the app reconnects sends nothing yet, and the spinner stays
+ok   once it's back the pull loads the lists
 ok   a switch or Run now during the reconnect sends nothing: "Couldn't turn on Evening brief: Still reconnecting to your PC. Try again in a moment."
 ok   a file that was on its way still opens
 ok   a switch that reached the PC before the drop ends up as the PC has it

@@ -2,9 +2,9 @@ import { Alert } from "react-native";
 import { create } from "zustand";
 import type { Routine } from "../../shared/types";
 import { api, ApiError } from "./api";
-import { currentPairing, currentSession, newestOnly, onForget, onServerEvent, reconnect } from "./connection";
+import { currentPairing, currentSession, newestOnly, onForget, onServerEvent } from "./connection";
 import { shareDeskFile } from "./files";
-import { notConnected, showLoaded, type Loaded } from "./loading";
+import { connected, notConnected, pullDown, showLoaded, type Loaded } from "./loading";
 
 export type Entry = { name: string; dir: boolean; size: number; path: string };
 type Folder = { path: string; entries: Entry[] };
@@ -72,17 +72,13 @@ export function createDesk(botId: string) {
 
     show() {
       shown = page;
-      void load();
+      if (connected()) void load();
       return () => {
         if (onScreen()) shown = null;
       };
     },
 
-    refresh() {
-      set({ refreshing: true });
-      reconnect();
-      return load();
-    },
+    refresh: () => pullDown(set, load),
 
     async openFolder(path: string, name: string) {
       const current = reading(nextFiles);
