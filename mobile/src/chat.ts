@@ -299,12 +299,10 @@ export async function settleLimit(message: Message, action: "continue" | "cancel
 }
 
 export async function answer(message: Message, partIndex: number, input: { option?: number; options?: number[] }) {
-  const same = currentPairing();
-  const emptyBox = !draftOf(get(), message.threadId).text;
+  const { card } = draftOf(get(), message.threadId);
+  if (card?.messageId === message.id && card.partIndex === partIndex) updateDraft(message.threadId, (d) => ({ ...d, card: undefined }));
   try {
     await post(message.threadId, `/api/messages/${message.id}/answer`, { partIndex, ...input });
-    const { card } = draftOf(get(), message.threadId);
-    if (same() && emptyBox && card?.messageId === message.id && card.partIndex === partIndex) updateDraft(message.threadId, (d) => ({ ...d, card: undefined }));
     return null;
   } catch (e) {
     return e instanceof ApiError && e.status === 400 ? ALREADY_ANSWERED : (e as Error).message;
