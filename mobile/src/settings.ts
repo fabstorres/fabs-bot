@@ -13,8 +13,6 @@ type Settings = { [K in keyof Data]: Loaded<Data[K]> } & { refreshing: boolean }
 
 const NOTHING: Settings = { devices: {}, providers: {}, claude: {}, codex: {}, agy: {}, refreshing: false };
 const TIMEOUT_MS = 30_000;
-const PC_CACHE_MS = 60_000;
-const DAY_MS = 86_400_000;
 const DROPPED = "The connection to your PC dropped.";
 const LIMITS_IDS = Object.keys(LIMITS_PROVIDERS) as LimitsProviderId[];
 
@@ -24,7 +22,6 @@ const set = useSettings.setState;
 const get = useSettings.getState;
 
 let opened = false;
-let resetTimer: ReturnType<typeof setTimeout> | undefined;
 let latest: Partial<Record<keyof Data, object>> = {};
 
 export function unreachable({ connection, offlineShown }: { connection: Connection; offlineShown: boolean }) {
@@ -61,19 +58,11 @@ async function loadLimits(query: string) {
   return used.every(Boolean);
 }
 
-function reloadAfterReset() {
-  clearTimeout(resetTimer);
-  const resets = LIMITS_IDS.flatMap((id) => get()[id].data?.windows ?? []).map((w) => w.resetsAt ?? 0).filter((at) => at > Date.now());
-  const wait = Math.min(...resets) - Date.now() + PC_CACHE_MS;
-  if (wait < DAY_MS) resetTimer = setTimeout(() => connected() && void loadSettings(), wait);
-}
-
 async function loadSettings() {
   const fresh = get().refreshing;
   void loadDevices();
-  if (!(await loadLimits(fresh ? "?refresh=1" : ""))) return;
-  if (fresh) set({ refreshing: false });
-  reloadAfterReset();
+  const used = await loadLimits(fresh ? "?refresh=1" : "");
+  if (fresh && used) set({ refreshing: false });
 }
 
 export async function refreshSettings() {
@@ -90,7 +79,6 @@ onServerEvent((e) => {
 
 function clear() {
   latest = {};
-  clearTimeout(resetTimer);
   set(NOTHING);
 }
 

@@ -42,15 +42,8 @@ async function phoneFetch(url: string, init: RequestInit) {
   return res;
 }
 
-const HOUR_MS = 3_600_000;
-const reloads: { run(): void; at: number }[] = [];
-const later = globalThis.setTimeout;
 const Socket = WebSocket;
 Object.assign(globalThis, {
-  setTimeout: (run: () => void, ms: number) => {
-    if (ms > HOUR_MS) reloads.push({ run, at: Date.now() + ms });
-    return later(run, ms);
-  },
   WebSocket: function (url: string, _protocols: null, { headers }: { headers: Record<string, string> }) {
     return (socket = new Socket(url.replace(pcName, "127.0.0.1"), { headers: { ...headers, Host: new URL(url).host } }));
   },
@@ -201,32 +194,6 @@ try {
   await setAgy({ enabled: false });
   await refreshSettings();
   check(shown() === "claude", "a provider turned off on the PC is left out");
-
-  console.log("\n# A limit resets while the page is open");
-  const resetsAt = page().claude.data!.windows[0]!.resetsAt!;
-  const { run, at } = reloads.at(-1)!;
-  check(Math.abs(at - resetsAt - 60_000) < 1_000, "the page plans one reload, a minute after the next reset");
-  const clock = Date.now;
-  Date.now = () => clock() + 4 * HOUR_MS;
-  const plans = reloads.length;
-  const from = sent.length;
-  const stale = page().claude.data;
-  run();
-  await until("the reload", () => page().claude.data !== stale);
-  await Bun.sleep(50);
-  const asks = sent.slice(from).filter((call) => call === "GET /api/providers/claude/limits").length;
-  check(asks === 1 && !page().refreshing, "it asks the PC again by itself, without a spinner");
-  check(reloads.length === plans, "when the PC still gives the old reset time, it doesn't ask again");
-  Date.now = clock;
-  await refreshSettings();
-  close();
-  await Bun.sleep(50);
-  const closed = sent.length;
-  reloads.at(-1)!.run();
-  await Bun.sleep(50);
-  check(sent.length === closed, "a closed page asks for nothing");
-  close = openSettings();
-  await loaded();
 
   console.log("\n# Paired devices");
   check(devices() === "App on iPhone (this iPhone), Firefox on Linux", `the list: ${devices()}`);
