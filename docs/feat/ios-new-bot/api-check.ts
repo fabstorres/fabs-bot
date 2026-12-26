@@ -138,6 +138,7 @@ const newBot = (name: string, look: Partial<typeof blankBot> = {}) => ({ ...blan
 const connected = () => until("the app to connect", () => useStore.getState().connection === "connected" && useStore.getState().loaded);
 const made = () => sent.filter((call) => call === "POST /api/bots").length;
 const DROPPED = "The connection to your PC dropped. Try again.";
+const GONE = "It was deleted on your PC.";
 const lost = async () => {
   throw new Error("fetch failed: the connection was lost");
 };
@@ -146,6 +147,15 @@ function held() {
   const wait = new Promise<void>((resolve) => (release = resolve));
   return { wait: () => wait, release };
 }
+const newBotScreen = (name: string) => {
+  let draft = newBot(name);
+  return () =>
+    startBot(draft).catch((e: { status: number }) => {
+      if (e.status === 410) draft = newBot(name);
+      throw e;
+    });
+};
+const fromUser = async (threadId: string) => (await pc<Message[]>(`/api/threads/${threadId}/messages`)).filter((m) => m.author === "user").length;
 const reasonOf = (start: Promise<string | null>) => start.then(() => "no error", (e: Error) => e.message);
 
 async function checkBot(draft: typeof blankBot, threadId: string | null) {
@@ -267,20 +277,32 @@ try {
   chat.release();
   const whyDeleted = await starting;
   beforeAnswer = {};
-  check(whyDeleted === "It was deleted on your PC.", `the screen says why: "${whyDeleted}"`);
+  check(whyDeleted === GONE, `the screen says why: "${whyDeleted}"`);
   check(!directIn(useStore.getState().threads, answered[0]!), "its chat doesn't reach the app's list");
 
-  console.log("\n# The bot is deleted on the PC after a lost answer");
-  const again = newBot("Second Life");
-  beforeAnswer = { "POST /api/bots": lost };
-  await reasonOf(startBot(again));
-  beforeAnswer = {};
-  const [gone] = await named("Second Life");
-  await until("the app to hear about it", () => inApp(gone!.id));
-  await pc(`/api/bots/${gone!.id}`, "DELETE");
-  await until("the app to hear about it", () => !inApp(gone!.id));
-  const againChat = await reasonOf(startBot(again));
-  check(againChat === "no error" && (await named("Second Life")).length === 1, "trying again makes it anew");
+  for (const heard of [true, false]) {
+    console.log(`\n# The bot is deleted on the PC after a lost answer, and the app ${heard ? "hears about it" : "doesn't hear about it"}`);
+    const name = heard ? "Second Life" : "Third Life";
+    const attempt = newBotScreen(name);
+    beforeAnswer = { "POST /api/bots": lost };
+    await reasonOf(attempt());
+    beforeAnswer = {};
+    const [gone] = await named(name);
+    await until("the app to hear about the bot", () => inApp(gone!.id) && !!directIn(useStore.getState().threads, gone!.id));
+    deaf = !heard;
+    await pc(`/api/bots/${gone!.id}`, "DELETE");
+    if (heard) await until("the app to hear about it", () => !inApp(gone!.id));
+    const whyGone = await reasonOf(attempt());
+    check(whyGone === GONE && !(await named(name)).length, `the next try makes nothing and says why: "${whyGone}"`);
+    const freshChat = await attempt();
+    await checkBot(newBot(name), freshChat);
+    await loadNewest(freshChat!);
+    setText(freshChat!, "Water the plants");
+    check((await send(freshChat!)) && (await fromUser(freshChat!)) === 1, "the try after that made a new bot, and its chat gets the first message");
+  }
+  deaf = false;
+  await stopServer();
+  await backOn();
 
   console.log("\n# The same id twice at once, and ids that aren't lowercase UUIDs");
   const events: ServerEvent[] = [];
@@ -342,13 +364,12 @@ try {
   check(!(await send(chatId)) && draftOf(useChat.getState(), chatId).text === text, `the message is kept: "${useChat.getState().notices[chatId]}"`);
   await backOn();
   await loadNewest(chatId);
-  const userMessages = async () => (await pc<Message[]>(`/api/threads/${chatId}/messages`)).filter((m) => m.author === "user").length;
-  check((await userMessages()) === 0, "the PC hasn't got it yet");
+  check((await fromUser(chatId)) === 0, "the PC hasn't got it yet");
   const [greeting] = await pc<Message[]>(`/api/threads/${chatId}/messages`);
   beforeAnswer = { [`POST /api/messages/${greeting!.id}/answer`]: lost };
   check(!(await send(chatId)) && draftOf(useChat.getState(), chatId).text === text, "once the PC is back it goes out as the answer to the bot's first question, but the PC's reply gets lost");
   beforeAnswer = {};
-  check((await send(chatId)) && (await userMessages()) === 1, "sending again clears the draft, and the PC has the message once");
+  check((await send(chatId)) && (await fromUser(chatId)) === 1, "sending again clears the draft, and the PC has the message once");
 
   console.log("\n# The PC says no");
   writeFileSync(join(scratch, String(port), "work/no-room"), "");

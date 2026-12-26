@@ -73,8 +73,25 @@ ok   the app's own list has the bot and the chat once
 ok   the screen says why: "It was deleted on your PC."
 ok   its chat doesn't reach the app's list
 
-# The bot is deleted on the PC after a lost answer
-ok   trying again makes it anew
+# The bot is deleted on the PC after a lost answer, and the app hears about it
+ok   the next try makes nothing and says why: "It was deleted on your PC."
+ok   the PC has one bot named Second Life
+ok   it is a blob in #7B3FF2
+ok   its role is "", its instructions match and it uses claude
+ok   the chat that opens is its direct chat
+ok   it says hello as Second Life and asks its first question
+ok   the app's own list has the bot and the chat once
+ok   the try after that made a new bot, and its chat gets the first message
+
+# The bot is deleted on the PC after a lost answer, and the app doesn't hear about it
+ok   the next try makes nothing and says why: "It was deleted on your PC."
+ok   the PC has one bot named Third Life
+ok   it is a blob in #7B3FF2
+ok   its role is "", its instructions match and it uses claude
+ok   the chat that opens is its direct chat
+ok   it says hello as Third Life and asks its first question
+ok   the app's own list has the bot and the chat once
+ok   the try after that made a new bot, and its chat gets the first message
 
 # The same id twice at once, and ids that aren't lowercase UUIDs
 ok   both answers are the same one bot
