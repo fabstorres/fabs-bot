@@ -53,4 +53,5 @@ Preconditions:
 - Haiku sometimes calls `screen_hand_over` without a reason. The tool refuses that and the bot retries, so expect one failed step before the card.
 - Leaving the expanded view while in control hands control back. `Take over` from a card takes control again on open.
 - Each tile, card thumbnail and expanded view opens its own `/screen` socket; the browser only streams while one is open.
+- The stream starts again after each page load, because a stream that starts while a page loads can freeze after one picture. Only a full Chrome or Chromium does that, so check changes to the stream with one in `FABS_CHROMIUM`, not with the headless shell, and open the desk while a page loads many times in a row.
 - A headless browser never shows a native file dialog, so `--choose-files` on the click that opens one is the only way to pick files in the app. A picker the page opens while nobody has control waits for the bot; taking control later shows its dialog.

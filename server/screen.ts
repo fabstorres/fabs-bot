@@ -192,6 +192,11 @@ async function within<T>(work: Promise<T>, ms: number, fallback: T): Promise<T> 
   }
 }
 
+async function restartCast(s: Screen) {
+  await within(stopCast(s), CLOSE_TIMEOUT_MS, undefined);
+  await startCast(s);
+}
+
 const stillShowing = (s: Screen, page: Page) => screens.get(s.botId) === s && s.page === page;
 
 async function browserPid(context: BrowserContext, dir: string): Promise<number | null> {
@@ -229,6 +234,9 @@ function follow(s: Screen, page: Page) {
   page.on("filechooser", (chooser) => {
     if (stillShowing(s, page)) setChooser(s, chooser);
   });
+  page.on("domcontentloaded", () => {
+    if (stillShowing(s, page)) void restartCast(s);
+  });
   page.on("load", async () => {
     if (!stillShowing(s, page)) return;
     const t = await title(page);
@@ -243,9 +251,7 @@ function follow(s: Screen, page: Page) {
 async function show(s: Screen, page: Page) {
   s.page = page;
   if (s.chooser) setChooser(s, null);
-  await within(stopCast(s), CLOSE_TIMEOUT_MS, undefined);
-  if (!stillShowing(s, page)) return;
-  void startCast(s);
+  void restartCast(s);
   const t = await title(page);
   if (stillShowing(s, page)) update(s.botId, { url: page.url(), title: t });
 }
@@ -275,7 +281,6 @@ async function launch(botId: string): Promise<Screen> {
     void show(s, p);
   });
   context.on("close", () => dropScreen(s));
-  void startCast(s);
   return s;
 }
 
@@ -332,6 +337,7 @@ export function openPage(botId: string, raw: string) {
       update(botId, { status: "loading", url });
       const res = await s.page.goto(url, { waitUntil: "domcontentloaded", timeout: LOAD_TIMEOUT_MS }).catch((e) => {
         update(botId, { status: "live", url: s.page.url() });
+        void startCast(s);
         return fail("load_failed", `Couldn't load ${url}: ${firstLine(e)}`);
       });
       const t = await title(s.page);
