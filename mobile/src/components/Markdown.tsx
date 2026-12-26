@@ -100,7 +100,7 @@ function Inline({ tokens, tone, bots }: { tokens: Token[]; tone: Tone; bots: Bot
   );
 }
 
-const columnWidth = (cells: Tokens.TableCell[]) => Math.min(240, Math.max(72, Math.max(...cells.map((c) => c.text.length)) * 8 + 24)) * PixelRatio.getFontScale();
+const columnWidth = (cells: Tokens.TableCell[]) => Math.min(240, Math.max(72, Math.max(...cells.map((c) => c.text.length)) * 9 + 24)) * PixelRatio.getFontScale();
 
 function Table({ token, tone, bots, text }: { token: Tokens.Table; tone: Tone; bots: Bot[]; text: string }) {
   const widths = token.header.map((_, i) => columnWidth([token.header[i]!, ...token.rows.map((r) => r[i]).filter((c): c is Tokens.TableCell => !!c)]));
