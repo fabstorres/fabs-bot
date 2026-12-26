@@ -101,6 +101,7 @@ const STILL_LOADING = "Not sent: this chat is still loading. Your message is kep
 const PHOTO_GONE = "A photo is no longer on this iPhone. Delete this message and add the photo again.";
 const DROPPED = "The connection to your PC dropped. Try again.";
 const GONE = "It was deleted on your PC.";
+const CHAT_GONE = "The chat was deleted on your PC. Try again.";
 
 function markRead(threadId: string) {
   if (focused === threadId && active() && ready(threadId) && threadOf(threadId)?.unread) void api(`/api/threads/${threadId}/read`, { method: "POST" }).catch(() => null);
@@ -365,7 +366,8 @@ async function directWith(botId: string, latest: () => boolean) {
   const thread = await api<Thread>(`/api/bots/${botId}/direct`, { method: "POST" });
   if (!latest()) return null;
   if (!session()) throw new ApiError(0, DROPPED);
-  if (!botOf(botId) || deletedThreads.has(thread.id)) throw new ApiError(0, GONE);
+  if (!botOf(botId)) throw new ApiError(410, GONE);
+  if (deletedThreads.has(thread.id)) throw new ApiError(0, CHAT_GONE);
   if (!threadOf(thread.id)) useStore.setState({ threads: [thread, ...useStore.getState().threads].sort((a, b) => b.updatedAt - a.updatedAt) });
   return thread.id;
 }
@@ -385,11 +387,11 @@ export async function startBot(draft: typeof blankBot & { id: string }) {
   const session = currentSession();
   try {
     if (useStore.getState().connection !== "connected") throw new ApiError(0, DROPPED);
-    deletedBots.delete(draft.id);
+    if (deletedBots.has(draft.id)) throw new ApiError(410, GONE);
     const bot = await api<Bot>("/api/bots", { method: "POST", body: draft });
     if (!latest()) return null;
     if (!session()) throw new ApiError(0, DROPPED);
-    if (deletedBots.has(bot.id)) throw new ApiError(0, GONE);
+    if (deletedBots.has(bot.id)) throw new ApiError(410, GONE);
     if (!botOf(bot.id)) apply({ type: "bot", bot });
     return await directWith(bot.id, latest);
   } catch (e) {

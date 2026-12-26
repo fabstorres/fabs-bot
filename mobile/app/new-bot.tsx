@@ -5,6 +5,7 @@ import { useCallback, useRef, useState } from "react";
 import { Keyboard, KeyboardAvoidingView, ScrollView, type ScrollViewInstance, type TextInputInstance, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { blankBot, BOT_TEMPLATES } from "../../shared/templates";
+import type { ApiError } from "@/api";
 import { startBot } from "@/chat";
 import { BotForm } from "@/components/new-bot/BotForm";
 import { Suggestions } from "@/components/new-bot/Suggestions";
@@ -22,7 +23,7 @@ export default function NewBot() {
   const scroll = useRef<ScrollViewInstance>(null);
   const input = useRef<TextInputInstance>(null);
   const starting = useRef(false);
-  const [id] = useState(() => uuid.v4());
+  const [id, setId] = useState(() => uuid.v4());
   const [index, setIndex] = useState(0);
   const [own, setOwn] = useState(false);
   const [draft, setDraft] = useState(blankBot);
@@ -40,7 +41,9 @@ export default function NewBot() {
       const threadId = await startBot(bot);
       if (threadId && navigation.isFocused()) return router.replace({ pathname: "/chat/[id]", params: { id: threadId } });
     } catch (e) {
-      setProblem(`Couldn't start the chat. ${(e as Error).message}`);
+      const { status, message } = e as ApiError;
+      if (status === 410) setId(uuid.v4());
+      setProblem(`Couldn't start the chat. ${message}`);
     }
     setBusy(false);
     starting.current = false;

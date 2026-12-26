@@ -389,6 +389,7 @@ test("a slow new direct chat neither beats a later tap, nor comes back after it 
   callTo("/api/bots/bot-e/direct").resolve(direct("direct-e", "bot-e"));
   await fourth;
   expect(opened()).toEqual(["t8"]);
+  expect(alerts).toEqual(["The chat was deleted on your PC. Try again.", "The connection to your PC dropped. Try again.", "It was deleted on your PC."]);
   expect(useStore.getState().threads.some((t) => t.id.startsWith("direct-"))).toBe(false);
   const fifth = chat.openDirect("bot-d");
   unpair();
@@ -443,6 +444,7 @@ test("a new bot's late answer never opens its chat or reaches the lists, and onl
   for (const [id, meanwhile, said] of [
     ["new-5", () => removeOnPc({ type: "bot.deleted", botId: "new-5" }), "It was deleted on your PC."],
     ["new-6", unpair, null],
+    ["new-10", hello, "The connection to your PC dropped. Try again."],
   ] as const) {
     const starting = makeBot(id, () => {});
     await settled();
@@ -465,8 +467,17 @@ test("a bot and chat already in the lists don't open once the connection dropped
   expect(await makeBot("new-7", () => {})).toBe("direct-7");
 });
 
-test("trying again after the bot was deleted on the PC makes it anew", async () => {
-  useStore.setState({ connection: "connected", bots: [], threads: [direct("direct-8", "new-8")] });
-  expect(await makeBot("new-8", () => emit({ type: "bot.deleted", botId: "new-8" }))).toMatch(/deleted/);
-  expect(await makeBot("new-8", () => {})).toBe("direct-8");
+test("only a deleted bot uses up its id: a deleted chat doesn't, and a try with a used id asks the PC for nothing", async () => {
+  useStore.setState({ connection: "connected", bots: [], threads: [] });
+  const statusOf = (id: string) => chat.startBot({ ...blankBot, id }).then(() => null, (e: ApiError) => e.status);
+  const first = statusOf("new-8");
+  callTo("/api/bots").resolve(bot("new-8"));
+  await settled();
+  emit({ type: "thread.deleted", threadId: "direct-8" });
+  callTo("/api/bots/new-8/direct").resolve(direct("direct-8", "new-8"));
+  expect(await first).toBe(0);
+  removeOnPc({ type: "bot.deleted", botId: "new-8" });
+  calls = [];
+  expect(await statusOf("new-8")).toBe(410);
+  expect(calls).toHaveLength(0);
 });
