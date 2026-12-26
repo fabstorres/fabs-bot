@@ -1,3 +1,4 @@
+import { uuid } from "expo";
 import { File } from "expo-file-system";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback } from "react";
@@ -14,7 +15,7 @@ import { draftCard, isOpenCard } from "./thread";
 
 export type Photo = { key: string; uri: string; name: string; type: string; width: number; height: number; fileId?: string };
 export type Card = { messageId: string; partIndex: number };
-export type Draft = { text: string; photos: Photo[]; card: Card | null };
+export type Draft = { id: string; text: string; photos: Photo[]; card: Card | null };
 
 interface Chat {
   windows: Record<string, Window>;
@@ -32,7 +33,7 @@ export const useChat = create<Chat>(() => INITIAL);
 const set = useChat.setState;
 const get = useChat.getState;
 
-const EMPTY_DRAFT: Draft = { text: "", photos: [], card: null };
+const EMPTY_DRAFT: Draft = { id: "", text: "", photos: [], card: null };
 const UPLOAD_TIMEOUT_MS = 120_000;
 const LIMIT_CHECK_TIMEOUT_MS = 30_000;
 const deleted = new Set<string>();
@@ -40,7 +41,6 @@ const deletedThreads = new Set<string>();
 const nextOpen = newestOnly();
 let newestApplied: Record<string, number> = {};
 let held: Record<string, Record<string, Message> | undefined> = {};
-let unsettled: Record<string, { text: string; fileIds: string[]; card: Card | null; known: Set<string>; delivered: boolean } | undefined> = {};
 let clock = 0;
 let focused: string | null = null;
 
@@ -74,6 +74,17 @@ function markRead(threadId: string) {
   if (focused === threadId && active() && upToDate(threadId) && threadOf(threadId)?.unread) void api(`/api/threads/${threadId}/read`, { method: "POST" }).catch(() => null);
 }
 
+function clearDraft(threadId: string) {
+  updateDraft(threadId, () => EMPTY_DRAFT);
+  notice(threadId, null);
+  return true;
+}
+
+function clearIfSent(threadId: string, messages: Message[]) {
+  const id = get().drafts[threadId]?.id;
+  if (id && messages.some((m) => m.id === id)) clearDraft(threadId);
+}
+
 export async function loadNewest(threadId: string) {
   const same = currentPairing();
   const startedAt = ++clock;
@@ -83,7 +94,7 @@ export async function loadNewest(threadId: string) {
     if (!same() || (newestApplied[threadId] ?? 0) > startedAt) return;
     newestApplied[threadId] = startedAt;
     setWindow(threadId, (w) => mergeNewest(w, page, startedAt, PAGE_SIZE, deleted));
-    settle(threadId, page);
+    clearIfSent(threadId, page);
     markRead(threadId);
   } catch {
     if (same()) set({ loadFailed: { ...get().loadFailed, [threadId]: true } });
@@ -102,35 +113,13 @@ export async function loadOlder(threadId: string) {
     if (!same()) return;
     const edits = held[threadId] ?? {};
     setWindow(threadId, (current) => (current.messages[0]?.seq === before ? mergeOlder(current, page, PAGE_SIZE, deleted, edits) : current));
+    clearIfSent(threadId, page);
     set({ older: { ...get().older, [threadId]: null } });
   } catch {
     if (same()) set({ older: { ...get().older, [threadId]: "failed" } });
   } finally {
     held[threadId] = undefined;
   }
-}
-
-function sameMessage(m: Message, sent: { text: string; fileIds: string[] }) {
-  const text = m.parts.flatMap((p) => (p.type === "text" ? [p.text] : [])).join("\n");
-  const fileIds = m.parts.flatMap((p) => (p.type === "file" ? [p.fileId] : []));
-  return m.author === "user" && text === sent.text && fileIds.join() === sent.fileIds.join();
-}
-
-function sameAnswer(m: Message, card: Card, text: string) {
-  const part = m.parts[card.partIndex];
-  return m.id === card.messageId && part?.type === "question" && part.customAnswer === text;
-}
-
-function settle(threadId: string, messages: Message[]) {
-  const sent = unsettled[threadId];
-  if (!sent) return;
-  const arrived = (m: Message) => (sent.card ? sameAnswer(m, sent.card, sent.text) : !sent.known.has(m.id) && sameMessage(m, sent));
-  if (!messages.some(arrived)) return;
-  sent.delivered = true;
-  if (get().sending[threadId]) return;
-  unsettled[threadId] = undefined;
-  updateDraft(threadId, () => EMPTY_DRAFT);
-  notice(threadId, null);
 }
 
 function applyChat(e: ServerEvent) {
@@ -140,7 +129,7 @@ function applyChat(e: ServerEvent) {
       const edits = held[e.message.threadId];
       if (edits) edits[e.message.id] = e.message;
       setWindow(e.message.threadId, (w) => upsertLive(w, e.message, at));
-      return settle(e.message.threadId, [e.message]);
+      return clearIfSent(e.message.threadId, [e.message]);
     }
     case "message.deleted":
       deleted.add(e.messageId);
@@ -170,7 +159,6 @@ onForget(() => {
   deletedThreads.clear();
   newestApplied = {};
   held = {};
-  unsettled = {};
   set(INITIAL);
   clearFiles();
 });
@@ -191,26 +179,22 @@ export function useOpenChat(threadId: string) {
 }
 
 export function setText(threadId: string, text: string) {
-  unsettled[threadId] = undefined;
-  updateDraft(threadId, (d) => ({ ...d, text, card: draftCard(windowOf(get(), threadId).messages, d) }));
+  updateDraft(threadId, (d) => ({ ...d, id: uuid.v4(), text, card: draftCard(windowOf(get(), threadId).messages, d) }));
   if (get().notices[threadId]) notice(threadId, null);
 }
 
 export function pickCard(threadId: string, card: Card) {
-  unsettled[threadId] = undefined;
   updateDraft(threadId, (d) => ({ ...d, card }));
   notice(threadId, null);
 }
 
 export function addPhotos(threadId: string, photos: Photo[]) {
-  unsettled[threadId] = undefined;
-  updateDraft(threadId, (d) => ({ ...d, photos: [...d.photos, ...photos] }));
+  updateDraft(threadId, (d) => ({ ...d, id: uuid.v4(), photos: [...d.photos, ...photos] }));
   notice(threadId, null);
 }
 
 export function removePhoto(threadId: string, key: string) {
-  unsettled[threadId] = undefined;
-  updateDraft(threadId, (d) => ({ ...d, photos: d.photos.filter((p) => p.key !== key) }));
+  updateDraft(threadId, (d) => ({ ...d, id: uuid.v4(), photos: d.photos.filter((p) => p.key !== key) }));
 }
 
 function uploadName(name: string) {
@@ -246,16 +230,12 @@ function notReady(threadId: string) {
   return null;
 }
 
-function questionClosed(threadId: string) {
+function questionClosed(threadId: string, card: Card, text: string) {
+  const part = windowOf(get(), threadId).messages.find((m) => m.id === card.messageId)?.parts[card.partIndex];
+  if (part?.type === "question" && part.customAnswer === text) return clearDraft(threadId);
   updateDraft(threadId, (d) => ({ ...d, card: null }));
   notice(threadId, `Not sent. ${QUESTION_CLOSED}`);
   return false;
-}
-
-function delivered(threadId: string) {
-  unsettled[threadId] = undefined;
-  updateDraft(threadId, () => EMPTY_DRAFT);
-  return true;
 }
 
 export async function send(threadId: string) {
@@ -269,21 +249,20 @@ export async function send(threadId: string) {
   }
   const messages = windowOf(get(), threadId).messages;
   const card = draft.photos.length ? null : draftCard(messages, draft);
-  if (card && !isOpenCard(messages, card)) return questionClosed(threadId);
+  if (card && !isOpenCard(messages, card)) return questionClosed(threadId, card, text);
   const same = currentPairing();
   set({ sending: { ...get().sending, [threadId]: true }, notices: { ...get().notices, [threadId]: null } });
   try {
     const photos = await upload(threadId, draft.photos, same);
     if (!photos) return false;
     const fileIds = photos.map((p) => p.fileId!);
-    unsettled[threadId] = { text, fileIds, card, known: new Set(windowOf(get(), threadId).messages.map((m) => m.id)), delivered: false };
     if (card) await api(`/api/messages/${card.messageId}/answer`, { method: "POST", body: { partIndex: card.partIndex, text } });
-    else await api(`/api/threads/${threadId}/messages`, { method: "POST", body: { text, fileIds } });
-    return same() && delivered(threadId);
+    else await api(`/api/threads/${threadId}/messages`, { method: "POST", body: { id: draft.id, text, fileIds } });
+    return same() && clearDraft(threadId);
   } catch (e) {
     if (!same()) return false;
-    if (unsettled[threadId]?.delivered) return delivered(threadId);
-    if (e instanceof ApiError && e.status === 400 && card) return questionClosed(threadId);
+    if (windowOf(get(), threadId).messages.some((m) => m.id === draft.id)) return clearDraft(threadId);
+    if (e instanceof ApiError && e.status === 400 && card) return questionClosed(threadId, card, text);
     notice(threadId, `Not sent. ${(e as Error).message} Your message is kept here.`);
     return false;
   } finally {
