@@ -31,6 +31,7 @@ mkdirSync(join(out, "screens"), { recursive: true });
 writeFileSync(outMark, "");
 
 const scratch = mkdtempSync(join(tmpdir(), "fabs-e2e-"));
+const workRoot = join(scratch, "work");
 
 let failures = 0;
 
@@ -58,14 +59,14 @@ async function api<T>(method: string, path: string, body?: unknown): Promise<T> 
 let server: Subprocess | null = null;
 
 async function startServer() {
-  server = Bun.spawn(["bun", "server/index.ts"], {
+  const child = Bun.spawn(["bun", "server/index.ts"], {
     cwd: root,
     env: {
       ...env,
       PATH: `${join(mobile, "e2e/stand-ins")}:${env.PATH}`,
       FABS_PORT: String(port),
       FABS_DATA_DIR: join(scratch, "data"),
-      FABS_WORK_ROOT: join(scratch, "work"),
+      FABS_WORK_ROOT: workRoot,
       CLAUDE_CONFIG_DIR: join(scratch, "claude"),
       FABS_E2E_TAILNET_NAME: tailnetName,
       FABS_E2E_TAILNET_IP: tailnetIp,
@@ -74,8 +75,12 @@ async function startServer() {
     stdout: Bun.file(join(out, `server-${Date.now()}.log`)),
     stderr: "inherit",
   });
+  server = child;
   for (let i = 0; i < 120; i++) {
-    const ready = await fetch(`${tailnet}/api/host`).then((r) => r.status === 401, () => false);
+    if (child.exitCode !== null || child.signalCode !== null) throw new Error(`the server this run started stopped, maybe another server already uses port ${port}`);
+    const host = await fetch(`${loopback}/api/host`).then((r) => (r.ok ? (r.json() as Promise<HostInfo>) : null), () => null);
+    if (host && host.workRoot !== workRoot) throw new Error(`a server this run didn't start answers on port ${port}`);
+    const ready = host !== null && (await fetch(`${tailnet}/api/host`).then((r) => r.status === 401, () => false));
     if (ready) return;
     await Bun.sleep(500);
   }
