@@ -69,10 +69,10 @@ export async function start() {
   resume();
 }
 
-async function readNetwork() {
+async function readNetwork(stillWanted = () => true) {
   const current = nextNetworkRead();
   const network = await Network.getNetworkStateAsync().catch(() => null);
-  if (current()) online = network?.isConnected !== false;
+  if (current() && stillWanted()) online = network?.isConnected !== false;
 }
 
 function resume() {
@@ -235,7 +235,7 @@ async function check(ws: WebSocket, { origin, token }: SavedPc) {
 
 export async function reconnect() {
   const current = nextAttempt();
-  await readNetwork();
+  await readNetwork(current);
   if (current()) refresh();
 }
 
