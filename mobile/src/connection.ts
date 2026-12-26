@@ -20,7 +20,7 @@ const set = useStore.setState;
 
 let pc: SavedPc | null = null;
 let socket: WebSocket | null = null;
-let online = true;
+let online: boolean | null = null;
 let failures = 0;
 let openedAt = 0;
 let retryTimer: ReturnType<typeof setTimeout> | undefined;
@@ -43,7 +43,6 @@ function newestOnly() {
 
 const nextAttempt = newestOnly();
 const nextCheck = newestOnly();
-const nextNetworkRead = newestOnly();
 
 const save = (saved: SavedPc) => inOrder(() => SecureStore.setItemAsync(KEY, JSON.stringify(saved), { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY }));
 const erase = () => inOrder(() => SecureStore.deleteItemAsync(KEY)).then(() => true, () => false);
@@ -59,25 +58,16 @@ function readSaved(raw: string | null): SavedPc | null {
 }
 
 export async function start() {
-  AppState.addEventListener("change", (state) => state === "active" && void reconnect());
+  AppState.addEventListener("change", (state) => state === "active" && reconnect());
   Network.addNetworkStateListener((network) => onNetwork(network.isConnected !== false));
-  const [raw] = await Promise.all([SecureStore.getItemAsync(KEY).catch(() => null), readNetwork()]);
+  const [raw, network] = await Promise.all([SecureStore.getItemAsync(KEY).catch(() => null), Network.getNetworkStateAsync().catch(() => null)]);
+  online ??= network?.isConnected !== false;
   pc = readSaved(raw);
   if (raw && !pc) void erase();
   if (!pc) return set({ phase: "unpaired" });
   set({ phase: "paired", hostname: pc.hostname });
-  resume();
-}
-
-async function readNetwork(stillWanted = () => true) {
-  const current = nextNetworkRead();
-  const network = await Network.getNetworkStateAsync().catch(() => null);
-  if (current() && stillWanted()) online = network?.isConnected !== false;
-}
-
-function resume() {
-  if (online) void open();
-  else setConnection("offline");
+  if (!online) setConnection("offline");
+  void open();
 }
 
 export async function pair(text: string) {
@@ -96,7 +86,7 @@ export async function pair(text: string) {
   pc = next;
   failures = 0;
   reset({ phase: "paired", pairing: false });
-  resume();
+  void open();
 }
 
 export async function disconnect() {
@@ -107,7 +97,7 @@ export async function disconnect() {
   if (!(await erase())) {
     pc = current;
     failures = 0;
-    resume();
+    void open();
     return false;
   }
   reset({ phase: "unpaired", notice: null });
@@ -153,27 +143,22 @@ function retryDelay(previousFailures: number, random: number) {
 }
 
 function lose() {
+  nextAttempt();
   closeSocket();
   if (openedAt && Date.now() - openedAt >= STABLE_MS) failures = 0;
   openedAt = 0;
-  if (!pc || !online) return;
-  setConnection("connecting");
+  if (!pc) return;
+  setConnection(online ? "connecting" : "offline");
   clearTimeout(retryTimer);
   retryTimer = setTimeout(open, retryDelay(failures++, Math.random()));
 }
 
-function goOffline() {
-  nextAttempt();
-  clearTimeout(retryTimer);
-  closeSocket();
-  setConnection("offline");
-}
-
 function onNetwork(connected: boolean) {
-  nextNetworkRead();
   const changed = connected !== online;
   online = connected;
-  if (changed) refresh();
+  if (!changed) return;
+  if (connected) reconnect();
+  else lose();
 }
 
 function parse(data: unknown) {
@@ -193,10 +178,11 @@ async function open() {
   const current = nextAttempt();
   clearTimeout(retryTimer);
   closeSocket();
-  if (!pc || !online) return;
+  if (!pc) return;
   const { origin, token } = pc;
   const res = await request(origin, "/api/host", {}, token).catch(() => null);
   if (!current()) return;
+  if (res) online = true;
   if (res?.status === 401) return removed();
   if (!res?.ok) return lose();
   const host = res.body as HostInfo | null;
@@ -233,15 +219,8 @@ async function check(ws: WebSocket, { origin, token }: SavedPc) {
   else if (!res?.ok) lose();
 }
 
-export async function reconnect() {
-  const current = nextAttempt();
-  await readNetwork(current);
-  if (current()) refresh();
-}
-
-function refresh() {
+export function reconnect() {
   if (!pc) return;
-  if (!online) return goOffline();
   if (socket && useStore.getState().connection === "connected") return void check(socket, pc);
   failures = 0;
   void open();
