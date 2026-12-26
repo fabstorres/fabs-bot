@@ -36,7 +36,7 @@ export async function shareFile(fileId: string, name: string) {
     folder.create({ intermediates: true, idempotent: true });
     const file = new File(folder, safeFileName(name));
     await file.write(bytes);
-    await Share.share({ url: file.uri });
+    await Share.share({ url: file.uri }).catch(() => null);
   } catch {
     Alert.alert(`Can't open ${name}`, "Check that your PC is on and Tailscale is connected, then try again.");
   } finally {
