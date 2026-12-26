@@ -23,7 +23,7 @@ export default function Scan() {
       <View className="px-4" style={{ paddingTop: insets.top + 8 }}>
         <RoundButton icon={X} label="Close" onPress={() => router.back()} />
       </View>
-      <View className="absolute inset-x-0 bottom-0 items-center px-10" style={{ paddingBottom: insets.bottom + 32 }}>
+      <View pointerEvents="none" className="absolute inset-x-0 bottom-0 items-center px-10" style={{ paddingBottom: insets.bottom + 32 }}>
         <Text className="text-center text-base text-white">Point the camera at the pairing code. On your PC, open Settings, then This PC, and choose Pair a device.</Text>
       </View>
     </View>
