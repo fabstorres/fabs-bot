@@ -20,21 +20,6 @@ import { cn } from "@/lib/utils";
 
 type Draft = Omit<Bot, "id" | "createdAt">;
 
-export const blankBot: Draft = {
-  name: "",
-  label: "",
-  role: "",
-  instructions: "",
-  shape: "blob",
-  color: "#7B3FF2",
-  provider: "claude",
-  model: "",
-  cwd: "",
-  autonomy: "full",
-  connectorIds: [],
-  isTeamLead: false,
-};
-
 const SCHEDULES: [string, string][] = [
   ["Every day at 8:00 AM", "0 8 * * *"],
   ["Weekdays at 8:00 AM", "0 8 * * 1-5"],
