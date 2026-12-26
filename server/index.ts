@@ -324,7 +324,7 @@ route("DELETE", "/api/bots/:id/secrets/:envKey", (_r, p) => {
   if (!deleteSecret(p.id!, p.envKey!)) return bad("not found", 404);
   return json(listSecrets(p.id!));
 });
-route("POST", "/api/bots/:id/direct", (_r, p) => json(directThread(p.id!, API)));
+route("POST", "/api/bots/:id/direct", (_r, p) => (db.getBot(p.id!) ? json(directThread(p.id!, API)) : bad(BOT_DELETED, 410)));
 route("GET", "/api/bots/:id/files", (_r, p, url) => {
   const bot = db.getBot(p.id!);
   if (!bot) return bad("not found", 404);
