@@ -46,7 +46,7 @@ const nextCheck = newestOnly();
 const nextNetworkRead = newestOnly();
 
 const save = (saved: SavedPc) => inOrder(() => SecureStore.setItemAsync(KEY, JSON.stringify(saved), { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY }));
-const erase = () => inOrder(() => SecureStore.deleteItemAsync(KEY)).catch(() => undefined);
+const erase = () => inOrder(() => SecureStore.deleteItemAsync(KEY)).then(() => true, () => false);
 
 function readSaved(raw: string | null): SavedPc | null {
   try {
@@ -66,14 +66,18 @@ export async function start() {
   if (raw && !pc) void erase();
   if (!pc) return set({ phase: "unpaired" });
   set({ phase: "paired", hostname: pc.hostname });
-  if (online) void open();
-  else setConnection("offline");
+  resume();
 }
 
 async function readNetwork() {
   const current = nextNetworkRead();
   const network = await Network.getNetworkStateAsync().catch(() => null);
   if (current()) online = network?.isConnected !== false;
+}
+
+function resume() {
+  if (online) void open();
+  else setConnection("offline");
 }
 
 export async function pair(text: string) {
@@ -92,14 +96,22 @@ export async function pair(text: string) {
   pc = next;
   failures = 0;
   reset({ phase: "paired", pairing: false });
-  if (online) void open();
-  else setConnection("offline");
+  resume();
 }
 
 export async function disconnect() {
   const current = pc;
-  forget(null);
-  if (current) await removeDevice(current);
+  if (!current) return true;
+  stop();
+  if (!(await erase())) {
+    pc = current;
+    failures = 0;
+    resume();
+    return false;
+  }
+  reset({ phase: "unpaired", notice: null });
+  void removeDevice(current);
+  return true;
 }
 
 async function removeDevice({ origin, token }: SavedPc) {
@@ -109,11 +121,15 @@ async function removeDevice({ origin, token }: SavedPc) {
   if (mine) await request(origin, `/api/devices/${mine.id}`, { method: "DELETE" }, token).catch(() => null);
 }
 
-function forget(notice: string | null) {
+function stop() {
   nextAttempt();
   pc = null;
   clearTimeout(retryTimer);
   closeSocket();
+}
+
+function forget(notice: string | null) {
+  stop();
   void erase();
   reset({ phase: "unpaired", notice });
 }
