@@ -1,0 +1,8 @@
+appId: codes.fabs.bot.mobile
+---
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: Design Studio.*
+    timeout: 30000
+- assertNotVisible: Connect to your PC

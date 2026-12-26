@@ -1,0 +1,38 @@
+appId: codes.fabs.bot.mobile
+---
+- tapOn: Paste a link instead
+- tapOn:
+    text: Continue
+    optional: true
+- runFlow: { file: paste.yaml, env: { KIND: bogus } }
+- extendedWaitUntil:
+    visible: .*expired or was already used.*
+    timeout: 15000
+- runFlow: { file: shoot.yaml, env: { NAME: 03-bad-code } }
+- runFlow: { file: paste.yaml, env: { KIND: closed } }
+- extendedWaitUntil:
+    visible: Can't reach your PC.*Tailscale.*
+    timeout: 15000
+- runFlow: { file: paste.yaml, env: { KIND: used } }
+- extendedWaitUntil:
+    visible: .*expired or was already used.*
+    timeout: 15000
+- runFlow: { file: paste.yaml, env: { KIND: other } }
+- tapOn: Connect
+- extendedWaitUntil:
+    visible: .*points outside Tailscale.*
+    timeout: 15000
+- eraseText: 200
+- runScript: { file: control.js, env: { ACTION: /ats-check } }
+- runFlow: { file: paste.yaml, env: { KIND: outside } }
+- tapOn: Connect
+- extendedWaitUntil:
+    visible: .*points outside Tailscale.*
+    timeout: 15000
+- eraseText: 200
+- runFlow: { file: paste.yaml, env: { KIND: not-fabs } }
+- tapOn: Connect
+- extendedWaitUntil:
+    visible: .*isn't from Fabs Bot.*
+    timeout: 15000
+- eraseText: 200

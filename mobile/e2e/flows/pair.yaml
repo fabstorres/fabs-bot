@@ -1,0 +1,15 @@
+appId: codes.fabs.bot.mobile
+---
+- runFlow: { file: paste.yaml, env: { KIND: name } }
+- extendedWaitUntil:
+    visible: Meal Prep, .*Unread.*
+    timeout: 30000
+- runScript: { file: control.js, env: { ACTION: /app-paired } }
+- assertVisible: Chief of Staff, Mornings.*
+- assertVisible: UX Research, .*Needs you.*
+- assertVisible: Weekend Trip and Restaurant Planner for the Whole Family, Travel.*
+- assertVisible: UX Research, Design, Chief of Staff.*
+- runFlow: { file: shoot.yaml, env: { NAME: 04-list } }
+- runScript: { file: control.js, env: { ACTION: "/text-size?size=accessibility-extra-large" } }
+- runFlow: { file: shoot.yaml, env: { NAME: 05-list-large-text } }
+- runScript: { file: control.js, env: { ACTION: "/text-size?size=large" } }

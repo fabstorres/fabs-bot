@@ -1,0 +1,7 @@
+appId: codes.fabs.bot.mobile
+---
+- tapOn: Connect to your PC
+- assertVisible: .*Point the camera at the pairing code.*
+- runFlow: { file: shoot.yaml, env: { NAME: 02-scan } }
+- tapOn: Close
+- assertVisible: Connect to your PC

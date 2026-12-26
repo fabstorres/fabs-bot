@@ -1,0 +1,10 @@
+appId: codes.fabs.bot.mobile
+---
+- tapOn: PC.*
+- assertVisible: Connected, all quiet
+- assertVisible: Disconnect this iPhone
+- runFlow: { file: shoot.yaml, env: { NAME: 09-pc } }
+- swipe:
+    start: 50%, 75%
+    end: 50%, 98%
+- assertVisible: Search

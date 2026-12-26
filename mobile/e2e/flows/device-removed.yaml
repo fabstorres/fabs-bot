@@ -1,0 +1,8 @@
+appId: codes.fabs.bot.mobile
+---
+- runScript: { file: control.js, env: { ACTION: /remove-devices } }
+- extendedWaitUntil:
+    visible: .*removed on your PC.*
+    timeout: 15000
+- assertVisible: Connect to your PC
+- runFlow: { file: shoot.yaml, env: { NAME: 13-removed } }

@@ -1,0 +1,11 @@
+appId: codes.fabs.bot.mobile
+---
+- pressKey: Home
+- runScript: { file: control.js, env: { ACTION: /server-stop } }
+- runScript: { file: control.js, env: { ACTION: /server-start } }
+- launchApp:
+    stopApp: false
+- runScript: { file: control.js, env: { ACTION: "/say?bot=Meal%20Prep&text=Plan%20Sunday%20%5Bwork%5D" } }
+- extendedWaitUntil:
+    visible: Meal Prep, .*Working on it
+    timeout: 45000

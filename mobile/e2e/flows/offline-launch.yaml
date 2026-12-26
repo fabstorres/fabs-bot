@@ -1,0 +1,16 @@
+appId: codes.fabs.bot.mobile
+---
+- stopApp
+- runScript: { file: control.js, env: { ACTION: /server-stop } }
+- launchApp
+- extendedWaitUntil:
+    visible: Can't reach fabs-e2e
+    timeout: 20000
+- assertNotVisible: Connecting to .*
+- assertNotVisible: Connect to your PC
+- runFlow: { file: shoot.yaml, env: { NAME: 11-offline-launch } }
+- runScript: { file: control.js, env: { ACTION: /server-start } }
+- extendedWaitUntil:
+    visible: Design Studio.*
+    timeout: 60000
+- assertNotVisible: Can't reach .*

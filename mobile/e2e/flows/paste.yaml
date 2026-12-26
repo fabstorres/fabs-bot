@@ -1,0 +1,9 @@
+appId: codes.fabs.bot.mobile
+---
+- runScript:
+    file: control.js
+    env:
+      ACTION: /paste?kind=${KIND}
+- longPressOn:
+    id: pairing-link
+- tapOn: Paste

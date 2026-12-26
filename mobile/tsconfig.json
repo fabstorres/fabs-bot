@@ -1,0 +1,11 @@
+{
+  "extends": "expo/tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ESNext"],
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "paths": { "@/*": ["./src/*"] }
+  },
+  "include": ["app", "src", "nativewind-env.d.ts", "expo-env.d.ts"],
+  "exclude": ["src/**/*.test.ts"]
+}

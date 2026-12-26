@@ -1,0 +1,33 @@
+const TOKENS = [
+  "background",
+  "foreground",
+  "card",
+  "primary",
+  "primary-foreground",
+  "secondary",
+  "secondary-foreground",
+  "muted",
+  "muted-foreground",
+  "accent",
+  "accent-foreground",
+  "destructive",
+  "border",
+  "input",
+  "ring",
+  "working",
+  "waiting",
+  "failing",
+  "blocked",
+];
+
+/** @type {import('tailwindcss').Config} */
+module.exports = {
+  content: ["./app/**/*.{ts,tsx}", "./src/**/*.{ts,tsx}"],
+  presets: [require("nativewind/preset")],
+  theme: {
+    extend: {
+      colors: Object.fromEntries(TOKENS.map((name) => [name, `rgb(var(--${name}) / <alpha-value>)`])),
+    },
+  },
+  plugins: [],
+};

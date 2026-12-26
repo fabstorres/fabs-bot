@@ -1,0 +1,7 @@
+appId: codes.fabs.bot.mobile
+---
+- waitForAnimationToEnd
+- runScript:
+    file: control.js
+    env:
+      ACTION: /shoot?name=${NAME}

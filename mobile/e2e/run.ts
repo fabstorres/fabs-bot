@@ -1,0 +1,272 @@
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { lookup } from "node:dns/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import type { Subprocess } from "bun";
+import type { Bot, Device, HostInfo, PairingLink, Thread } from "../../shared/types";
+
+const mobile = join(import.meta.dir, "..");
+const root = join(mobile, "..");
+const env = process.env;
+const sim = env.FABS_E2E_SIM ?? "booted";
+const port = Number(env.FABS_E2E_PORT ?? 4890);
+const controlPort = Number(env.FABS_E2E_CONTROL_PORT ?? 4899);
+const tailnetName = env.FABS_E2E_TAILNET_NAME ?? "pc.fabs-e2e.ts.net";
+const tailnetIp = env.FABS_E2E_TAILNET_IP ?? "100.64.0.10";
+const otherName = env.FABS_E2E_OTHER_NAME ?? "pc.fabs-e2e.test";
+const machineName = "fabs-e2e";
+const defaultOut = join(mobile, "e2e/out");
+const out = resolve(env.FABS_E2E_OUT ?? defaultOut);
+const outMark = join(out, ".fabs-e2e-out");
+const flow = env.FABS_E2E_FLOW ?? join(mobile, "e2e/flows/app.yaml");
+const loopback = `http://127.0.0.1:${port}`;
+const tailnet = `http://${tailnetName}:${port}`;
+
+if (out !== defaultOut && existsSync(out) && readdirSync(out).length > 0 && !existsSync(outMark)) {
+  console.error(`${out} already has files this harness didn't make. Pick an empty or new folder for FABS_E2E_OUT.`);
+  process.exit(1);
+}
+rmSync(out, { recursive: true, force: true });
+mkdirSync(join(out, "screens"), { recursive: true });
+writeFileSync(outMark, "");
+
+const scratch = mkdtempSync(join(tmpdir(), "fabs-e2e-"));
+const workRoot = join(scratch, "work");
+
+let failures = 0;
+
+const record = (ok: boolean, line: string) => {
+  appendFileSync(join(out, "checks.txt"), `${ok ? "ok  " : "FAIL"} ${line}\n`);
+  if (!ok) failures++;
+  return ok;
+};
+
+const check = (ok: boolean, line: string) => {
+  if (!record(ok, line)) throw new Error(line);
+};
+
+const run = (cmd: string[], stdin?: string) => {
+  const result = Bun.spawnSync(cmd, { stdin: stdin === undefined ? "ignore" : Buffer.from(stdin), stdout: "pipe", stderr: "pipe" });
+  if (result.exitCode !== 0) throw new Error(`${cmd.slice(0, 3).join(" ")} failed: ${result.stderr.toString().trim()}`);
+};
+
+async function api<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const res = await fetch(`${loopback}${path}`, { method, headers: { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+  if (!res.ok) throw new Error(`${method} ${path} answered ${res.status}`);
+  return res.json() as Promise<T>;
+}
+
+let server: Subprocess | null = null;
+
+async function startServer() {
+  const child = Bun.spawn(["bun", "server/index.ts"], {
+    cwd: root,
+    env: {
+      ...env,
+      PATH: `${join(mobile, "e2e/stand-ins")}:${env.PATH}`,
+      FABS_PORT: String(port),
+      FABS_DATA_DIR: join(scratch, "data"),
+      FABS_WORK_ROOT: workRoot,
+      CLAUDE_CONFIG_DIR: join(scratch, "claude"),
+      FABS_E2E_TAILNET_NAME: tailnetName,
+      FABS_E2E_TAILNET_IP: tailnetIp,
+      FABS_E2E_WORK_MS: "10000",
+    },
+    stdout: Bun.file(join(out, `server-${Date.now()}.log`)),
+    stderr: "inherit",
+  });
+  server = child;
+  for (let i = 0; i < 120; i++) {
+    if (child.exitCode !== null || child.signalCode !== null) throw new Error(`the server this run started stopped, maybe another server already uses port ${port}`);
+    const host = await fetch(`${loopback}/api/host`).then((r) => (r.ok ? (r.json() as Promise<HostInfo>) : null), () => null);
+    if (host && host.workRoot !== workRoot) throw new Error(`a server this run didn't start answers on port ${port}`);
+    const ready = host !== null && (await fetch(`${tailnet}/api/host`).then((r) => r.status === 401, () => false));
+    if (ready) return;
+    await Bun.sleep(500);
+  }
+  throw new Error("the server did not answer on the tailnet name");
+}
+
+async function stopServer() {
+  server?.kill("SIGTERM");
+  await server?.exited;
+  server = null;
+}
+
+async function preflight() {
+  for (const name of [tailnetName, otherName]) {
+    const { address } = await lookup(name, { family: 4 });
+    check(address === tailnetIp, `${name} resolves to the stand-in Tailscale address`);
+  }
+  await startServer();
+  check((await api<HostInfo>("GET", "/api/host")).hostname === machineName, `this computer is named ${machineName}, so no real machine name shows in the screenshots`);
+  check((await fetch(`${loopback}/api/bots`)).status === 200, "the PC itself is trusted over 127.0.0.1, so the app must never use it");
+  check((await fetch(`${tailnet}/api/bots`)).status === 401, "without a token the API refuses requests to the tailnet name");
+  check((await fetch(`${tailnet}/api/bots`, { headers: { Authorization: "Bearer made-up" } })).status === 401, "a made-up token is refused too");
+  const standIn = join(mobile, "e2e/stand-ins/claude");
+  await api("PUT", "/api/providers/claude", { binaryPath: standIn });
+  const providers = await api<{ id: string; path: string | null }[]>("GET", "/api/providers?refresh");
+  check(providers.find((p) => p.id === "claude")?.path === standIn, "bots run the stand-in claude, not a real agent CLI");
+}
+
+const SEED: Partial<Bot>[] = [
+  { name: "Design", label: "Proposes UI", shape: "blob", color: "#111111", role: "Sketches screens and flows" },
+  { name: "Inbox Triage", label: "Email", shape: "square", color: "#7A7A7A", role: "Sorts email and drafts replies" },
+  { name: "UX Research", label: "Challenges assumptions before anything gets built", shape: "pill", color: "#FF9500", role: "Digs into questions" },
+  { name: "Weekend Trip and Restaurant Planner for the Whole Family", label: "Travel", shape: "flower", color: "#FF2E93", role: "Plans trips" },
+  { name: "Meal Prep", label: "Meal prepping", shape: "triangle", color: "#00C060", role: "Plans the week's meals" },
+];
+
+const botByName = async (name: string) => {
+  const bot = (await api<Bot[]>("GET", "/api/bots")).find((b) => b.name === name);
+  if (!bot) throw new Error(`no bot named ${name}`);
+  return bot;
+};
+
+async function say(name: string, text: string) {
+  const bot = await botByName(name);
+  const thread = await api<Thread>("POST", `/api/bots/${bot.id}/direct`);
+  await api("POST", `/api/threads/${thread.id}/messages`, { text });
+}
+
+async function seed() {
+  const chief = await botByName("Chief of Staff");
+  await api("PUT", `/api/bots/${chief.id}`, { label: "Mornings" });
+  const bots = [];
+  for (const bot of SEED) bots.push(await api<Bot>("POST", "/api/bots", { ...bot, provider: "claude" }));
+  const [design, , research] = bots;
+  const group = await api<Thread>("POST", "/api/threads", { botIds: [research!.id, design!.id, chief.id] });
+  await api("POST", `/api/threads/${group.id}/messages`, { text: "@Design sketch the welcome screen [work]" });
+  await say("Meal Prep", "Plan meals for the week [work]");
+  await say("UX Research", "Find out why people stop during sign-up [ask]");
+  for (let i = 0; i < 60; i++) {
+    const threads = await api<Thread[]>("GET", "/api/threads");
+    if (threads.filter((t) => /^(Done|I found)/.test(t.preview)).length === 3) {
+      for (const name of ["Chief of Staff", "Design", "Inbox Triage", SEED[3]!.name!]) {
+        const bot = await botByName(name);
+        const thread = await api<Thread>("POST", `/api/bots/${bot.id}/direct`);
+        await api("POST", `/api/threads/${thread.id}/read`);
+      }
+      return;
+    }
+    await Bun.sleep(500);
+  }
+  throw new Error("the seeded bot turns did not finish");
+}
+
+let lastOtherCode = "";
+
+async function pairingLink(kind: string) {
+  const { url } = await api<PairingLink>("POST", "/api/pairing-links");
+  const link = new URL(url);
+  if (kind === "ip") link.hostname = tailnetIp;
+  if (kind === "other") {
+    link.hostname = otherName;
+    lastOtherCode = link.searchParams.get("code")!;
+  }
+  if (kind === "outside") link.hostname = "192.0.2.10";
+  if (kind === "outside" || kind === "bogus") link.searchParams.set("code", "not-a-real-code");
+  if (kind === "closed") link.port = String(port + 7);
+  if (kind === "used") await redeem(link.searchParams.get("code")!);
+  return link.toString();
+}
+
+async function redeem(code: string) {
+  const res = await fetch(`${tailnet}/pair`, { method: "POST", headers: { "Content-Type": "application/json", "User-Agent": "fabs-e2e" }, body: JSON.stringify({ code }) });
+  if (res.ok) await removeDevices((d) => d.label === "Browser");
+  return res.status;
+}
+
+async function removeDevices(which: (d: Device) => boolean) {
+  for (const d of (await api<Device[]>("GET", "/api/devices")).filter(which)) await api("DELETE", `/api/devices/${d.id}`);
+}
+
+async function screen() {
+  const file = join(scratch, "screen.png");
+  run(["xcrun", "simctl", "io", sim, "screenshot", "--type=png", file]);
+  return Buffer.from(await Bun.file(file).arrayBuffer());
+}
+
+async function setTextSize(size: string) {
+  const before = await screen();
+  run(["xcrun", "simctl", "ui", sim, "content_size", size]);
+  await Bun.sleep(2000);
+  record(!before.equals(await screen()), `the screenshot changed at the ${size} text size without a relaunch; whether the text grew is a visual check`);
+}
+
+async function shoot(name: string) {
+  for (const mode of ["light", "dark"]) {
+    run(["xcrun", "simctl", "ui", sim, "appearance", mode]);
+    await Bun.sleep(1500);
+    run(["xcrun", "simctl", "io", sim, "screenshot", "--type=png", join(out, "screens", `${name}-${mode}.png`)]);
+  }
+  run(["xcrun", "simctl", "ui", sim, "appearance", "light"]);
+  await Bun.sleep(1000);
+}
+
+const actions: Record<string, (q: URLSearchParams) => Promise<unknown>> = {
+  paste: async (q) => run(["xcrun", "simctl", "pbcopy", sim], q.get("kind") === "not-fabs" ? "https://example.com/hello" : await pairingLink(q.get("kind")!)),
+  "ats-check": async () => check((await redeem(lastOtherCode)) === 200, "the app refused plain HTTP to a name outside Tailscale before sending the code: it still worked afterwards"),
+  "app-paired": async () => {
+    const labels = (await api<Device[]>("GET", "/api/devices")).map((d) => d.label);
+    check(labels.length === 1 && labels[0] === "App on iPhone", "the PC lists the iPhone as App on iPhone, so its User-Agent arrived");
+  },
+  "app-gone": async () => {
+    for (let i = 0; i < 20 && (await api<Device[]>("GET", "/api/devices")).length > 0; i++) await Bun.sleep(250);
+    check((await api<Device[]>("GET", "/api/devices")).length === 0, "disconnecting in the app removed the device on the PC");
+  },
+  say: (q) => say(q.get("bot")!, q.get("text")!),
+  rename: async (q) => api("PUT", `/api/bots/${(await botByName(q.get("bot")!)).id}`, { name: q.get("to") }),
+  "server-stop": stopServer,
+  "server-start": startServer,
+  "remove-devices": () => removeDevices(() => true),
+  empty: async () => {
+    for (const thread of await api<Thread[]>("GET", "/api/threads")) await api("DELETE", `/api/threads/${thread.id}`);
+    for (const bot of await api<Bot[]>("GET", "/api/bots")) await api("DELETE", `/api/bots/${bot.id}`);
+  },
+  "text-size": (q) => setTextSize(q.get("size")!),
+  shoot: (q) => shoot(q.get("name")!),
+};
+
+const control = Bun.serve({
+  hostname: "127.0.0.1",
+  port: controlPort,
+  idleTimeout: 120,
+  async fetch(req) {
+    const url = new URL(req.url);
+    const action = actions[url.pathname.slice(1)];
+    if (!action) return new Response("unknown action", { status: 404 });
+    try {
+      await action(url.searchParams);
+      return Response.json({ ok: true });
+    } catch (e) {
+      return new Response((e as Error).message, { status: 500 });
+    }
+  },
+});
+
+let code = 1;
+try {
+  writeFileSync(join(out, "checks.txt"), "");
+  await preflight();
+  await seed();
+  run(["xcrun", "simctl", "ui", sim, "content_size", "large"]);
+  run(["xcrun", "simctl", "status_bar", sim, "override", "--time", "9:41", "--batteryState", "charged", "--batteryLevel", "100", "--wifiBars", "3", "--cellularBars", "4"]);
+  const video = Bun.spawn(["xcrun", "simctl", "io", sim, "recordVideo", "--codec=h264", "--force", join(out, "run.mp4")], { stdout: "ignore", stderr: "ignore" });
+  await Bun.sleep(2000);
+  const maestro = Bun.spawn(
+    ["maestro", "--device", sim, "test", flow, "--format", "junit", "--output", join(out, "maestro.xml"), "--test-output-dir", join(out, "maestro"), "-e", `CONTROL=http://127.0.0.1:${controlPort}`],
+    { cwd: join(mobile, "e2e/flows"), stdout: "inherit", stderr: "inherit" },
+  );
+  code = await maestro.exited;
+  video.kill("SIGINT");
+  await video.exited;
+} catch (e) {
+  console.error((e as Error).message);
+} finally {
+  control.stop(true);
+  await stopServer();
+  rmSync(scratch, { recursive: true, force: true });
+}
+console.log(await Bun.file(join(out, "checks.txt")).text());
+process.exit(code || Number(failures > 0));

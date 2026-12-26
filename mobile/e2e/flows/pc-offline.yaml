@@ -1,0 +1,12 @@
+appId: codes.fabs.bot.mobile
+---
+- runScript: { file: control.js, env: { ACTION: /server-stop } }
+- extendedWaitUntil:
+    visible: Can't reach .*
+    timeout: 30000
+- assertVisible: Design Studio.*
+- runFlow: { file: shoot.yaml, env: { NAME: 10-offline } }
+- runScript: { file: control.js, env: { ACTION: /server-start } }
+- extendedWaitUntil:
+    notVisible: Can't reach .*
+    timeout: 60000

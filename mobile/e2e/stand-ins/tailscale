@@ -1,0 +1,13 @@
+#!/usr/bin/env bun
+const [command, sub] = process.argv.slice(2);
+const name = process.env.FABS_E2E_TAILNET_NAME;
+const ip = process.env.FABS_E2E_TAILNET_IP;
+
+if (command === "status") {
+  console.log(JSON.stringify({ BackendState: "Running", Self: { HostName: "fabs-e2e", DNSName: `${name}.`, TailscaleIPs: [ip], UserID: 1 }, User: {}, Peer: {} }));
+} else if (command === "serve" && sub === "status") {
+  console.log("{}");
+} else {
+  console.error(`tailscale stand-in: refusing "${command}"`);
+  process.exit(1);
+}
