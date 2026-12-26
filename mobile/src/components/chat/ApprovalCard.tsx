@@ -2,16 +2,15 @@ import { ShieldQuestionMark } from "lucide-react-native";
 import { useRef, useState } from "react";
 import { View } from "react-native";
 import type { MessagePart } from "../../../../shared/types";
-import { ANSWERED_ELSEWHERE, decide } from "@/chat";
+import { ANSWERED_ELSEWHERE, decide, useReady } from "@/chat";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
-import { useStore } from "@/store";
 import { useTheme } from "@/theme";
 import { cn } from "@/lib/utils";
 
-export function ApprovalCard({ part }: { part: Extract<MessagePart, { type: "approval" }> }) {
+export function ApprovalCard({ part, threadId }: { part: Extract<MessagePart, { type: "approval" }>; threadId: string }) {
   const { colors } = useTheme();
-  const connected = useStore((s) => s.connection === "connected");
+  const ready = useReady(threadId);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const deciding = useRef(false);
@@ -21,7 +20,7 @@ export function ApprovalCard({ part }: { part: Extract<MessagePart, { type: "app
     if (deciding.current) return;
     deciding.current = true;
     setBusy(true);
-    const answer = await decide(part.requestId, decision);
+    const answer = await decide(threadId, part.requestId, decision);
     deciding.current = false;
     setProblem(answer);
     if (answer) setBusy(false);
@@ -47,10 +46,10 @@ export function ApprovalCard({ part }: { part: Extract<MessagePart, { type: "app
         </Text>
       ) : (
         <View className="mt-4 flex-row flex-wrap items-center justify-end gap-1">
-          <Button variant="ghost" disabled={busy || !connected} onPress={() => void choose("deny")} className="rounded-full">
+          <Button variant="ghost" disabled={busy || !ready} onPress={() => void choose("deny")} className="rounded-full">
             <Text className="text-muted-foreground">Deny</Text>
           </Button>
-          <Button disabled={busy || !connected} onPress={() => void choose("allow")} className="rounded-full px-5">
+          <Button disabled={busy || !ready} onPress={() => void choose("allow")} className="rounded-full px-5">
             <Text>Allow</Text>
           </Button>
         </View>

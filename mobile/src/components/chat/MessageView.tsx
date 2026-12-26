@@ -5,7 +5,7 @@ import { clockTime } from "../../../../shared/clock";
 import type { Bot, BotState, Message, MessagePart } from "../../../../shared/types";
 import { workingLabel } from "../../../../shared/working";
 import { fileSource, formatSize } from "@/api";
-import { openThread, settleLimit } from "@/chat";
+import { openThread, settleLimit, useReady } from "@/chat";
 import { BotShape } from "@/components/BotShape";
 import { Markdown } from "@/components/Markdown";
 import { Button } from "@/components/ui/button";
@@ -76,7 +76,7 @@ function describe(part: PcPart, bots: Bot[]): { icon: LucideIcon; title: string;
 }
 
 function LimitCard({ part, message }: { part: LimitPart; message: Message }) {
-  const connected = useStore((s) => s.connection === "connected");
+  const ready = useReady(message.threadId);
   const [busy, setBusy] = useState(false);
   const continues = part.auto && !part.ended;
   const settle = async () => {
@@ -88,7 +88,7 @@ function LimitCard({ part, message }: { part: LimitPart; message: Message }) {
     <InfoCard icon={Hourglass} title="Reached its usage limit" wrapTitle detail={`${continues ? "Continues" : "Resets"} at ${clockTime(part.until)}`}>
       {!part.ended && (
         <View className="flex-row justify-end">
-          <Button variant={continues ? "ghost" : "outline"} size="sm" disabled={busy || !connected} onPress={() => void settle()} className="rounded-full">
+          <Button variant={continues ? "ghost" : "outline"} size="sm" disabled={busy || !ready} onPress={() => void settle()} className="rounded-full">
             <Text>{continues ? "Cancel" : "Continue"}</Text>
           </Button>
         </View>
@@ -234,7 +234,7 @@ function PartView({ part, index, message, bot, error, onSomethingElse }: { part:
     case "question":
       return <QuestionCard part={part} index={index} message={message} onSomethingElse={onSomethingElse} />;
     case "approval":
-      return <ApprovalCard part={part} />;
+      return <ApprovalCard part={part} threadId={message.threadId} />;
     case "limit":
       return <LimitCard part={part} message={message} />;
     case "html":

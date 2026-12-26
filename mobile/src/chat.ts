@@ -47,9 +47,15 @@ let focused: string | null = null;
 const active = () => AppState.currentState === "active";
 const threadOf = (threadId: string) => useStore.getState().threads.find((t) => t.id === threadId);
 
-function upToDate(threadId: string) {
+function ready(threadId: string) {
   const w = get().windows[threadId];
   return useStore.getState().connection === "connected" && !!w?.loaded && !w.stale;
+}
+
+export function useReady(threadId: string) {
+  const connected = useStore((s) => s.connection === "connected");
+  const current = useChat((s) => !!s.windows[threadId]?.loaded && !s.windows[threadId]?.stale);
+  return connected && current;
 }
 
 export const windowOf = (s: Chat, threadId: string) => s.windows[threadId] ?? EMPTY_WINDOW;
@@ -69,9 +75,14 @@ export const notice = (threadId: string, text: string | null) => set({ notices: 
 export const ALREADY_ANSWERED = "This question was already answered.";
 export const ANSWERED_ELSEWHERE = "Already answered on another device.";
 const QUESTION_CLOSED = "This question was already answered. Your text is kept: send it again as a message, or pick Something else on another question.";
+const CATCHING_UP = "This chat is still catching up.";
 
 function markRead(threadId: string) {
-  if (focused === threadId && active() && upToDate(threadId) && threadOf(threadId)?.unread) void api(`/api/threads/${threadId}/read`, { method: "POST" }).catch(() => null);
+  if (focused === threadId && active() && ready(threadId) && threadOf(threadId)?.unread) void api(`/api/threads/${threadId}/read`, { method: "POST" }).catch(() => null);
+}
+
+function post<T>(threadId: string, path: string, body?: unknown, timeoutMs?: number) {
+  return ready(threadId) ? api<T>(path, { method: "POST", body, timeoutMs }) : Promise.reject(new ApiError(0, CATCHING_UP));
 }
 
 function clearDraft(threadId: string) {
@@ -226,7 +237,7 @@ function notReady(threadId: string) {
   const connection = useStore.getState().connection;
   if (connection === "offline") return "Not sent: this iPhone is offline. Your message is kept here.";
   if (connection !== "connected") return "Not sent: still reconnecting to your PC. Your message is kept here.";
-  if (!upToDate(threadId)) return "Not sent: this chat is still loading. Your message is kept here.";
+  if (!ready(threadId)) return "Not sent: this chat is still loading. Your message is kept here.";
   return null;
 }
 
@@ -256,8 +267,8 @@ export async function send(threadId: string) {
     const photos = await upload(threadId, draft.photos, same);
     if (!photos) return false;
     const fileIds = photos.map((p) => p.fileId!);
-    if (card) await api(`/api/messages/${card.messageId}/answer`, { method: "POST", body: { partIndex: card.partIndex, text } });
-    else await api(`/api/threads/${threadId}/messages`, { method: "POST", body: { id: draft.id, text, fileIds } });
+    if (card) await post(threadId, `/api/messages/${card.messageId}/answer`, { partIndex: card.partIndex, text });
+    else await post(threadId, `/api/threads/${threadId}/messages`, { id: draft.id, text, fileIds });
     return same() && clearDraft(threadId);
   } catch (e) {
     if (!same()) return false;
@@ -272,26 +283,26 @@ export async function send(threadId: string) {
 
 export async function stop(threadId: string) {
   notice(threadId, null);
-  await api(`/api/threads/${threadId}/stop`, { method: "POST" }).catch((e: Error) => notice(threadId, `Couldn't stop. ${e.message}`));
+  await post(threadId, `/api/threads/${threadId}/stop`).catch((e: Error) => notice(threadId, `Couldn't stop. ${e.message}`));
 }
 
 export async function settleLimit(message: Message, action: "continue" | "cancel") {
   notice(message.threadId, null);
-  await api(`/api/messages/${message.id}/limit`, { method: "POST", body: { action }, timeoutMs: LIMIT_CHECK_TIMEOUT_MS }).catch((e: Error) => notice(message.threadId, `Couldn't ${action}. ${e.message}`));
+  await post(message.threadId, `/api/messages/${message.id}/limit`, { action }, LIMIT_CHECK_TIMEOUT_MS).catch((e: Error) => notice(message.threadId, `Couldn't ${action}. ${e.message}`));
 }
 
-export async function answer(messageId: string, partIndex: number, input: { option?: number; options?: number[] }) {
+export async function answer(message: Message, partIndex: number, input: { option?: number; options?: number[] }) {
   try {
-    await api(`/api/messages/${messageId}/answer`, { method: "POST", body: { partIndex, ...input } });
+    await post(message.threadId, `/api/messages/${message.id}/answer`, { partIndex, ...input });
     return null;
   } catch (e) {
     return e instanceof ApiError && e.status === 400 ? ALREADY_ANSWERED : (e as Error).message;
   }
 }
 
-export async function decide(requestId: string, decision: "allow" | "deny") {
+export async function decide(threadId: string, requestId: string, decision: "allow" | "deny") {
   try {
-    await api(`/api/approvals/${requestId}`, { method: "POST", body: { decision } });
+    await post(threadId, `/api/approvals/${requestId}`, { decision });
     return null;
   } catch (e) {
     return e instanceof ApiError && e.status === 409 ? ANSWERED_ELSEWHERE : (e as Error).message;

@@ -4,7 +4,7 @@ import type { RefObject } from "react";
 import { ActionSheetIOS, ActivityIndicator, Image, Pressable, ScrollView, TextInput, type TextInputInstance, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Thread } from "../../../../shared/types";
-import { addPhotos, draftOf, loadNewest, notice, removePhoto, setText, stop, useChat, windowOf, type Card, type Photo } from "@/chat";
+import { addPhotos, draftOf, loadNewest, notice, removePhoto, setText, stop, useChat, useReady, windowOf, type Card, type Photo } from "@/chat";
 import { RoundButton } from "@/components/RoundButton";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
@@ -119,6 +119,10 @@ export function Composer({ thread, name, card, working, input, onSend }: { threa
     const w = windowOf(s, thread.id);
     return w.loaded && w.stale && !!s.loadFailed[thread.id];
   });
+  const connected = useStore((s) => s.connection === "connected");
+  const current = useReady(thread.id);
+  const loadFailed = useChat((s) => !!s.loadFailed[thread.id]);
+  const catchingUp = connected && !current && !loadFailed;
   const ready = !!draft.text.trim() || draft.photos.length > 0;
   const room = MAX_PHOTOS - draft.photos.length;
   const noRoom = sending || room <= 0;
@@ -165,8 +169,8 @@ export function Composer({ thread, name, card, working, input, onSend }: { threa
             className="max-h-36 flex-1 py-[11px] text-[1rem] text-foreground"
           />
           <View className="mb-1.5 ml-1 size-8 items-center justify-center">
-            {sending ? (
-              <ActivityIndicator accessibilityLabel="Sending" />
+            {sending || catchingUp ? (
+              <ActivityIndicator accessibilityLabel={sending ? "Sending" : "Catching up"} />
             ) : ready ? (
               <Pressable accessibilityRole="button" accessibilityLabel="Send" hitSlop={6} onPress={onSend} className="size-8 items-center justify-center rounded-full bg-primary active:opacity-80">
                 <ArrowUp size={18} strokeWidth={2.6} color={colors["primary-foreground"]} />
