@@ -1,10 +1,10 @@
 import * as ImagePicker from "expo-image-picker";
-import { ArrowUp, Plus, Square, WifiOff, X } from "lucide-react-native";
+import { ArrowUp, Plus, RefreshCw, Square, WifiOff, X } from "lucide-react-native";
 import type { RefObject } from "react";
 import { ActionSheetIOS, ActivityIndicator, Image, Pressable, ScrollView, TextInput, type TextInputInstance, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Thread } from "../../../../shared/types";
-import { addPhotos, draftOf, notice, removePhoto, setText, stop, useChat, type Card, type Photo } from "@/chat";
+import { addPhotos, draftOf, loadNewest, notice, removePhoto, setText, stop, useChat, windowOf, type Card, type Photo } from "@/chat";
 import { RoundButton } from "@/components/RoundButton";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
@@ -71,6 +71,22 @@ function OfflineNote() {
   );
 }
 
+function RefreshNote({ threadId }: { threadId: string }) {
+  const { colors } = useTheme();
+  return (
+    <View accessibilityRole="alert" className="flex-row items-center gap-3 rounded-2xl bg-secondary py-2 pr-1 pl-4">
+      <RefreshCw size={18} color={colors["muted-foreground"]} />
+      <View className="min-w-0 flex-1">
+        <Text className="text-sm font-medium">Couldn't refresh this chat</Text>
+        <Text className="text-xs text-muted-foreground">Showing the last messages.</Text>
+      </View>
+      <Button variant="ghost" size="sm" onPress={() => void loadNewest(threadId)}>
+        <Text>Try again</Text>
+      </Button>
+    </View>
+  );
+}
+
 function Thumbnail({ threadId, photo, disabled }: { threadId: string; photo: Photo; disabled: boolean }) {
   const { colors } = useTheme();
   return (
@@ -99,6 +115,10 @@ export function Composer({ thread, name, card, working, input, onSend }: { threa
   const sending = useChat((s) => !!s.sending[thread.id]);
   const problem = useChat((s) => s.notices[thread.id]);
   const offlineShown = useStore((s) => s.offlineShown);
+  const refreshFailed = useChat((s) => {
+    const w = windowOf(s, thread.id);
+    return w.loaded && w.stale && !!s.loadFailed[thread.id];
+  });
   const ready = !!draft.text.trim() || draft.photos.length > 0;
   const room = MAX_PHOTOS - draft.photos.length;
   const noRoom = sending || room <= 0;
@@ -117,7 +137,7 @@ export function Composer({ thread, name, card, working, input, onSend }: { threa
 
   return (
     <View className="gap-2 bg-background px-3 pt-2" style={{ paddingBottom: insets.bottom + 8 }}>
-      {offlineShown && <OfflineNote />}
+      {offlineShown ? <OfflineNote /> : refreshFailed && <RefreshNote threadId={thread.id} />}
       {problem && (
         <Text role="alert" className="px-2 text-sm text-failing">
           {problem}
