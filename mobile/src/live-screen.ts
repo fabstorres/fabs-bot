@@ -14,12 +14,14 @@ export type LiveScreen = ReturnType<typeof createLiveScreen>;
 
 type NativeBlob = { data: { blobId: string; offset: number }; size: number };
 
+const NOTHING: LivePicture = { frame: null, seenAt: null, live: false };
+
 const blobUri = ({ data, size }: NativeBlob) => `blob:${data.blobId}?offset=${data.offset}&size=${size}`;
 
 const canWatch = () => AppState.currentState !== "background" && useStore.getState().connection === "connected";
 
 export function createLiveScreen(botId: string, surface: ScreenSurface) {
-  const usePicture = create<LivePicture>(() => ({ frame: null, seenAt: null, live: false }));
+  const usePicture = create<LivePicture>(() => NOTHING);
   const set = usePicture.setState;
   let socket: WebSocket | null = null;
   let retry: ReturnType<typeof setTimeout> | undefined;
@@ -60,6 +62,13 @@ export function createLiveScreen(botId: string, surface: ScreenSurface) {
     set({ live: false });
   }
 
+  function clear() {
+    for (const frame of kept) frame.free();
+    kept = [];
+    waiting = null;
+    set(NOTHING);
+  }
+
   function follow() {
     if (!canWatch()) close();
     else if (!socket && !retry) connect();
@@ -76,6 +85,7 @@ export function createLiveScreen(botId: string, surface: ScreenSurface) {
         app.remove();
         forget();
         close();
+        clear();
       };
     },
 

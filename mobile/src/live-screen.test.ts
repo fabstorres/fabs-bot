@@ -174,3 +174,19 @@ test("when only the picture's connection drops, the last one gets old at once an
   expect(now().seenAt).toBeGreaterThan(seenAt!);
   leave();
 });
+
+test("leaving frees every picture that's left, once, and a short loss of the connection keeps the last one", () => {
+  const live = createLiveScreen("a", "browser");
+  const leave = live.watch();
+  latest().onmessage!({ data: picture("one") });
+  live.taken(live.usePicture.getState().frame!, true);
+  latest().onclose!();
+  jest.advanceTimersByTime(2_000);
+  expect(freed).toEqual([]);
+  latest().onmessage!({ data: picture("two") });
+  const two = live.usePicture.getState().frame!;
+  leave();
+  live.taken(two, true);
+  expect(freed).toEqual(["one", "two"]);
+  expect(live.usePicture.getState()).toEqual({ frame: null, seenAt: null, live: false });
+});
