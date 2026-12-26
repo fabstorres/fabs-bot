@@ -26,4 +26,9 @@ ok   the open page loads by itself once the PC is back
 ok   the app goes back to the connect screen: "This iPhone was removed on your PC. Scan a new pairing code to connect again."
 ok   being removed in the middle of a refresh ends the same way, with no error on top
 
+# Another PC is paired while the first one is still answering
+ok   disconnecting empties the page at once
+ok   the first PC's late answers change nothing: the page shows the second PC's devices and providers
+ok   a removal that fails on the first PC shows no error on the second
+
 All passed
