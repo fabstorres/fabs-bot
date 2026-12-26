@@ -66,6 +66,7 @@ const unpair = () => {
 const callTo = (path: string) => calls.findLast((c) => c.path === path)!;
 const posted = (threadId: string) => calls.filter((c) => c.path === `/api/threads/${threadId}/messages`);
 const draft = (threadId: string) => chat.draftOf(chat.useChat.getState(), threadId);
+const outbox = (threadId: string) => chat.outboxOf(chat.useChat.getState(), threadId);
 const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 const thread = (id: string, unread = 0): Thread => ({ id, title: "", topic: "", kind: "group", memberIds: ["a", "b"], createdAt: 1, updatedAt: 1, preview: "", unread, needsYou: false });
@@ -103,32 +104,33 @@ test("a send started before pairing with another PC never reaches the new PC", a
   await open("t1", []);
   chat.addPhotos("t1", [photo("one"), photo("two")]);
   chat.setText("t1", "Look");
-  const sending = chat.send("t1");
+  chat.send("t1");
   unpair();
   callTo("/api/upload").resolve([{ fileId: "f1" }]);
-  expect(await sending).toBe(false);
+  await settled();
   expect(calls.filter((c) => c.path === "/api/upload")).toHaveLength(1);
   expect(posted("t1")).toHaveLength(0);
-  expect(chat.useChat.getState().drafts).toEqual({});
+  expect(chat.useChat.getState().outbox).toEqual({});
 });
 
-test("after a lost answer, sending again reuses the message id, and a page holding that id clears the draft", async () => {
+test("after a lost answer, Try again reuses the message id, and a page holding that id settles it", async () => {
   await open("t2", []);
   chat.setText("t2", "Hi");
-  const first = chat.send("t2");
+  chat.send("t2");
   await settled();
   posted("t2")[0]!.reject(new ApiError(0, "Can't reach your PC."));
-  expect(await first).toBe(false);
-  void chat.send("t2");
+  await settled();
+  const [failed] = outbox("t2");
+  expect(failed?.problem).toBe("Can't reach your PC.");
+  chat.retry("t2", failed!.id);
   await settled();
   const [a, b] = posted("t2").map((c) => (c.body as { id: string }).id);
-  expect(typeof a).toBe("string");
   expect(b).toBe(a!);
   posted("t2")[1]!.reject(new ApiError(0, "Can't reach your PC."));
   hello();
   callTo("/api/threads/t2/messages?limit=50").resolve([message(a!, "t2", 1, text("Hi"), "user")]);
   await settled();
-  expect(draft("t2").text).toBe("");
+  expect(outbox("t2")).toEqual([]);
 });
 
 test("a Something else pick stays with its question even when that question closes before the first keystroke", async () => {
@@ -136,18 +138,35 @@ test("a Something else pick stays with its question even when that question clos
   chat.pickCard("t3", { messageId: "qa", partIndex: 0 });
   emit({ type: "message", message: question("qa", "t3", 1, 1) });
   chat.setText("t3", "Saturday");
-  const first = chat.send("t3");
+  chat.send("t3");
   await settled();
   callTo("/api/messages/qa/answer").reject(new ApiError(400, "can't answer that"));
-  expect(await first).toBe(false);
-  expect(calls.some((c) => c.path === "/api/messages/qb/answer")).toBe(false);
-  expect(draft("t3").text).toBe("Saturday");
-  void chat.send("t3");
   await settled();
-  expect(posted("t3")[0]!.body).toEqual({ id: draft("t3").id, text: "Saturday", fileIds: [] });
+  expect(calls.some((c) => c.path === "/api/messages/qb/answer")).toBe(false);
+  const [failed] = outbox("t3");
+  expect(failed).toMatchObject({ text: "Saturday", card: null });
+  chat.retry("t3", failed!.id);
+  await settled();
+  expect(posted("t3")[0]!.body).toEqual({ id: failed!.id, text: "Saturday", fileIds: [] });
 });
 
-test("an empty box keeps a question only after Something else: clearing the text or answering by option lets go of it", async () => {
+test("a late answer to one send never changes which question the next draft is for", async () => {
+  await open("t11", [question("qa", "t11", 1), question("qb", "t11", 2), question("qc", "t11", 3)]);
+  chat.pickCard("t11", { messageId: "qa", partIndex: 0 });
+  chat.setText("t11", "Teal");
+  chat.send("t11");
+  await settled();
+  chat.pickCard("t11", { messageId: "qb", partIndex: 0 });
+  chat.setText("t11", "Navy");
+  callTo("/api/messages/qa/answer").reject(new ApiError(400, "can't answer that"));
+  await settled();
+  chat.send("t11");
+  await settled();
+  expect(callTo("/api/messages/qb/answer").body).toEqual({ partIndex: 0, text: "Navy" });
+  expect(calls.some((c) => c.path === "/api/messages/qc/answer")).toBe(false);
+});
+
+test("an empty box keeps a question only after Something else: clearing the text or tapping a letter lets go of it", async () => {
   await open("t10", [question("qa", "t10", 1)]);
   chat.setText("t10", "x");
   chat.setText("t10", "");
@@ -156,24 +175,41 @@ test("an empty box keeps a question only after Something else: clearing the text
   expect(draft("t10").card).toEqual({ messageId: "qb", partIndex: 0 });
   chat.setText("t10", "");
   chat.pickCard("t10", { messageId: "qb", partIndex: 0 });
-  const answering = chat.answer(question("qb", "t10", 2), 0, { option: 0 });
-  callTo("/api/messages/qb/answer").resolve({ ok: true });
-  await answering;
+  void chat.answer(question("qb", "t10", 2), 0, { option: 0 });
   expect(draft("t10").card).toBe(undefined);
 });
 
-test("a send its live copy confirmed stays sent when its answer fails, and text typed meanwhile is the next draft", async () => {
+test("a photo its live copy confirmed stays sent when its answer fails, and isn't sent again with the next text", async () => {
   await open("t9", []);
-  chat.setText("t9", "First");
-  void chat.send("t9");
+  chat.addPhotos("t9", [photo("p")]);
+  chat.send("t9");
+  chat.setText("t9", "Next");
+  callTo("/api/upload").resolve([{ fileId: "f9" }]);
   await settled();
-  chat.setText("t9", "Second");
   const sent = posted("t9")[0]!;
-  emit({ type: "message", message: message((sent.body as { id: string }).id, "t9", 1, text("First"), "user") });
   sent.reject(new ApiError(0, "Can't reach your PC."));
   await settled();
-  expect(chat.useChat.getState().notices.t9 ?? null).toBe(null);
-  expect(draft("t9").text).toBe("Second");
+  emit({ type: "message", message: message((sent.body as { id: string }).id, "t9", 1, [{ type: "file", fileId: "f9", name: "p.png", size: 1 }], "user") });
+  expect(outbox("t9")).toEqual([]);
+  chat.send("t9");
+  await settled();
+  expect(posted("t9")[1]!.body).toMatchObject({ text: "Next", fileIds: [] });
+});
+
+test("Try again after a photo upload failed halfway uploads only the photos that didn't make it", async () => {
+  await open("t12", []);
+  chat.addPhotos("t12", [photo("a"), photo("b")]);
+  chat.send("t12");
+  callTo("/api/upload").resolve([{ fileId: "fa" }]);
+  await settled();
+  callTo("/api/upload").reject(new ApiError(0, "Can't reach your PC."));
+  await settled();
+  chat.retry("t12", outbox("t12")[0]!.id);
+  await settled();
+  expect(calls.filter((c) => c.path === "/api/upload")).toHaveLength(3);
+  callTo("/api/upload").resolve([{ fileId: "fb" }]);
+  await settled();
+  expect(posted("t12")[0]!.body).toMatchObject({ fileIds: ["fa", "fb"] });
 });
 
 test("a chat is only marked read once its messages loaded", async () => {
@@ -222,12 +258,12 @@ test("an older page from an earlier pairing doesn't drop the live edits the next
 test("a photo that finishes uploading while the chat catches up isn't sent, and its upload is kept", async () => {
   await open("t7", []);
   chat.addPhotos("t7", [photo("p")]);
-  const sending = chat.send("t7");
+  chat.send("t7");
   hello();
   callTo("/api/upload").resolve([{ fileId: "f7" }]);
-  expect(await sending).toBe(false);
+  await settled();
   expect(posted("t7")).toHaveLength(0);
-  expect(draft("t7").photos[0]?.fileId).toBe("f7");
+  expect(outbox("t7")[0]).toMatchObject({ problem: "This chat is still catching up.", photos: [{ fileId: "f7" }] });
 });
 
 test("a slow new direct chat neither beats a later tap, nor comes back after it was deleted, missed a reconnect or belongs to an earlier pairing", async () => {
