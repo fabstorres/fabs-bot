@@ -22,7 +22,25 @@ ok   its role is "", its instructions match and it uses claude
 ok   the chat that opens is its direct chat
 ok   it says hello as Trip Planner and asks its first question
 ok   the app's own list has the bot and the chat once
-ok   trying again opened the bot the PC had already made
+
+# The first try only reaches the PC after the second one
+ok   the PC has one bot named Slow Road
+ok   it is a blob in #7B3FF2
+ok   its role is "", its instructions match and it uses claude
+ok   the chat that opens is its direct chat
+ok   it says hello as Slow Road and asks its first question
+ok   the app's own list has the bot and the chat once
+
+# The bot is changed on the PC before trying again
+ok   the PC has one bot named Repainted
+ok   it is a blob in #00C060
+ok   its role is "Changed on the PC", its instructions match and it uses claude
+ok   the chat that opens is its direct chat
+ok   it says hello as Repainted and asks its first question
+ok   the app's own list has the bot and the chat once
+
+# The PC has another bot that looks the same, which the app hasn't heard about
+ok   a first try makes a new bot and opens that one's chat
 
 # The answer gets lost, and the live connection stopped delivering without closing
 ok   the app still says connected and hasn't heard about the bot
@@ -42,6 +60,34 @@ ok   the chat that opens is its direct chat
 ok   it says hello as Dropped Line and asks its first question
 ok   the app's own list has the bot and the chat once
 
+# The app already has the bot and its chat when the PC drops
+ok   the screen still says it, and no chat opens: "The connection to your PC dropped. Try again."
+ok   the PC has one bot named Heard Early
+ok   it is a blob in #7B3FF2
+ok   its role is "", its instructions match and it uses claude
+ok   the chat that opens is its direct chat
+ok   it says hello as Heard Early and asks its first question
+ok   the app's own list has the bot and the chat once
+
+# The bot is deleted on the PC while the app waits for its chat
+ok   the screen says why: "It was deleted on your PC."
+ok   its chat doesn't reach the app's list
+
+# The bot is deleted on the PC after a lost answer
+ok   trying again makes it anew
+
+# The same id twice at once, and ids that aren't lowercase UUIDs
+ok   both answers are the same one bot
+ok   it says hello once, and one live update goes out
+ok   5 bad ids are refused with 400 and make no bot
+ok   without an id, like the web app, it works as before
+
+# Tapping rows in the list
+ok   a slow chat doesn't open over New bot after a tap on +
+ok   a second tap in the same moment wins over a chat the app already has
+ok   with the PC off, a row still opens the chat the app already has
+ok   one it doesn't have says why: "Can't reach your PC. Check that Tailscale is on."
+
 # The PC drops between making the bot and the first message
 ok   the message is kept: "Not sent: still reconnecting to your PC. Your message is kept here."
 ok   the PC hasn't got it yet
@@ -53,11 +99,7 @@ ok   the screen gets the PC's own reason
 ok   no bot was made
 
 # The PC is off
-ok   the screen gets the app's usual reason
-ok   no bot was made
-
-# The connection drops while the app asks for the PC's bots
-ok   nothing goes out after that: "The connection to your PC dropped. Try again."
+ok   nothing goes out: "The connection to your PC dropped. Try again."
 ok   no bot was made
 
 # This iPhone disconnects while the PC makes the bot

@@ -1,15 +1,15 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { plugin, type Subprocess } from "bun";
 import { BOT_TEMPLATES, blankBot } from "../../../shared/templates";
-import type { Bot, Message, PairingLink, Thread } from "../../../shared/types";
+import type { Bot, HostInfo, Message, PairingLink, ServerEvent, Thread } from "../../../shared/types";
 
 const root = join(import.meta.dir, "../../..");
 const standIns = join(root, "mobile/e2e/stand-ins");
-const port = Number(process.env.FABS_CHECK_PORT ?? 4937);
+const port = Number(process.env.FABS_CHECK_PORT ?? 4957);
 const pcName = "pc.fabs-e2e.ts.net";
-const scratch = mkdtempSync(join(tmpdir(), "fabs-new-bot-"));
+const scratch = realpathSync(mkdtempSync(join(tmpdir(), "fabs-new-bot-")));
 
 let failures = 0;
 const check = (ok: boolean, line: string) => {
@@ -18,6 +18,10 @@ const check = (ok: boolean, line: string) => {
 };
 
 const sent: string[] = [];
+const opened: string[] = [];
+const alerts: string[] = [];
+const inTransit: (() => Promise<unknown>)[] = [];
+let slowRoad = false;
 let beforeAnswer: Record<string, () => Promise<void>> = {};
 let deaf = false;
 
@@ -26,7 +30,13 @@ async function phoneFetch(url: string, init: RequestInit) {
   const call = `${init.method} ${pathname}`;
   sent.push(call);
   const headers = { ...(init.headers as Record<string, string>), Host: host };
-  const res = await fetch(url.replace(pcName, "127.0.0.1"), { ...init, headers }).catch(() => null);
+  const { signal: _, ...rest } = init;
+  const go = () => fetch(url.replace(pcName, "127.0.0.1"), { ...rest, headers });
+  if (slowRoad && call === "POST /api/bots") {
+    inTransit.push(go);
+    throw new Error(`${pathname} took longer than 10 seconds`);
+  }
+  const res = await go().catch(() => null);
   if (!res) throw new Error("fetch failed: the PC is off");
   await beforeAnswer[call]?.();
   return res;
@@ -47,9 +57,9 @@ const native: Record<string, object> = {
   "expo-constants": { default: { expoConfig: { version: "0.1.0" } } },
   "expo-file-system": { File: class {}, Directory: class {}, Paths: {} },
   "expo-network": { getNetworkStateAsync: async () => ({ isConnected: true }), addNetworkStateListener: () => null },
-  "expo-router": { router: {}, useFocusEffect: () => null },
+  "expo-router": { router: { navigate: (to: string | { params: { id: string } }) => opened.push(typeof to === "string" ? to : to.params.id) }, useFocusEffect: () => null },
   "expo-secure-store": { setItemAsync: async () => null, getItemAsync: async () => null, deleteItemAsync: async () => null },
-  "react-native": { Alert: {}, AppState: { currentState: "active", addEventListener: () => null }, Platform: { Version: "26.2" }, Share: {} },
+  "react-native": { Alert: { alert: (_: string, why: string) => alerts.push(why) }, AppState: { currentState: "active", addEventListener: () => null }, Platform: { Version: "26.2" }, Share: {} },
 };
 plugin({
   name: "the iPhone's own modules",
@@ -59,14 +69,15 @@ plugin({
 });
 
 const { pair, disconnect, reconnect } = await import("../../../mobile/src/connection");
-const { draftOf, loadNewest, send, setText, startBot, useChat } = await import("../../../mobile/src/chat");
+const { draftOf, loadNewest, openDirect, openScreen, openThread, send, setText, startBot, useChat } = await import("../../../mobile/src/chat");
 const { useStore } = await import("../../../mobile/src/store");
 
 const servers = new Map<number, Subprocess>();
 
 async function startServer(at = port) {
   const folder = join(scratch, String(at));
-  mkdirSync(join(folder, "work"), { recursive: true });
+  const workRoot = join(folder, "work");
+  mkdirSync(workRoot, { recursive: true });
   const server = Bun.spawn(["bun", "server/index.ts"], {
     cwd: root,
     env: {
@@ -75,7 +86,7 @@ async function startServer(at = port) {
       FABS_HOST: "127.0.0.1",
       FABS_PORT: String(at),
       FABS_DATA_DIR: join(folder, "data"),
-      FABS_WORK_ROOT: join(folder, "work"),
+      FABS_WORK_ROOT: workRoot,
       CLAUDE_CONFIG_DIR: join(folder, "claude"),
       FABS_E2E_TAILNET_NAME: pcName,
       FABS_E2E_TAILNET_IP: "100.64.0.10",
@@ -84,7 +95,12 @@ async function startServer(at = port) {
     stderr: "inherit",
   });
   servers.set(at, server);
-  await until("the server", () => fetch(`http://127.0.0.1:${at}/api/host`).then((r) => r.ok, () => false));
+  await until("the server", async () => {
+    if (server.exitCode !== null || server.signalCode !== null) throw new Error(`the server this run started stopped, maybe another server already uses port ${at}`);
+    const host = await fetch(`http://127.0.0.1:${at}/api/host`).then((r) => (r.ok ? (r.json() as Promise<HostInfo>) : null), () => null);
+    if (host && host.workRoot !== workRoot) throw new Error(`a server this run didn't start answers on port ${at}`);
+    return host !== null;
+  });
 }
 
 async function stopServer() {
@@ -107,19 +123,29 @@ async function until(what: string, test: () => boolean | Promise<boolean>) {
   throw new Error(`timed out waiting for ${what}`);
 }
 
-async function pc<T>(path: string, method = "GET", at = port): Promise<T> {
-  const res = await fetch(`http://127.0.0.1:${at}${path}`, { method });
+const post = (body: unknown) => fetch(`http://127.0.0.1:${port}/api/bots`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+
+async function pc<T>(path: string, method = "GET", at = port, body?: unknown): Promise<T> {
+  const res = await fetch(`http://127.0.0.1:${at}${path}`, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   if (!res.ok) throw new Error(`${method} ${path} answered ${res.status}`);
   return res.json() as Promise<T>;
 }
 
 const named = async (name: string) => (await pc<Bot[]>("/api/bots")).filter((b) => b.name === name);
-const botIds = () => new Set(useStore.getState().bots.map((b) => b.id));
+const inApp = (id: string) => useStore.getState().bots.some((b) => b.id === id);
+const directIn = (threads: Thread[], botId: string) => threads.find((t) => t.kind === "direct" && t.memberIds.join() === botId);
+const newBot = (name: string, look: Partial<typeof blankBot> = {}) => ({ ...blankBot, ...look, name, id: crypto.randomUUID() });
 const connected = () => until("the app to connect", () => useStore.getState().connection === "connected" && useStore.getState().loaded);
 const made = () => sent.filter((call) => call === "POST /api/bots").length;
+const DROPPED = "The connection to your PC dropped. Try again.";
 const lost = async () => {
   throw new Error("fetch failed: the connection was lost");
 };
+function held() {
+  let release = () => {};
+  const wait = new Promise<void>((resolve) => (release = resolve));
+  return { wait: () => wait, release };
+}
 const reasonOf = (start: Promise<string | null>) => start.then(() => "no error", (e: Error) => e.message);
 
 async function checkBot(draft: typeof blankBot, threadId: string | null) {
@@ -143,44 +169,169 @@ try {
   await connected();
 
   console.log("# A suggestion");
-  const engineer = { ...blankBot, ...BOT_TEMPLATES.find((t) => t.name === "Engineer")! };
-  await checkBot(engineer, await startBot(engineer, botIds()));
+  const engineer = newBot("Engineer", BOT_TEMPLATES.find((t) => t.name === "Engineer"));
+  const engineerChat = (await startBot(engineer))!;
+  await checkBot(engineer, engineerChat);
 
   console.log("\n# A made-up bot");
-  const helper = { ...blankBot, name: "Garden Helper", shape: "flower" as const, color: "#FF2E93" };
-  await checkBot(helper, await startBot(helper, botIds()));
+  const helper = newBot("Garden Helper", { shape: "flower", color: "#FF2E93" });
+  const helperChat = await startBot(helper);
+  await checkBot(helper, helperChat);
 
   console.log("\n# The PC's answer gets lost");
-  const planner = { ...blankBot, name: "Trip Planner" };
-  const before = botIds();
+  const planner = newBot("Trip Planner");
   beforeAnswer = { "POST /api/bots": lost };
-  check((await reasonOf(startBot(planner, before))) === "Can't reach your PC. Check that Tailscale is on.", "the screen gets the app's usual reason");
+  check((await reasonOf(startBot(planner))) === "Can't reach your PC. Check that Tailscale is on.", "the screen gets the app's usual reason");
   beforeAnswer = {};
-  await until("the bot to show up in the app", () => useStore.getState().bots.some((b) => b.name === planner.name));
-  const plannerChat = await startBot(planner, before);
+  const plannerChat = await startBot(planner);
   await checkBot(planner, plannerChat);
-  check(made() === 3, "trying again opened the bot the PC had already made");
+
+  console.log("\n# The first try only reaches the PC after the second one");
+  const slow = newBot("Slow Road");
+  slowRoad = true;
+  await reasonOf(startBot(slow));
+  slowRoad = false;
+  const slowChat = await startBot(slow);
+  await inTransit[0]!();
+  await checkBot(slow, slowChat);
+
+  console.log("\n# The bot is changed on the PC before trying again");
+  const repainted = newBot("Repainted");
+  beforeAnswer = { "POST /api/bots": lost };
+  await reasonOf(startBot(repainted));
+  beforeAnswer = {};
+  const [first] = await named("Repainted");
+  await pc(`/api/bots/${first!.id}`, "PUT", port, { color: "#00C060", role: "Changed on the PC" });
+  await checkBot({ ...repainted, color: "#00C060", role: "Changed on the PC" }, await startBot(repainted));
+
+  console.log("\n# The PC has another bot that looks the same, which the app hasn't heard about");
+  deaf = true;
+  const twin = newBot("Twin");
+  await pc("/api/bots", "POST", port, { name: twin.name, shape: twin.shape, color: twin.color, role: "Somebody else's bot" });
+  const twinChat = await startBot(twin);
+  const twins = await named("Twin");
+  const opens = (await pc<Thread[]>("/api/threads")).find((t) => t.id === twinChat);
+  check(twins.length === 2 && twins.find((b) => opens?.memberIds.includes(b.id))?.role === "", "a first try makes a new bot and opens that one's chat");
 
   console.log("\n# The answer gets lost, and the live connection stopped delivering without closing");
-  const quiet = { ...blankBot, name: "Quiet Line" };
-  const beforeQuiet = botIds();
-  deaf = true;
+  const quiet = newBot("Quiet Line");
   beforeAnswer = { "POST /api/bots": lost };
-  await reasonOf(startBot(quiet, beforeQuiet));
+  await reasonOf(startBot(quiet));
   beforeAnswer = {};
   check(useStore.getState().connection === "connected" && !useStore.getState().bots.some((b) => b.name === quiet.name), "the app still says connected and hasn't heard about the bot");
-  await checkBot(quiet, await startBot(quiet, beforeQuiet));
+  await checkBot(quiet, await startBot(quiet));
 
   console.log("\n# The PC drops between making the bot and opening its chat");
-  const dropped = { ...blankBot, name: "Dropped Line" };
-  const beforeDropped = botIds();
+  const dropped = newBot("Dropped Line");
   beforeAnswer = { "POST /api/bots": stopServer };
-  const why = await reasonOf(startBot(dropped, beforeDropped));
+  const why = await reasonOf(startBot(dropped));
   beforeAnswer = {};
-  check(why !== "no error", `the screen says why: "${why}"`);
+  check(why === DROPPED, `the screen says why: "${why}"`);
   deaf = false;
   await backOn();
-  await checkBot(dropped, await startBot(dropped, beforeDropped));
+  await checkBot(dropped, await startBot(dropped));
+
+  console.log("\n# The app already has the bot and its chat when the PC drops");
+  const heard = newBot("Heard Early");
+  beforeAnswer = {
+    "POST /api/bots": async () => {
+      await until("the live updates", () => useStore.getState().threads.some((t) => t.preview.startsWith("Hey, I'm Heard Early")));
+      await stopServer();
+    },
+  };
+  const whyHeard = await reasonOf(startBot(heard));
+  beforeAnswer = {};
+  check(whyHeard === DROPPED, `the screen still says it, and no chat opens: "${whyHeard}"`);
+  await backOn();
+  await checkBot(heard, await startBot(heard));
+
+  console.log("\n# The bot is deleted on the PC while the app waits for its chat");
+  const shortLived = newBot("Short Lived");
+  deaf = true;
+  const chat = held();
+  const answered: string[] = [];
+  beforeAnswer = {
+    "POST /api/bots": async () => {
+      const [bot] = await named("Short Lived");
+      beforeAnswer[`POST /api/bots/${bot!.id}/direct`] = async () => {
+        answered.push(bot!.id);
+        await chat.wait();
+      };
+    },
+  };
+  const starting = reasonOf(startBot(shortLived));
+  await until("the app to ask for the chat", () => answered.length > 0);
+  deaf = false;
+  await pc(`/api/bots/${answered[0]}`, "DELETE");
+  await until("the app to hear about it", () => !inApp(answered[0]!));
+  chat.release();
+  const whyDeleted = await starting;
+  beforeAnswer = {};
+  check(whyDeleted === "It was deleted on your PC.", `the screen says why: "${whyDeleted}"`);
+  check(!directIn(useStore.getState().threads, answered[0]!), "its chat doesn't reach the app's list");
+
+  console.log("\n# The bot is deleted on the PC after a lost answer");
+  const again = newBot("Second Life");
+  beforeAnswer = { "POST /api/bots": lost };
+  await reasonOf(startBot(again));
+  beforeAnswer = {};
+  const [gone] = await named("Second Life");
+  await until("the app to hear about it", () => inApp(gone!.id));
+  await pc(`/api/bots/${gone!.id}`, "DELETE");
+  await until("the app to hear about it", () => !inApp(gone!.id));
+  const againChat = await reasonOf(startBot(again));
+  check(againChat === "no error" && (await named("Second Life")).length === 1, "trying again makes it anew");
+
+  console.log("\n# The same id twice at once, and ids that aren't lowercase UUIDs");
+  const events: ServerEvent[] = [];
+  const watcher = new Socket(`ws://127.0.0.1:${port}/ws`);
+  watcher.addEventListener("message", (e) => void events.push(JSON.parse(String(e.data)) as ServerEvent));
+  await until("the live updates", () => events.some((e) => e.type === "hello"));
+  const pairOfTwo = newBot("One Of Two");
+  const both = await Promise.all([post(pairOfTwo), post(pairOfTwo)].map(async (res) => ((await (await res).json()) as Bot).id));
+  await post(newBot("Last One"));
+  await until("the live updates", () => events.some((e) => e.type === "bot" && e.bot.name === "Last One"));
+  const oneChat = directIn(await pc<Thread[]>("/api/threads"), pairOfTwo.id);
+  const greetings = oneChat ? (await pc<Message[]>(`/api/threads/${oneChat.id}/messages`)).length : 0;
+  check((await named("One Of Two")).length === 1 && both.every((id) => id === pairOfTwo.id), "both answers are the same one bot");
+  check(greetings === 1 && events.filter((e) => e.type === "bot" && e.bot.name === "One Of Two").length === 1, "it says hello once, and one live update goes out");
+  watcher.close();
+  const bad = ["made-up", crypto.randomUUID().toUpperCase(), "", 7, null];
+  const refused = await Promise.all(bad.map(async (id) => (await post({ ...blankBot, name: "Bad Id", id })).status));
+  check(refused.every((status) => status === 400) && !(await named("Bad Id")).length, `${bad.length} bad ids are refused with 400 and make no bot`);
+  const withoutId = await post({ ...blankBot, name: "From The Web" });
+  check(withoutId.ok && (await named("From The Web")).length === 1, "without an id, like the web app, it works as before");
+
+  console.log("\n# Tapping rows in the list");
+  const engineerId = (await named("Engineer"))[0]!.id;
+  const helperId = (await named("Garden Helper"))[0]!.id;
+  const forgetEngineersChat = async () => {
+    await pc(`/api/threads/${directIn(await pc<Thread[]>("/api/threads"), engineerId)!.id}`, "DELETE");
+    await until("the app to hear about it", () => !directIn(useStore.getState().threads, engineerId));
+  };
+  await forgetEngineersChat();
+  const row = held();
+  beforeAnswer = { [`POST /api/bots/${engineerId}/direct`]: row.wait };
+  opened.length = 0;
+  const pending = openDirect(engineerId);
+  openScreen("/new-bot");
+  row.release();
+  await pending;
+  beforeAnswer = {};
+  check(opened.join() === "/new-bot", "a slow chat doesn't open over New bot after a tap on +");
+  opened.length = 0;
+  const cached = openDirect(helperId);
+  openThread(plannerChat!);
+  await cached;
+  check(opened.at(-1) === plannerChat, "a second tap in the same moment wins over a chat the app already has");
+  await forgetEngineersChat();
+  await stopServer();
+  opened.length = 0;
+  await openDirect(helperId);
+  check(opened.join() === helperChat && !alerts.length, "with the PC off, a row still opens the chat the app already has");
+  await openDirect(engineerId);
+  check(opened.length === 1 && alerts.length === 1, `one it doesn't have says why: "${alerts[0]}"`);
+  await backOn();
 
   console.log("\n# The PC drops between making the bot and the first message");
   const chatId = plannerChat!;
@@ -201,29 +352,21 @@ try {
 
   console.log("\n# The PC says no");
   writeFileSync(join(scratch, String(port), "work/no-room"), "");
-  const reason = await reasonOf(startBot({ ...blankBot, name: "No Room" }, botIds()));
+  const reason = await reasonOf(startBot(newBot("No Room")));
   check(reason.startsWith("Could not prepare desk folder"), "the screen gets the PC's own reason");
   check((await named("No Room")).length === 0, "no bot was made");
 
   console.log("\n# The PC is off");
   await stopServer();
-  check((await reasonOf(startBot({ ...blankBot, name: "Late Bot" }, botIds()))) === "Can't reach your PC. Check that Tailscale is on.", "the screen gets the app's usual reason");
-  await startServer();
-  check((await named("Late Bot")).length === 0, "no bot was made");
-
-  console.log("\n# The connection drops while the app asks for the PC's bots");
-  await backOn();
-  beforeAnswer = { "GET /api/bots": stopServer };
   const posts = made();
-  const cut = await reasonOf(startBot({ ...blankBot, name: "Cut Off" }, botIds()));
-  beforeAnswer = {};
-  check(cut !== "no error" && made() === posts, `nothing goes out after that: "${cut}"`);
+  const off = await reasonOf(startBot(newBot("Late Bot")));
+  check(off === DROPPED && made() === posts, `nothing goes out: "${off}"`);
   await backOn();
-  check((await named("Cut Off")).length === 0, "no bot was made");
+  check((await named("Late Bot")).length === 0, "no bot was made");
 
   console.log("\n# This iPhone disconnects while the PC makes the bot");
   beforeAnswer = { "POST /api/bots": async () => void (await disconnect()) };
-  check((await startBot({ ...blankBot, name: "Left Early" }, botIds())) === null, "there is no chat to open");
+  check((await startBot(newBot("Left Early"))) === null, "there is no chat to open");
   beforeAnswer = {};
   const left = useStore.getState();
   check(left.phase === "unpaired" && !left.bots.length && !left.threads.length, "the app is on the connect screen with nothing from the PC");
@@ -242,7 +385,7 @@ try {
   };
   const directs = () => sent.filter((call) => call.endsWith("/direct")).length;
   const asked = directs();
-  check((await startBot({ ...blankBot, name: "Left Behind" }, botIds())) === null, "there is no chat to open");
+  check((await startBot(newBot("Left Behind"))) === null, "there is no chat to open");
   check((await named("Left Behind")).length === 1, "the first PC has the bot");
   const { bots, threads } = useStore.getState();
   const ids = (list: { id: string }[]) => list.map((item) => item.id).sort().join();
