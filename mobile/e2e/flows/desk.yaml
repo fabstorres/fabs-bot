@@ -1,0 +1,89 @@
+appId: codes.fabs.bot.mobile
+---
+- runScript: { file: control.js, env: { ACTION: "/seed-desk?bot=Design%20Studio" } }
+- tapOn: { id: bot-Design Studio }
+- tapOn: Open Design Studio's desk
+- extendedWaitUntil:
+    visible: Design Studio's screen, Nothing open
+    timeout: 15000
+- assertVisible: Design Studio's screen · Asleep
+- assertVisible: Folder Sketches
+- runFlow: { file: shoot.yaml, env: { NAME: 41-desk } }
+- tapOn: Back
+- runScript: { file: control.js, env: { ACTION: "/say?bot=Design%20Studio&text=Open%20the%20garden%20plan%20%5Bscreen%5D" } }
+- extendedWaitUntil:
+    visible: The page is open on my screen.
+    timeout: 60000
+- tapOn: Open Design Studio's desk
+- extendedWaitUntil:
+    visible: Show Design Studio's screen bigger
+    timeout: 15000
+- runFlow: { file: shoot.yaml, env: { NAME: 42-desk-live } }
+- tapOn: Show Design Studio's screen bigger
+- extendedWaitUntil:
+    visible: Close
+    timeout: 10000
+- runFlow: { file: shoot.yaml, env: { NAME: 43-desk-bigger } }
+- tapOn: Close
+- tapOn: Folder Sketches
+- extendedWaitUntil:
+    visible: Back to the desk
+    timeout: 10000
+- assertVisible: Folder Old ones
+- assertVisible: File Welcome screen.md, .*
+- runFlow: { file: shoot.yaml, env: { NAME: 44-desk-folder } }
+- tapOn: Back to the desk
+- extendedWaitUntil:
+    visible: Folder Sketches
+    timeout: 10000
+- scrollUntilVisible:
+    element: Run Morning sketches now
+    centerElement: true
+- tapOn: Run Morning sketches now
+- assertVisible: Morning sketches started
+- runScript: { file: control.js, env: { ACTION: "/check-ran?name=Morning%20sketches" } }
+- tapOn: { id: routine-Morning sketches }
+- runScript: { file: control.js, env: { ACTION: "/check-routine?name=Morning%20sketches&enabled=false" } }
+- runFlow: { file: shoot.yaml, env: { NAME: 45-desk-routines } }
+- tapOn: { id: routine-Morning sketches }
+- runScript: { file: control.js, env: { ACTION: "/check-routine?name=Morning%20sketches&enabled=true" } }
+- scrollUntilVisible:
+    element: { id: "chat-UX Research, Design Studio, Chief of Staff" }
+- tapOn: { id: "chat-UX Research, Design Studio, Chief of Staff" }
+- tapOn: Open the bots' desks
+- extendedWaitUntil:
+    visible: Show Chief of Staff
+    timeout: 10000
+- tapOn: Show Chief of Staff
+- assertVisible: { text: Show Chief of Staff, selected: true }
+- assertVisible: Chief of Staff's screen, Nothing open
+- runFlow: { file: shoot.yaml, env: { NAME: 46-desk-group } }
+- tapOn: Show Design Studio
+- extendedWaitUntil:
+    visible: Show Design Studio's screen bigger
+    timeout: 15000
+- runScript: { file: control.js, env: { ACTION: "/text-size?size=accessibility-extra-large" } }
+- runFlow: { file: shoot.yaml, env: { NAME: 47-desk-large-text } }
+- scrollUntilVisible:
+    element: Run Tidy the sketches folder now
+- runFlow: { file: shoot.yaml, env: { NAME: 47-desk-large-text-routines } }
+- runScript: { file: control.js, env: { ACTION: "/text-size?size=large" } }
+- scrollUntilVisible:
+    element: Show Design Studio
+    direction: UP
+- runScript: { file: control.js, env: { ACTION: /server-stop } }
+- extendedWaitUntil:
+    visible: Design Studio's screen, Last seen .*
+    timeout: 30000
+- assertVisible: Couldn't refresh.*
+- runFlow: { file: shoot.yaml, env: { NAME: 48-desk-offline } }
+- runScript: { file: control.js, env: { ACTION: /server-start } }
+- extendedWaitUntil:
+    notVisible: Couldn't refresh.*
+    timeout: 60000
+- repeat:
+    times: 4
+    commands:
+      - tapOn: Back
+      - waitForAnimationToEnd
+- assertVisible: Search

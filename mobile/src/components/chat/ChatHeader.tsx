@@ -1,5 +1,5 @@
 import { router } from "expo-router";
-import { ChevronLeft } from "lucide-react-native";
+import { ChevronLeft, Monitor } from "lucide-react-native";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
@@ -31,12 +31,13 @@ function Fade({ height }: { height: number }) {
   );
 }
 
-export function ChatHeader({ threadId, title, members }: { threadId: string; title: string; members: Bot[] }) {
+export function ChatHeader({ threadId, title, members, desk }: { threadId: string; title: string; members: Bot[]; desk: boolean }) {
   const insets = useSafeAreaInsets();
   const statuses = useStore((s) => s.statuses);
   const busy = members.map((bot) => ({ bot, status: statuses[bot.id] })).find(({ status }) => status?.threadId === threadId && ACTIVE.includes(status.state) && status.text);
   const doing = busy ? (members.length > 1 ? `${busy.bot.name}: ${busy.status!.text}` : busy.status!.text) : null;
   const solo = members.length === 1 ? members[0] : undefined;
+  const openDesk = () => router.navigate({ pathname: "/desk/[id]", params: { id: threadId } });
   const back = () => (router.canGoBack() ? router.back() : router.replace("/"));
   return (
     <View pointerEvents="box-none" className="absolute inset-x-0 top-0" style={{ paddingTop: insets.top + 4 }}>
@@ -61,6 +62,11 @@ export function ChatHeader({ threadId, title, members }: { threadId: string; tit
             )}
           </View>
         </View>
+        {desk && (
+          <View className="ml-auto">
+            <RoundButton icon={Monitor} label={solo ? `Open ${solo.name}'s desk` : "Open the bots' desks"} onPress={openDesk} />
+          </View>
+        )}
       </View>
     </View>
   );

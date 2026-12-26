@@ -22,7 +22,7 @@ if (args.includes("--input-format")) {
 
 const prompt = await Bun.stdin.text();
 const mcpUrl: string = JSON.parse(args[args.indexOf("--mcp-config") + 1]!).mcpServers.fabsbot.url;
-const MARKERS = ["work", "ask", "now", "markdown", "slow", "approve", "file", "multi", "other", "relay", "cards", "limit"] as const;
+const MARKERS = ["work", "ask", "now", "markdown", "slow", "approve", "file", "multi", "other", "relay", "cards", "limit", "screen", "computer"] as const;
 const marker = MARKERS.reduce<string>((best, m) => (prompt.lastIndexOf(`[${m}]`) > prompt.lastIndexOf(`[${best}]`) ? m : best), "work");
 const sessionId = crypto.randomUUID();
 const PICTURE = "iVBORw0KGgoAAAANSUhEUgAAAGAAAABACAIAAABqVuVZAAAAhElEQVR42u3XwQ0AEBBFwS1VU/pRgJ7oAIlwYJJ3/snObaPlmFcXenQnAAECBAgQIECAAAECBOgE0MfHr+wAAgQIECBAgAABAgQI0BEgz6pvHhAgQIAAAQIECBAgQNeBoiSNQgAIECBAgAABAiRAgAABAgQIECABAgQIECBAgAAJEKC9OhK2kz8+8JOPAAAAAElFTkSuQmCC";
@@ -112,6 +112,12 @@ if (marker === "now") {
   await call("show_html", { path: page, title: "Monthly budget" });
   await call("request_secret", { name: "Weather API key", env_key: "WEATHER_API_KEY", description: "Find it under Settings, then API." });
   reply("Two things to open on your PC.");
+} else if (marker === "screen") {
+  await call("screen_open", { url: process.env.FABS_E2E_PAGE });
+  reply("The page is open on my screen.");
+} else if (marker === "computer") {
+  await call("computer_open", { command: "true" });
+  reply("My computer is on.");
 } else {
   reply("Done. The summary is ready for you.");
 }

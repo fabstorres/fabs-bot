@@ -1,7 +1,7 @@
 import { Children, isValidElement, type ReactNode } from "react";
 import { ActivityIndicator, View } from "react-native";
 import { Text } from "@/components/ui/text";
-import { unreachable, type Loaded } from "@/settings";
+import { unreachable, type Loaded } from "@/loading";
 import { useStore } from "@/store";
 import { cn } from "@/lib/utils";
 

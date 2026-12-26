@@ -1,0 +1,199 @@
+import { beforeEach, expect, mock, test } from "bun:test";
+import type { Routine, ServerEvent } from "../../shared/types";
+
+type Call = { path: string; resolve(value: unknown): void; reject(error: unknown): void };
+
+class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+let calls: Call[] = [];
+let alerts: string[] = [];
+let pairing = 0;
+let session = 0;
+const forgotten: (() => void)[] = [];
+const listeners: ((event: ServerEvent) => void)[] = [];
+
+mock.module("react-native", () => ({ default: {}, Alert: { alert: (title: string) => alerts.push(title) }, AppState: { currentState: "active", addEventListener: () => {} } }));
+mock.module("./files", () => ({ default: {}, clearFiles: () => {}, shareDeskFile: () => {} }));
+mock.module("./api", () => ({
+  default: {},
+  ApiError,
+  UNREACHABLE: "Can't reach your PC.",
+  isPicture: () => false,
+  api: (path: string) => new Promise((resolve, reject) => calls.push({ path, resolve, reject })),
+}));
+mock.module("./connection", () => ({
+  default: {},
+  currentPc: () => null,
+  currentSession: () => {
+    const mine = session;
+    return () => mine === session;
+  },
+  currentPairing: () => {
+    const mine = pairing;
+    return () => mine === pairing;
+  },
+  newestOnly: () => {
+    let last = 0;
+    return () => {
+      const mine = ++last;
+      return () => mine === last;
+    };
+  },
+  onForget: (listener: () => void) => forgotten.push(listener),
+  onServerEvent: (listener: (event: ServerEvent) => void) => listeners.push(listener),
+  reconnect: () => {},
+}));
+
+const { createDesk } = await import("./desk");
+const { useStore } = await import("./store");
+
+const drop = () => {
+  session++;
+  useStore.setState({ connection: "connecting" });
+};
+const hello = () => {
+  session++;
+  listeners.forEach((listener) => listener({ type: "hello" } as ServerEvent));
+  useStore.setState({ connection: "connected" });
+};
+const unpair = () => {
+  pairing++;
+  session++;
+  forgotten.forEach((listener) => listener());
+};
+
+const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
+const callTo = (path: string) => calls.findLast((c) => c.path === path)!;
+const filesOf = (path: string) => `/api/bots/a/files?path=${encodeURIComponent(path)}`;
+const folder = (path: string, ...names: string[]) => ({ path, entries: names.map((name) => ({ name, dir: false, size: 1, path: `${path}/${name}` })) });
+const routine = (enabled: boolean): Routine => ({ id: "r1", botId: "a", name: "Brief", cron: "0 8 * * *", prompt: "", threadId: null, enabled, lastRunAt: null, nextRunAt: null });
+
+async function openDesk() {
+  const desk = createDesk("a");
+  const leave = desk.show();
+  callTo(filesOf("")).resolve(folder("", "plan.md"));
+  callTo("/api/routines").resolve([routine(true), { ...routine(true), id: "r2", botId: "b" }]);
+  await settled();
+  return { desk, leave, contents: desk.useContents.getState };
+}
+
+beforeEach(() => {
+  calls = [];
+  alerts = [];
+  useStore.setState({ connection: "connected" });
+});
+
+test("answers that arrive after leaving the page are dropped", async () => {
+  const { desk, leave, contents } = await openDesk();
+  void desk.refresh();
+  leave();
+  callTo(filesOf("")).resolve(folder("", "late.md"));
+  callTo("/api/routines").resolve([]);
+  await settled();
+  expect(contents().files.data!.entries.map((e) => e.name)).toEqual(["plan.md"]);
+  expect(contents().routines.data!.map((r) => r.id)).toEqual(["r1"]);
+});
+
+test("disconnecting empties the page, and late answers neither fill it again nor show an error", async () => {
+  const { desk, contents } = await openDesk();
+  void desk.refresh();
+  void desk.openFolder("notes", "notes");
+  void desk.switchRoutine(routine(true), false);
+  unpair();
+  callTo(filesOf("")).resolve(folder("", "late.md"));
+  callTo(filesOf("notes")).reject(new ApiError(0, "Can't reach your PC."));
+  callTo("/api/routines").resolve([routine(true)]);
+  callTo("/api/routines/r1").reject(new ApiError(0, "Can't reach your PC."));
+  await settled();
+  expect(contents()).toEqual({ files: {}, routines: {}, switching: {}, refreshing: false });
+  expect(alerts).toEqual([]);
+});
+
+test("a slow folder doesn't replace the one opened after it", async () => {
+  const { desk, contents } = await openDesk();
+  void desk.openFolder("slow", "slow");
+  void desk.openFolder("fast", "fast");
+  callTo(filesOf("fast")).resolve(folder("fast"));
+  await settled();
+  callTo(filesOf("slow")).resolve(folder("slow"));
+  await settled();
+  expect(contents().files.data!.path).toBe("fast");
+});
+
+test("when the open folder was deleted on the PC, coming back online shows the desk's top folder", async () => {
+  const { desk, contents } = await openDesk();
+  void desk.openFolder("notes", "notes");
+  callTo(filesOf("notes")).resolve(folder("notes"));
+  await settled();
+  hello();
+  callTo(filesOf("notes")).reject(new ApiError(404, "no such folder"));
+  await settled();
+  callTo(filesOf("")).resolve(folder("", "plan.md"));
+  await settled();
+  expect(contents().files).toEqual({ data: folder("", "plan.md") });
+});
+
+test("a switch that couldn't be saved goes back, even when the list can't reload", async () => {
+  const { desk, contents } = await openDesk();
+  const switching = desk.switchRoutine(routine(true), false);
+  expect(contents().switching.r1).toBe(false);
+  callTo("/api/routines/r1").reject(new ApiError(0, "Can't reach your PC."));
+  await settled();
+  callTo("/api/routines").reject(new ApiError(0, "Can't reach your PC."));
+  await switching;
+  expect(contents().switching.r1).toBeUndefined();
+  expect(contents().routines.data![0]!.enabled).toBe(true);
+  expect(alerts).toEqual(["Couldn't turn off Brief"]);
+});
+
+test("a request lost with the connection leaves no error and asks for nothing else", async () => {
+  const { desk, contents } = await openDesk();
+  void desk.openFolder("notes", "notes");
+  callTo(filesOf("notes")).resolve(folder("notes"));
+  await settled();
+  void desk.refresh();
+  drop();
+  const asked = calls.length;
+  callTo(filesOf("notes")).reject(new ApiError(404, "no such folder"));
+  callTo("/api/routines").reject(new ApiError(0, "Can't reach your PC."));
+  await settled();
+  void desk.openFolder("older", "older");
+  hello();
+  callTo(filesOf("older")).reject(new ApiError(0, "Can't reach your PC."));
+  await settled();
+  expect(calls.slice(asked).map((c) => c.path)).toEqual([filesOf("older"), filesOf("notes"), "/api/routines"]);
+  expect(contents().files).toEqual({ data: folder("notes") });
+  expect(alerts).toEqual([]);
+});
+
+test("the spinner stays through a reconnect until the lists have loaded again", async () => {
+  const { desk, contents } = await openDesk();
+  const refreshed = desk.refresh();
+  drop();
+  calls.forEach((c) => c.reject(new ApiError(0, "Can't reach your PC.")));
+  await refreshed;
+  expect(contents().refreshing).toBe(true);
+  hello();
+  callTo(filesOf("")).resolve(folder("", "plan.md"));
+  callTo("/api/routines").resolve([]);
+  await settled();
+  expect(contents().refreshing).toBe(false);
+});
+
+test("a switch or a run during a reconnect says so and never reaches the PC", async () => {
+  const { desk, contents } = await openDesk();
+  drop();
+  const asked = calls.length;
+  await desk.switchRoutine(routine(true), false);
+  expect(await desk.runRoutine(routine(true))).toBe(false);
+  expect(calls).toHaveLength(asked);
+  expect(contents().switching).toEqual({});
+  expect(alerts).toEqual(["Couldn't turn off Brief", "Couldn't run Brief"]);
+});
