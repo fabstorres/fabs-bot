@@ -29,13 +29,35 @@ The iPhone app in `mobile/` is a client for one PC. On first launch it opens on 
 
 Preconditions:
 
-- `control-fabs` does not drive the app. The harness is `bun mobile/e2e/run.ts`, which needs a Mac with Xcode 26.6, a booted iOS 26.5 simulator with the app installed, and Maestro 2.13.0. Without a Mac, run the `iPhone app` workflow on a pull request that touches `mobile/`, `shared/` or `server/`, or by hand from the Actions tab once it is on `main`. Most of a run is the build.
+- `control-fabs` does not drive the app. iPhone builds and checks happen on a Mac with Xcode, never on GitHub: CI only installs the app's dependencies, checks its types and runs `bun test src`. Build the app and check the build as in **Build** below, then install it on a booted simulator.
+- The harness is `bun mobile/e2e/run.ts`, which also needs Maestro 2.13.0. Without Maestro, start the same test PC by hand and use the app yourself, in the order of the flows below.
 - The harness starts its own Fabs Bot server on port 4890 with scratch `FABS_DATA_DIR`, `FABS_WORK_ROOT` and `CLAUDE_CONFIG_DIR`. Stand-in `tailscale` and `claude` CLIs in `mobile/e2e/stand-ins` give the server a Tailscale name and address and answer bot turns without a login.
-- The test PC needs the Tailscale address `100.64.0.10` on its loopback, `/etc/hosts` lines for `pc.fabs-e2e.ts.net` and `pc.fabs-e2e.test`, and the computer name `fabs-e2e`. The workflow's `Set up the test PC` step does this. The app then reaches the server by a Tailscale name, so the server treats it as a remote device.
-- `mobile/e2e/flows/app.yaml` runs every flow in order. Screenshots land in `mobile/e2e/out/screens/<step>-light.png` and `-dark.png`, the whole run in `mobile/e2e/out/run.mp4`, and each server-side check in `mobile/e2e/out/checks.txt`. The workflow uploads `mobile/e2e/out` as the `iphone-simulator` artifact.
+- The test PC needs the Tailscale address `100.64.0.10` on its loopback, `/etc/hosts` lines for `pc.fabs-e2e.ts.net` and `pc.fabs-e2e.test`, and the computer name `fabs-e2e`. The app then reaches the server by a Tailscale name, so the server treats it as a remote device.
+- `mobile/e2e/flows/app.yaml` runs every flow in order. Screenshots land in `mobile/e2e/out/screens/<step>-light.png` and `-dark.png`, the whole run in `mobile/e2e/out/run.mp4`, and each server-side check in `mobile/e2e/out/checks.txt`.
 
 - **Before the app starts.** `checks.txt` shows that both names resolve to the Tailscale address, that the computer is named `fabs-e2e`, that the API answers on loopback, and that it answers `401` over the Tailscale name with no token and with a made-up token.
-- **Build.** The `Check the app's network rules and Keychain access` step reads the built app's `Info.plist`: arbitrary loads off, no local networking, and only `ts.net` and `100.64.0.0/10` allowed over plain HTTP. It also extracts the simulated entitlements from the binary's `__TEXT,__entitlements` section with `segedit` and fails unless `application-identifier` ends with `codes.fabs.bot.mobile`. The team prefix in front of it varies, so the check leaves it out.
+- **Build.** From `mobile/`, with the simulator's id in `SIM`:
+
+  ```sh
+  bunx bun@1.4.5 install --frozen-lockfile
+  bunx expo prebuild --platform ios --no-install
+  (cd ios && pod install)
+  xcodebuild -workspace ios/FabsBot.xcworkspace -scheme FabsBot -configuration Release -sdk iphonesimulator \
+    -destination "platform=iOS Simulator,id=$SIM" -derivedDataPath build -jobs 4 ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
+    CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=NO build
+  ```
+
+- **After every build**, check the network rules and the Keychain entitlement. Each command must succeed:
+
+  ```sh
+  APP=build/Build/Products/Release-iphonesimulator/FabsBot.app
+  plutil -extract NSAppTransportSecurity json -o - "$APP/Info.plist" |
+    jq -e '.NSAllowsArbitraryLoads == false and (.NSAllowsLocalNetworking // false) == false and (.NSExceptionDomains | keys) == ["100.64.0.0/10", "ts.net"]'
+  segedit "$APP/FabsBot" -extract __TEXT __entitlements build/entitlements.plist
+  plutil -extract application-identifier raw build/entitlements.plist | grep '\.codes\.fabs\.bot\.mobile$'
+  ```
+
+  The first one proves that arbitrary loads and local networking are off, and that plain HTTP reaches only `ts.net` and `100.64.0.0/10`. The last two read the simulated entitlements from the app itself. The team prefix in front of the app id varies, so the check leaves it out.
 - **First launch** (`first-launch.yaml`). The app opens on `Connect to your PC`. Shot `01-connect`.
 - **Camera** (`scan.yaml`). `Connect to your PC` opens the camera screen. Shot `02-scan`. The simulator has no camera, so scanning itself is untested.
 - **Bad codes** (`bad-codes.yaml`). A made-up code says `expired or was already used` (shot `03-bad-code`). A closed port says `Can't reach your PC` and names Tailscale. A used code says `expired or was already used`. A link to `pc.fabs-e2e.test` over plain HTTP says `points outside Tailscale`, and `checks.txt` shows the code still works afterwards, so the app never sent it. A plain-HTTP link to a public address says `points outside Tailscale`, and a link to another site says `isn't from Fabs Bot`.
@@ -57,7 +79,7 @@ Preconditions:
 - A text size change only shows where React redraws something below the native screen. Each clone of a react-native-screens screen marks itself for layout without telling its parent, so the text's own re-measure stops there. The app puts the text size into the stack's `contentStyle`, which redraws every screen. A change above the `Stack` only works when the same commit also redraws the screen, such as the one-time catch-up of the screen's native size. That's why it worked once on the connect screen and never on the list.
 - The first time the keyboard opens, the simulator covers it with the slide-to-type intro. `bad-codes.yaml` taps its `Continue` when it's there, so shots show the keys. Setting `DidShowContinuousPathIntroduction` in `com.apple.Preferences` doesn't stop the card on iOS 26.5.
 - The harness pastes pairing links through the simulator's pasteboard (`simctl pbcopy`), so no link or code appears in Maestro's logs. Don't type them with `inputText`.
-- The app shows the name the PC's server reports, which is the computer's own name. On any computer not named `fabs-e2e`, the harness stops before the app starts, so a real name never reaches a screenshot. On your own Mac, run the workflow instead of renaming the Mac.
+- The app shows the name the PC's server reports, which is the computer's own name. On any computer not named `fabs-e2e`, the harness stops before the app starts, so a real name never reaches a screenshot. Don't rename your Mac: start the server with a scratch `bun --preload` script that makes `os.hostname()` return `fabs-e2e`.
 - The simulator keeps JavaScript timers running while the app is in the background, so `background.yaml` can pass on the app's own retry even if reconnecting on return were broken. Check coming back from the background on a real iPhone.
 - The app counts as remote only because it uses a Tailscale name. Pointing it at `127.0.0.1` or `localhost` makes the server treat it as the PC's owner, and the checks prove nothing.
 - Bot turns come from the stand-in `claude`. A message ending in `[work]` finishes with a reply, and one ending in `[ask]` asks a question. Each turn takes 10 s, so `Working on it` stays long enough to see.
