@@ -43,6 +43,11 @@ let focused: string | null = null;
 const active = () => AppState.currentState === "active";
 const threadOf = (threadId: string) => useStore.getState().threads.find((t) => t.id === threadId);
 
+function upToDate(threadId: string) {
+  const w = get().windows[threadId];
+  return useStore.getState().connection === "connected" && !!w?.loaded && !w.stale;
+}
+
 export const windowOf = (s: Chat, threadId: string) => s.windows[threadId] ?? EMPTY_WINDOW;
 export const draftOf = (s: Chat, threadId: string) => s.drafts[threadId] ?? EMPTY_DRAFT;
 
@@ -60,7 +65,9 @@ export const notice = (threadId: string, text: string | null) => set({ notices: 
 export const ALREADY_ANSWERED = "This question was already answered.";
 export const ANSWERED_ELSEWHERE = "Already answered on another device.";
 
-const markRead = (threadId: string) => void api(`/api/threads/${threadId}/read`, { method: "POST" }).catch(() => null);
+function markRead(threadId: string) {
+  if (focused === threadId && active() && upToDate(threadId) && threadOf(threadId)?.unread) void api(`/api/threads/${threadId}/read`, { method: "POST" }).catch(() => null);
+}
 
 export async function loadNewest(threadId: string) {
   const same = currentPairing();
@@ -72,6 +79,7 @@ export async function loadNewest(threadId: string) {
     newestApplied[threadId] = startedAt;
     setWindow(threadId, (w) => mergeNewest(w, page, startedAt, PAGE_SIZE, deleted));
     settle(threadId, page);
+    markRead(threadId);
   } catch {
     if (same()) set({ loadFailed: { ...get().loadFailed, [threadId]: true } });
   }
@@ -127,14 +135,12 @@ function applyChat(e: ServerEvent) {
       deleted.add(e.messageId);
       return setWindow(e.threadId, (w) => removeMessage(w, e.messageId));
     case "thread":
-      if (e.thread.id === focused && e.thread.unread > 0 && active()) markRead(e.thread.id);
-      return;
+      return markRead(e.thread.id);
     case "hello": {
       const open = focused ? get().windows[focused] : undefined;
       set({ windows: focused && open ? { [focused]: { ...open, stale: true } } : {} });
-      if (!focused) return;
-      if (threadOf(focused)?.unread && active()) markRead(focused);
-      return void loadNewest(focused);
+      if (focused) void loadNewest(focused);
+      return;
     }
   }
 }
@@ -142,7 +148,7 @@ function applyChat(e: ServerEvent) {
 onServerEvent(applyChat);
 
 AppState.addEventListener("change", (state) => {
-  if (state === "active" && focused && threadOf(focused)?.unread) markRead(focused);
+  if (state === "active" && focused) markRead(focused);
 });
 
 onForget(() => {
@@ -205,12 +211,20 @@ async function upload(threadId: string, photos: Photo[], same: () => boolean) {
   return done;
 }
 
+function notReady(threadId: string) {
+  const connection = useStore.getState().connection;
+  if (connection === "offline") return "Not sent: this iPhone is offline. Your message is kept here.";
+  if (connection !== "connected") return "Not sent: still reconnecting to your PC. Your message is kept here.";
+  if (!upToDate(threadId)) return "Not sent: this chat is still loading. Your message is kept here.";
+  return null;
+}
+
 export async function send(threadId: string, card: Card | null) {
   const draft = draftOf(get(), threadId);
   const text = draft.text.trim();
   if ((!text && !draft.photos.length) || get().sending[threadId]) return;
-  const connection = useStore.getState().connection;
-  if (connection !== "connected") return notice(threadId, connection === "offline" ? "Not sent: this iPhone is offline. Your message is kept here." : "Not sent: still reconnecting to your PC. Your message is kept here.");
+  const problem = notReady(threadId);
+  if (problem) return notice(threadId, problem);
   const same = currentPairing();
   set({ sending: { ...get().sending, [threadId]: true }, notices: { ...get().notices, [threadId]: null } });
   try {
