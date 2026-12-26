@@ -95,7 +95,7 @@ export default function NewBot() {
             </View>
           </>
         )}
-        <View className="mt-auto gap-2 px-6 pt-4" style={{ paddingBottom: insets.bottom + 12 }}>
+        <View className="mt-auto gap-2 px-6 pt-4" style={{ paddingBottom: insets.bottom + (own ? 24 : 12) }}>
           {problem && (
             <Text role="alert" className="mb-2 text-center text-[15px] text-failing">
               {problem}
