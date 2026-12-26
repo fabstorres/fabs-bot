@@ -48,6 +48,7 @@ Object.assign(globalThis, {
 });
 
 const native: Record<string, object> = {
+  expo: { uuid: { v4: () => crypto.randomUUID() } },
   "expo/fetch": { fetch: phoneFetch },
   "expo-constants": { default: { expoConfig: { version: "0.1.0" } } },
   "expo-file-system": { File: class {}, Directory: class {}, Paths: {} },
