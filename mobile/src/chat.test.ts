@@ -136,12 +136,29 @@ test("a Something else pick stays with its question even when that question clos
   chat.pickCard("t3", { messageId: "qa", partIndex: 0 });
   emit({ type: "message", message: question("qa", "t3", 1, 1) });
   chat.setText("t3", "Saturday");
-  expect(await chat.send("t3")).toBe(false);
-  expect(calls.some((c) => c.path.includes("/answer"))).toBe(false);
+  const first = chat.send("t3");
+  await settled();
+  callTo("/api/messages/qa/answer").reject(new ApiError(400, "can't answer that"));
+  expect(await first).toBe(false);
+  expect(calls.some((c) => c.path === "/api/messages/qb/answer")).toBe(false);
   expect(draft("t3").text).toBe("Saturday");
   void chat.send("t3");
   await settled();
   expect(posted("t3")[0]!.body).toEqual({ id: draft("t3").id, text: "Saturday", fileIds: [] });
+});
+
+test("a send its live copy confirmed stays sent when its answer fails, and text typed meanwhile is the next draft", async () => {
+  await open("t9", []);
+  chat.setText("t9", "First");
+  void chat.send("t9");
+  await settled();
+  chat.setText("t9", "Second");
+  const sent = posted("t9")[0]!;
+  emit({ type: "message", message: message((sent.body as { id: string }).id, "t9", 1, text("First"), "user") });
+  sent.reject(new ApiError(0, "Can't reach your PC."));
+  await settled();
+  expect(chat.useChat.getState().notices.t9 ?? null).toBe(null);
+  expect(draft("t9").text).toBe("Second");
 });
 
 test("a chat is only marked read once its messages loaded", async () => {
@@ -198,7 +215,7 @@ test("a photo that finishes uploading while the chat catches up isn't sent, and 
   expect(draft("t7").photos[0]?.fileId).toBe("f7");
 });
 
-test("a slow new direct chat neither beats a later tap, nor comes back after it was deleted or missed a reconnect", async () => {
+test("a slow new direct chat neither beats a later tap, nor comes back after it was deleted, missed a reconnect or belongs to an earlier pairing", async () => {
   const first = chat.openDirect("bot-a");
   chat.openThread("t8");
   callTo("/api/bots/bot-a/direct").resolve(thread("direct-a"));
@@ -213,4 +230,10 @@ test("a slow new direct chat neither beats a later tap, nor comes back after it 
   await third;
   expect(navigate.mock.calls.map(([to]) => to.params.id)).toEqual(["t8"]);
   expect(useStore.getState().threads.some((t) => t.id.startsWith("direct-"))).toBe(false);
+  const fourth = chat.openDirect("bot-d");
+  unpair();
+  useStore.setState({ threads: [thread("direct-d")] });
+  callTo("/api/bots/bot-d/direct").resolve(thread("direct-d"));
+  await fourth;
+  expect(navigate.mock.calls.map(([to]) => to.params.id)).toEqual(["t8"]);
 });
