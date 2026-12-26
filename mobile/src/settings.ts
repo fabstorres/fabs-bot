@@ -4,7 +4,7 @@ import { create } from "zustand";
 import { LIMITS_PROVIDERS } from "../../shared/limits";
 import type { Device, LimitsProviderId, ProviderInfo, ProviderLimits } from "../../shared/types";
 import { api, ApiError } from "./api";
-import { onServerEvent } from "./connection";
+import { currentPairing, onForget, onServerEvent } from "./connection";
 
 export type Loaded<T> = { data?: T; problem?: string };
 type Data = { devices: Device[]; providers: ProviderInfo[] } & Record<LimitsProviderId, ProviderLimits>;
@@ -51,24 +51,31 @@ onServerEvent((e) => {
   if (e.type === "devices") void loadDevices();
 });
 
+function clear() {
+  latest = {};
+  set(NOTHING);
+}
+
+onForget(clear);
+
 export function openSettings() {
   opened = true;
   void loadSettings();
   return () => {
     opened = false;
-    latest = {};
-    set(NOTHING);
+    clear();
   };
 }
 
 export const useOpenSettings = () => useFocusEffect(openSettings);
 
 export async function removeDevice({ id, label }: Device) {
+  const same = currentPairing();
   try {
     await api(`/api/devices/${id}`, { method: "DELETE" });
   } catch (e) {
     const gone = e instanceof ApiError && (e.status === 404 || e.status === 401);
-    if (!gone) Alert.alert(`Couldn't remove ${label}`, (e as Error).message);
+    if (same() && !gone) Alert.alert(`Couldn't remove ${label}`, (e as Error).message);
   }
-  await loadDevices();
+  if (same()) await loadDevices();
 }
