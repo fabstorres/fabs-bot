@@ -11,7 +11,7 @@ export type FilePart = Extract<MessagePart, { type: "file" }>;
 export type Group = { kind: "pictures"; files: FilePart[] } | { kind: "part"; part: MessagePart; index: number };
 
 const TIME_GAP_MS = 30 * 60_000;
-const SHOWN = new Set<string>(["text", "tool", "file", "html", "question", "approval", "screen", "webhook", "webhook-setup", "connector", "secret"]);
+const SHOWN = new Set<string>(["text", "tool", "file", "html", "question", "approval", "screen", "webhook", "webhook-setup", "connector", "secret", "limit"]);
 
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 

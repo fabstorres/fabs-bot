@@ -233,6 +233,10 @@ export async function stop(threadId: string) {
   await api(`/api/threads/${threadId}/stop`, { method: "POST" }).catch((e: Error) => notice(threadId, `Couldn't stop. ${e.message}`));
 }
 
+export async function settleLimit(message: Message, action: "continue" | "cancel") {
+  await api(`/api/messages/${message.id}/limit`, { method: "POST", body: { action } }).catch((e: Error) => notice(message.threadId, `Couldn't ${action}. ${e.message}`));
+}
+
 export async function answer(messageId: string, partIndex: number, input: { option?: number; options?: number[] }) {
   try {
     await api(`/api/messages/${messageId}/answer`, { method: "POST", body: { partIndex, ...input } });

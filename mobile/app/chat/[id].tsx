@@ -80,7 +80,7 @@ function Conversation({ thread }: { thread: Thread }) {
   const name = members.length === 1 ? members[0]!.name : thread.kind === "backchannel" ? "both bots" : "the group";
   const items = useMemo(() => buildItems(chat.messages, multi), [chat.messages, multi]);
   const card = activeCard(chat.messages, picked);
-  const working = chat.messages.some((m) => m.status === "streaming");
+  const working = chat.messages.some((m) => m.status === "streaming" || m.parts.some((p) => p.type === "limit" && p.auto && !p.ended));
 
   const onSomethingElse = useCallback((messageId: string, partIndex: number) => {
     setPicked({ messageId, partIndex });

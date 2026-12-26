@@ -1,12 +1,14 @@
-import { Clock, FileQuestionMark, KeyRound, Monitor, Plug, Shapes, Webhook, type LucideIcon } from "lucide-react-native";
+import { Clock, FileQuestionMark, Hourglass, KeyRound, Monitor, Plug, Shapes, Webhook, type LucideIcon } from "lucide-react-native";
 import { Component, memo, useState, type ReactNode } from "react";
 import { Image, Pressable, Text as RNText, View } from "react-native";
+import { clockTime } from "../../../../shared/clock";
 import type { Bot, BotState, Message, MessagePart } from "../../../../shared/types";
 import { workingLabel } from "../../../../shared/working";
 import { fileSource, formatSize } from "@/api";
-import { openThread } from "@/chat";
+import { openThread, settleLimit } from "@/chat";
 import { BotShape } from "@/components/BotShape";
 import { Markdown } from "@/components/Markdown";
+import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
 import { shareFile } from "@/files";
 import { useStore } from "@/store";
@@ -17,12 +19,13 @@ import { ApprovalCard } from "./ApprovalCard";
 import { QuestionCard } from "./QuestionCard";
 
 type ToolPart = Extract<MessagePart, { type: "tool" }>;
+type LimitPart = Extract<MessagePart, { type: "limit" }>;
 type PcPart = Extract<MessagePart, { type: "html" | "screen" | "connector" | "secret" | "webhook" | "webhook-setup" }>;
 
 const ACTIVE: BotState[] = ["thinking", "working", "waiting", "blocked"];
 const SETTLED = { done: "Handed back", skipped: "Skipped", closed: "Closed" } as const;
 
-export function PcOnlyCard({ icon: Icon, title, detail }: { icon: LucideIcon; title: string; detail: string }) {
+function InfoCard({ icon: Icon, title, detail, children }: { icon: LucideIcon; title: string; detail: string; children?: ReactNode }) {
   const { colors } = useTheme();
   return (
     <View className="w-72 max-w-full flex-row items-center gap-3 rounded-2xl border border-border bg-card p-3">
@@ -35,6 +38,7 @@ export function PcOnlyCard({ icon: Icon, title, detail }: { icon: LucideIcon; ti
         </Text>
         <Text className="text-[13px] text-muted-foreground">{detail}</Text>
       </View>
+      {children}
     </View>
   );
 }
@@ -67,13 +71,33 @@ function describe(part: PcPart, bots: Bot[]): { icon: LucideIcon; title: string;
   }
 }
 
+function LimitCard({ part, message }: { part: LimitPart; message: Message }) {
+  const connected = useStore((s) => s.connection === "connected");
+  const [busy, setBusy] = useState(false);
+  const continues = part.auto && !part.ended;
+  const settle = async () => {
+    setBusy(true);
+    await settleLimit(message, continues ? "cancel" : "continue");
+    setBusy(false);
+  };
+  return (
+    <InfoCard icon={Hourglass} title="Reached its usage limit" detail={`${continues ? "Continues" : "Resets"} at ${clockTime(part.until)}`}>
+      {!part.ended && (
+        <Button variant={continues ? "ghost" : "outline"} size="sm" disabled={busy || !connected} onPress={() => void settle()} className="rounded-full">
+          <Text>{continues ? "Cancel" : "Continue"}</Text>
+        </Button>
+      )}
+    </InfoCard>
+  );
+}
+
 class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() {
     return { failed: true };
   }
   render() {
-    return this.state.failed ? <PcOnlyCard icon={FileQuestionMark} title="This message can't be shown here" detail="Open Fabs Bot on your PC to read it." /> : this.props.children;
+    return this.state.failed ? <InfoCard icon={FileQuestionMark} title="This message can't be shown here" detail="Open Fabs Bot on your PC to read it." /> : this.props.children;
   }
 }
 
@@ -205,13 +229,15 @@ function PartView({ part, index, message, bot, error, onSomethingElse }: { part:
       return <QuestionCard part={part} index={index} message={message} onSomethingElse={onSomethingElse} />;
     case "approval":
       return <ApprovalCard part={part} />;
+    case "limit":
+      return <LimitCard part={part} message={message} />;
     case "html":
     case "screen":
     case "connector":
     case "secret":
     case "webhook":
     case "webhook-setup":
-      return <PcOnlyCard {...describe(part, bots)} />;
+      return <InfoCard {...describe(part, bots)} />;
     default:
       return null;
   }
