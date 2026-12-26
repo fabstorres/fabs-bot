@@ -10,6 +10,7 @@ import { Text } from "@/components/ui/text";
 import { reconnect } from "@/connection";
 import { botNote, buildRows, formatTime, type Flag, type Row } from "@/rows";
 import { useStore } from "@/store";
+import { useAccessibilityText } from "@/text-size";
 import { useTheme } from "@/theme";
 import { cn } from "@/lib/utils";
 
@@ -21,6 +22,7 @@ function FlagDot({ flag }: { flag: Exclude<Flag, null> }) {
 
 function RowView({ row }: { row: Row }) {
   const bots = useStore((s) => s.bots);
+  const stacked = useAccessibilityText();
   const status = useStore((s) => (row.kind === "bot" ? s.statuses[row.bot.id] : undefined));
   const name = row.kind === "bot" ? row.bot.name : row.title;
   const tag = row.kind === "bot" ? row.bot.label : "";
@@ -31,12 +33,12 @@ function RowView({ row }: { row: Row }) {
     <View accessible accessibilityLabel={label} testID={`${row.kind}-${name}`} className="flex-row items-center gap-3 px-4 py-2.5">
       {row.kind === "bot" ? <BotShape shape={row.bot.shape} color={row.bot.color} state={status?.state} /> : <ShapeCluster bots={row.members} />}
       <View className="min-w-0 flex-1 gap-0.5">
-        <View className="flex-row items-center gap-2">
-          <View className="min-w-0 flex-1 flex-row items-center gap-1.5">
-            <Text numberOfLines={1} className="shrink text-base font-semibold">
+        <View className={cn("gap-x-2", !stacked && "flex-row items-center")}>
+          <View className={cn("min-w-0 flex-row items-center gap-1.5", !stacked && "flex-1")}>
+            <Text numberOfLines={stacked ? 2 : 1} className="shrink text-base font-semibold">
               {name}
             </Text>
-            {tag ? (
+            {tag && !stacked ? (
               <View className="max-w-[45%] shrink-0 rounded-md bg-secondary px-1.5 py-0.5">
                 <Text numberOfLines={1} className="text-xs text-muted-foreground">
                   {tag}
