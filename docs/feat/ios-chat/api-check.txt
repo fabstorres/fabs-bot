@@ -31,6 +31,7 @@ ok   a token in the address is refused too (401)
 ok   sending again with the draft's message id returns the first message and stores it once
 ok   the same message id in another chat is refused (409)
 ok   a message id that isn't a UUID is refused (400)
+ok   a message id in capitals is refused (400), so one message has one spelling
 
 # Files from a bot
 ok   the bot's reply carries week-plan.md and chart.png as file parts
@@ -45,9 +46,11 @@ ok   stopping ends the reply early (status "error", text "Writing Stopped.")
 ok   one answer: picking B answers the card
 ok   the card shows B as the answer
 ok   the answer is posted as a card answer, which the app hides like the web app
-ok   answering again is refused (400 "can't answer that"), which the app shows as already answered
+ok   picking B again is taken as the same answer (200) and posts nothing new
+ok   answering differently is refused (400 "can't answer that"), which the app shows as already answered
 ok   several answers: A and C are saved together
 ok   a typed answer is saved as the custom answer
+ok   sending the same typed answer again is accepted (200) with one answer, one event and one reply (1, 1, 1)
 
 # Approvals
 ok   the card carries the whole command to read before allowing

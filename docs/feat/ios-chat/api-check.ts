@@ -189,6 +189,7 @@ check(once.id === draftId && again.id === draftId && (await all(thread.id)).filt
 await replied(thread.id, () => true, "reply to the message sent twice");
 check((await phonePost(`/api/threads/${longThread.id}/messages`, { id: draftId, text: "Not here" })).status === 409, "the same message id in another chat is refused (409)");
 check((await phonePost(`/api/threads/${thread.id}/messages`, { id: "draft-1", text: "Not sent" })).status === 400, "a message id that isn't a UUID is refused (400)");
+check((await phonePost(`/api/threads/${thread.id}/messages`, { id: crypto.randomUUID().toUpperCase(), text: "Not sent" })).status === 400, "a message id in capitals is refused (400), so one message has one spelling");
 
 console.log("\n# Files from a bot");
 await send(thread.id, "Share the plan [file]");
@@ -220,8 +221,11 @@ const afterAnswer = await all(thread.id);
 const answeredPart = afterAnswer.find((m) => m.id === asked.m.id)!.parts[asked.index];
 check(answeredPart?.type === "question" && answeredPart.answered === 1, "the card shows B as the answer");
 check(afterAnswer.some((m) => m.author === "user" && isCardAnswer(m)), "the answer is posted as a card answer, which the app hides like the web app");
+const answersTo = (ms: Message[], id: string) => ms.filter((m) => m.author === "user" && m.parts.some((p) => p.type === "answer" && p.messageId === id));
+const sameAgain = await phonePost(`/api/messages/${asked.m.id}/answer`, { partIndex: asked.index, option: 1 });
+check(sameAgain.status === 200 && answersTo(await all(thread.id), asked.m.id).length === 1, `picking B again is taken as the same answer (${sameAgain.status}) and posts nothing new`);
 const twice = await phonePost(`/api/messages/${asked.m.id}/answer`, { partIndex: asked.index, option: 0 });
-check(twice.status === 400, `answering again is refused (${twice.status} "${((await twice.json()) as { error: string }).error}"), which the app shows as already answered`);
+check(twice.status === 400, `answering differently is refused (${twice.status} "${((await twice.json()) as { error: string }).error}"), which the app shows as already answered`);
 
 await replied(thread.id, () => true, "the answer's reply");
 await send(thread.id, "Clean up [multi]");
@@ -233,12 +237,20 @@ check(multiPart?.type === "question" && multiPart.answeredOptions?.join() === "0
 await replied(thread.id, () => true, "the multi answer's reply");
 await send(thread.id, "Make an invite [other]");
 const other = partOf(await replied(thread.id, (t) => t.startsWith("Or tell me"), "the open question"), "question").pop()!;
+const typedMark = events.length;
 await phoneJson("POST", `/api/messages/${other.m.id}/answer`, { partIndex: other.index, text: "Teal" });
 const otherPart = (await all(thread.id)).find((m) => m.id === other.m.id)!.parts[other.index];
 check(otherPart?.type === "question" && otherPart.customAnswer === "Teal", "a typed answer is saved as the custom answer");
+const typedAgain = await phonePost(`/api/messages/${other.m.id}/answer`, { partIndex: other.index, text: " Teal " });
+await replied(thread.id, () => true, "the typed answer's reply");
+await Bun.sleep(4000);
+const afterTyped = await all(thread.id);
+const typedAnswer = answersTo(afterTyped, other.m.id);
+const typedEvents = events.slice(typedMark).filter((e) => e.type === "message" && e.message.parts.some((p) => p.type === "answer" && p.messageId === other.m.id));
+const typedReplies = afterTyped.filter((m) => m.author === "bot" && typedAnswer[0] && m.seq > typedAnswer[0].seq);
+check(typedAgain.status === 200 && typedAnswer.length === 1 && typedEvents.length === 1 && typedReplies.length === 1, `sending the same typed answer again is accepted (${typedAgain.status}) with one answer, one event and one reply (${typedAnswer.length}, ${typedEvents.length}, ${typedReplies.length})`);
 
 console.log("\n# Approvals");
-await replied(thread.id, () => true, "the typed answer's reply");
 await send(thread.id, "Clean the cache [approve]");
 const approval = await until("the approval card", async () => partOf(await all(thread.id), "approval").find((x) => !x.part.decision));
 check(approval.part.summary.includes("rm -rf ./build-cache && echo cleaned the build cache in the workspace"), "the card carries the whole command to read before allowing");
