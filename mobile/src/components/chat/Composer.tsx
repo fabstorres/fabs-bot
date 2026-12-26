@@ -128,10 +128,6 @@ export function Composer({ thread, name, card, working, input, onSend }: { threa
   const room = MAX_PHOTOS - draft.photos.length;
   const noRoom = sending || room <= 0;
 
-  const onType = (text: string) => {
-    if (!sending) setText(thread.id, text);
-  };
-
   const pick = () => {
     if (noRoom) return;
     const same = currentPairing();
@@ -165,7 +161,7 @@ export function Composer({ thread, name, card, working, input, onSend }: { threa
             ref={input}
             multiline
             value={draft.text}
-            onChangeText={onType}
+            onChangeText={(text) => setText(thread.id, text)}
             placeholder={card ? "Type your answer" : `Ask ${name}`}
             placeholderTextColor={colors["muted-foreground"]}
             accessibilityLabel="Message"

@@ -38,11 +38,6 @@ export function buildItems(messages: Message[], multi: boolean): Item[] {
     .reverse();
 }
 
-export function isOpenCard(messages: Message[], card: Card) {
-  const part = messages.find((m) => m.id === card.messageId)?.parts[card.partIndex];
-  return part?.type === "question" && part.answered === undefined;
-}
-
 function openCard(messages: Message[]): Card | null {
   const open = openQuestion(messages);
   return open ? { messageId: open.message.id, partIndex: open.index } : null;
