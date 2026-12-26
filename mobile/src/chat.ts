@@ -5,7 +5,7 @@ import { Alert, AppState } from "react-native";
 import { create } from "zustand";
 import type { Message, ServerEvent, Thread } from "../../shared/types";
 import { api, ApiError } from "./api";
-import { currentPairing, onForget, onServerEvent } from "./connection";
+import { currentPairing, newestOnly, onForget, onServerEvent } from "./connection";
 import { clearFiles } from "./files";
 import { EMPTY_WINDOW, mergeNewest, mergeOlder, PAGE_SIZE, removeMessage, upsertLive, type Window } from "./messages";
 import type { Row } from "./rows";
@@ -36,6 +36,8 @@ const EMPTY_DRAFT: Draft = { text: "", photos: [], card: null };
 const UPLOAD_TIMEOUT_MS = 120_000;
 const LIMIT_CHECK_TIMEOUT_MS = 30_000;
 const deleted = new Set<string>();
+const deletedThreads = new Set<string>();
+const nextOpen = newestOnly();
 let newestApplied: Record<string, number> = {};
 let held: Record<string, Record<string, Message> | undefined> = {};
 let unsettled: Record<string, { text: string; fileIds: string[]; card: Card | null; known: Set<string>; delivered: boolean } | undefined> = {};
@@ -145,6 +147,8 @@ function applyChat(e: ServerEvent) {
       return setWindow(e.threadId, (w) => removeMessage(w, e.messageId));
     case "thread":
       return markRead(e.thread.id);
+    case "thread.deleted":
+      return void deletedThreads.add(e.threadId);
     case "hello": {
       const open = focused ? get().windows[focused] : undefined;
       set({ windows: focused && open ? { [focused]: { ...open, stale: true } } : {} });
@@ -163,6 +167,7 @@ AppState.addEventListener("change", (state) => {
 onForget(() => {
   focused = null;
   deleted.clear();
+  deletedThreads.clear();
   newestApplied = {};
   held = {};
   unsettled = {};
@@ -309,19 +314,22 @@ export async function decide(requestId: string, decision: "allow" | "deny") {
 }
 
 export function openThread(threadId: string) {
+  nextOpen();
   router.navigate({ pathname: "/chat/[id]", params: { id: threadId } });
 }
 
 export async function openDirect(botId: string) {
   const known = useStore.getState().threads.find((t) => t.kind === "direct" && t.memberIds.length === 1 && t.memberIds[0] === botId);
   if (known) return openThread(known.id);
+  const latest = nextOpen();
+  const same = currentPairing();
   try {
     const thread = await api<Thread>(`/api/bots/${botId}/direct`, { method: "POST" });
-    const threads = useStore.getState().threads.filter((t) => t.id !== thread.id);
-    useStore.setState({ threads: [thread, ...threads].sort((a, b) => b.updatedAt - a.updatedAt) });
+    if (!latest() || !same() || deletedThreads.has(thread.id)) return;
+    if (!threadOf(thread.id)) useStore.setState({ threads: [thread, ...useStore.getState().threads].sort((a, b) => b.updatedAt - a.updatedAt) });
     openThread(thread.id);
   } catch (e) {
-    Alert.alert("Can't open this chat", (e as Error).message);
+    if (latest() && same()) Alert.alert("Can't open this chat", (e as Error).message);
   }
 }
 
