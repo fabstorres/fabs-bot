@@ -27,6 +27,8 @@ AccessibilityInfo.addEventListener("reduceMotionChanged", (on) => useReduceMotio
 const useAppActive = create(() => AppState.currentState === "active");
 AppState.addEventListener("change", (state) => useAppActive.setState(state === "active"));
 
+const SHORT_SCREEN = 700;
+
 const TURN = {
   animationName: { from: { transform: [{ rotate: "0deg" }] }, to: { transform: [{ rotate: "360deg" }] } },
   animationDuration: "45s",
@@ -75,6 +77,7 @@ function Shapes() {
 
 export default function Connect() {
   const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
   const accessibilityText = useAccessibilityText();
   const scroll = useRef<ScrollViewInstance>(null);
   const notice = useStore((s) => s.notice);
@@ -107,7 +110,7 @@ export default function Connect() {
     <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={-insets.bottom} className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
       <ScrollView ref={scroll} onLayout={showField} contentContainerClassName="grow" alwaysBounceVertical={false} keyboardShouldPersistTaps="handled">
         <View className="grow items-center justify-center px-12">
-          {!pasting && !accessibilityText && <Shapes />}
+          {!pasting && !accessibilityText && !(notice && height < SHORT_SCREEN) && <Shapes />}
           <Text role="heading" className="text-center text-4xl font-semibold tracking-tight">
             Fabs Bot
           </Text>
