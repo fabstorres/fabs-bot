@@ -163,7 +163,7 @@ const textOf = (m: Message | undefined) => m?.parts.flatMap((p) => (p.type === "
 
 async function settled(what: string, test: () => Promise<boolean>) {
   for (let i = 0; i < 40 && !(await test()); i++) await Bun.sleep(250);
-  check(await test(), what);
+  record(await test(), what);
 }
 
 const replied = async (bot: string, text: string) => {
@@ -201,7 +201,7 @@ async function checkPhoto(bot: string) {
   const bytes = file?.type === "file" ? Buffer.from(await (await fetch(`${loopback}/files/${file.fileId}`)).arrayBuffer()) : Buffer.alloc(0);
   const jpeg = bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
   const png = bytes.subarray(1, 4).toString() === "PNG";
-  check(jpeg || png, `the photo reached the PC as ${file?.type === "file" ? file.name : "nothing"}, a JPEG or PNG, not HEIC`);
+  record(jpeg || png, `the photo reached the PC as ${file?.type === "file" ? file.name : "nothing"}, a JPEG or PNG, not HEIC`);
 }
 
 async function decide(bot: string, decision: string) {
@@ -290,14 +290,14 @@ const actions: Record<string, (q: URLSearchParams) => Promise<unknown>> = {
   "check-read": (q) => settled(`opening ${q.get("bot")} marks its chat read, new replies too`, async () => (await directOf(q.get("bot")!)).unread === 0),
   "check-sent": async (q) => {
     const sent = (await messagesOf(q.get("bot")!)).filter((m) => m.author === "user" && textOf(m) === q.get("text"));
-    check(sent.length === 1, `"${q.get("text")}" reached the PC exactly once`);
+    record(sent.length === 1, `"${q.get("text")}" reached the PC exactly once`);
   },
   "check-photo": (q) => checkPhoto(q.get("bot")!),
   "check-stopped": async (q) => {
     const reply = (await messagesOf(q.get("bot")!)).findLast((m) => m.author === "bot");
-    check(reply?.status === "error" && !textOf(reply).includes("very end"), "Stop ended the reply early");
+    record(reply?.status === "error" && !textOf(reply).includes("very end"), "Stop ended the reply early");
   },
-  "check-clipboard": async (q) => check(run(["xcrun", "simctl", "pbpaste", sim]).includes(q.get("text")!), `copying a message put "${q.get("text")}" on the clipboard`),
+  "check-clipboard": async (q) => record(run(["xcrun", "simctl", "pbpaste", sim]).includes(q.get("text")!), `copying a message put "${q.get("text")}" on the clipboard`),
 };
 
 const control = Bun.serve({
