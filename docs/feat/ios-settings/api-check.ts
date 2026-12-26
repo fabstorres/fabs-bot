@@ -18,25 +18,32 @@ const check = (ok: boolean, line: string) => {
   console.log(`${ok ? "ok  " : "FAIL"} ${line}`);
 };
 
+type Held = { call: string; answer(): void; lose(): void };
+
+const sent: string[] = [];
 const answers: string[] = [];
-const alerts: string[] = [];
-let late: Promise<void> | null = null;
+const alerts: { title: string; text: string }[] = [];
+let holds = (_call: string) => false;
+let held: Held[] = [];
+let socket: WebSocket;
 
 async function phoneFetch(url: string, init: RequestInit) {
-  const { host, port: at } = new URL(url);
+  const { host, port: at, pathname, search } = new URL(url);
+  const call = `${init.method ?? "GET"} ${pathname}${search}`;
   const headers = { ...(init.headers as Record<string, string>), Host: host };
+  sent.push(call);
+  const waits = at === String(port) && holds(call);
   const res = await fetch(url.replace(pcName, "127.0.0.1"), { ...init, headers }).catch(() => null);
-  const waits = late && at === String(port);
-  if (waits) await late;
-  if (!res || (waits && init.method === "DELETE")) throw new Error("fetch failed: the connection was lost");
-  answers.push(`${init.method ?? "GET"} ${url.replace(/^https?:\/\/[^/]+/, "")} ${res.status}`);
+  const arrives = !waits || (await new Promise<boolean>((resolve) => held.push({ call, answer: () => resolve(true), lose: () => resolve(false) })));
+  if (!res || !arrives) throw new Error("fetch failed: the connection was lost");
+  answers.push(`${call} ${res.status}`);
   return res;
 }
 
 const Socket = WebSocket;
 Object.assign(globalThis, {
   WebSocket: function (url: string, _protocols: null, { headers }: { headers: Record<string, string> }) {
-    return new Socket(url.replace(pcName, "127.0.0.1"), { headers: { ...headers, Host: new URL(url).host } });
+    return (socket = new Socket(url.replace(pcName, "127.0.0.1"), { headers: { ...headers, Host: new URL(url).host } }));
   },
 });
 
@@ -47,7 +54,7 @@ const native: Record<string, object> = {
   "expo-network": { getNetworkStateAsync: async () => ({ isConnected: true }), addNetworkStateListener: () => null },
   "expo-router": { useFocusEffect: () => null },
   "expo-secure-store": { setItemAsync: async () => null, getItemAsync: async () => null, deleteItemAsync: async () => null },
-  "react-native": { Alert: { alert: (title: string) => alerts.push(title) }, AppState: { addEventListener: () => null }, Platform: { Version: "26.2" }, Share: {} },
+  "react-native": { Alert: { alert: (title: string, text: string) => alerts.push({ title, text }) }, AppState: { addEventListener: () => null }, Platform: { Version: "26.2" }, Share: {} },
 };
 plugin({
   name: "the iPhone's own modules",
@@ -57,8 +64,11 @@ plugin({
 });
 
 const { disconnect, pair } = await import("../../../mobile/src/connection");
-const { limitsProviders, openSettings, refreshSettings, removeDevice, useSettings } = await import("../../../mobile/src/settings");
+const { limitsProviders, openSettings, refreshSettings, removeDevice, unreachable, useSettings } = await import("../../../mobile/src/settings");
 const { useStore } = await import("../../../mobile/src/store");
+
+const problems = new Set<string>();
+useSettings.subscribe((s) => Object.values(s).forEach((part) => typeof part === "object" && part.problem && problems.add(part.problem)));
 
 const servers = new Map<number, Subprocess>();
 
@@ -110,6 +120,30 @@ async function pairLaptop() {
   await fetch(`http://127.0.0.1:${port}/pair`, { method: "POST", headers, body: JSON.stringify({ code: new URL(url).searchParams.get("code") }) });
 }
 
+async function connected() {
+  await until("the app to connect", () => useStore.getState().connection === "connected");
+}
+
+async function drop() {
+  socket.close();
+  await until("the app to notice", () => useStore.getState().connection !== "connected");
+}
+
+const pairPhone = async (at = port) => {
+  await pair((await pc<PairingLink>("/api/pairing-links", "POST", undefined, at)).url);
+  await connected();
+};
+
+function hold(which: (call: string) => boolean) {
+  holds = which;
+  held = [];
+}
+
+function letGo() {
+  holds = () => false;
+  return held.splice(0);
+}
+
 const setAgy = (settings: object, at = port) => pc("/api/providers/agy", "PUT", settings, at);
 
 async function setProviders(at = port) {
@@ -122,14 +156,14 @@ const page = () => useSettings.getState();
 const shown = () => limitsProviders(page().providers.data ?? []).join();
 const loaded = () => until("the page to load", () => !!page().devices.data && !!page().providers.data && limitsProviders(page().providers.data!).every((id) => page()[id].data));
 const devices = () => (page().devices.data ?? []).map((d) => `${d.label}${d.current ? " (this iPhone)" : ""}`).join(", ");
+const listed = () => (page().devices.data ?? []).map((d) => d.id).join();
+const deviceIds = async (at = port) => (await pc<Device[]>("/api/devices", "GET", undefined, at)).map((d) => d.id).join();
 const describe = (limits: ProviderLimits) => limits.windows.map((w) => `${w.label} ${percentLeft(w.usedPercent)}% left, resets in ${timeSpan(w.resetsAt! - Date.now())}`).join("; ");
 
 try {
   await startServer();
   await setProviders();
-  const { url } = await pc<PairingLink>("/api/pairing-links", "POST");
-  await pair(url);
-  await until("the app to connect", () => useStore.getState().connection === "connected");
+  await pairPhone();
   await pairLaptop();
 
   console.log("# PC");
@@ -167,13 +201,13 @@ try {
   await stopServer();
   await until("the offline note", () => useStore.getState().offlineShown);
   await refreshSettings();
-  check(page().devices.problem === "Can't reach your PC. Check that Tailscale is on." && !!page().devices.data, "pulling down keeps the last list and gives the app's usual reason");
+  const reason = () => unreachable(useStore.getState());
+  check(reason() === "Can't reach your PC. Check that Tailscale is on." && !!page().devices.data, "pulling down keeps the last list and gives the app's usual reason");
   close();
   close = openSettings();
-  await until("the page to give up", () => !!page().devices.problem && !!page().providers.problem);
-  check(!page().devices.data && !page().providers.data, "opening the page now has nothing old to show, only the reason");
+  check(!!reason() && !page().devices.data && !page().providers.data, "opening the page now has nothing old to show, only the reason");
   await removeDevice(laptop);
-  check(alerts.join() === "Couldn't remove Firefox on Linux", "removing a device says it didn't work");
+  check(alerts.length === 1 && alerts[0]!.title === "Couldn't remove Firefox on Linux", `removing a device says it didn't work: "${alerts[0]?.text}"`);
   await startServer();
   await loaded();
   check(shown() === "claude" && !page().devices.problem, "the open page loads by itself once the PC is back");
@@ -184,8 +218,7 @@ try {
   await until("the connect screen", () => useStore.getState().phase === "unpaired");
   check(useStore.getState().notice!.startsWith("This iPhone was removed on your PC."), `the app goes back to the connect screen: "${useStore.getState().notice}"`);
   close();
-  await pair((await pc<PairingLink>("/api/pairing-links", "POST")).url);
-  await until("the app to connect", () => useStore.getState().connection === "connected");
+  await pairPhone();
   const again = (await pc<Device[]>("/api/devices")).find((d) => d.label === "App on iPhone")!;
   close = openSettings();
   await loaded();
@@ -194,27 +227,114 @@ try {
   check(alerts.length === 1, "being removed in the middle of a refresh ends the same way, with no error on top");
   close();
 
+  console.log("\n# The connection drops while the page loads");
+  await pairPhone();
+  hold((call) => call.includes("claude/limits") || call.includes("/api/devices"));
+  close = openSettings();
+  await until("the requests", () => held.length === 2);
+  await drop();
+  problems.clear();
+  const [lostLimits, oldList] = letGo().sort((a, b) => b.call.length - a.call.length);
+  lostLimits!.lose();
+  await Bun.sleep(50);
+  check(!problems.size, "a limits request lost with the connection leaves no error on the page");
+  await pairLaptop();
+  await connected();
+  await loaded();
+  const onPc = await deviceIds();
+  check(shown() === "claude" && listed() === onPc, "the page loads again by itself once the PC is back");
+  oldList!.answer();
+  await Bun.sleep(50);
+  check(listed() === onPc, "the device list asked for before the drop changes nothing when it arrives late");
+  hold((call) => call === "GET /api/providers?refresh=1");
+  void refreshSettings();
+  await until("the request", () => held.length === 1);
+  await drop();
+  const [oldProviders] = letGo();
+  await connected();
+  await until("the refresh to end", () => !page().refreshing);
+  const before = sent.length;
+  oldProviders!.answer();
+  await Bun.sleep(50);
+  check(sent.length === before, "a provider list from before the drop asks for no limits any more");
+
+  console.log("\n# Pulling down while the app reconnects");
+  const checkedAt = page().claude.data!.checkedAt;
+  let pulls = 0;
+  hold((call) => call.includes("refresh=1") && !pulls++);
+  await drop();
+  void refreshSettings();
+  check(page().refreshing && useStore.getState().connection !== "connected", "the spinner stays while the app reconnects");
+  await until("the request", () => held.length === 1);
+  const dead = letGo();
+  await connected();
+  await until("the refresh to end", () => !page().refreshing);
+  check(page().claude.data!.checkedAt > checkedAt, "once it's connected the PC checks again, and the spinner ends without waiting for the lost requests");
+  dead.forEach((h) => h.lose());
+  await Bun.sleep(50);
+  check(!page().providers.problem && !page().claude.problem, "the lost requests leave no error");
+
+  console.log("\n# Remove while the app reconnects");
+  const spare = page().devices.data!.find((d) => !d.current)!;
+  const deletes = () => sent.filter((call) => call.startsWith("DELETE")).length;
+  const asked = deletes();
+  const shownAlerts = alerts.length;
+  await drop();
+  await removeDevice(spare);
+  check(deletes() === asked && alerts.length === shownAlerts + 1, `nothing goes to the PC, and the app says so: "${alerts.at(-1)?.text}"`);
+  await connected();
+  await removeDevice(spare);
+  check(deletes() === asked + 1 && !(await deviceIds()).includes(spare.id) && !listed().includes(spare.id), "once it's connected, Remove works");
+
+  console.log("\n# Disconnecting while the page loads, then pairing again");
+  const quiet = alerts.length;
+  hold(() => true);
+  void refreshSettings();
+  await until("the requests", () => held.length >= 2);
+  const first = listed();
+  holds = () => false;
+  await disconnect();
+  check(!page().devices.data && !page().providers.data && !page().refreshing, "disconnecting empties the page at once");
+  await pairPhone();
+  await loaded();
+  letGo().forEach((h) => h.answer());
+  await Bun.sleep(50);
+  check(listed() !== first && listed() === (await deviceIds()), "the page shows this pairing's list, also after the first pairing's late answers");
+
+  console.log("\n# Another device removes this iPhone while the page loads");
+  problems.clear();
+  hold((call) => call.startsWith("GET /api/providers"));
+  void refreshSettings();
+  await until("the request", () => held.length === 1);
+  await pc(`/api/devices/${page().devices.data!.find((d) => d.current)!.id}`, "DELETE");
+  await until("the connect screen", () => useStore.getState().phase === "unpaired");
+  letGo().forEach((h) => h.answer());
+  await Bun.sleep(50);
+  check(!page().devices.data && !page().providers.data && !page().refreshing, "the page is empty and stays empty after the late answer");
+  check(!problems.size && alerts.length === quiet, `there is no error on the way out${problems.size ? `, but the page said "${[...problems].join()}"` : ""}`);
+  close();
+
   console.log("\n# Another PC is paired while the first one is still answering");
   await startServer(port + 1);
   await setProviders(port + 1);
-  await pair((await pc<PairingLink>("/api/pairing-links", "POST")).url);
-  await until("the app to connect", () => useStore.getState().connection === "connected");
+  await pairPhone();
   close = openSettings();
   await loaded();
+  await pairLaptop();
+  await until("the new device", () => devices().includes("Firefox on Linux"));
   const old = page().devices.data!.find((d) => !d.current)!;
-  let answer = () => {};
-  late = new Promise((resolve) => (answer = resolve));
+  hold(() => true);
+  const other = alerts.length;
   const waiting = [refreshSettings(), removeDevice(old)];
+  await until("the requests", () => held.length >= 3);
   await disconnect();
-  check(Object.values(page()).every((part) => !part.data), "disconnecting empties the page at once");
-  await pair((await pc<PairingLink>("/api/pairing-links", "POST", undefined, port + 1)).url);
-  await until("the app to connect", () => useStore.getState().connection === "connected");
+  check(!page().devices.data && !page().providers.data && !page().claude.data, "disconnecting empties the page at once");
+  await pairPhone(port + 1);
   await loaded();
-  answer();
+  for (const h of letGo()) h.call.startsWith("DELETE") ? h.lose() : h.answer();
   await Promise.all(waiting);
-  const own = (await pc<Device[]>("/api/devices", "GET", undefined, port + 1)).map((d) => d.id).join();
-  check(page().devices.data!.map((d) => d.id).join() === own && shown() === "claude,agy", "the first PC's late answers change nothing: the page shows the second PC's devices and providers");
-  check(alerts.length === 1, "a removal that fails on the first PC shows no error on the second");
+  check(listed() === (await deviceIds(port + 1)) && shown() === "claude,agy", "the first PC's late answers change nothing: the page shows the second PC's devices and providers");
+  check(alerts.length === other, "a removal that fails on the first PC shows no error on the second");
 } catch (e) {
   check(false, (e as Error).message);
 } finally {
