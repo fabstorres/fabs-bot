@@ -7,7 +7,7 @@ import { basename, join, relative } from "node:path";
 import type { Server, ServerWebSocket } from "bun";
 import { ENV_NAME, type Bot, type HostInfo, type MessagePart, type PairingLink, type ProviderSettings, type ScreenSurface, type ServerEvent, type WebhookSettings } from "../shared/types";
 import { duplicateName, sameDestination } from "../shared/connectors";
-import { type AnswerInput, cardAnswer } from "../shared/questions";
+import { type AnswerInput, cardAnswer, isSameAnswer } from "../shared/questions";
 import { BOT_TEMPLATES, CONNECTOR_PRESETS } from "../shared/templates";
 import { DATA_DIR, FILES_DIR, LOCAL_BASE, PORT, SERVE_TARGET_PORT, SHARED_DIR, TAILSCALE_SERVE_PORT, VERSION, WEB_DIST, WORK_ROOT } from "./config";
 import * as db from "./db";
@@ -467,7 +467,8 @@ route("POST", "/api/messages/:id/answer", async (req, p) => {
   const { partIndex, ...input } = await body<AnswerInput & { partIndex: number }>(req);
   const m = db.getMessage(p.id!);
   const part = m?.parts[partIndex];
-  if (!m || part?.type !== "question" || part.answered !== undefined) return bad("can't answer that");
+  if (!m || part?.type !== "question") return bad("can't answer that");
+  if (part.answered !== undefined) return isSameAnswer(part, input) ? json({ ok: true }) : bad("can't answer that");
   const answer = cardAnswer(part, input);
   if (!answer) return bad("Pick an option or type an answer.");
   editMessageParts(m.id, (parts) => {
