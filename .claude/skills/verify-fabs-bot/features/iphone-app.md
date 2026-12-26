@@ -4,7 +4,7 @@ The iPhone app in `mobile/` is a client for one PC. On first launch it opens on 
 
 ## Sub-features
 
-- `app-connect` opens on `Fabs Bot`, one line of text and `Connect to your PC`, with `Paste a link instead` under it. At accessibility text sizes the shapes around the title are hidden.
+- `app-connect` opens on `Fabs Bot`, one line of text and `Connect to your PC`, with `Paste a link instead` under it. At accessibility text sizes the shapes around the title are hidden. At the largest sizes the screen scrolls, the title and button labels stay centred, and no text runs under the clock or behind a button.
 - `app-scan` opens the camera with `Point the camera at the pairing code` and a `Close` button.
 - `app-bad-code` says in plain words when a code is expired or used, when the PC can't be reached (and that Tailscale must be on), when a link points outside Tailscale, and when a code isn't from Fabs Bot.
 - `app-pair` redeems the code through `POST /pair`, keeps the token in the Keychain, and shows `App on iPhone` in Paired devices.

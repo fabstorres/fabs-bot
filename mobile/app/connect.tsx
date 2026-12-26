@@ -1,7 +1,7 @@
 import { useCameraPermissions } from "expo-camera";
 import { router } from "expo-router";
 import { useState } from "react";
-import { KeyboardAvoidingView, useWindowDimensions, View } from "react-native";
+import { KeyboardAvoidingView, ScrollView, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { COLORS, SHAPES } from "../../shared/templates";
 import { BotShape } from "@/components/BotShape";
@@ -66,53 +66,55 @@ export default function Connect() {
 
   return (
     <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={-insets.bottom} className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
-      <View className="flex-1 items-center justify-center px-12">
-        {!pasting && fontScale <= LARGEST_TEXT_WITH_SHAPES && <Shapes />}
-        <Text role="heading" className="text-4xl font-semibold tracking-tight">
-          Fabs Bot
-        </Text>
-        <Text className="mt-3 text-center text-base text-muted-foreground">Your team of bots, running on your own PC.</Text>
-      </View>
-      <View className="gap-2 px-6 pt-4" style={{ paddingBottom: insets.bottom + 12 }}>
-        {notice && (
-          <Text role="alert" className="mb-2 text-center text-[15px] text-failing">
-            {notice}
+      <ScrollView contentContainerClassName="grow" alwaysBounceVertical={false} keyboardShouldPersistTaps="handled">
+        <View className="grow items-center justify-center px-12">
+          {!pasting && fontScale <= LARGEST_TEXT_WITH_SHAPES && <Shapes />}
+          <Text role="heading" className="text-center text-4xl font-semibold tracking-tight">
+            Fabs Bot
           </Text>
-        )}
-        {pasting ? (
-          <>
-            <Input
-              value={link}
-              onChangeText={edit}
-              onSubmitEditing={connect}
-              placeholder="Paste the pairing link"
-              accessibilityLabel="Pairing link"
-              testID="pairing-link"
-              autoCapitalize="none"
-              autoCorrect={false}
-              autoFocus
-              keyboardType="url"
-              returnKeyType="go"
-              className="h-auto min-h-12 rounded-full px-5 py-3"
-            />
-            <Button onPress={connect} disabled={pairing || !link.trim()} className="h-auto min-h-14 rounded-full py-3">
-              <Text className="text-base">{pairing ? "Connecting…" : "Connect"}</Text>
-            </Button>
-            <Button variant="ghost" onPress={() => setPasting(false)} className="h-auto min-h-11 py-2">
-              <Text className="text-muted-foreground">Scan the code instead</Text>
-            </Button>
-          </>
-        ) : (
-          <>
-            <Button onPress={scan} disabled={pairing} className="h-auto min-h-14 rounded-full py-3">
-              <Text className="text-base">{pairing ? "Connecting…" : "Connect to your PC"}</Text>
-            </Button>
-            <Button variant="ghost" onPress={() => setPasting(true)} className="h-auto min-h-11 py-2">
-              <Text className="text-muted-foreground">Paste a link instead</Text>
-            </Button>
-          </>
-        )}
-      </View>
+          <Text className="mt-3 text-center text-base text-muted-foreground">Your team of bots, running on your own PC.</Text>
+        </View>
+        <View className="gap-2 px-6 pt-4" style={{ paddingBottom: insets.bottom + 12 }}>
+          {notice && (
+            <Text role="alert" className="mb-2 text-center text-[15px] text-failing">
+              {notice}
+            </Text>
+          )}
+          {pasting ? (
+            <>
+              <Input
+                value={link}
+                onChangeText={edit}
+                onSubmitEditing={connect}
+                placeholder="Paste the pairing link"
+                accessibilityLabel="Pairing link"
+                testID="pairing-link"
+                autoCapitalize="none"
+                autoCorrect={false}
+                autoFocus
+                keyboardType="url"
+                returnKeyType="go"
+                className="h-auto min-h-12 rounded-[2rem] px-5 py-3"
+              />
+              <Button onPress={connect} disabled={pairing || !link.trim()} className="h-auto min-h-14 rounded-[2rem] px-6 py-3">
+                <Text className="text-base">{pairing ? "Connecting…" : "Connect"}</Text>
+              </Button>
+              <Button variant="ghost" onPress={() => setPasting(false)} className="h-auto min-h-11 py-2">
+                <Text className="text-muted-foreground">Scan the code instead</Text>
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button onPress={scan} disabled={pairing} className="h-auto min-h-14 rounded-[2rem] px-6 py-3">
+                <Text className="text-base">{pairing ? "Connecting…" : "Connect to your PC"}</Text>
+              </Button>
+              <Button variant="ghost" onPress={() => setPasting(true)} className="h-auto min-h-11 py-2">
+                <Text className="text-muted-foreground">Paste a link instead</Text>
+              </Button>
+            </>
+          )}
+        </View>
+      </ScrollView>
     </KeyboardAvoidingView>
   );
 }
