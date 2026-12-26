@@ -5,7 +5,7 @@ import { LIMITS_PROVIDERS } from "../../shared/limits";
 import type { Device, LimitsProviderId, ProviderInfo, ProviderLimits } from "../../shared/types";
 import { api, ApiError, UNREACHABLE } from "./api";
 import { currentPairing, currentSession, newestOnly, onForget, onServerEvent, reconnect } from "./connection";
-import type { Connection } from "./store";
+import { useStore, type Connection } from "./store";
 
 export type Loaded<T> = { data?: T; problem?: string };
 type Data = { devices: Device[]; providers: ProviderInfo[] } & Record<LimitsProviderId, ProviderLimits>;
@@ -93,12 +93,15 @@ export function openSettings() {
 export const useOpenSettings = () => useFocusEffect(openSettings);
 
 export async function removeDevice({ id, label }: Device) {
+  const failed = (reason: string) => Alert.alert(`Couldn't remove ${label}`, reason);
+  const state = useStore.getState();
+  if (state.connection !== "connected") return failed(unreachable(state) ?? "Still reconnecting to your PC. Try again in a moment.");
   const same = currentPairing();
   try {
     await api(`/api/devices/${id}`, { method: "DELETE" });
   } catch (e) {
     const gone = e instanceof ApiError && (e.status === 404 || e.status === 401);
-    if (same() && !gone) Alert.alert(`Couldn't remove ${label}`, (e as Error).message);
+    if (same() && !gone) failed((e as Error).message);
   }
   if (same()) await loadDevices();
 }
