@@ -92,7 +92,7 @@ function shutdown() {
 const json = (data: unknown, status = 200) => Response.json(data, { status });
 const API: db.EventOrigin = { actor: "api" };
 const bad = (message: string, status = 400) => json({ error: message }, status);
-const MESSAGE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const MESSAGE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const positiveWhole = (text: string) => (/^[1-9]\d*$/.test(text) && Number.isSafeInteger(Number(text)) ? Number(text) : null);
 const MESSAGE_PAGE_MAX = 200;
 const PAIR_BODY_MAX = 1024;
