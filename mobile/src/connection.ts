@@ -103,6 +103,7 @@ export async function disconnect() {
   const current = pc;
   if (!current) return true;
   stop();
+  setConnection("connecting");
   if (!(await erase())) {
     pc = current;
     failures = 0;
@@ -208,14 +209,13 @@ async function open() {
   socket = ws;
   watch(ws, FIRST_BEAT_MS);
   ws.onopen = () => {
-    if (socket !== ws) return;
-    openedAt = Date.now();
-    setConnection("connected");
+    if (socket === ws) openedAt = Date.now();
   };
   ws.onmessage = (message) => {
     const event = socket === ws ? parse(message.data) : null;
     if (event?.type === "heartbeat") watch(ws, 2 * event.everyMs + HEARTBEAT_SLACK_MS);
     else if (event) apply(event);
+    if (event?.type === "hello") setConnection("connected");
   };
   ws.onclose = (event) => {
     if (socket !== ws) return;
