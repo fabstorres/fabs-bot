@@ -54,6 +54,7 @@ Preconditions:
 ## Gotchas
 
 - The simulator build is signed locally, ad hoc and without a team (`CODE_SIGN_IDENTITY=-`). Built with `CODE_SIGNING_ALLOWED=NO`, the app gets no simulated entitlements, the Keychain answers `-34018`, and pairing ends with `This iPhone couldn't save the connection`.
+- The harness turns off the keyboard's slide-to-type intro (`DidShowContinuousPathIntroduction`). Without that, shots with the keyboard show the intro card instead of the keys.
 - The harness pastes pairing links through the simulator's pasteboard (`simctl pbcopy`), so no link or code appears in Maestro's logs. Don't type them with `inputText`.
 - The app shows the name the PC's server reports, which is the computer's own name. On any computer not named `fabs-e2e`, the harness stops before the app starts, so a real name never reaches a screenshot. On your own Mac, run the workflow instead of renaming the Mac.
 - The simulator keeps JavaScript timers running while the app is in the background, so `background.yaml` can pass on the app's own retry even if reconnecting on return were broken. Check coming back from the background on a real iPhone.
