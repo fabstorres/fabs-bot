@@ -1,8 +1,10 @@
 import { useCameraPermissions } from "expo-camera";
-import { router } from "expo-router";
+import { router, useIsFocused } from "expo-router";
 import { useRef, useState } from "react";
-import { KeyboardAvoidingView, ScrollView, type ScrollViewInstance, View } from "react-native";
+import { AccessibilityInfo, KeyboardAvoidingView, ScrollView, type ScrollViewInstance, useWindowDimensions, View } from "react-native";
+import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { create } from "zustand";
 import { COLORS, SHAPES } from "../../shared/templates";
 import { BotShape } from "@/components/BotShape";
 import { Button } from "@/components/ui/button";
@@ -13,27 +15,51 @@ import { readPairingLink } from "@/pairing";
 import { useStore } from "@/store";
 import { useAccessibilityText } from "@/text-size";
 
-const SPOTS = [
-  { left: "62%", top: "16%", size: 54, rotate: 12 },
-  { left: "14%", top: "8%", size: 72, rotate: -8 },
-  { left: "-10%", top: "46%", size: 86, rotate: 18 },
-  { left: "90%", top: "54%", size: 64, rotate: -14 },
-  { left: "8%", top: "80%", size: 58, rotate: -6 },
-  { left: "-4%", top: "26%", size: 50, rotate: -12 },
-  { left: "76%", top: "78%", size: 52, rotate: -10 },
-  { left: "40%", top: "88%", size: 60, rotate: 8 },
-  { left: "86%", top: "28%", size: 56, rotate: 14 },
-  { left: "44%", top: "2%", size: 40, rotate: -4 },
-] as const;
+const useReduceMotion = create(() => false);
+void AccessibilityInfo.isReduceMotionEnabled().then((on) => useReduceMotion.setState(on));
+AccessibilityInfo.addEventListener("reduceMotionChanged", (on) => useReduceMotion.setState(on));
+
+const TURN = {
+  animationName: { from: { transform: [{ rotate: "0deg" }] }, to: { transform: [{ rotate: "360deg" }] } },
+  animationDuration: "45s",
+  animationTimingFunction: "linear",
+  animationIterationCount: "infinite",
+} as const;
+
+const BOTS = [
+  { size: 64, tilt: 12 },
+  { size: 72, tilt: -8 },
+  { size: 66, tilt: 14 },
+  { size: 58, tilt: -14 },
+  { size: 54, tilt: -6 },
+  { size: 64, tilt: -12 },
+  { size: 70, tilt: -10 },
+  { size: 60, tilt: 8 },
+  { size: 68, tilt: 14 },
+  { size: 56, tilt: -4 },
+];
 
 function Shapes() {
+  const { width, height } = useWindowDimensions();
+  const focused = useIsFocused();
+  const reduceMotion = useReduceMotion();
+  const animationPlayState = focused && !reduceMotion ? "running" : "paused";
+  const radius = Math.min(width * 0.56, height * 0.29);
   return (
-    <View pointerEvents="none" className="absolute inset-0">
-      {SPOTS.map((spot, i) => (
-        <View key={i} style={{ position: "absolute", left: spot.left, top: spot.top, transform: [{ rotate: `${spot.rotate}deg` }] }}>
-          <BotShape shape={SHAPES[i]!} color={COLORS[i]!} size={spot.size} />
-        </View>
-      ))}
+    <View pointerEvents="none" accessibilityElementsHidden className="absolute inset-0 items-center justify-center">
+      <Animated.View style={{ ...TURN, animationPlayState }}>
+        {BOTS.map(({ size, tilt }, i) => {
+          const angle = (i / BOTS.length) * 2 * Math.PI - Math.PI / 2;
+          const spot = { left: radius * Math.cos(angle) - size / 2, top: radius * Math.sin(angle) - size / 2 };
+          return (
+            <Animated.View key={i} style={{ position: "absolute", ...spot, ...TURN, animationPlayState, animationDirection: "reverse" }}>
+              <View style={{ transform: [{ rotate: `${tilt}deg` }] }}>
+                <BotShape shape={SHAPES[i]!} color={COLORS[i]!} size={size} />
+              </View>
+            </Animated.View>
+          );
+        })}
+      </Animated.View>
     </View>
   );
 }
