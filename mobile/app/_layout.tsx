@@ -14,10 +14,10 @@ export default function Root() {
   const theme = useTheme();
   const relayout = useRelayoutOnTextSize();
   return (
-    <View style={[theme.vars, relayout]} className="flex-1 bg-background">
+    <View style={theme.vars} className="flex-1 bg-background">
       <StatusBar style={theme.dark ? "light" : "dark"} />
       {phase !== "starting" && (
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.colors.background } }}>
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.colors.background, ...relayout } }}>
           <Stack.Protected guard={phase === "paired"} redirectTo="connect">
             <Stack.Screen name="index" />
             <Stack.Screen name="pc" options={{ presentation: "formSheet", sheetAllowedDetents: "fitToContents", sheetGrabberVisible: true }} />
