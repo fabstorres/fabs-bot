@@ -3,7 +3,7 @@ import { lookup } from "node:dns/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { Subprocess } from "bun";
-import type { Bot, Device, HostInfo, Message, PairingLink, Thread } from "../../shared/types";
+import type { Bot, Device, HostInfo, Message, PairingLink, Routine, Thread } from "../../shared/types";
 
 const mobile = join(import.meta.dir, "..");
 const root = join(mobile, "..");
@@ -72,6 +72,7 @@ async function startServer() {
       FABS_E2E_TAILNET_NAME: tailnetName,
       FABS_E2E_TAILNET_IP: tailnetIp,
       FABS_E2E_WORK_MS: "10000",
+      FABS_E2E_PAGE: `http://127.0.0.1:${controlPort}/page`,
     },
     stdout: Bun.file(join(out, `server-${Date.now()}.log`)),
     stderr: "inherit",
@@ -219,6 +220,23 @@ async function decide(bot: string, decision: string) {
   await api("POST", `/api/approvals/${approval.requestId}`, { decision });
 }
 
+const PAGE = `<!doctype html><title>Garden plan</title>
+<style>body{margin:0;height:100vh;display:grid;grid-template-rows:auto 1fr;font:28px system-ui;background:#fff;color:#1c3b2a}header{background:#1f7a4d;color:#fff;padding:28px 40px;font-weight:600}main{padding:40px;font-size:40px}</style>
+<header>Garden plan</header><main>Beds watered: <b>0</b></main>
+<script>let n = 0; setInterval(() => (document.querySelector("b").textContent = ++n), 3000)</script>`;
+
+async function seedDesk(name: string) {
+  const bot = await botByName(name);
+  mkdirSync(join(bot.cwd, "Sketches/Old ones"), { recursive: true });
+  writeFileSync(join(bot.cwd, "Sketches/Welcome screen.md"), "# Welcome screen\n");
+  writeFileSync(join(bot.cwd, "A very long file name that a bot could give to its notes about the welcome screen.md"), "Notes\n");
+  for (const [title, cron] of [["Morning sketches", "0 8 * * 1-5"], ["Tidy the sketches folder", "30 16 1 * *"]]) {
+    await api("POST", "/api/routines", { botId: bot.id, name: title, cron, prompt: `${title} [now]` });
+  }
+}
+
+const routineNamed = async (name: string) => (await api<Routine[]>("GET", "/api/routines")).find((r) => r.name === name);
+
 let lastOtherCode = "";
 
 async function pairingLink(kind: string) {
@@ -316,6 +334,9 @@ const actions: Record<string, (q: URLSearchParams) => Promise<unknown>> = {
   shoot: (q) => shoot(q.get("name")!),
   "long-chat": async () => void longChat().catch((e: Error) => console.error(e.message)),
   "add-photo": addPhoto,
+  "seed-desk": (q) => seedDesk(q.get("bot")!),
+  "check-routine": (q) => settled(`${q.get("name")} is ${q.get("enabled") === "true" ? "on" : "off"} on the PC`, async () => String((await routineNamed(q.get("name")!))?.enabled) === q.get("enabled")),
+  "check-ran": (q) => settled(`Run now ran ${q.get("name")} on the PC`, async () => !!(await routineNamed(q.get("name")!))?.lastRunAt),
   decide: (q) => decide(q.get("bot")!, q.get("decision")!),
   "check-new-bot": async (q) => {
     const made = (await api<Bot[]>("GET", "/api/bots")).filter((b) => b.name === q.get("name"));
@@ -344,6 +365,7 @@ const control = Bun.serve({
   idleTimeout: 120,
   async fetch(req) {
     const url = new URL(req.url);
+    if (url.pathname === "/page") return new Response(PAGE, { headers: { "Content-Type": "text/html; charset=utf-8" } });
     const action = actions[url.pathname.slice(1)];
     if (!action) return new Response("unknown action", { status: 404 });
     try {
