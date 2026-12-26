@@ -2,9 +2,10 @@ import { Clock, FileQuestionMark, Hourglass, KeyRound, Monitor, Plug, Shapes, We
 import { Component, memo, useState, type ReactNode } from "react";
 import { Image, Pressable, Text as RNText, View } from "react-native";
 import { clockTime } from "../../../../shared/clock";
+import { formatSize } from "../../../../shared/files";
 import type { Bot, BotState, Message, MessagePart } from "../../../../shared/types";
 import { workingLabel } from "../../../../shared/working";
-import { fileSource, formatSize } from "@/api";
+import { fileSource } from "@/api";
 import { openThread, settleLimit, useReady } from "@/chat";
 import { BotShape } from "@/components/BotShape";
 import { Markdown } from "@/components/Markdown";
