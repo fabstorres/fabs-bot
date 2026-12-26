@@ -1,7 +1,7 @@
 import { beforeEach, expect, mock, test } from "bun:test";
 import * as React from "react";
 import { blankBot } from "../../shared/templates";
-import type { Message, MessagePart, ServerEvent, Thread } from "../../shared/types";
+import type { Bot, Message, MessagePart, ServerEvent, Thread } from "../../shared/types";
 
 type Call = { path: string; body?: unknown; resolve(value: unknown): void; reject(error: unknown): void };
 
@@ -18,7 +18,7 @@ let pairing = 0;
 let session = 0;
 const forgotten: (() => void)[] = [];
 const listeners: ((event: ServerEvent) => void)[] = [];
-const navigate = mock((_: { params: { id: string } }) => {});
+const navigate = mock((_: string | { params: { id: string } }) => {});
 
 mock.module("react", () => ({ ...React, default: React, useCallback: <T>(f: T) => f }));
 mock.module("react-native", () => ({ Alert: { alert: () => {} }, AppState: { currentState: "active", addEventListener: () => {} } }));
@@ -52,7 +52,7 @@ mock.module("./connection", () => ({
 }));
 
 const chat = await import("./chat");
-const { useStore } = await import("./store");
+const { apply, useStore } = await import("./store");
 const { draftCard } = await import("./thread");
 
 const emit = (event: ServerEvent) => listeners.forEach((listener) => listener(event));
@@ -359,27 +359,50 @@ test("a photo that finishes uploading while the chat catches up isn't sent, and 
   expect(outbox("t7")[0]).toMatchObject({ problem: "This chat is still catching up.", photos: [{ fileId: "f7" }] });
 });
 
+const bot = (id: string): Bot => ({ ...blankBot, id, createdAt: 1 });
+const direct = (id: string, botId: string): Thread => ({ ...thread(id), kind: "direct", memberIds: [botId] });
+const opened = () => navigate.mock.calls.map(([to]) => (typeof to === "string" ? to : to.params.id));
+const removeOnPc = (event: ServerEvent) => {
+  apply(event);
+  emit(event);
+};
+
 test("a slow new direct chat neither beats a later tap, nor comes back after it was deleted, missed a reconnect or belongs to an earlier pairing", async () => {
+  useStore.setState({ bots: ["bot-a", "bot-b", "bot-c", "bot-d", "bot-e"].map(bot) });
   const first = chat.openDirect("bot-a");
   chat.openThread("t8");
-  callTo("/api/bots/bot-a/direct").resolve(thread("direct-a"));
+  callTo("/api/bots/bot-a/direct").resolve(direct("direct-a", "bot-a"));
   await first;
   const second = chat.openDirect("bot-b");
   emit({ type: "thread.deleted", threadId: "direct-b" });
-  callTo("/api/bots/bot-b/direct").resolve(thread("direct-b"));
+  callTo("/api/bots/bot-b/direct").resolve(direct("direct-b", "bot-b"));
   await second;
   const third = chat.openDirect("bot-c");
   hello();
-  callTo("/api/bots/bot-c/direct").resolve(thread("direct-c"));
+  callTo("/api/bots/bot-c/direct").resolve(direct("direct-c", "bot-c"));
   await third;
-  expect(navigate.mock.calls.map(([to]) => to.params.id)).toEqual(["t8"]);
-  expect(useStore.getState().threads.some((t) => t.id.startsWith("direct-"))).toBe(false);
-  const fourth = chat.openDirect("bot-d");
-  unpair();
-  useStore.setState({ threads: [thread("direct-d")] });
-  callTo("/api/bots/bot-d/direct").resolve(thread("direct-d"));
+  const fourth = chat.openDirect("bot-e");
+  removeOnPc({ type: "bot.deleted", botId: "bot-e" });
+  callTo("/api/bots/bot-e/direct").resolve(direct("direct-e", "bot-e"));
   await fourth;
-  expect(navigate.mock.calls.map(([to]) => to.params.id)).toEqual(["t8"]);
+  expect(opened()).toEqual(["t8"]);
+  expect(useStore.getState().threads.some((t) => t.id.startsWith("direct-"))).toBe(false);
+  const fifth = chat.openDirect("bot-d");
+  unpair();
+  useStore.setState({ threads: [direct("direct-d", "bot-d")] });
+  callTo("/api/bots/bot-d/direct").resolve(direct("direct-d", "bot-d"));
+  await fifth;
+  expect(opened()).toEqual(["t8"]);
+});
+
+test("a chat the phone already knows opens offline, but never over what was tapped right after it", async () => {
+  useStore.setState({ connection: "offline", bots: [bot("bot-f")], threads: [direct("direct-f", "bot-f")] });
+  await chat.openDirect("bot-f");
+  expect(opened()).toEqual(["direct-f"]);
+  const late = chat.openDirect("bot-f");
+  chat.openScreen("/new-bot");
+  await late;
+  expect(opened()).toEqual(["direct-f", "/new-bot"]);
 });
 
 async function makeBot(id: string, meanwhile: () => void) {
@@ -392,7 +415,7 @@ async function makeBot(id: string, meanwhile: () => void) {
 }
 
 test("a new bot's late answer never opens its chat or reaches the lists, and only says so while New bot still waits for it", async () => {
-  useStore.setState({ connection: "connected" });
+  useStore.setState({ connection: "connected", bots: [], threads: [] });
   expect(await makeBot("new-1", () => chat.openThread("t9"))).toBeNull();
   expect(await makeBot("new-2", () => emit({ type: "bot.deleted", botId: "new-2" }))).toMatch(/dropped/);
   expect(await makeBot("new-3", hello)).toMatch(/dropped/);

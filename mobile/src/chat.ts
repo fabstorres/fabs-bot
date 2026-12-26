@@ -1,6 +1,6 @@
 import { uuid } from "expo";
 import { File } from "expo-file-system";
-import { router, useFocusEffect } from "expo-router";
+import { type Href, router, useFocusEffect } from "expo-router";
 import { useCallback } from "react";
 import { Alert, AppState } from "react-native";
 import { create } from "zustand";
@@ -51,6 +51,7 @@ let clock = 0;
 let focused: string | null = null;
 
 const active = () => AppState.currentState === "active";
+const botOf = (botId: string) => useStore.getState().bots.find((b) => b.id === botId);
 const threadOf = (threadId: string) => useStore.getState().threads.find((t) => t.id === threadId);
 
 function ready(threadId: string) {
@@ -99,6 +100,7 @@ const CATCHING_UP = "This chat is still catching up.";
 const STILL_LOADING = "Not sent: this chat is still loading. Your message is kept here.";
 const PHOTO_GONE = "A photo is no longer on this iPhone. Delete this message and add the photo again.";
 const DROPPED = "The connection to your PC dropped. Try again.";
+const GONE = "It was deleted on your PC.";
 
 function markRead(threadId: string) {
   if (focused === threadId && active() && ready(threadId) && threadOf(threadId)?.unread) void api(`/api/threads/${threadId}/read`, { method: "POST" }).catch(() => null);
@@ -348,29 +350,32 @@ export async function decide(threadId: string, requestId: string, decision: "all
   }
 }
 
-export function openThread(threadId: string) {
+export function openScreen(href: Href) {
   nextOpen();
-  router.navigate({ pathname: "/chat/[id]", params: { id: threadId } });
+  router.navigate(href);
 }
 
-async function directWith(botId: string, current: () => boolean) {
+export const openThread = (threadId: string) => openScreen({ pathname: "/chat/[id]", params: { id: threadId } });
+
+async function directWith(botId: string, latest: () => boolean) {
   const known = useStore.getState().threads.find((t) => t.kind === "direct" && t.memberIds.length === 1 && t.memberIds[0] === botId);
   if (known) return known.id;
   const session = currentSession();
   const thread = await api<Thread>(`/api/bots/${botId}/direct`, { method: "POST" });
-  if (!current() || deletedThreads.has(thread.id) || !(session() || threadOf(thread.id))) return null;
+  if (!latest()) return null;
+  if (!session()) throw new ApiError(0, DROPPED);
+  if (!botOf(botId) || deletedThreads.has(thread.id)) throw new ApiError(0, GONE);
   if (!threadOf(thread.id)) useStore.setState({ threads: [thread, ...useStore.getState().threads].sort((a, b) => b.updatedAt - a.updatedAt) });
   return thread.id;
 }
 
 export async function openDirect(botId: string) {
   const latest = nextOpen();
-  const session = currentSession();
   try {
     const threadId = await directWith(botId, latest);
-    if (threadId) openThread(threadId);
+    if (threadId && latest()) openThread(threadId);
   } catch (e) {
-    if (latest() && session()) Alert.alert("Can't open this chat", (e as Error).message);
+    if (latest()) Alert.alert("Can't open this chat", (e as Error).message);
   }
 }
 

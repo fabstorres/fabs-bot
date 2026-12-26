@@ -1,9 +1,8 @@
-import { router } from "expo-router";
 import { Monitor, Plus, Search } from "lucide-react-native";
 import { useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { openRow } from "@/chat";
+import { openRow, openScreen } from "@/chat";
 import { BotShape, ShapeCluster } from "@/components/BotShape";
 import { OfflineNote } from "@/components/OfflineNote";
 import { RoundButton } from "@/components/RoundButton";
@@ -96,12 +95,12 @@ export default function Bots() {
       <View className="min-h-14 flex-row items-center gap-2 px-4 py-1.5">
         {search === null ? (
           <>
-            <RoundButton icon={Monitor} label={`PC${hostname ? ` ${hostname}` : ""}, ${connected ? "connected" : "not connected"}`} onPress={() => router.navigate("/pc")}>
+            <RoundButton icon={Monitor} label={`PC${hostname ? ` ${hostname}` : ""}, ${connected ? "connected" : "not connected"}`} onPress={() => openScreen("/pc")}>
               <View className={cn("absolute right-0.5 bottom-0.5 size-3 rounded-full border-2 border-background", connected ? "bg-working" : "bg-muted-foreground")} />
             </RoundButton>
             <View className="flex-1" />
             <RoundButton icon={Search} label="Search" onPress={() => setSearch("")} />
-            <RoundButton icon={Plus} label="New bot" onPress={() => router.navigate("/new-bot")} />
+            <RoundButton icon={Plus} label="New bot" onPress={() => openScreen("/new-bot")} />
           </>
         ) : (
           <>
