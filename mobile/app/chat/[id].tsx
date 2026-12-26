@@ -97,6 +97,7 @@ function Conversation({ thread }: { thread: Thread }) {
 
   const onSend = () => {
     if (!send(thread.id)) return;
+    input.current?.clear();
     jumping.current = true;
   };
 
