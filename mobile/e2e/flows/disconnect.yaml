@@ -1,6 +1,6 @@
 appId: codes.fabs.bot.mobile
 ---
-- tapOn: PC.*
+- tapOn: PC and settings.*
 - tapOn: Disconnect this iPhone
 - tapOn: Disconnect
 - extendedWaitUntil:
