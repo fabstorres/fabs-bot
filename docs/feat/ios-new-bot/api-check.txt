@@ -120,7 +120,7 @@ ok   its chat on the PC gets the first message
 # Only the chat is deleted on the PC after a lost answer, and the app doesn't hear about it
 ok   trying again opens the same bot's chat of today
 ok   its chat on the PC gets the first message
-ok   a tap on its row opens that one too
+ok   a tap on its row opens that one too, not the old one that still asked something
 
 # The bot is deleted on the PC before the app asks for its chat, and the app doesn't hear about it
 ok   the screen says why, and the bot is out of the app's list: "It was deleted on your PC."

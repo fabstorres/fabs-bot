@@ -69,7 +69,8 @@ plugin({
 });
 
 const { pair, disconnect, reconnect } = await import("../../../mobile/src/connection");
-const { draftOf, isSending, loadNewest, openDirect, openScreen, openThread, outboxOf, retry, send, setText, startBot, useChat } = await import("../../../mobile/src/chat");
+const { buildRows } = await import("../../../mobile/src/rows");
+const { draftOf, isSending, loadNewest, openDirect, openRow, openScreen, openThread, outboxOf, retry, send, setText, startBot, useChat } = await import("../../../mobile/src/chat");
 const { useStore } = await import("../../../mobile/src/store");
 
 const servers = new Map<number, Subprocess>();
@@ -87,6 +88,7 @@ async function startServer(at = port) {
       FABS_PORT: String(at),
       FABS_DATA_DIR: join(folder, "data"),
       FABS_WORK_ROOT: workRoot,
+      FABS_E2E_WORK_MS: "200",
       CLAUDE_CONFIG_DIR: join(folder, "claude"),
       FABS_E2E_TAILNET_NAME: pcName,
       FABS_E2E_TAILNET_IP: "100.64.0.10",
@@ -332,6 +334,8 @@ try {
   console.log("\n# Only the chat is deleted on the PC after a lost answer, and the app doesn't hear about it");
   const talker = newBotScreen("New Chat");
   const [talkerId, deletedChat] = await loseAnswer("New Chat", talker);
+  await pc(`/api/threads/${deletedChat}/messages`, "POST", port, { text: "Which day? [ask]" });
+  await until("its question to reach the app", () => !!directIn(useStore.getState().threads, talkerId)?.needsYou);
   deaf = true;
   await pc(`/api/threads/${deletedChat}`, "DELETE");
   const reopened = await pc<Thread>(`/api/bots/${talkerId}/direct`, "POST");
@@ -339,8 +343,10 @@ try {
   check(talkerChat === reopened.id && (await named("New Chat")).length === 1, "trying again opens the same bot's chat of today");
   await checkFirstMessage(talkerChat!);
   opened.length = 0;
-  await openDirect(talkerId);
-  check(opened.join() === reopened.id, "a tap on its row opens that one too");
+  const { bots: botsNow, threads: threadsNow } = useStore.getState();
+  openRow(buildRows(botsNow, threadsNow, "New Chat")[0]!);
+  await until("the row to open", () => opened.length > 0);
+  check(opened.join() === reopened.id, "a tap on its row opens that one too, not the old one that still asked something");
 
   console.log("\n# The bot is deleted on the PC before the app asks for its chat, and the app doesn't hear about it");
   const early = newBotScreen("Early Exit");
