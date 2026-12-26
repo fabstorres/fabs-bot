@@ -17,7 +17,7 @@ The iPhone app in `mobile/` is a client for one PC. On first launch it opens on 
 - `app-disconnect` forgets the PC on the iPhone and removes the device on the PC. Removing the device is best effort, so disconnecting offline still works. If the Keychain can't delete the saved connection, the app says `Couldn't disconnect` with `Try Again` and stays connected. The simulator can't make the Keychain fail, so check that case in code.
 - `app-removed` goes back to the connect screen with `This iPhone was removed on your PC` when the PC removes it.
 - `app-empty` says `No bots yet` when the PC has no bots.
-- `app-links` opens any `fabsbot://` link on the first screen, the list or the connect screen, never on an inner screen such as the camera or the PC sheet.
+- `app-links` starts the app on the first screen, the list or the connect screen, for any `fabsbot://` link. While the app runs, a link leaves the open screen as it is, also with the PC sheet or the camera open.
 - `app-network` lets plain HTTP reach Tailscale names (`*.ts.net`) and Tailscale addresses (`100.64.0.0/10`) only. The app refuses any other plain-HTTP link before it sends anything, and iOS refuses the rest.
 
 ## How to get to it (user POV)

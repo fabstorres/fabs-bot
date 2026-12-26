@@ -1,3 +1,3 @@
-export function redirectSystemPath() {
-  return "/";
+export function redirectSystemPath({ initial }: { initial: boolean }) {
+  return initial ? "/" : null;
 }
