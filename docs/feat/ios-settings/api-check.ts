@@ -65,7 +65,8 @@ plugin({
 });
 
 const { disconnect, pair } = await import("../../../mobile/src/connection");
-const { limitsProviders, openSettings, refreshSettings, removeDevice, unreachable, useSettings } = await import("../../../mobile/src/settings");
+const { unreachable } = await import("../../../mobile/src/loading");
+const { limitsProviders, openSettings, refreshSettings, removeDevice, useSettings } = await import("../../../mobile/src/settings");
 const { useStore } = await import("../../../mobile/src/store");
 
 const problems = new Set<string>();

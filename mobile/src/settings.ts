@@ -3,11 +3,10 @@ import { Alert } from "react-native";
 import { create } from "zustand";
 import { LIMITS_PROVIDERS } from "../../shared/limits";
 import type { Device, LimitsProviderId, ProviderInfo, ProviderLimits } from "../../shared/types";
-import { api, ApiError, UNREACHABLE } from "./api";
+import { api, ApiError } from "./api";
 import { currentPairing, currentSession, newestOnly, onForget, onServerEvent, reconnect } from "./connection";
-import { useStore, type Connection } from "./store";
+import { notConnected, showLoaded, type Loaded } from "./loading";
 
-export type Loaded<T> = { data?: T; problem?: string };
 type Data = { devices: Device[]; providers: ProviderInfo[] } & Record<LimitsProviderId, ProviderLimits>;
 type Settings = { [K in keyof Data]: Loaded<Data[K]> } & { refreshing: boolean };
 
@@ -24,11 +23,6 @@ const nextLoad = newestOnly();
 let opened = false;
 let latest: Partial<Record<keyof Data, object>> = {};
 
-export function unreachable({ connection, offlineShown }: { connection: Connection; offlineShown: boolean }) {
-  if (connection === "offline") return "This iPhone is offline.";
-  return offlineShown ? UNREACHABLE : null;
-}
-
 const show = (key: keyof Data, change: Loaded<unknown>) => set((s) => ({ ...s, [key]: { ...s[key], ...change } }));
 
 async function load(key: keyof Data, path: string) {
@@ -37,12 +31,7 @@ async function load(key: keyof Data, path: string) {
   const turn = {};
   latest[key] = turn;
   const current = () => session() && latest[key] === turn;
-  show(key, { problem: undefined });
-  const loaded = await api<unknown>(path, { timeoutMs: TIMEOUT_MS }).then(
-    (data) => ({ data }),
-    (e: Error) => ({ problem: e.message }),
-  );
-  if (current()) show(key, loaded);
+  await showLoaded(api<unknown>(path, { timeoutMs: TIMEOUT_MS }), (change) => show(key, change), current);
   return current();
 }
 
@@ -94,8 +83,8 @@ export const useOpenSettings = () => useFocusEffect(openSettings);
 
 export async function removeDevice({ id, label }: Device) {
   const failed = (reason: string) => Alert.alert(`Couldn't remove ${label}`, reason);
-  const state = useStore.getState();
-  if (state.connection !== "connected") return failed(unreachable(state) ?? "Still reconnecting to your PC. Try again in a moment.");
+  const problem = notConnected();
+  if (problem) return failed(problem);
   const same = currentPairing();
   try {
     await api(`/api/devices/${id}`, { method: "DELETE" });
