@@ -77,12 +77,10 @@ jobs:
           plutil -extract NSAppTransportSecurity json -o - "$APP/Info.plist" | tee ats.json
           jq -e '.NSAllowsArbitraryLoads == false and (.NSAllowsLocalNetworking // false) == false and (.NSExceptionDomains | keys) == ["100.64.0.0/10", "ts.net"]' ats.json
           test "$(plutil -extract CFBundleIdentifier raw "$APP/Info.plist")" = codes.fabs.bot.mobile
-          bin="$APP/$(plutil -extract CFBundleExecutable raw "$APP/Info.plist")"
-          read -r offset size < <(otool -l "$bin" | awk '$1 == "sectname" {found = $2 == "__entitlements"} found && $1 == "size" {size = $2} found && $1 == "offset" {print $2, size; exit}') || true
-          test -n "$offset" || { echo "::error::The app has no simulated entitlements, so the Keychain will refuse it"; exit 1; }
-          dd if="$bin" of=entitlements.plist bs=1 skip="$offset" count="$((size))" 2>/dev/null
-          cat entitlements.plist
-          plutil -extract application-identifier raw entitlements.plist
+          segedit "$APP/FabsBot" -extract __TEXT __entitlements entitlements.plist || { echo "::error::The app has no simulated entitlements, so the Keychain will refuse it"; exit 1; }
+          id=$(plutil -extract application-identifier raw entitlements.plist)
+          echo "$id"
+          [[ "$id" == *.codes.fabs.bot.mobile ]] || { echo "::error::The app's application-identifier doesn't end with its bundle id"; exit 1; }
 
       - name: Start an iPhone simulator
         run: |
