@@ -1,0 +1,28 @@
+appId: codes.fabs.bot.mobile
+---
+- runScript: { file: control.js, env: { ACTION: /server-stop } }
+- extendedWaitUntil:
+    visible: Can't reach .*
+    timeout: 30000
+- assertVisible: Reply 71
+- tapOn: Message
+- inputText: Are you still there? [now]
+- tapOn: Send
+- extendedWaitUntil:
+    visible: "Not sent: .*"
+    timeout: 10000
+- hideKeyboard
+- assertVisible: Are you still there\? \[now\]
+- runFlow: { file: shoot.yaml, env: { NAME: 31-offline-not-sent } }
+- runScript: { file: control.js, env: { ACTION: /server-start } }
+- extendedWaitUntil:
+    notVisible: Can't reach .*
+    timeout: 60000
+- extendedWaitUntil:
+    visible: Send
+    timeout: 20000
+- tapOn: Send
+- extendedWaitUntil:
+    visible: Reply
+    timeout: 20000
+- runScript: { file: control.js, env: { ACTION: "/check-sent?bot=Long%20Chat&text=Are%20you%20still%20there%3F%20%5Bnow%5D" } }

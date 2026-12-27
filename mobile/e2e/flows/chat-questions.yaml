@@ -1,0 +1,65 @@
+appId: codes.fabs.bot.mobile
+---
+- tapOn: Back
+- tapOn: { id: bot-Inbox Triage }
+- extendedWaitUntil:
+    visible: Which day should I book\?
+    timeout: 10000
+- runFlow: { file: shoot.yaml, env: { NAME: 17-question } }
+- tapOn: B Thursday
+- extendedWaitUntil:
+    visible: Your answer, B
+    timeout: 10000
+- runScript: { file: control.js, env: { ACTION: "/say?bot=Inbox%20Triage&text=Clean%20up%20%5Bmulti%5D" } }
+- extendedWaitUntil:
+    visible: Which rooms should I clean\?
+    timeout: 60000
+- tapOn: A Kitchen
+- tapOn: C Garden
+- runFlow: { file: shoot.yaml, env: { NAME: 18-several-answers } }
+- tapOn: Done
+- extendedWaitUntil:
+    notVisible: Done
+    timeout: 10000
+- runScript: { file: control.js, env: { ACTION: "/say?bot=Inbox%20Triage&text=Make%20an%20invite%20%5Bother%5D" } }
+- extendedWaitUntil:
+    visible: What color should the invite be\?
+    timeout: 60000
+- tapOn: C Something else
+- inputText: Teal
+- tapOn: Send
+- extendedWaitUntil:
+    notVisible: C Something else
+    timeout: 15000
+- hideKeyboard
+- assertVisible: Teal
+- runFlow: { file: shoot.yaml, env: { NAME: 19-typed-answer } }
+- runScript: { file: control.js, env: { ACTION: "/say?bot=Inbox%20Triage&text=One%20more%20invite%20%5Bother%5D" } }
+- extendedWaitUntil:
+    visible: C Something else
+    timeout: 60000
+- tapOn: C Something else
+- inputText: Saturday
+- runScript: { file: control.js, env: { ACTION: "/answer-on-pc?bot=Inbox%20Triage&option=0" } }
+- extendedWaitUntil:
+    notVisible: C Something else
+    timeout: 15000
+- tapOn: Send
+- extendedWaitUntil:
+    visible: "Not sent: Saturday. This question was already answered.*"
+    timeout: 15000
+- hideKeyboard
+- assertVisible: Delete
+- runFlow: { file: shoot.yaml, env: { NAME: 19-not-sent } }
+- runScript: { file: control.js, env: { ACTION: "/text-size?size=accessibility-extra-large" } }
+- runFlow: { file: shoot.yaml, env: { NAME: 19-not-sent-large-text } }
+- runScript: { file: control.js, env: { ACTION: "/text-size?size=large" } }
+- tapOn: Try again
+- extendedWaitUntil:
+    notVisible: Try again
+    timeout: 15000
+- extendedWaitUntil:
+    notVisible: "Sending: Saturday"
+    timeout: 15000
+- assertNotVisible: "Not sent: Saturday.*"
+- runScript: { file: control.js, env: { ACTION: "/check-sent?bot=Inbox%20Triage&text=Saturday" } }

@@ -26,6 +26,8 @@ let openedAt = 0;
 let retryTimer: ReturnType<typeof setTimeout> | undefined;
 let heartbeatTimer: ReturnType<typeof setTimeout> | undefined;
 let keychain: Promise<unknown> = Promise.resolve();
+const listeners = new Set<(event: ServerEvent) => void>();
+const forgotten = new Set<() => void>();
 
 function inOrder<T>(task: () => Promise<T>) {
   const run = keychain.then(task);
@@ -33,7 +35,7 @@ function inOrder<T>(task: () => Promise<T>) {
   return run;
 }
 
-function newestOnly() {
+export function newestOnly() {
   let last = 0;
   return () => {
     const mine = ++last;
@@ -43,6 +45,10 @@ function newestOnly() {
 
 const nextAttempt = newestOnly();
 const nextCheck = newestOnly();
+const nextPairing = newestOnly();
+const nextSession = newestOnly();
+let samePairing = nextPairing();
+let sameSession = nextSession();
 
 const save = (saved: SavedPc) => inOrder(() => SecureStore.setItemAsync(KEY, JSON.stringify(saved), { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY }));
 const erase = () => inOrder(() => SecureStore.deleteItemAsync(KEY)).then(() => true, () => false);
@@ -100,7 +106,7 @@ export async function disconnect() {
     void open();
     return false;
   }
-  reset({ phase: "unpaired", notice: null });
+  unpair(null);
   void removeDevice(current);
   return true;
 }
@@ -119,15 +125,23 @@ function stop() {
   closeSocket();
 }
 
+function unpair(notice: string | null) {
+  samePairing = nextPairing();
+  sameSession = nextSession();
+  for (const listener of forgotten) listener();
+  reset({ phase: "unpaired", notice });
+}
+
 function forget(notice: string | null) {
   stop();
   void erase();
-  reset({ phase: "unpaired", notice });
+  unpair(notice);
 }
 
 const removed = () => forget("This iPhone was removed on your PC. Scan a new pairing code to connect again.");
 
 function closeSocket() {
+  sameSession = nextSession();
   clearTimeout(heartbeatTimer);
   if (!socket) return;
   socket.onopen = null;
@@ -200,7 +214,11 @@ async function open() {
   ws.onmessage = (message) => {
     const event = socket === ws ? parse(message.data) : null;
     if (event?.type === "heartbeat") watch(ws, 2 * event.everyMs + HEARTBEAT_SLACK_MS);
-    else if (event) apply(event);
+    else if (event) {
+      if (event.type === "hello") sameSession = nextSession();
+      apply(event);
+      for (const listener of listeners) listener(event);
+    }
     if (event?.type === "hello") setConnection("connected");
   };
   ws.onclose = (event) => {
@@ -218,6 +236,16 @@ async function check(ws: WebSocket, { origin, token }: SavedPc) {
   if (res?.status === 401) removed();
   else if (!res?.ok) lose();
 }
+
+export const currentPc = () => pc;
+
+export const currentPairing = () => samePairing;
+
+export const currentSession = () => sameSession;
+
+export const onServerEvent = (listener: (event: ServerEvent) => void) => void listeners.add(listener);
+
+export const onForget = (listener: () => void) => void forgotten.add(listener);
 
 export function reconnect() {
   if (!pc) return;

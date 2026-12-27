@@ -1,0 +1,16 @@
+appId: codes.fabs.bot.mobile
+---
+- tapOn: Message
+- inputText: Write it out slowly [slow]
+- tapOn: Send
+- hideKeyboard
+- extendedWaitUntil:
+    visible: Stop
+    timeout: 10000
+- tapOn: Stop
+- extendedWaitUntil:
+    visible: Stopped.
+    timeout: 15000
+- assertNotVisible: Stop
+- runScript: { file: control.js, env: { ACTION: "/check-stopped?bot=Meal%20Prep" } }
+- runFlow: { file: shoot.yaml, env: { NAME: 26-stopped } }

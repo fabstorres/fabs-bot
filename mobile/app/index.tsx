@@ -1,8 +1,9 @@
 import { router } from "expo-router";
 import { Monitor, Search, WifiOff } from "lucide-react-native";
 import { useState } from "react";
-import { ActivityIndicator, FlatList, TextInput, View } from "react-native";
+import { ActivityIndicator, FlatList, Pressable, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { openRow } from "@/chat";
 import { BotShape, ShapeCluster } from "@/components/BotShape";
 import { RoundButton } from "@/components/RoundButton";
 import { Button } from "@/components/ui/button";
@@ -30,7 +31,7 @@ function RowView({ row }: { row: Row }) {
   const note = row.kind === "bot" ? botNote(row, status, bots) : { text: row.thread.preview, tone: "muted" as const };
   const label = [name, tag, row.flag && FLAG_LABEL[row.flag], note.text].filter(Boolean).join(", ");
   return (
-    <View accessible accessibilityLabel={label} testID={`${row.kind}-${name}`} className="flex-row items-center gap-3 px-4 py-2.5">
+    <Pressable accessibilityRole="button" accessibilityLabel={label} testID={`${row.kind}-${name}`} onPress={() => openRow(row)} className="flex-row items-center gap-3 px-4 py-2.5 active:bg-accent">
       {row.kind === "bot" ? <BotShape shape={row.bot.shape} color={row.bot.color} state={status?.state} /> : <ShapeCluster bots={row.members} />}
       <View className="min-w-0 flex-1 gap-0.5">
         <View className={cn("gap-x-2", !stacked && "flex-row items-center")}>
@@ -59,7 +60,7 @@ function RowView({ row }: { row: Row }) {
           {row.flag && <FlagDot flag={row.flag} />}
         </View>
       </View>
-    </View>
+    </Pressable>
   );
 }
 

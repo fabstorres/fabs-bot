@@ -1,0 +1,24 @@
+appId: codes.fabs.bot.mobile
+---
+- tapOn: Message
+- inputText: Share the plan [file]
+- tapOn: Send
+- hideKeyboard
+- extendedWaitUntil:
+    visible: Here's the plan and a chart.
+    timeout: 30000
+- assertVisible: File week-plan.md, .*
+- assertVisible: Picture chart.png
+- runFlow: { file: shoot.yaml, env: { NAME: 22-files } }
+- tapOn: File week-plan.md, .*
+- extendedWaitUntil:
+    visible: Save to Files
+    timeout: 15000
+- runFlow: { file: shoot.yaml, env: { NAME: 23-share-sheet } }
+- swipe:
+    start: 50%, 45%
+    end: 50%, 98%
+- extendedWaitUntil:
+    notVisible: Save to Files
+    timeout: 10000
+- tapOn: Back
