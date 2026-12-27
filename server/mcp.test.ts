@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Bot, MessagePart } from "../shared/types";
@@ -143,6 +143,21 @@ test("a webhook send still in flight when the server stops reads as stopped afte
   const m = db.addMessage({ threadId: group.id, author: "bot", botId: sender.id, status: "streaming", parts: [{ type: "webhook", requestId: "fabs-in-flight", state: "sending", detail: "" }] });
   db.closeDanglingMessages();
   expect(db.getMessage(m.id)!.parts).toEqual([{ type: "webhook", requestId: "fabs-in-flight", state: "failed", detail: "Stopped before the endpoint answered. It may still have arrived" }]);
+});
+
+test.skipIf(computer.computerSupport() !== "ready")("an ask bot's computer_open runs nothing until the user allows it, also through tool_call", async () => {
+  const caller = db.saveBot({ ...bot("Asks"), autonomy: "ask" });
+  const ran = join(scratch, "ran");
+  const parts: MessagePart[] = [];
+  const params = { name: "tool_call", arguments: { name: "computer_open", arguments: { command: `touch ${ran}` } } };
+  const answer = rpc(caller, "tools/call", params, undefined, parts);
+  while (!parts.length) await Bun.sleep(5);
+  const card = parts[0]!;
+  expect(card).toMatchObject({ type: "approval", tool: "computer_open", summary: `Run on its computer: touch ${ran}` });
+  if (card.type === "approval") decideApproval(card.requestId, "deny");
+  expect((await answer).content[0].text).toContain("Nothing was started");
+  expect(existsSync(ran)).toBe(false);
+  expect(computer.isComputerOpen(caller.id)).toBe(false);
 });
 
 test.skipIf(!screen.findChromium() || computer.computerSupport() !== "ready")(

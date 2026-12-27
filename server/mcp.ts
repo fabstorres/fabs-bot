@@ -780,8 +780,11 @@ const tools: ToolDef[] = [
     description:
       `Start a program on your computer: your own Linux desktop on the user's PC (1280x800, no taskbar), which the user can watch as your computer. Use it for desktop apps and native dialogs outside a web page; use screen_open for web pages. Pass a shell command, e.g. ${computer.programExamples().join(" or ")}. Starts the computer if it's off, closing your browser screen first (only one can be open at a time), and returns a screenshot.`,
     inputSchema: { type: "object", properties: { command: str("Shell command that starts the program, run in your workspace folder") }, required: ["command"] },
-    async run(args, ctx) {
+    async run(args, ctx, callId) {
       const command = String(args.command ?? "");
+      if (db.getBot(ctx.botId)?.autonomy === "ask" && (await askApproval(ctx, callId, "computer_open", `Run on its computer: ${clip(command, 300)}`)) !== "allow") {
+        return "The user declined running it. Nothing was started.";
+      }
       const { closedScreen, started } = await oneSurfaceAtATime(ctx.botId, async () => {
         const closedScreen = await makeRoomForComputer(ctx.botId);
         return { closedScreen, started: await computer.openProgram(ctx.botId, command, db.getBot(ctx.botId)?.cwd ?? "") };
