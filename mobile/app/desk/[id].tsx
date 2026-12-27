@@ -46,6 +46,7 @@ function BotDesk({ bot, threadId, takeOver, onScreenClose, picker }: { bot: Bot;
 
   return (
     <ScrollView
+      keyboardShouldPersistTaps="handled"
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void desk.refresh()} tintColor={colors["muted-foreground"]} />}
       contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
     >
