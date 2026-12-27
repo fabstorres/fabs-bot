@@ -21,6 +21,10 @@ function phone(start = "") {
       this.paste(from, to, text);
     },
     paste(from: number, to: number, text: string) {
+      typing.select({ start: from, end: to });
+      this.correct(from, to, text);
+    },
+    correct(from: number, to: number, text: string) {
       shown = shown.slice(0, from) + text + shown.slice(to);
       typing.change(shown);
     },
@@ -49,7 +53,7 @@ test("dictation that rewrites an earlier word keeps the words after it", () => {
   const p = phone();
   p.paste(p.end(), p.end(), "i scream is cold");
   const start = p.end() - "i scream is cold".length;
-  p.paste(start, start + "i scream".length, "Ice cream");
+  p.correct(start, start + "i scream".length, "Ice cream");
   p.type("!");
   expect(p.page()).toBe("Ice cream is cold!");
 });
@@ -57,7 +61,7 @@ test("dictation that rewrites an earlier word keeps the words after it", () => {
 test("Backspace takes a whole emoji, and goes on past what was typed here", () => {
   const p = phone("old text");
   p.type("a");
-  for (const emoji of ["👍🏽", "👨‍👩‍👧", "🇩🇪", "🏴󠁧󠁢󠁥󠁮󠁧󠁿", "❤️", "\u2708\uFE0E", "\u845B\u{E0100}"]) {
+  for (const emoji of ["👍🏽", "👨‍👩‍👧", "🇩🇪", "🏴󠁧󠁢󠁥󠁮󠁧󠁿", "❤️", "\u2708\uFE0E", "\u845B\u{E0100}", "\u1820\u180B"]) {
     p.keys(p.end(), p.end(), emoji);
     p.backspace(emoji.length);
   }
@@ -99,12 +103,12 @@ test("Backspace after a dash the phone joined takes both, as it does on the phon
 
 test("dictation that changes a word from before a tap or Return leaves the new place alone", () => {
   for (const [said, meant] of [["Mayor", "Meyer"], ["carts", "carats"], ["seeds", "seed"], ["cream", "ice cream"]] as const) {
-    for (const already of ["", "ab"]) {
+    for (const already of ["", "ab", "sun"]) {
       const p = phone();
       p.paste(p.end(), p.end(), said);
       p.typing.settle();
       p.type(already);
-      p.paste(p.end() - already.length - said.length, p.end() - already.length, meant);
+      p.correct(p.end() - already.length - said.length, p.end() - already.length, meant);
       p.type("c");
       p.backspace();
       p.type("d");
@@ -120,6 +124,33 @@ test("Backspace after a tap deletes in the new place", () => {
   p.backspace(2);
   p.type("!");
   expect(p.page()).toBe("priceseeds".slice(0, -2) + "!");
+});
+
+test("Backspace after a tap never takes more from the new place than the phone deleted", () => {
+  const p = phone();
+  p.type("-");
+  p.keys(p.end() - 1, p.end(), "—");
+  p.typing.settle();
+  p.backspace();
+  expect(p.page()).toBe("-");
+  p.type("seeds");
+  p.typing.settle();
+  p.type("ab");
+  p.keys(0, p.end(), "");
+  expect(p.page()).toBe("-seeds");
+});
+
+test("each paste over everything arrives as it is, also in the next field", () => {
+  const p = phone();
+  p.type("-");
+  p.keys(p.end() - 1, p.end(), "—");
+  p.paste(0, p.end(), "beans—");
+  expect(p.page()).toBe("beans—");
+  for (const next of ["seeds", "sauce", "sauce"]) {
+    p.typing.settle();
+    p.paste(0, p.end(), next);
+  }
+  expect(p.page()).toBe("beans—seedssaucesauce");
 });
 
 test("pasting over a selection adds all of it and erases only what was typed here", () => {

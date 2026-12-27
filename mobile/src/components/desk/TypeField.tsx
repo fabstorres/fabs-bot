@@ -24,6 +24,7 @@ export function TypeField({ typing, onClose }: { typing: Typing; onClose(): void
         onFocus={typing.start}
         onKeyPress={(e) => typing.key(e.nativeEvent.key)}
         onChangeText={typing.change}
+        onSelectionChange={(e) => typing.select(e.nativeEvent.selection)}
         onSubmitEditing={typing.enter}
         onBlur={onClose}
         className="absolute inset-0 px-4 py-2.5"
