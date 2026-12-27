@@ -33,9 +33,11 @@ function edit({ marks, from, to }: Field, text: string, key: string | null) {
   while (start < shorter && marks[start]!.seen === now[start]) start++;
   let same = 0;
   while (same < shorter - start && marks[marks.length - 1 - same]!.seen === now[now.length - 1 - same]) same++;
-  const stop = marks.length - same;
+  const end = marks.length - same;
+  const overFiller = isFiller(marks[start]) && !isFiller(marks[end]);
+  const stop = overFiller ? Math.max(end, from) : end;
   const replaced = marks.slice(start, stop);
-  const fresh = now.slice(start, now.length - same).map((seen) => ({ seen, sent: key ? asKeyed(seen, replaced[0]) : [seen] }));
+  const fresh = now.slice(start, now.length - marks.length + stop).map((seen) => ({ seen, sent: key ? asKeyed(seen, replaced[0]) : [seen] }));
   const next = [...marks.slice(0, start), ...fresh, ...marks.slice(stop)];
   const inside = start >= from && stop <= to;
   const backspace = key === "Backspace" && !fresh.length && stop === to;
@@ -44,7 +46,7 @@ function edit({ marks, from, to }: Field, text: string, key: string | null) {
     const longer = stop <= from ? next.length - marks.length : 0;
     return { field: { marks: next, from: from + longer, to: to + longer }, erase: 0, text: "" };
   }
-  const again = inside ? marks.slice(stop, to) : [];
+  const again = stop >= from ? marks.slice(stop, to) : [];
   const gone = backspace ? replaced : marks.slice(Math.max(start, from), stop);
   const filler = fresh.length ? 0 : replaced.filter(isFiller).length;
   return {

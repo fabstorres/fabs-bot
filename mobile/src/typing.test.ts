@@ -128,6 +128,15 @@ test("pasting over a selection adds all of it and erases only what was typed her
   everything.paste(0, everything.end(), "seed ");
   everything.type("!");
   expect(everything.page()).toBe("page seed !");
+  for (const [earlier, typed, pasted] of [["", "abc", "xyzc"], ["anna", "", "maria"], ["anna", "", "joanna"], ["anna", "ma", "emma"]] as const) {
+    const p = phone();
+    p.type(earlier);
+    p.typing.settle();
+    p.type(typed);
+    p.paste(0, p.end(), pasted);
+    p.type("!");
+    expect(p.page()).toBe(`${earlier}${pasted}!`);
+  }
   const word = phone("page ");
   word.paste(word.end() - 6, word.end() - 1, "Bill fill ");
   word.typing.settle();
