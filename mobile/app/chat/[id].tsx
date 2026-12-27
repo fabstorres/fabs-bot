@@ -73,6 +73,7 @@ function Conversation({ thread }: { thread: Thread }) {
   const bots = useStore((s) => s.bots);
   const chat = useChat((s) => windowOf(s, thread.id));
   const loadFailed = useChat((s) => !!s.loadFailed[thread.id]);
+  const offlineShown = useStore((s) => s.offlineShown);
   const draft = useChat((s) => draftOf(s, thread.id));
   const outbox = useChat((s) => outboxOf(s, thread.id));
   const taken = useChat(useShallow((s) => takenOf(s, thread.id)));
@@ -115,7 +116,7 @@ function Conversation({ thread }: { thread: Thread }) {
 
   const body = !chat.loaded ? (
     <View className="flex-1 items-center justify-center gap-3" style={{ paddingTop: insets.top + HEADER_HEIGHT }}>
-      {loadFailed ? (
+      {offlineShown ? null : loadFailed ? (
         <>
           <Text className="text-center text-muted-foreground">Couldn't load this chat.</Text>
           <Button variant="secondary" onPress={() => void loadNewest(thread.id)} className="rounded-full">

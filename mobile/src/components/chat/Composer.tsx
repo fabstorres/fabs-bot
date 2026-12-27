@@ -55,7 +55,7 @@ async function takePhoto(threadId: string, same: () => boolean) {
   }
 }
 
-function OfflineNote() {
+function OfflineNote({ showing }: { showing: string | null }) {
   const { colors } = useTheme();
   const away = useStore((s) => s.connection === "offline");
   const hostname = useStore((s) => s.hostname) ?? "your PC";
@@ -64,7 +64,7 @@ function OfflineNote() {
       <WifiOff size={18} color={colors["muted-foreground"]} />
       <View className="min-w-0 flex-1">
         <Text className="text-sm font-medium">{away ? "This iPhone is offline" : `Can't reach ${hostname}`}</Text>
-        <Text className="text-xs text-muted-foreground">Showing the last messages.</Text>
+        {showing && <Text className="text-xs text-muted-foreground">{showing}</Text>}
       </View>
       <Button variant="ghost" size="sm" onPress={reconnect}>
         <Text>Retry</Text>
@@ -115,6 +115,11 @@ export function Composer({ thread, name, card, working, input, onSend }: { threa
   const sending = useChat((s) => isSending(s, thread.id));
   const problem = useChat((s) => s.notices[thread.id]);
   const offlineShown = useStore((s) => s.offlineShown);
+  const showing = useChat((s) => {
+    const w = windowOf(s, thread.id);
+    if (!w.loaded) return "Couldn't load this chat.";
+    return w.messages.length ? "Showing the last messages." : null;
+  });
   const refreshFailed = useChat((s) => {
     const w = windowOf(s, thread.id);
     return w.loaded && w.stale && !!s.loadFailed[thread.id];
@@ -138,7 +143,7 @@ export function Composer({ thread, name, card, working, input, onSend }: { threa
 
   return (
     <View className="gap-2 bg-background px-3 pt-2" style={{ paddingBottom: insets.bottom + 8 }}>
-      {offlineShown ? <OfflineNote /> : refreshFailed && <RefreshNote threadId={thread.id} />}
+      {offlineShown ? <OfflineNote showing={showing} /> : refreshFailed && <RefreshNote threadId={thread.id} />}
       {problem && (
         <Text role="alert" className="px-2 text-sm text-failing">
           {problem}
