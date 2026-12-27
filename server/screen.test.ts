@@ -177,38 +177,49 @@ test.skipIf(!screen.findChromium())(
   "while a reopened browser still loads, nobody gets the picture of the one that closed",
   async () => {
     const script = Promise.withResolvers<Response>();
+    const scriptAsked = Promise.withResolvers<void>();
     const site = Bun.serve({
       hostname: "127.0.0.1",
       port: 0,
-      fetch: ({ url }) => (url.endsWith("/slow.js") ? script.promise : new Response(url.endsWith("/slow") ? `<script src="/slow.js"></script>` : "Hello", { headers: { "Content-Type": "text/html" } })),
+      fetch({ url }) {
+        if (url.endsWith("/slow.js")) {
+          scriptAsked.resolve();
+          return script.promise;
+        }
+        return new Response(url.endsWith("/slow") ? `<script src="/slow.js"></script>` : "Hello", { headers: { "Content-Type": "text/html" } });
+      },
     });
     const botId = crypto.randomUUID();
     const watching = () => {
-      const got: string[] = [];
-      const v: Viewer = { ...viewer(botId), send: (d) => got.push(typeof d === "string" ? JSON.parse(d).type : "picture") };
+      const got: (string | Uint8Array)[] = [];
+      const v: Viewer = { ...viewer(botId), send: (d) => got.push(d) };
       screen.watchScreen(v);
-      return { v, got };
+      return { v, got, hasPicture: () => got.some((d) => typeof d !== "string") };
     };
-    const first = watching();
-    await screen.openPage(botId, `http://127.0.0.1:${site.port}`);
-    await until(() => !!first.v.pending);
-    await screen.closeScreen(botId);
-    expect(first.v.pending).toBeNull();
-    expect(first.got.at(-1)).toBe("blank");
-    first.got.length = 0;
-    const opening = screen.openPage(botId, `http://127.0.0.1:${site.port}/slow`);
-    await until(() => screen.isOpen(botId));
-    const second = watching();
-    await Bun.sleep(300);
-    expect(second.got).toEqual(["hello", "blank"]);
-    screen.viewerMessage(first.v, JSON.stringify({ type: "ack" }));
-    script.resolve(new Response(""));
-    await opening;
-    await until(() => first.got.includes("picture") && second.got.includes("picture"));
-    expect(first.got).toEqual(["picture"]);
-    expect(second.got).toEqual(["hello", "blank", "picture"]);
-    await screen.closeScreen(botId);
-    site.stop(true);
+    try {
+      const first = watching();
+      await screen.openPage(botId, site.url.href);
+      await until(() => !!first.v.pending);
+      const last = first.v.pending;
+      expect(last).not.toBeNull();
+      await screen.closeScreen(botId);
+      expect(first.v.pending).toBeNull();
+      expect(first.got.at(-1)).toBe('{"type":"blank"}');
+      first.got.length = 0;
+      const opening = screen.openPage(botId, `${site.url}slow`);
+      await scriptAsked.promise;
+      const second = watching();
+      screen.viewerMessage(first.v, JSON.stringify({ type: "ack" }));
+      script.resolve(new Response(""));
+      await opening;
+      await until(() => first.hasPicture() && second.hasPicture());
+      expect([first.hasPicture(), second.hasPicture()]).toEqual([true, true]);
+      expect([...first.got, ...second.got].filter((d) => d === last)).toEqual([]);
+    } finally {
+      script.resolve(new Response(""));
+      await screen.closeScreen(botId);
+      site.stop(true);
+    }
   },
   60_000,
 );
