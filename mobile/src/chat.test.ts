@@ -23,7 +23,7 @@ let alerts: string[] = [];
 let leaveChat: () => void = () => {};
 
 mock.module("react", () => ({ ...React, default: React, useCallback: <T>(f: T) => f }));
-mock.module("react-native", () => ({ Alert: { alert: (_: string, why: string) => alerts.push(why) }, AppState: { currentState: "active", addEventListener: () => {} } }));
+mock.module("react-native", () => ({ AccessibilityInfo: {}, Alert: { alert: (_: string, why: string) => alerts.push(why) }, AppState: { currentState: "active", addEventListener: () => {} } }));
 mock.module("expo-router", () => ({ router: { navigate }, useFocusEffect: (effect: () => () => void) => (leaveChat = effect()) }));
 mock.module("expo-file-system", () => ({ File: class { bytes = async () => new Uint8Array(1); } }));
 mock.module("expo", () => ({ uuid: { v4: () => crypto.randomUUID() } }));
@@ -505,4 +505,36 @@ test("only a deleted bot uses up its id: a deleted chat doesn't, and a try with 
   calls = [];
   expect(await statusOf("new-8")).toBe(410);
   expect(calls).toHaveLength(0);
+});
+
+test("handing back settles only the card the screen was opened from, and only once the PC has the screen back", async () => {
+  const marked = () => calls.filter((c) => c.path.endsWith("/screen")).map((c) => c.path);
+  const card = { messageId: "older", partIndex: 1 };
+  await chat.finishHandOver("t9", "a", "browser", async () => false, card);
+  expect(marked()).toEqual([]);
+  expect(alerts).toHaveLength(1);
+  const done = chat.finishHandOver("t9", "a", "browser", async () => true, card);
+  await settled();
+  const { path, body, reject } = callTo("/api/messages/older/screen");
+  expect({ path, body }).toEqual({ path: "/api/messages/older/screen", body: { partIndex: 1, outcome: "done", released: true } });
+  reject(new ApiError(409, "closed"));
+  await done;
+  expect(marked()).toHaveLength(1);
+  expect(calls.some((c) => c.path.includes("/api/threads/t9/messages"))).toBe(false);
+  expect(alerts).toHaveLength(1);
+});
+
+test("without a card, handing back looks for the request in the whole chat before it gives the screen back", async () => {
+  let released = false;
+  const done = chat.finishHandOver("t9", "a", "browser", async (after) => {
+    await after;
+    return (released = true);
+  });
+  await settled();
+  expect(released).toBe(false);
+  callTo("/api/threads/t9/messages").resolve([message("asked", "t9", 1, [{ type: "screen", botId: "a", reason: "Sign in" }])]);
+  await settled();
+  expect(released).toBe(true);
+  callTo("/api/messages/asked/screen").resolve({ ok: true });
+  await done;
 });

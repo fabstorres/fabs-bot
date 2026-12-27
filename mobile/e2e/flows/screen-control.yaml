@@ -1,0 +1,92 @@
+appId: codes.fabs.bot.mobile
+---
+- tapOn: { id: bot-Design Studio }
+- runScript: { file: control.js, env: { ACTION: "/say?bot=Design%20Studio&text=Order%20the%20seeds%20%5Bhandover%5D" } }
+- extendedWaitUntil:
+    visible: I need you on my screen.
+    timeout: 60000
+- assertVisible: Needs you
+- runFlow: { file: shoot.yaml, env: { NAME: 51-hand-over-card } }
+- runScript: { file: control.js, env: { ACTION: "/pc-control?bot=Design%20Studio" } }
+- tapOn: Open screen
+- extendedWaitUntil:
+    visible: You have control on another device.
+    timeout: 15000
+- assertVisible: { text: Take control, enabled: false }
+- runFlow: { file: shoot.yaml, env: { NAME: 52-control-elsewhere } }
+- runScript: { file: control.js, env: { ACTION: /pc-hand-back } }
+- extendedWaitUntil:
+    visible: { text: Take control, enabled: true }
+    timeout: 10000
+- tapOn: Take control
+- extendedWaitUntil:
+    visible: You're in control. Design Studio is waiting.
+    timeout: 10000
+- runFlow: { file: shoot.yaml, env: { NAME: 53-in-control } }
+- tapOn: { text: Design Studio's screen, point: "75%,25%" }
+- runScript: { file: control.js, env: { ACTION: "/check-form?field=clicks&value=1" } }
+- longPressOn: { text: Design Studio's screen, point: "75%,25%" }
+- runScript: { file: control.js, env: { ACTION: "/check-form?field=rightClicks&value=1" } }
+- tapOn: { text: Design Studio's screen, point: "30%,25%" }
+- tapOn: Show keyboard
+- extendedWaitUntil:
+    visible: Hide keyboard
+    timeout: 5000
+- inputText: Zwei Tüten Bohnen
+- runScript: { file: control.js, env: { ACTION: "/check-form?field=text&value=Zwei%20T%C3%BCten%20Bohnen" } }
+- runFlow: { file: shoot.yaml, env: { NAME: 54-typing } }
+- eraseText: 7
+- pressKey: Enter
+- runScript: { file: control.js, env: { ACTION: "/check-form?field=ordered&value=Zwei%20T%C3%BCten" } }
+- tapOn: { text: Design Studio's screen, point: "25%,25%" }
+- runScript: { file: control.js, env: { ACTION: "/check-form?field=clicks&value=2" } }
+- tapOn: Hide keyboard
+- runScript: { file: control.js, env: { ACTION: "/text-size?size=accessibility-extra-large" } }
+- runFlow: { file: shoot.yaml, env: { NAME: 55-in-control-large-text } }
+- runScript: { file: control.js, env: { ACTION: "/text-size?size=large" } }
+- tapOn: { text: Design Studio's screen, point: "75%,75%" }
+- extendedWaitUntil:
+    visible: Choose a photo
+    timeout: 10000
+- runFlow: { file: shoot.yaml, env: { NAME: 56-page-asks-for-photo } }
+- tapOn: Cancel
+- extendedWaitUntil:
+    notVisible: Choose a photo
+    timeout: 5000
+- runScript: { file: control.js, env: { ACTION: "/check-form?field=photo&value=" } }
+- tapOn: { text: Design Studio's screen, point: "75%,75%" }
+- tapOn: Choose a photo
+- tapOn:
+    text: Photo.*
+    index: 0
+    optional: true
+- tapOn:
+    text: Add
+    optional: true
+- extendedWaitUntil:
+    notVisible: Choose a photo
+    timeout: 30000
+- runScript: { file: control.js, env: { ACTION: /check-form-photo } }
+- tapOn: Hand back to Design Studio
+- extendedWaitUntil:
+    visible: Take control
+    timeout: 5000
+- tapOn: Close
+- tapOn: Back
+- extendedWaitUntil:
+    visible: Handed back
+    timeout: 15000
+- extendedWaitUntil:
+    visible: Done. The summary is ready for you.
+    timeout: 60000
+- runScript: { file: control.js, env: { ACTION: "/say?bot=Design%20Studio&text=Order%20more%20%5Bhandover%5D" } }
+- extendedWaitUntil:
+    visible: Needs you
+    timeout: 60000
+- tapOn: Skip
+- extendedWaitUntil:
+    visible: Skipped
+    timeout: 15000
+- runFlow: { file: shoot.yaml, env: { NAME: 57-hand-over-settled } }
+- tapOn: Back
+- assertVisible: Search

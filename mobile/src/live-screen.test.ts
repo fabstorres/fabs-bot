@@ -3,8 +3,11 @@ import { afterAll, beforeEach, expect, jest, mock, test } from "bun:test";
 type Handler = ((event: { data: unknown }) => void) | null;
 
 class FakeSocket {
+  static OPEN = 1;
+  readyState = 1;
   sent: string[] = [];
   closed = false;
+  onopen: (() => void) | null = null;
   onmessage: Handler = null;
   onclose: (() => void) | null = null;
   constructor(
@@ -29,6 +32,7 @@ const RealSocket = globalThis.WebSocket;
 
 mock.module("react-native", () => ({
   default: {},
+  AccessibilityInfo: { announceForAccessibility: () => {} },
   Alert: { alert: () => {} },
   AppState: {
     get currentState() {
@@ -203,5 +207,153 @@ test("once the PC says the screen closed, its last picture is gone, and one that
   expect(freed).toEqual(["one", "undrawn"]);
   jest.advanceTimersByTime(100);
   expect(latest().sent).toEqual(['{"type":"ack"}', '{"type":"ack"}']);
+  leave();
+});
+
+const TAKE = '{"type":"take"}';
+const RELEASE = '{"type":"release"}';
+const tell = (message: object) => latest().onmessage!({ data: JSON.stringify(message) });
+
+test("control is asked for by itself only once, not after a dropped connection or a return to the app", () => {
+  const live = createLiveScreen("a", "browser", true);
+  const leave = live.watch();
+  latest().onopen!();
+  expect(latest().sent).toEqual([TAKE]);
+  tell({ type: "control", mine: true });
+  latest().onclose!();
+  expect(live.useControl.getState().mine).toBe(false);
+  jest.advanceTimersByTime(2_000);
+  latest().onopen!();
+  expect(latest().sent).toEqual([]);
+  live.take();
+  tell({ type: "control", mine: true });
+  setApp("background");
+  setApp("active");
+  latest().onopen!();
+  expect(latest().sent).toEqual([]);
+  leave();
+});
+
+test("control can't be taken again before the PC confirmed it has it back, so the late answer cancels nothing", async () => {
+  const live = createLiveScreen("a", "browser");
+  const leave = live.watch();
+  live.take();
+  tell({ type: "control", mine: true });
+  const confirmed = live.release();
+  live.take();
+  expect(live.useControl.getState()).toMatchObject({ mine: false, releasing: true });
+  expect(latest().sent).toEqual([TAKE, RELEASE]);
+  tell({ type: "control", mine: false });
+  expect(await confirmed).toBe(true);
+  live.take();
+  tell({ type: "control", mine: true });
+  expect(live.useControl.getState()).toMatchObject({ mine: true, releasing: false });
+  const lost = live.release();
+  latest().onclose!();
+  expect(await lost).toBe(false);
+  leave();
+});
+
+test("a screen that closes before the PC answers isn't confirmed as handed back, and closing the view after handing back changes nothing", async () => {
+  const live = createLiveScreen("a", "browser");
+  const leave = live.watch();
+  live.take();
+  tell({ type: "control", mine: true });
+  const closed = live.release();
+  tell({ type: "blank" });
+  expect(await closed).toBe(false);
+  live.take();
+  tell({ type: "control", mine: true });
+  const tapped = live.release();
+  tell({ type: "control", mine: false });
+  expect(await tapped).toBe(true);
+  expect(await live.release()).toBe(true);
+  expect(latest().sent).toEqual([TAKE, RELEASE, TAKE, RELEASE]);
+  leave();
+});
+
+test("handing back that still waits for the chat can't end control taken after it, and isn't confirmed if the PC ended control first", async () => {
+  const live = createLiveScreen("a", "browser");
+  const leave = live.watch();
+  let found = () => {};
+  const handBack = () => {
+    live.take();
+    tell({ type: "control", mine: true });
+    return live.release(new Promise<void>((resolve) => (found = resolve)));
+  };
+  const first = handBack();
+  void live.release();
+  live.take();
+  expect(live.useControl.getState()).toMatchObject({ mine: false, releasing: true });
+  expect(latest().sent).toEqual([TAKE]);
+  found();
+  await Promise.resolve();
+  expect(latest().sent).toEqual([TAKE, RELEASE]);
+  tell({ type: "control", mine: false });
+  expect(await first).toBe(true);
+  const takenBack = handBack();
+  tell({ type: "control", mine: false });
+  expect(await takenBack).toBe(false);
+  live.take();
+  tell({ type: "control", mine: true });
+  found();
+  await Promise.resolve();
+  expect(latest().sent).toEqual([TAKE, RELEASE, TAKE, TAKE]);
+  expect(live.useControl.getState()).toMatchObject({ mine: true, releasing: false });
+  leave();
+});
+
+test("control granted after the user already gave it up is never shown", () => {
+  const live = createLiveScreen("a", "browser");
+  const leave = live.watch();
+  live.take();
+  void live.release();
+  tell({ type: "control", mine: true });
+  expect(live.useControl.getState()).toMatchObject({ mine: false, releasing: true });
+  tell({ type: "control", mine: false });
+  expect(live.useControl.getState()).toMatchObject({ mine: false, releasing: false });
+  leave();
+});
+
+test("taps and keys are only sent while this phone has control", () => {
+  const live = createLiveScreen("a", "browser");
+  const leave = live.watch();
+  const type = () => live.send({ type: "text", text: "a" });
+  type();
+  live.take();
+  type();
+  expect(latest().sent).toEqual([TAKE]);
+  tell({ type: "control", mine: true });
+  type();
+  expect(latest().sent).toEqual([TAKE, '{"type":"text","text":"a"}']);
+  tell({ type: "control", mine: false });
+  type();
+  expect(latest().sent).toHaveLength(2);
+  leave();
+});
+
+test("a screen that closes while in control ends it, though the PC only says it went blank", () => {
+  const live = createLiveScreen("a", "browser");
+  const leave = live.watch();
+  live.take();
+  tell({ type: "control", mine: true });
+  tell({ type: "chooser", chooser: { id: 1, accept: "", multiple: false } });
+  tell({ type: "blank" });
+  expect(live.useControl.getState()).toEqual({ mine: false, releasing: false, chooser: null });
+  leave();
+});
+
+test("a photo for a request the page has already replaced is not sent", () => {
+  const live = createLiveScreen("a", "browser");
+  const leave = live.watch();
+  live.take();
+  tell({ type: "control", mine: true });
+  tell({ type: "chooser", chooser: { id: 1, accept: "", multiple: false } });
+  const first = live.useControl.getState().chooser!;
+  tell({ type: "chooser", chooser: { id: 2, accept: "", multiple: false } });
+  live.choose(first, ["f1"]);
+  expect(latest().sent).toEqual([TAKE]);
+  live.choose(live.useControl.getState().chooser!, ["f2"]);
+  expect(latest().sent).toEqual([TAKE, '{"type":"choose","id":2,"fileIds":["f2"]}']);
   leave();
 });
