@@ -37,3 +37,32 @@ save and sign out at the same moment, old models back: 0 of 8
 new key rejected, old key's late answer, offline:    signed-out
 sign-out that can't delete the key, then again:      failed, then worked | signed-out
 Refresh finds a rejected key, other tabs told:       true
+
+
+Third round, after the review of fc376c2d. The same script on that commit and on the new code.
+
+== fc376c2d
+folder and key file after signing in over open ones:       755 644
+newer rejection, late success for the same key, offline:   signed-in
+  accepted again after Refresh:                            signed-in
+a settings save finds the rejection, editors told:         false
+a bot turn is rejected, then no Refresh:                   signed-in, editors told: false
+secret across the 10,000 limit is on the card:             true
+computer_open without a command:                           card: "Run on its computer: "
+
+== new code
+folder and key file after signing in over open ones:       700 600
+newer rejection, late success for the same key, offline:   signed-out
+  accepted again after Refresh:                            signed-in
+a settings save finds the rejection, editors told:         true
+a bot turn is rejected, then no Refresh:                   signed-out, editors told: true
+secret across the 10,000 limit is on the card:             false
+computer_open without a command:                           Pass command as non-empty text.
+
+The second round's cases again, on the new code:
+approved sign-in, then a newer one that fails:       signed-out | Cursor can't be reached.
+approved sign-in, then a newer one that's canceled:  signed-out
+save and sign out at the same moment, old models back: 0 of 8
+new key rejected, old key's late answer, offline:    signed-out
+sign-out that can't delete the key, then again:      failed, then worked | signed-out
+Refresh finds a rejected key, other tabs told:       true
