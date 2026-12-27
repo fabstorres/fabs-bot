@@ -103,7 +103,7 @@ export async function removeDevice({ id, label }: Device) {
   if (!same() || error?.status === 401) return;
   if (!error || error.status === 404) {
     show("devices", { data: get().devices.data?.filter((d) => d.id !== id) });
-    if (opened) void loadDevices();
+    if (opened && connected()) void loadDevices();
     return;
   }
   if (error.status) return failed(error.message);
