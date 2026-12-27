@@ -359,7 +359,10 @@ async function ensure(botId: string): Promise<Computer> {
 }
 
 async function stop(c: Computer) {
-  if (computers.get(c.botId) === c) computers.delete(c.botId);
+  if (computers.get(c.botId) === c) {
+    computers.delete(c.botId);
+    forgetPicture(c.botId);
+  }
   c.input.close();
   c.wallpaper?.close();
   const groups = [c.tree.pid, ...c.apps];
@@ -369,9 +372,7 @@ async function stop(c: Computer) {
   await removeRuntime(c.runtime);
   if (c.controller) tellControl(c.controller, false);
   c.controller = null;
-  if (computers.has(c.botId)) return;
-  forgetPicture(c.botId);
-  if (!starting.has(c.botId)) update(c.botId, { status: "closed", controller: "bot" });
+  if (!computers.has(c.botId) && !starting.has(c.botId)) update(c.botId, { status: "closed", controller: "bot" });
 }
 
 async function kwinPicture(busctl: string, bus: string): Promise<Picture> {
