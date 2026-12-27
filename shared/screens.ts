@@ -1,4 +1,4 @@
-import type { ScreenState, ScreenSurface } from "./types";
+import type { Message, ScreenState, ScreenSurface } from "./types";
 
 const ACTIVE_MS = 20_000;
 
@@ -23,4 +23,12 @@ export function ago(ms: number) {
   if (minutes < 1) return "just now";
   if (minutes < 60) return `${minutes} min ago`;
   return `${Math.floor(minutes / 60)} h ago`;
+}
+
+export function pendingHandOver(messages: Message[] | undefined, botId: string, surface: ScreenSurface) {
+  for (const m of [...(messages ?? [])].reverse()) {
+    const index = m.parts.findIndex((p) => p.type === "screen" && p.botId === botId && !p.outcome && (p.surface ?? "browser") === surface);
+    if (index >= 0) return { messageId: m.id, index };
+  }
+  return null;
 }

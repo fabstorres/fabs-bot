@@ -11,8 +11,8 @@ import {
 } from "react";
 import { ChevronLeft, Keyboard, LoaderCircle, Maximize2, MonitorOff, X } from "lucide-react";
 import { toast } from "sonner";
-import { ago, closedScreen, displayUrl, screenStatus, shownSurface, surfaceName, usingScreen } from "../../../shared/screens";
-import type { Bot, Message, ScreenState, ScreenSurface, Thread } from "../../../shared/types";
+import { ago, closedScreen, displayUrl, pendingHandOver, screenStatus, shownSurface, surfaceName, usingScreen } from "../../../shared/screens";
+import type { Bot, ScreenState, ScreenSurface, Thread } from "../../../shared/types";
 import { api } from "../api";
 import { useNow } from "../hooks";
 import { closeScreen, isConnected, useStore } from "../store";
@@ -221,14 +221,6 @@ export function ScreenThumb({ bot, surface }: { bot: Bot; surface: ScreenSurface
       <ScreenFrame bot={bot} surface={surface} state={state} stream={stream} />
     </div>
   );
-}
-
-export function pendingHandOver(messages: Message[] | undefined, botId: string, surface: ScreenSurface) {
-  for (const m of [...(messages ?? [])].reverse()) {
-    const index = m.parts.findIndex((p) => p.type === "screen" && p.botId === botId && !p.outcome && (p.surface ?? "browser") === surface);
-    if (index >= 0) return { messageId: m.id, index };
-  }
-  return null;
 }
 
 export const settleHandOver = (messageId: string, index: number, outcome: "done" | "skipped") =>
