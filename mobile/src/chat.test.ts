@@ -85,6 +85,8 @@ const message = (id: string, threadId: string, seq: number, parts: MessagePart[]
 });
 const question = (id: string, threadId: string, seq: number, answered?: number) =>
   message(id, threadId, seq, [{ type: "question", question: "When?", options: ["Friday", "Something else"], answered }]);
+const typedAnswer = (id: string, threadId: string, seq: number, text: string) =>
+  message(id, threadId, seq, [{ type: "question", question: "When?", options: ["Friday", "Something else"], answered: -1, customAnswer: text }]);
 
 async function open(threadId: string, messages: Message[], unread = 0) {
   useStore.setState({ connection: "connected", threads: [...useStore.getState().threads, thread(threadId, unread)] });
@@ -186,18 +188,20 @@ test("a question whose typed answer is going out isn't the next text's question,
   expect(nextCard("t13")).toEqual({ messageId: "qa", partIndex: 0 });
 });
 
-test("right after the PC's 200 for a typed answer, with its live update held, the next text goes to the next question, the same text or not", async () => {
-  await open("t16", [question("qa", "t16", 1), question("qb", "t16", 2)]);
+test("after the PC's 200, a late copy that still shows the question open doesn't give it back to the next text", async () => {
+  await open("t16", [question("qa", "t16", 1), { ...question("qb", "t16", 2), status: "streaming" }]);
   chat.setText("t16", "Teal");
   chat.send("t16");
   await settled();
   callTo("/api/messages/qb/answer").resolve({ ok: true });
   await settled();
+  emit({ type: "message", message: question("qb", "t16", 2) });
   chat.setText("t16", "Teal");
-  expect(draft("t16").card).toEqual({ messageId: "qa", partIndex: 0 });
-  chat.setText("t16", "");
-  chat.setText("t16", "Navy");
-  expect(draft("t16").card).toEqual({ messageId: "qa", partIndex: 0 });
+  emit({ type: "message", message: typedAnswer("qb", "t16", 2, "Teal") });
+  chat.send("t16");
+  await settled();
+  expect(calls.filter((c) => c.path === "/api/messages/qb/answer")).toHaveLength(1);
+  expect(callTo("/api/messages/qa/answer").body).toEqual({ partIndex: 0, text: "Teal" });
 });
 
 test("a letter on its way keeps its question from the next text, and a refused one gives it back only while the chat shows it open", async () => {
@@ -213,18 +217,19 @@ test("a letter on its way keeps its question from the next text, and a refused o
   expect(nextCard("t17")).toEqual({ messageId: "qa", partIndex: 0 });
 });
 
-test("a page loaded after a reconnect doesn't reopen a question the PC confirmed while it loaded", async () => {
-  await open("t18", [question("qa", "t18", 1), question("qb", "t18", 2)]);
+test("a 200 between a reconnect and its page keeps the page's finished reply", async () => {
+  await open("t18", [question("qa", "t18", 1), { ...question("qb", "t18", 2), status: "streaming" }]);
   chat.setText("t18", "Teal");
   chat.send("t18");
   await settled();
   hello();
   callTo("/api/messages/qb/answer").resolve({ ok: true });
   await settled();
-  callTo("/api/threads/t18/messages?limit=50").resolve([question("qa", "t18", 1), question("qb", "t18", 2)]);
+  const finished = message("qb", "t18", 2, [...typedAnswer("qb", "t18", 2, "Teal").parts, { type: "text", text: "Thanks" }]);
+  callTo("/api/threads/t18/messages?limit=50").resolve([question("qa", "t18", 1), finished]);
   await settled();
+  expect(chat.windowOf(chat.useChat.getState(), "t18").messages.at(-1)).toEqual(finished);
   expect(outbox("t18")).toEqual([]);
-  expect(nextCard("t18")).toEqual({ messageId: "qa", partIndex: 0 });
 });
 
 test("an empty box keeps a question only after Something else: clearing the text or tapping a letter lets go of it", async () => {
