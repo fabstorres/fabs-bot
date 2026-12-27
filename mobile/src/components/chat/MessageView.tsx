@@ -12,6 +12,7 @@ import { Markdown } from "@/components/Markdown";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
 import { shareFile } from "@/files";
+import { useHourCycle } from "@/hour-cycle";
 import { useStore } from "@/store";
 import { useAccessibilityText } from "@/text-size";
 import { exchangeTarget, groupParts, routineName, type FilePart, type Item } from "@/thread";
@@ -77,6 +78,7 @@ function describe(part: PcPart, bots: Bot[]): { icon: LucideIcon; title: string;
 }
 
 function LimitCard({ part, message }: { part: LimitPart; message: Message }) {
+  const hourCycle = useHourCycle();
   const ready = useReady(message.threadId);
   const [busy, setBusy] = useState(false);
   const continues = part.auto && !part.ended;
@@ -86,7 +88,7 @@ function LimitCard({ part, message }: { part: LimitPart; message: Message }) {
     setBusy(false);
   };
   return (
-    <InfoCard icon={Hourglass} title="Reached its usage limit" wrapTitle detail={`${continues ? "Continues" : "Resets"} at ${clockTime(part.until)}`}>
+    <InfoCard icon={Hourglass} title="Reached its usage limit" wrapTitle detail={`${continues ? "Continues" : "Resets"} at ${clockTime(part.until, hourCycle)}`}>
       {!part.ended && (
         <View className="flex-row justify-end">
           <Button variant={continues ? "ghost" : "outline"} size="sm" disabled={busy || !ready} onPress={() => void settle()} className="rounded-full">

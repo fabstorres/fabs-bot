@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { Switch, View } from "react-native";
-import { clockTime } from "../../../../shared/clock";
+import { clockTime, type HourCycle } from "../../../../shared/clock";
 import { scheduleLabel } from "../../../../shared/routines";
 import type { Bot, Routine } from "../../../../shared/types";
 import { Group, LoadNote, Note, Section } from "@/components/settings/Section";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
 import type { Desk } from "@/desk";
+import { useHourCycle } from "@/hour-cycle";
 import { useStore } from "@/store";
 import { useAccessibilityText } from "@/text-size";
 import { cn } from "@/lib/utils";
@@ -14,14 +15,15 @@ import { cn } from "@/lib/utils";
 const SIX_DAYS_MS = 6 * 86_400_000;
 const STARTED_MS = 3_000;
 
-function when({ cron, enabled, nextRunAt }: Routine) {
+function when({ cron, enabled, nextRunAt }: Routine, hourCycle: HourCycle) {
   if (!enabled) return "Paused";
   if (!nextRunAt) return scheduleLabel(cron);
-  const next = nextRunAt - Date.now() < SIX_DAYS_MS ? clockTime(nextRunAt) : new Date(nextRunAt).toLocaleDateString([], { month: "short", day: "numeric" });
+  const next = nextRunAt - Date.now() < SIX_DAYS_MS ? clockTime(nextRunAt, hourCycle) : new Date(nextRunAt).toLocaleDateString([], { month: "short", day: "numeric" });
   return `${scheduleLabel(cron)} · next ${next}`;
 }
 
 function RoutineRow({ routine, desk }: { routine: Routine; desk: Desk }) {
+  const hourCycle = useHourCycle();
   const connected = useStore((s) => s.connection === "connected");
   const stacked = useAccessibilityText();
   const switching = desk.useContents((s) => s.switching[routine.id]);
@@ -38,7 +40,7 @@ function RoutineRow({ routine, desk }: { routine: Routine; desk: Desk }) {
     <View className={cn("gap-x-3 gap-y-2 px-4 py-3", !stacked && "flex-row items-center")}>
       <View accessible className={cn("min-w-0", !stacked && "flex-1")}>
         <Text className="text-base">{routine.name}</Text>
-        <Text className="text-[13px] text-muted-foreground">{when(routine)}</Text>
+        <Text className="text-[13px] text-muted-foreground">{when(routine, hourCycle)}</Text>
       </View>
       <View className="flex-row items-center gap-3">
         <Button

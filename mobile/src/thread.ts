@@ -1,3 +1,4 @@
+import type { HourCycle } from "../../shared/clock";
 import { isCardAnswer, openQuestion } from "../../shared/questions";
 import type { Bot, Message, MessagePart } from "../../shared/types";
 import { cleanDisplayText } from "../../shared/visuals";
@@ -15,9 +16,9 @@ const SHOWN = new Set<string>(["text", "tool", "file", "html", "question", "appr
 
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 
-export function timeLabel(ts: number, now = new Date()) {
+export function timeLabel(ts: number, hourCycle: HourCycle, now = new Date()) {
   const d = new Date(ts);
-  const time = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  const time = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit", hourCycle });
   const days = Math.round((startOfDay(now) - startOfDay(d)) / 86_400_000);
   if (days === 0) return `Today ${time}`;
   if (days === 1) return `Yesterday ${time}`;
@@ -26,12 +27,12 @@ export function timeLabel(ts: number, now = new Date()) {
   return `${d.toLocaleDateString([], { month: "short", day: "numeric", year })}, ${time}`;
 }
 
-export function buildItems(messages: Message[], multi: boolean): Item[] {
+export function buildItems(messages: Message[], multi: boolean, hourCycle: HourCycle): Item[] {
   const shown = messages.filter((m) => !isCardAnswer(m));
   return shown
     .map((m, i) => {
       const prev = shown[i - 1];
-      const time = !prev || m.createdAt - prev.createdAt > TIME_GAP_MS ? timeLabel(m.createdAt) : null;
+      const time = !prev || m.createdAt - prev.createdAt > TIME_GAP_MS ? timeLabel(m.createdAt, hourCycle) : null;
       const changed = !prev || prev.author !== m.author || prev.botId !== m.botId;
       return { message: m, time, author: multi && m.author === "bot" && (changed || !!time), gap: !!prev && changed };
     })

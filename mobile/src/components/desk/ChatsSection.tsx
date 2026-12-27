@@ -3,10 +3,12 @@ import type { Bot } from "../../../../shared/types";
 import { openThread } from "@/chat";
 import { Group, Note, Section } from "@/components/settings/Section";
 import { Text } from "@/components/ui/text";
+import { useHourCycle } from "@/hour-cycle";
 import { formatTime, threadTitle } from "@/rows";
 import { useStore } from "@/store";
 
 export function ChatsSection({ bot, openId }: { bot: Bot; openId: string }) {
+  const hourCycle = useHourCycle();
   const bots = useStore((s) => s.bots);
   const threads = useStore((s) => s.threads);
   const others = threads.filter((t) => t.id !== openId && t.memberIds.includes(bot.id));
@@ -33,7 +35,7 @@ export function ChatsSection({ bot, openId }: { bot: Bot; openId: string }) {
                 ) : null}
               </View>
               <Text maxFontSizeMultiplier={1.6} className="text-xs text-muted-foreground">
-                {formatTime(t.updatedAt)}
+                {formatTime(t.updatedAt, hourCycle)}
               </Text>
             </Pressable>
           ))}

@@ -1,6 +1,8 @@
-export function clockTime(ms: number, now = Date.now()) {
-  const sameDay = new Date(ms).toDateString() === new Date(now).toDateString();
-  return new Date(ms).toLocaleString([], { ...(sameDay ? {} : { weekday: "short" }), hour: "numeric", minute: "2-digit" });
+export type HourCycle = "h12" | "h23";
+
+export function clockTime(ms: number, hourCycle?: HourCycle) {
+  const sameDay = new Date(ms).toDateString() === new Date().toDateString();
+  return new Date(ms).toLocaleString([], { ...(sameDay ? {} : { weekday: "short" }), hour: "numeric", minute: "2-digit", hourCycle });
 }
 
 export function at(time: number, run: () => void, step = 60_000) {

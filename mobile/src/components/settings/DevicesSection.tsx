@@ -1,20 +1,24 @@
 import { useState } from "react";
 import { Alert, View } from "react-native";
+import type { HourCycle } from "../../../../shared/clock";
 import type { Device } from "../../../../shared/types";
 import { Group, LoadNote, Section } from "@/components/settings/Section";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
 import { currentPairing } from "@/connection";
+import { useHourCycle } from "@/hour-cycle";
 import { formatTime } from "@/rows";
 import { removeDevice, useSettings } from "@/settings";
 import { useStore } from "@/store";
 import { useAccessibilityText } from "@/text-size";
 import { cn } from "@/lib/utils";
 
-const formatExact = (ts: number) => new Date(ts).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit" });
+const formatExact = (ts: number, hourCycle: HourCycle) =>
+  new Date(ts).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit", hourCycle });
 
 function DeviceRow({ device, sharesName }: { device: Device; sharesName: boolean }) {
-  const paired = sharesName ? formatExact(device.createdAt) : formatTime(device.createdAt);
+  const hourCycle = useHourCycle();
+  const paired = sharesName ? formatExact(device.createdAt, hourCycle) : formatTime(device.createdAt, hourCycle);
   const name = sharesName ? `${device.label}, paired ${paired}` : device.label;
   const connected = useStore((s) => s.connection === "connected");
   const stacked = useAccessibilityText();
@@ -39,7 +43,7 @@ function DeviceRow({ device, sharesName }: { device: Device; sharesName: boolean
       <View accessible className={cn("min-w-0", !stacked && "flex-1")}>
         <Text className="text-base">{device.label}</Text>
         <Text className="text-[13px] text-muted-foreground">
-          Paired {paired} · last seen {formatTime(device.lastSeenAt)}
+          Paired {paired} · last seen {formatTime(device.lastSeenAt, hourCycle)}
         </Text>
       </View>
       {device.current ? (
