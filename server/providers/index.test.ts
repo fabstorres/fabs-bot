@@ -47,8 +47,6 @@ test("a check that started before a sign-out can't bring the old account's model
   const oldLookup = Promise.withResolvers<{ id: string; name: string }[]>();
   const lookup = spyOn(providers.cursor, "listModels").mockReturnValueOnce(oldLookup.promise);
   const save = updateProvider("cursor", { displayName: "Grok" });
-  await Bun.sleep(5);
-
   await signOut("cursor", providers.cursor.signIn!);
   oldLookup.resolve([{ id: "old-model", name: "Old model" }]);
   await save;

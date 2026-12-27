@@ -49,8 +49,10 @@ async function readVersion(path: string, env: Record<string, string>): Promise<s
   return text;
 }
 
+let lastCheck = 0;
+
 async function inspect(p: Provider): Promise<ProviderInfo> {
-  const checkedAt = Date.now();
+  const checkedAt = (lastCheck = Math.max(Date.now(), lastCheck + 1));
   const launch = launchFor(p.id);
   const path = p.signIn ? null : which(launch.bin);
   const installed = !!path || !!p.signIn;
@@ -78,13 +80,20 @@ async function inspect(p: Provider): Promise<ProviderInfo> {
   };
 }
 
+const signInStates = (list: ProviderInfo[]) => list.map((p) => p.signIn?.state).join();
+
 let cache: ProviderInfo[] | null = null;
 let probing: Promise<ProviderInfo[]> | null = null;
 
 export async function providerInfo(refresh = false): Promise<ProviderInfo[]> {
   if (cache && !refresh) return cache;
   probing ??= Promise.all(Object.values(providers).map(inspect))
-    .then((list) => (cache = list))
+    .then((list) => {
+      const changed = cache && signInStates(cache) !== signInStates(list);
+      cache = list;
+      if (changed) publish({ type: "providers" });
+      return list;
+    })
     .finally(() => (probing = null));
   return probing;
 }

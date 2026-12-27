@@ -1,9 +1,15 @@
-import { Agent, AgentNotFoundError, AuthenticationError, Cursor, FileCredentialStore, type AgentOptions, type McpServerConfig, type SDKMessage, type ToolApprovalRequest, type RunResult } from "@cursor/sdk";
+import { Agent, AgentNotFoundError, AuthenticationError, Cursor, type AgentOptions, type McpServerConfig, type SDKMessage, type ToolApprovalRequest, type RunResult } from "@cursor/sdk";
 import { SqliteLocalAgentStore } from "@cursor/sdk/sqlite";
 import { createInterface } from "node:readline";
 
+export interface CursorKey {
+  apiKey: string;
+  email?: string;
+  apiKeyExpiresAtMs?: number;
+}
+
 export type CursorJob =
-  | { type: "sign-in"; keyFile: string; keyName: string }
+  | { type: "sign-in"; keyName: string }
   | { type: "models"; apiKey: string }
   | {
       type: "turn";
@@ -25,6 +31,7 @@ export type CursorProblem = "signed-out" | "lost-session" | "unknown-model" | "o
 
 export type CursorEvent =
   | { type: "url"; url: string }
+  | { type: "key"; key: CursorKey }
   | { type: "models"; models: { id: string; name: string }[] }
   | { type: "session" }
   | { type: "message"; message: SDKMessage }
@@ -85,14 +92,16 @@ async function runTurn(turn: Turn) {
 async function start(job: CursorJob) {
   switch (job.type) {
     case "sign-in":
-      await Cursor.auth.login({
-        openBrowser: false,
-        store: new FileCredentialStore(job.keyFile),
-        apiKeyName: job.keyName,
-        onLoginUrl: (url) => send({ type: "url", url }),
-        signal: stop.signal,
+      return send({
+        type: "key",
+        key: await Cursor.auth.login({
+          openBrowser: false,
+          store: null,
+          apiKeyName: job.keyName,
+          onLoginUrl: (url) => send({ type: "url", url }),
+          signal: stop.signal,
+        }),
       });
-      return;
     case "models":
       return send({ type: "models", models: (await Cursor.models.list({ apiKey: job.apiKey })).map((m) => ({ id: m.id, name: m.displayName })) });
     case "turn":
