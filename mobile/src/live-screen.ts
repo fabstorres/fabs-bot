@@ -45,6 +45,7 @@ export function createLiveScreen(botId: string, surface: ScreenSurface, takeOnOp
   const set = usePicture.setState;
   let asking = takeOnOpen;
   let released: ((confirmed: boolean) => void) | undefined;
+  let handedBack = Promise.resolve(false);
   let page = { width: 1280, height: 800 };
   let socket: WebSocket | null = null;
   let retry: ReturnType<typeof setTimeout> | undefined;
@@ -88,11 +89,12 @@ export function createLiveScreen(botId: string, surface: ScreenSurface, takeOnOp
       case "blank":
         if (waiting) say(ACK);
         setMine(false);
-        endRelease(true);
+        endRelease(false);
         return clear();
       case "control":
         if (releasing) return message.mine ? undefined : endRelease(true);
         asking = false;
+        if (message.mine) handedBack = Promise.resolve(false);
         return setMine(message.mine);
       case "chooser":
         if (!mine) return;
@@ -172,14 +174,15 @@ export function createLiveScreen(botId: string, surface: ScreenSurface, takeOnOp
       say(TAKE);
     },
 
-    async release() {
+    release() {
       const mayHaveControl = asking || useControl.getState().mine;
       asking = false;
-      if (!mayHaveControl || socket?.readyState !== WebSocket.OPEN) return false;
+      if (!mayHaveControl || socket?.readyState !== WebSocket.OPEN) return handedBack;
       say(RELEASE);
       useControl.setState({ releasing: true });
       setMine(false);
-      return new Promise<boolean>((resolve) => (released = resolve));
+      handedBack = new Promise<boolean>((resolve) => (released = resolve));
+      return handedBack;
     },
 
     send(input: Input) {

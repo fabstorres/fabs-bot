@@ -402,14 +402,27 @@ async function dropAndHandBack() {
   const handBack = async (from?: typeof card) => {
     live.take();
     await until("control", mine);
-    const confirmed = live.release();
-    live.take();
-    check(!mine() && live.useControl.getState().releasing, "handing back ends control at once, and it can't be taken again before the PC answers");
-    await finishHandOver(thread.id, bot.id, "browser", confirmed, from);
+    const release = () => {
+      const confirmed = live.release();
+      live.take();
+      check(!mine() && live.useControl.getState().releasing, "handing back ends control at once, and it can't be taken again before the PC answers");
+      return confirmed;
+    };
+    await finishHandOver(thread.id, bot.id, "browser", release, from);
     check(!live.useControl.getState().releasing && (await comes(() => onPc.get(bot.id) === "bot")), "the PC answers that it has the screen back");
   };
   await handBack(replaced);
   check(!(await lastCard(thread))?.outcome, "handing back from a card the bot has replaced leaves the new one alone");
+  live.take();
+  await until("control", mine);
+  const releaseAndRetake = async () => {
+    const confirmed = await live.release();
+    live.take();
+    await until("control", mine);
+    return confirmed;
+  };
+  await finishHandOver(thread.id, bot.id, "browser", releaseAndRetake, card);
+  check(mine() && onPc.get(bot.id) === "user" && !(await lastCard(thread))?.outcome, "taking control again before the card is settled keeps control, and the card waits");
   await handBack(card);
   check((await lastCard(thread))?.outcome === "done", "from the new card, it's settled as handed back");
   check(await comes(async () => (await messagesOf(thread)).at(-1)?.parts.some((p) => p.type === "text" && p.text.startsWith("Done."))), "and the bot carries on");

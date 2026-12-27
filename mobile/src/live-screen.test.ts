@@ -254,6 +254,24 @@ test("control can't be taken again before the PC confirmed it has it back, so th
   leave();
 });
 
+test("a screen that closes before the PC answers isn't confirmed as handed back, and closing the view after handing back changes nothing", async () => {
+  const live = createLiveScreen("a", "browser");
+  const leave = live.watch();
+  live.take();
+  tell({ type: "control", mine: true });
+  const closed = live.release();
+  tell({ type: "blank" });
+  expect(await closed).toBe(false);
+  live.take();
+  tell({ type: "control", mine: true });
+  const tapped = live.release();
+  tell({ type: "control", mine: false });
+  expect(await tapped).toBe(true);
+  expect(await live.release()).toBe(true);
+  expect(latest().sent).toEqual([TAKE, RELEASE, TAKE, RELEASE]);
+  leave();
+});
+
 test("control granted after the user already gave it up is never shown", () => {
   const live = createLiveScreen("a", "browser");
   const leave = live.watch();

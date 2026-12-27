@@ -78,7 +78,7 @@ export function Enlarged({ bot, surface, threadId, card, name, words, old, live,
     setKeyboard(null);
     live.take();
   };
-  const handBack = () => void finishHandOver(threadId, bot.id, surface, live.release(), card);
+  const handBack = () => void finishHandOver(threadId, bot.id, surface, live.release, card);
 
   return (
     <Modal visible animationType="fade" presentationStyle="overFullScreen" backdropColor={colors.background} onRequestClose={onClose}>

@@ -510,16 +510,28 @@ test("only a deleted bot uses up its id: a deleted chat doesn't, and a try with 
 test("handing back settles only the card the screen was opened from, and only once the PC has the screen back", async () => {
   const marked = () => calls.filter((c) => c.path.endsWith("/screen")).map((c) => c.path);
   const card = { messageId: "older", partIndex: 1 };
-  await chat.finishHandOver("t9", "a", "browser", Promise.resolve(false), card);
+  await chat.finishHandOver("t9", "a", "browser", async () => false, card);
   expect(marked()).toEqual([]);
   expect(alerts).toHaveLength(1);
-  const done = chat.finishHandOver("t9", "a", "browser", Promise.resolve(true), card);
+  const done = chat.finishHandOver("t9", "a", "browser", async () => true, card);
   await settled();
   const { path, body, reject } = callTo("/api/messages/older/screen");
-  expect({ path, body }).toEqual({ path: "/api/messages/older/screen", body: { partIndex: 1, outcome: "done" } });
+  expect({ path, body }).toEqual({ path: "/api/messages/older/screen", body: { partIndex: 1, outcome: "done", released: true } });
   reject(new ApiError(409, "closed"));
   await done;
   expect(marked()).toHaveLength(1);
   expect(calls.some((c) => c.path.includes("/api/threads/t9/messages"))).toBe(false);
   expect(alerts).toHaveLength(1);
+});
+
+test("without a card, handing back looks for the request in the whole chat before it gives the screen back", async () => {
+  let released = false;
+  const done = chat.finishHandOver("t9", "a", "browser", async () => (released = true));
+  await settled();
+  expect(released).toBe(false);
+  callTo("/api/threads/t9/messages").resolve([message("asked", "t9", 1, [{ type: "screen", botId: "a", reason: "Sign in" }])]);
+  await settled();
+  expect(released).toBe(true);
+  callTo("/api/messages/asked/screen").resolve({ ok: true });
+  await done;
 });

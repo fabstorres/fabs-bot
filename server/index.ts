@@ -14,7 +14,7 @@ import * as db from "./db";
 import { authorized, deviceId, isLoopback, listDevices, localOwner, ownerOnly, newPairingCode, pairCookie, pairDevice, redeemPairingCode, removeDevice, sameOrigin } from "./auth";
 import { botSaved, checkConnector, connectorSaved, connectorStatus, findConnector, finishConnectorSignIn, keepSaved, withoutValues } from "./connectors";
 import { getLinks, getStatuses, publish, subscribe } from "./bus";
-import { closeAllComputers, computerViewerMessage, forgetComputer, listComputers, releaseComputer, unwatchComputer, watchComputer } from "./computer";
+import { closeAllComputers, computerState, computerViewerMessage, forgetComputer, listComputers, releaseComputer, unwatchComputer, watchComputer } from "./computer";
 import { handleMcp, decideApproval } from "./mcp";
 import { ensureBotMemory, ensureSharedUserMemory } from "./memory";
 import { SignInError, access, configureClient, forget, signOut, startSignIn, usesConfiguredClient } from "./oauth";
@@ -28,7 +28,7 @@ import { isLimitsProviderId, providerLimits } from "./providers/limits";
 import { killClis, startClisAfter } from "./providers/spawn";
 import { fireRoutine, reschedule, stopRoutines, withNextRun } from "./scheduler";
 import { deleteSecret, forgetSecrets, listSecrets, saveSecret, SECRET_MAX, SECRET_MIN } from "./secrets";
-import { closeAllScreens, findChromium, forgetScreen, listScreens, releaseScreen, unwatchScreen, viewerMessage, watchScreen, type Viewer } from "./screen";
+import { closeAllScreens, findChromium, forgetScreen, listScreens, releaseScreen, screenState, unwatchScreen, viewerMessage, watchScreen, type Viewer } from "./screen";
 import { disableServe, enableServe, killRunningCommands, tailscaleState, type ServeProblem } from "./tailscale";
 import { isHtmlFilename, VISUAL_MAX_BYTES, visualHeaders, wrapVisualHtml } from "./visuals";
 import { isSignatureHeader, isSignaturePrefix, isWebhookUrl } from "./webhook";
@@ -487,16 +487,18 @@ route("POST", "/api/messages/:id/answer", async (req, p) => {
   return json({ ok: true });
 });
 route("POST", "/api/messages/:id/screen", async (req, p) => {
-  const { partIndex, outcome } = await body<{ partIndex: number; outcome: string }>(req);
+  const { partIndex, outcome, released } = await body<{ partIndex: number; outcome: string; released?: boolean }>(req);
   const m = db.getMessage(p.id!);
   const part = m?.parts[partIndex];
   if (!m || part?.type !== "screen" || part.outcome) return bad("that request is already settled", 409);
+  const where = part.surface === "computer" ? "computer" : "screen";
+  const { controller } = where === "computer" ? computerState(part.botId) : screenState(part.botId);
+  if (released && controller === "user") return bad(`someone has taken control of that ${where} again`, 409);
   const done = outcome !== "skipped";
   editMessageParts(m.id, (parts) => {
     const live = parts[partIndex];
     if (live?.type === "screen") live.outcome = done ? "done" : "skipped";
   });
-  const where = part.surface === "computer" ? "computer" : "screen";
   if (where === "computer") releaseComputer(part.botId);
   else releaseScreen(part.botId);
   const text = done ? `I'm done on your ${where}. It's yours again, carry on.` : `Skip that step on your ${where} and carry on without it.`;
