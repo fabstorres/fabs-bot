@@ -1,7 +1,7 @@
 # bun test (root)
  223 pass
  0 fail
-Ran 223 tests across 37 files. [70.30s]
+Ran 223 tests across 37 files. [59.62s]
 
 # bun run lint (root)
 Lint passed: 141 files checked; 214 existing violations baselined.
@@ -9,15 +9,15 @@ Lint passed: 141 files checked; 214 existing violations baselined.
 # bun test src (mobile, Bun 1.5.0)
  30 pass
  0 fail
-Ran 30 tests across 3 files. [36.00ms]
+Ran 30 tests across 3 files. [31.00ms]
 
 # bun test src (mobile, Bun 1.4.5, the version CI uses)
  30 pass
  0 fail
-Ran 30 tests across 3 files. [112.00ms]
+Ran 30 tests across 3 files. [280.00ms]
 
 # bunx expo export --platform ios (Hermes bytecode)
-_expo/static/js/ios/entry-ed23b04266195135656b18070f6470c4.hbc (6.9MB)
+_expo/static/js/ios/entry-57ae6f46c826a6667c372db355c23069.hbc (6.9MB)
 
 # bun docs/feat/ios-chat/api-check.ts (throwaway server)
 49 checks passed, 0 failed. The output is in api-check.txt.
