@@ -344,6 +344,40 @@ test("a reply that arrives under the list or while it's dragged stays unread unt
   expect(read()).toBe(true);
 });
 
+test("the new line marks what the PC says came first while the chat was out of sight, and live replies don't move it", async () => {
+  const newFrom = () => chat.useChat.getState().newFrom.t30;
+  const unread = (firstUnreadId: string) => {
+    useStore.setState({ threads: [{ ...thread("t30", 1), firstUnreadId }] });
+    emit({ type: "thread", thread: thread("t30", 1) });
+  };
+  home.setState({ threadId: "t30", listOpen: false });
+  await open("t30", [message("a", "t30", 1, text("One")), message("b", "t30", 2, text("Two"))], 0, true);
+  emit({ type: "message", message: message("live", "t30", 3, text("Three")) });
+  unread("live");
+  expect(newFrom()).toBe(undefined);
+  useStore.setState({ threads: [thread("t30", 0)] });
+  home.setState({ listOpen: true });
+  emit({ type: "message", message: message("a", "t30", 1, text("One, done")) });
+  home.setState({ listOpen: false });
+  unread("a");
+  expect(newFrom()).toBe("a");
+  emit({ type: "message", message: message("later", "t30", 4, text("Four")) });
+  unread("later");
+  expect(newFrom()).toBe("a");
+});
+
+test("after a lost connection the new line skips the replies that were already seen, even if the PC never heard they were read", async () => {
+  await open("t31", [], 0);
+  const seen = message("seen", "t31", 1, text("One"));
+  emit({ type: "message", message: seen });
+  useStore.setState({ threads: [{ ...thread("t31", 2), firstUnreadId: "seen" }] });
+  calls = [];
+  hello();
+  callTo("/api/threads/t31/messages?limit=50").resolve([seen, message("missed", "t31", 2, text("Two"))]);
+  await settled();
+  expect(chat.useChat.getState().newFrom.t31).toBe("missed");
+});
+
 test("a page asked for before a reconnect is dropped, so it neither marks the chat read nor hides the retry", async () => {
   await open("t5", []);
   void chat.loadNewest("t5");

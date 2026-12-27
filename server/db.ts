@@ -182,6 +182,8 @@ CREATE TABLE IF NOT EXISTS saved_turns (
 const botColumns = db.query("PRAGMA table_info(bots)").all() as { name: string }[];
 if (!botColumns.some((c) => c.name === "label")) db.exec("ALTER TABLE bots ADD COLUMN label TEXT NOT NULL DEFAULT ''");
 if (!botColumns.some((c) => c.name === "is_team_lead")) db.exec("ALTER TABLE bots ADD COLUMN is_team_lead INTEGER NOT NULL DEFAULT 0");
+const threadColumns = db.query("PRAGMA table_info(threads)").all() as { name: string }[];
+if (!threadColumns.some((c) => c.name === "first_unread_id")) db.exec("ALTER TABLE threads ADD COLUMN first_unread_id TEXT; UPDATE threads SET first_unread_id = 'unknown' WHERE unread > 0");
 const memberColumns = db.query("PRAGMA table_info(thread_members)").all() as { name: string }[];
 if (!memberColumns.some((c) => c.name === "context_hash")) db.exec("ALTER TABLE thread_members ADD COLUMN context_hash TEXT");
 const sessionUsageColumns = db.query("PRAGMA table_info(session_usage)").all() as { name: string }[];
@@ -272,7 +274,7 @@ export const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").r
 
 type ThreadRow = {
   id: string; title: string; topic: string; kind: string; created_at: number; updated_at: number;
-  preview: string; unread: number;
+  preview: string; unread: number; first_unread_id: string | null;
 };
 function cleanPreview(threadId: string, preview: string): string {
   if (!hasMarkerChars(preview)) return preview;
@@ -295,6 +297,7 @@ function toThread(r: ThreadRow): Thread {
     updatedAt: r.updated_at,
     preview: cleanPreview(r.id, r.preview),
     unread: r.unread,
+    firstUnreadId: r.first_unread_id ?? undefined,
     needsYou: !!db
       .query(
         `SELECT 1 FROM messages m, json_each(m.parts) p
@@ -339,19 +342,26 @@ export function createThread(kind: ThreadKind, memberIds: string[], title = "", 
   })();
   return getThread(id)!;
 }
-export function updateThread(id: string, patch: Partial<Pick<Thread, "title" | "topic" | "preview" | "unread" | "updatedAt">>) {
+export function updateThread(id: string, patch: Partial<Pick<Thread, "title" | "topic" | "preview" | "unread" | "firstUnreadId" | "updatedAt">>) {
   const t = getThread(id);
   if (!t) return null;
   const next = { ...t, ...patch };
-  db.query("UPDATE threads SET title = ?, topic = ?, preview = ?, unread = ?, updated_at = ? WHERE id = ?").run(
+  db.query("UPDATE threads SET title = ?, topic = ?, preview = ?, unread = ?, first_unread_id = ?, updated_at = ? WHERE id = ?").run(
     next.title,
     next.topic,
     next.preview,
     next.unread,
+    next.unread ? (next.firstUnreadId ?? null) : null,
     patch.updatedAt ?? (patch.preview !== undefined ? now() : t.updatedAt),
     id,
   );
   return getThread(id);
+}
+export function addUnread(message: Message, preview: string) {
+  const t = getThread(message.threadId);
+  if (!t) return null;
+  const keep = t.firstUnreadId === "unknown" || (t.firstUnreadId && db.query("SELECT 1 FROM messages WHERE id = ? AND seq < ?").get(t.firstUnreadId, message.seq));
+  return updateThread(t.id, { preview, unread: t.unread + 1, firstUnreadId: keep ? t.firstUnreadId : message.id });
 }
 export function addMember(threadId: string, botId: string) {
   const pos = (db.query("SELECT COUNT(*) AS n FROM thread_members WHERE thread_id = ?").get(threadId) as { n: number }).n;

@@ -85,6 +85,7 @@ function Conversation({ thread, onMenu }: { thread: Thread; onMenu?(): void }) {
   const offlineShown = useStore((s) => s.offlineShown);
   const draft = useChat((s) => draftOf(s, thread.id));
   const outbox = useChat((s) => outboxOf(s, thread.id));
+  const newFrom = useChat((s) => s.newFrom[thread.id]);
   const taken = useChat(useShallow((s) => takenOf(s, thread.id)));
   const [away, setAway] = useState(false);
   const [composerHeight, setComposerHeight] = useState(0);
@@ -149,7 +150,7 @@ function Conversation({ thread, onMenu }: { thread: Thread; onMenu?(): void }) {
       inverted
       data={items}
       keyExtractor={(item) => item.message.id}
-      renderItem={({ item }) => <MessageView item={item} onSomethingElse={onSomethingElse} />}
+      renderItem={({ item }) => <MessageView item={item} multi={multi} isNew={item.message.id === newFrom} onSomethingElse={onSomethingElse} />}
       onEndReached={() => void loadOlder(thread.id)}
       onEndReachedThreshold={0.6}
       ListHeaderComponent={

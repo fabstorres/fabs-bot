@@ -1106,10 +1106,7 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions, s
       msg = updated;
       publish({ type: "message", message: msg });
       replyText = textOf(msg);
-      const t = db.updateThread(threadId, {
-        preview: clip(plain(readable(replyText, bots)) || lastPartSummary(safeParts, bots), 140),
-        unread: (db.getThread(threadId)?.unread ?? 0) + 1,
-      });
+      const t = db.addUnread(msg, clip(plain(readable(replyText, bots)) || lastPartSummary(safeParts, bots), 140));
       if (t) publish({ type: "thread", thread: t });
     }
   }
@@ -1270,7 +1267,7 @@ async function groupRound(threadId: string, afterSeq: number, botIds: string[], 
 function systemNote(threadId: string, text: string) {
   const m = db.addMessage({ threadId, author: "system", parts: [{ type: "text", text }] });
   publish({ type: "message", message: m });
-  const t = db.updateThread(threadId, { preview: text, unread: (db.getThread(threadId)?.unread ?? 0) + 1 });
+  const t = db.addUnread(m, text);
   if (t) publish({ type: "thread", thread: t });
 }
 
@@ -1279,7 +1276,7 @@ export function kickoff(threadId: string, botId: string, linked: string, hops: n
   const safe = scrubBotSecrets(botId, linked);
   const m = db.addMessage({ threadId, author: "bot", botId, fromBotId: botId, parts: [{ type: "text", text: safe }] });
   publish({ type: "message", message: m });
-  const thread = db.updateThread(threadId, { preview: clip(plain(readable(safe, bots)), 140), unread: (db.getThread(threadId)?.unread ?? 0) + 1 });
+  const thread = db.addUnread(m, clip(plain(readable(safe, bots)), 140));
   if (!thread) return [];
   publish({ type: "thread", thread });
   if (hops + 1 > MAX_HOPS) return [];

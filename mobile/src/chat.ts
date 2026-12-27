@@ -30,9 +30,10 @@ interface Chat {
   outbox: Record<string, Outgoing[]>;
   answers: Record<string, Card[]>;
   notices: Record<string, string | null>;
+  newFrom: Record<string, string | undefined>;
 }
 
-const INITIAL: Chat = { windows: {}, older: {}, loadFailed: {}, drafts: {}, outbox: {}, answers: {}, notices: {} };
+const INITIAL: Chat = { windows: {}, older: {}, loadFailed: {}, drafts: {}, outbox: {}, answers: {}, notices: {}, newFrom: {} };
 
 export const useChat = create<Chat>(() => INITIAL);
 
@@ -51,6 +52,8 @@ const held: Record<string, Record<string, Message> | undefined> = {};
 let clock = 0;
 let focused: string | null = null;
 let focusedAtHome = false;
+const shown = new Set<string>();
+let wasAway = false;
 
 const active = () => AppState.currentState === "active";
 const botOf = (botId: string) => useStore.getState().bots.find((b) => b.id === botId);
@@ -110,8 +113,31 @@ function outOfSight() {
   return focusedAtHome && (listOpen || dragging || threadId !== focused);
 }
 
+const setNewFrom = (threadId: string, id?: string) => set({ newFrom: { ...get().newFrom, [threadId]: id } });
+
+function firstMissed(threadId: string) {
+  const first = threadOf(threadId)?.firstUnreadId;
+  if (!first || !shown.has(first)) return first;
+  const { messages } = windowOf(get(), threadId);
+  const after = messages.find((m) => m.id === first)?.seq ?? Infinity;
+  return messages.find((m) => m.seq > after && m.author !== "user" && m.status !== "streaming" && !shown.has(m.id))?.id;
+}
+
+function showNew(threadId: string, first = threadOf(threadId)?.firstUnreadId) {
+  if (first && !shown.has(first)) setNewFrom(threadId, first);
+}
+
+function startVisit(threadId: string) {
+  setNewFrom(threadId);
+  showNew(threadId);
+}
+
+const inSight = (threadId: string) => focused === threadId && !outOfSight() && active();
+
 function markRead(threadId: string) {
-  if (focused === threadId && !outOfSight() && active() && ready(threadId) && threadOf(threadId)?.unread) void api(`/api/threads/${threadId}/read`, { method: "POST" }).catch(() => null);
+  if (!inSight(threadId) || !ready(threadId) || !threadOf(threadId)?.unread) return;
+  for (const m of windowOf(get(), threadId).messages) if (m.status !== "streaming") shown.add(m.id);
+  void api(`/api/threads/${threadId}/read`, { method: "POST" }).catch(() => null);
 }
 
 function post<T>(threadId: string, path: string, body?: unknown, timeoutMs?: number) {
@@ -141,6 +167,7 @@ export async function loadNewest(threadId: string) {
     setWindow(threadId, (w) => mergeNewest(w, page, startedAt, PAGE_SIZE, deleted));
     arrived(threadId, page);
     if (get().notices[threadId] === STILL_LOADING) notice(threadId, null);
+    if (threadId === focused) showNew(threadId, firstMissed(threadId));
     markRead(threadId);
   } catch {
     if (latest()) set({ loadFailed: { ...get().loadFailed, [threadId]: true } });
@@ -181,12 +208,15 @@ function applyChat(e: ServerEvent) {
       const edits = held[e.message.threadId];
       if (edits) edits[e.message.id] = e.message;
       setWindow(e.message.threadId, (w) => upsertLive(w, e.message, at));
+      if (inSight(e.message.threadId) && e.message.status !== "streaming") shown.add(e.message.id);
+      else shown.delete(e.message.id);
       return arrived(e.message.threadId, [e.message]);
     }
     case "message.deleted":
       deleted.add(e.messageId);
       return setWindow(e.threadId, (w) => removeMessage(w, e.messageId));
     case "thread":
+      if (e.thread.id === focused) showNew(focused);
       return markRead(e.thread.id);
     case "thread.deleted":
       deletedThreads.add(e.threadId);
@@ -195,8 +225,9 @@ function applyChat(e: ServerEvent) {
       const open = focused ? get().windows[focused] : undefined;
       set({ windows: focused && open ? { [focused]: { ...open, stale: true } } : {}, older: {} });
       dropDeleted();
-      if (focused) void loadNewest(focused);
-      return;
+      if (!focused) return;
+      showNew(focused);
+      return void loadNewest(focused);
     }
   }
 }
@@ -204,7 +235,11 @@ function applyChat(e: ServerEvent) {
 onServerEvent(applyChat);
 
 AppState.addEventListener("change", (state) => {
-  if (state === "active" && focused) markRead(focused);
+  if (state === "background") wasAway = true;
+  if (state !== "active") return;
+  if (focused && wasAway) startVisit(focused);
+  if (focused) markRead(focused);
+  wasAway = false;
 });
 
 useHome.subscribe((home, before) => {
@@ -218,6 +253,7 @@ onForget(() => {
   focused = null;
   deleted.clear();
   deletedThreads.clear();
+  shown.clear();
   set(INITIAL);
   clearFiles();
 });
@@ -229,6 +265,7 @@ export function useOpenChat(threadId: string, atHome: boolean) {
     useCallback(() => {
       focused = threadId;
       focusedAtHome = atHome;
+      startVisit(threadId);
       markRead(threadId);
       void loadNewest(threadId);
       return () => {
