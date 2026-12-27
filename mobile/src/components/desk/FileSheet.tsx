@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ActivityIndicator, View } from "react-native";
+import { ActivityIndicator, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { uploadPhoto } from "@/chat";
 import { Button } from "@/components/ui/button";
@@ -41,21 +41,23 @@ export function FileSheet({ screenName, chooser, live }: { screenName: string; c
   };
 
   return (
-    <View accessibilityViewIsModal className="absolute inset-0 justify-end bg-black/40 px-3" style={{ paddingBottom: insets.bottom + 8 }}>
-      <View className="gap-3 rounded-3xl bg-background p-5">
-        <Text role="heading" className="text-lg font-semibold">
-          Choose {files}
-        </Text>
-        <Text className="text-muted-foreground">
-          {takesPhotos
-            ? `The page on ${screenName} is asking for ${files}.`
-            : `The page on ${screenName} is asking for ${files} (${wantedTypes(chooser.accept).join(", ")}). The iPhone can only send photos, so do this step in Fabs Bot on your PC.`}
-        </Text>
-        {problem && (
-          <Text role="alert" className="text-sm text-failing">
-            {problem}
+    <View accessibilityViewIsModal className="absolute inset-0 justify-end bg-black/40 px-3" style={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + 8 }}>
+      <View className="max-h-full gap-3 rounded-3xl bg-background p-5">
+        <ScrollView className="grow-0" contentContainerClassName="gap-3" alwaysBounceVertical={false}>
+          <Text role="heading" className="text-lg font-semibold">
+            Choose {files}
           </Text>
-        )}
+          <Text className="text-muted-foreground">
+            {takesPhotos
+              ? `The page on ${screenName} is asking for ${files}.`
+              : `The page on ${screenName} is asking for ${files} (${wantedTypes(chooser.accept).join(", ")}). The iPhone can only send photos, so do this step in Fabs Bot on your PC.`}
+          </Text>
+          {problem && (
+            <Text role="alert" className="text-sm text-failing">
+              {problem}
+            </Text>
+          )}
+        </ScrollView>
         <View className="flex-row flex-wrap items-center justify-end gap-2">
           <Button variant="outline" size="lg" onPress={() => live.choose(chooser, [])} className="rounded-full">
             <Text>Cancel</Text>
