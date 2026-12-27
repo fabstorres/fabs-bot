@@ -1,5 +1,5 @@
 # http://127.0.0.1:4870/  viewport=1440x900
 - 'group "Approval: computer_open"':
-  - text: "Wants to use computer_open Run on its computer: touch opened.txt"
+  - text: "Wants to use computer_open Run on its computer: echo starting touch second.txt"
   - button "Deny"
   - button "Allow"

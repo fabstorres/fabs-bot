@@ -18,3 +18,22 @@ The same script on main and on this branch. A stand-in for the sign-in process s
 signed out: "true Cursor / not signed in"
 after sign-in elsewhere: "false Cursor / full team tools"
 after sign-out elsewhere: "true Cursor / not signed in"
+
+
+Second round, after the review of 61171b5f. The same script on that commit and on the new code.
+
+== 61171b5f
+approved sign-in, then a newer one that fails:       signed-in | 
+approved sign-in, then a newer one that's canceled:  signed-out
+save and sign out at the same moment, old models back: 1 of 8
+new key rejected, old key's late answer, offline:    signed-in
+sign-out that can't delete the key, then again:      failed, then failed | signed-in
+Refresh finds a rejected key, other tabs told:       false
+
+== new code
+approved sign-in, then a newer one that fails:       signed-out | Cursor can't be reached.
+approved sign-in, then a newer one that's canceled:  signed-out
+save and sign out at the same moment, old models back: 0 of 8
+new key rejected, old key's late answer, offline:    signed-out
+sign-out that can't delete the key, then again:      failed, then worked | signed-out
+Refresh finds a rejected key, other tabs told:       true
