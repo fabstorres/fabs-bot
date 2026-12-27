@@ -13,7 +13,7 @@ import { computerSupport } from "./computer";
 import { connectorsForRun, scrubSecrets } from "./connectors";
 import { askApproval, cancelApprovals, includesApprove, offeredToolSchemas } from "./mcp";
 import { botMemoryDir, ensureBotMemory } from "./memory";
-import { launchFor, providers } from "./providers";
+import { launchFor, providers, recheck } from "./providers";
 import { limitResetsAt, wakeSlot } from "./providers/limits";
 import type { ProviderEvent } from "./providers/types";
 import { clip, ServerStopping } from "./providers/spawn";
@@ -1024,6 +1024,7 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions, s
   }
   const steered = ctrl.signal.reason === STEER;
   if (steered) error = null;
+  if (error && provider.signIn) void recheck(bot.provider);
   if (error) error = scrubSecrets(error, plugins?.connectors ?? [], [...Object.values(plugins?.env ?? {}), ...hidden]);
   const resetsAt = error && !ctrl.signal.aborted && limitAt && limitAt > Date.now() ? limitAt : null;
   const waiting = !!resetsAt && !opts.depth && !!db.savedTurn(saved.id);

@@ -173,9 +173,13 @@ function describeMessage(m: Message, bots: Bot[]): string {
   return `#${m.seq} · ${isoTime(m.createdAt)} · ${author}:\n${text || "(no text)"}${attachments}`;
 }
 
+const CARD_MAX = 10_000;
+
 export async function askApproval(ctx: TurnContext, callId: string, tool: string, summary: string): Promise<"allow" | "deny"> {
   const requestId = crypto.randomUUID();
-  const part: MessagePart = { type: "approval", requestId, tool, summary: scrubBotSecrets(ctx.botId, summary) };
+  const text = scrubBotSecrets(ctx.botId, summary);
+  const hidden = text.length - CARD_MAX;
+  const part: MessagePart = { type: "approval", requestId, tool, summary: hidden > 0 ? `${text.slice(0, CARD_MAX)}\n… ${hidden} more characters not shown` : text };
   logTurnEvent(ctx, callId, { type: "approval.request", approvalId: requestId, toolName: tool });
   const index = ctx.addPart(part);
   publishThread(ctx.threadId);
@@ -781,8 +785,8 @@ const tools: ToolDef[] = [
       `Start a program on your computer: your own Linux desktop on the user's PC (1280x800, no taskbar), which the user can watch as your computer. Use it for desktop apps and native dialogs outside a web page; use screen_open for web pages. Pass a shell command, e.g. ${computer.programExamples().join(" or ")}. Starts the computer if it's off, closing your browser screen first (only one can be open at a time), and returns a screenshot.`,
     inputSchema: { type: "object", properties: { command: str("Shell command that starts the program, run in your workspace folder") }, required: ["command"] },
     async run(args, ctx, callId) {
-      const command = String(args.command ?? "");
-      if (db.getBot(ctx.botId)?.autonomy === "ask" && (await askApproval(ctx, callId, "computer_open", `Run on its computer: ${approvalText({ command })}`)) !== "allow") {
+      const command = requiredText(args, "command");
+      if (db.getBot(ctx.botId)?.autonomy === "ask" && (await askApproval(ctx, callId, "computer_open", `Run on its computer: ${command}`)) !== "allow") {
         return "The user declined running it. Nothing was started.";
       }
       const { closedScreen, started } = await oneSurfaceAtATime(ctx.botId, async () => {

@@ -230,13 +230,10 @@ export function summarizeToolInput(name: string, input: any, scrub?: (s: string)
   return json === "{}" ? "" : safeClip(json);
 }
 
-const APPROVAL_MAX = 10_000;
-
 export function approvalText(input: unknown): string {
   const { command, file_path, path, url } = (input ?? {}) as Record<string, unknown>;
   const value = command ?? file_path ?? path ?? url ?? input ?? {};
-  const text = typeof value === "string" ? value : JSON.stringify(value);
-  return text.length > APPROVAL_MAX ? `${text.slice(0, APPROVAL_MAX)}\n… ${text.length - APPROVAL_MAX} more characters not shown` : text;
+  return typeof value === "string" ? value : JSON.stringify(value);
 }
 
 export function unwrapToolCall(server: string, tool: string, input: any, scrub?: (s: string) => string): { name: string; summary: string } {

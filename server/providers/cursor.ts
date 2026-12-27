@@ -1,5 +1,5 @@
 import type { McpServerConfig, SDKToolUseMessage, ToolApprovalRequest, TokenUsage } from "@cursor/sdk";
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { dependencies } from "../../package.json";
@@ -33,7 +33,9 @@ const TOOL_NAMES: Record<string, string> = {
 const APPROVAL_NAMES = { shell: "Shell", write: "Edit", delete: "Delete", read: "Read" };
 
 function saveKey(key: CursorKey) {
-  mkdirSync(CURSOR_DIR, { recursive: true, mode: 0o700 });
+  mkdirSync(CURSOR_DIR, { recursive: true });
+  chmodSync(CURSOR_DIR, 0o700);
+  rmSync(KEY_FILE, { force: true });
   writeFileSync(KEY_FILE, JSON.stringify(key), { mode: 0o600 });
 }
 
@@ -235,12 +237,13 @@ export const cursor: Provider = {
   async listModels() {
     const apiKey = usableKey();
     if (!apiKey) return [];
+    const rejectedBefore = rejectedKeys.has(apiKey);
     let models: { id: string; name: string }[] = [];
     await runWorker({ type: "models", apiKey }, { cwd: tmpdir(), signal: AbortSignal.timeout(MODELS_DEADLINE_MS) }, (event) => {
       if (event.type === "problem" && event.problem === "signed-out") rejectedKeys.add(apiKey);
       if (event.type !== "models") return;
       models = event.models;
-      rejectedKeys.delete(apiKey);
+      if (rejectedBefore) rejectedKeys.delete(apiKey);
     }).catch(() => {});
     return models;
   },
