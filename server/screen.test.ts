@@ -164,7 +164,8 @@ test.skipIf(!screen.findChromium())(
     const botId = crypto.randomUUID();
     const v = counting(botId);
     screen.watchScreen(v);
-    await expect(screen.openPage(botId, `http://127.0.0.1:${site.port}`)).rejects.toMatchObject({ code: "load_failed" });
+    const failed = await screen.openPage(botId, `http://127.0.0.1:${site.port}`).catch((e: unknown) => e);
+    expect(failed).toMatchObject({ code: "load_failed" });
     await until(() => v.pictures > 0);
     expect(v.pictures).toBeGreaterThan(0);
     await screen.closeScreen(botId);
