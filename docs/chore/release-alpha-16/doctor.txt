@@ -1,0 +1,9 @@
+ok    server pid 1972744 running
+ok    port 5160 owned by our server
+ok    isolated work root confirmed
+ok    tailscale running, instance is loopback-only
+ok    Tailscale HTTPS is off
+ok    web build is fresh
+ok    agents ready: claude, codex, agy
+ok    browser up (viewport 1440x900)
+run=release-alpha-16 url=http://127.0.0.1:5160 rev=e9d5e034
