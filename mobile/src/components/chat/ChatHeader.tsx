@@ -25,6 +25,7 @@ export function ChatHeader({ threadId, title, members, desk }: { threadId: strin
       <Fade edge="top" height={insets.top + HEADER_HEIGHT + 12} />
       <View pointerEvents="box-none" className="items-center px-4">
         <Pressable
+          testID="chat-name"
           accessibilityRole={desk ? "button" : "header"}
           accessibilityLabel={title}
           accessibilityHint={desk ? "Opens files, screens and routines" : undefined}
