@@ -3,7 +3,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { version } from "../../package.json";
 import type { ModelOption, TurnUsage } from "../../shared/types";
-import { clip, parseJson, signalCli, spawnGroup, spawnLines, summarizeToolInput, tokenCount, unwrapToolCall } from "./spawn";
+import { approvalText, clip, parseJson, signalCli, spawnGroup, spawnLines, summarizeToolInput, tokenCount, unwrapToolCall } from "./spawn";
 import { serverKey, type Launch, type Provider, type RunConnector, type RunOptions } from "./types";
 
 const AUTH_REQUIRED = -32000;
@@ -201,7 +201,8 @@ async function decide(o: RunOptions, request: any) {
   if (String(call.toolCallId).startsWith("interaction_")) return { outcome: { outcome: "cancelled" } };
   if (o.bot.autonomy === "full" || isTeamTool(call, o.teamTools ?? [])) return choose("allow_once", "allow_always");
   const tool = describeAgyTool(call, mcpNames(o), o.scrub);
-  const decision = await o.approve?.(tool.name, tool.summary).catch(() => "deny");
+  const full = call.rawInput ? approvalText(plainInput(call.rawInput)) : tool.summary;
+  const decision = await o.approve?.(tool.name, o.scrub?.(full) ?? full).catch(() => "deny");
   if (o.signal.aborted) return { outcome: { outcome: "cancelled" } };
   return decision === "allow" ? choose("allow_once", "allow_always") : choose("reject_once", "reject_always");
 }

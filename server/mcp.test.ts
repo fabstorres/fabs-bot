@@ -145,15 +145,16 @@ test("a webhook send still in flight when the server stops reads as stopped afte
   expect(db.getMessage(m.id)!.parts).toEqual([{ type: "webhook", requestId: "fabs-in-flight", state: "failed", detail: "Stopped before the endpoint answered. It may still have arrived" }]);
 });
 
-test.skipIf(computer.computerSupport() !== "ready")("an ask bot's computer_open runs nothing until the user allows it, also through tool_call", async () => {
+test.skipIf(computer.computerSupport() !== "ready")("an ask bot's computer_open shows the whole command and runs nothing until the user allows it, also through tool_call", async () => {
   const caller = db.saveBot({ ...bot("Asks"), autonomy: "ask" });
   const ran = join(scratch, "ran");
+  const command = `echo ${"a".repeat(400)}\ntouch ${ran}`;
   const parts: MessagePart[] = [];
-  const params = { name: "tool_call", arguments: { name: "computer_open", arguments: { command: `touch ${ran}` } } };
+  const params = { name: "tool_call", arguments: { name: "computer_open", arguments: { command } } };
   const answer = rpc(caller, "tools/call", params, undefined, parts);
   while (!parts.length) await Bun.sleep(5);
   const card = parts[0]!;
-  expect(card).toMatchObject({ type: "approval", tool: "computer_open", summary: `Run on its computer: touch ${ran}` });
+  expect(card).toMatchObject({ type: "approval", tool: "computer_open", summary: `Run on its computer: ${command}` });
   if (card.type === "approval") decideApproval(card.requestId, "deny");
   expect((await answer).content[0].text).toContain("Nothing was started");
   expect(existsSync(ran)).toBe(false);

@@ -17,7 +17,7 @@ import { getStatus, publish, setStatus } from "./bus";
 import { bringInBot, directThread, kickoff, messageBot, needsSecret, removedNote, turnsByToken, type TurnContext } from "./orchestrator";
 import { reschedule } from "./scheduler";
 import { envKeyProblem, scrubBotSecrets } from "./secrets";
-import { clip } from "./providers/spawn";
+import { approvalText, clip } from "./providers/spawn";
 import * as computer from "./computer";
 import * as screen from "./screen";
 import { access } from "./oauth";
@@ -782,7 +782,7 @@ const tools: ToolDef[] = [
     inputSchema: { type: "object", properties: { command: str("Shell command that starts the program, run in your workspace folder") }, required: ["command"] },
     async run(args, ctx, callId) {
       const command = String(args.command ?? "");
-      if (db.getBot(ctx.botId)?.autonomy === "ask" && (await askApproval(ctx, callId, "computer_open", `Run on its computer: ${clip(command, 300)}`)) !== "allow") {
+      if (db.getBot(ctx.botId)?.autonomy === "ask" && (await askApproval(ctx, callId, "computer_open", `Run on its computer: ${approvalText({ command })}`)) !== "allow") {
         return "The user declined running it. Nothing was started.";
       }
       const { closedScreen, started } = await oneSurfaceAtATime(ctx.botId, async () => {
@@ -877,8 +877,7 @@ const tools: ToolDef[] = [
     },
     async run(args, ctx, callId) {
       const input = args.input ?? {};
-      const summary = clip(String(input.command ?? input.file_path ?? input.url ?? JSON.stringify(input)), 300);
-      const decision = await askApproval(ctx, callId, String(args.tool_name), summary);
+      const decision = await askApproval(ctx, callId, String(args.tool_name), approvalText(input));
       return JSON.stringify(
         decision === "allow" ? { behavior: "allow", updatedInput: input } : { behavior: "deny", message: "The user declined this action." },
       );
