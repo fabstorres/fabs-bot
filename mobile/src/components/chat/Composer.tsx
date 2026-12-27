@@ -10,33 +10,21 @@ import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
 import { currentPairing, reconnect } from "@/connection";
 import { cn } from "@/lib/utils";
+import { PICKER, pickPhotos, readPhotos } from "@/photos";
 import { useStore } from "@/store";
 import { useTheme } from "@/theme";
 
-const PICKER: ImagePicker.ImagePickerOptions = {
-  mediaTypes: ["images"],
-  quality: 0.8,
-  exif: false,
-  preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
-};
-const READABLE = /^image\/(jpeg|png|gif|webp)$/;
-const EXTENSION: Record<string, string> = { "image/jpeg": ".jpg", "image/png": ".png", "image/gif": ".gif", "image/webp": ".webp" };
 const MAX_PHOTOS = 6;
 
 function toPhotos(threadId: string, assets: ImagePicker.ImagePickerAsset[]) {
-  const readable = assets.filter((a) => READABLE.test(a.mimeType ?? ""));
-  const photos: Photo[] = readable.map((a, i) => {
-    const type = a.mimeType!;
-    const base = (a.fileName ?? `photo-${Date.now()}-${i}`).replace(/\.[^.]*$/, "");
-    return { key: `${a.uri}#${i}`, uri: a.uri, name: `${base}${EXTENSION[type]}`, type, width: a.width, height: a.height };
-  });
+  const photos = readPhotos(assets);
   addPhotos(threadId, photos);
-  if (readable.length < assets.length) notice(threadId, "A photo was left out because bots can't read its format. Try another one.");
+  if (photos.length < assets.length) notice(threadId, "A photo was left out because bots can't read its format. Try another one.");
 }
 
 async function choosePhotos(threadId: string, room: number, same: () => boolean) {
   try {
-    const result = await ImagePicker.launchImageLibraryAsync({ ...PICKER, allowsMultipleSelection: true, selectionLimit: room, orderedSelection: true });
+    const result = await pickPhotos(room);
     if (same() && !result.canceled) toPhotos(threadId, result.assets.slice(0, room));
   } catch {
     if (same()) notice(threadId, "Couldn't open your photos. Try again.");
