@@ -1,0 +1,4 @@
+alpha.16 AppImage --headless, version 0.1.0-alpha.16
+before                    state signed-out, sign-in processes 0
+Sign in                   state waiting, link to cursor.com, sign-in processes 1
+Cancel, 1 second later    state signed-out, sign-in processes 0

@@ -26,7 +26,9 @@ Then the packaged Linux app was run by itself with `--headless`, a minimal envir
 - It paired with a link and got a token. With only that token it read the bots, a chat page by page, the settings, a bot's desk, and the live picture of a bot's browser and computer.
 - Without the token, with a made-up one, or after the PC removed the device, the PC answers 401.
 
-**Cursor:** in the packaged app, `Sign in` starts and gives a link to cursor.com, and `Cancel` goes back to signed out and leaves nothing running.
+**Cursor** (`cursor-sign-in.txt`): in the packaged app, `Sign in` starts and gives a link to cursor.com, and `Cancel` goes back to signed out and leaves nothing running.
+
+In a Cursor chat from before the update, the first message may answer that the old session is gone and ask you to send it again, which then starts a new session with the whole chat. This comes from reading the code (`server/providers/cursor.ts`), not from a live Cursor chat.
 
 Not covered here: a finished Cursor sign-in and a Cursor bot's turn in the packaged app, the app on a real iPhone, the Mac app, and `--start-at-boot on` switching a real always-on PC to this version.
 
