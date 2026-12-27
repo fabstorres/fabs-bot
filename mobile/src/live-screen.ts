@@ -174,14 +174,18 @@ export function createLiveScreen(botId: string, surface: ScreenSurface, takeOnOp
       say(TAKE);
     },
 
-    release() {
+    release(after?: Promise<unknown>) {
       const mayHaveControl = asking || useControl.getState().mine;
       asking = false;
       if (!mayHaveControl || socket?.readyState !== WebSocket.OPEN) return handedBack;
-      say(RELEASE);
       useControl.setState({ releasing: true });
       setMine(false);
-      handedBack = new Promise<boolean>((resolve) => (released = resolve));
+      handedBack = new Promise<boolean>((resolve) => {
+        const send = () => released === resolve && say(RELEASE);
+        released = resolve;
+        if (after) void after.then(send, send);
+        else send();
+      });
       return handedBack;
     },
 

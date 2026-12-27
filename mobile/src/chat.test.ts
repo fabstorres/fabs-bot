@@ -526,7 +526,10 @@ test("handing back settles only the card the screen was opened from, and only on
 
 test("without a card, handing back looks for the request in the whole chat before it gives the screen back", async () => {
   let released = false;
-  const done = chat.finishHandOver("t9", "a", "browser", async () => (released = true));
+  const done = chat.finishHandOver("t9", "a", "browser", async (after) => {
+    await after;
+    return (released = true);
+  });
   await settled();
   expect(released).toBe(false);
   callTo("/api/threads/t9/messages").resolve([message("asked", "t9", 1, [{ type: "screen", botId: "a", reason: "Sign in" }])]);

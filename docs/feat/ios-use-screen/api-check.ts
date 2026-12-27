@@ -402,8 +402,8 @@ async function dropAndHandBack() {
   const handBack = async (from?: typeof card) => {
     live.take();
     await until("control", mine);
-    const release = () => {
-      const confirmed = live.release();
+    const release = (after?: Promise<unknown>) => {
+      const confirmed = live.release(after);
       live.take();
       check(!mine() && live.useControl.getState().releasing, "handing back ends control at once, and it can't be taken again before the PC answers");
       return confirmed;

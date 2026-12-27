@@ -372,13 +372,12 @@ async function pendingCard(threadId: string, botId: string, surface: ScreenSurfa
   return pending && { messageId: pending.messageId, partIndex: pending.index };
 }
 
-export async function finishHandOver(threadId: string, botId: string, surface: ScreenSurface, release: () => Promise<boolean>, opened?: Card) {
+export async function finishHandOver(threadId: string, botId: string, surface: ScreenSurface, release: (after?: Promise<unknown>) => Promise<boolean>, opened?: Card) {
   const same = currentPairing();
-  const waiting = opened ? Promise.resolve(opened) : pendingCard(threadId, botId, surface);
-  if (!opened) await waiting.catch(() => null);
-  const confirmed = await release();
+  const waiting = opened ? undefined : pendingCard(threadId, botId, surface);
+  const confirmed = await release(waiting);
   try {
-    const card = await waiting;
+    const card = opened ?? (await waiting);
     if (!card || !same()) return;
     if (!confirmed) throw new Error("Your PC didn't confirm that it has the screen back.");
     await api(`/api/messages/${card.messageId}/screen`, { method: "POST", body: { partIndex: card.partIndex, outcome: "done", released: true } });

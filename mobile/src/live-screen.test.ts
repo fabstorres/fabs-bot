@@ -272,6 +272,37 @@ test("a screen that closes before the PC answers isn't confirmed as handed back,
   leave();
 });
 
+test("handing back that still waits for the chat can't end control taken after it", async () => {
+  const live = createLiveScreen("a", "browser");
+  const leave = live.watch();
+  let found = () => {};
+  const handBack = () => {
+    live.take();
+    tell({ type: "control", mine: true });
+    return live.release(new Promise<void>((resolve) => (found = resolve)));
+  };
+  const first = handBack();
+  void live.release();
+  live.take();
+  expect(live.useControl.getState()).toMatchObject({ mine: false, releasing: true });
+  expect(latest().sent).toEqual([TAKE]);
+  found();
+  await Promise.resolve();
+  expect(latest().sent).toEqual([TAKE, RELEASE]);
+  tell({ type: "control", mine: false });
+  expect(await first).toBe(true);
+  const takenBack = handBack();
+  tell({ type: "control", mine: false });
+  expect(await takenBack).toBe(true);
+  live.take();
+  tell({ type: "control", mine: true });
+  found();
+  await Promise.resolve();
+  expect(latest().sent).toEqual([TAKE, RELEASE, TAKE, TAKE]);
+  expect(live.useControl.getState()).toMatchObject({ mine: true, releasing: false });
+  leave();
+});
+
 test("control granted after the user already gave it up is never shown", () => {
   const live = createLiveScreen("a", "browser");
   const leave = live.watch();
