@@ -1,3 +1,4 @@
+import Constants from "expo-constants";
 import { Monitor } from "lucide-react-native";
 import { Alert, Pressable, View } from "react-native";
 import { Group, Note, Section } from "@/components/settings/Section";
@@ -6,6 +7,21 @@ import { currentPairing, disconnect } from "@/connection";
 import { busyCount, useStore } from "@/store";
 import { useTheme } from "@/theme";
 import { cn } from "@/lib/utils";
+
+function appVersion() {
+  const app = Constants.expoConfig;
+  const build = app?.ios?.buildNumber;
+  return build ? `${app?.version} (${build})` : app?.version;
+}
+
+function VersionRow({ label, version }: { label: string; version: string }) {
+  return (
+    <View accessible className="flex-row flex-wrap justify-between gap-x-3 px-4 py-3">
+      <Text className="text-base">{label}</Text>
+      <Text className="text-base text-muted-foreground">{version}</Text>
+    </View>
+  );
+}
 
 function useStatus() {
   const connection = useStore((s) => s.connection);
@@ -56,12 +72,8 @@ export function PcSection() {
             </View>
           </View>
         </View>
-        {version && (
-          <View accessible className="flex-row flex-wrap justify-between gap-x-3 px-4 py-3">
-            <Text className="text-base">Fabs Bot version</Text>
-            <Text className="text-base text-muted-foreground">{version}</Text>
-          </View>
-        )}
+        {version && <VersionRow label="Fabs Bot version" version={version} />}
+        <VersionRow label="App version" version={appVersion() ?? "Unknown"} />
         <Pressable accessibilityRole="button" onPress={confirm} className="px-4 py-3 active:bg-accent">
           <Text className="text-base text-destructive">Disconnect this iPhone</Text>
         </Pressable>
