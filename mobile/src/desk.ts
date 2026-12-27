@@ -2,7 +2,7 @@ import { Alert } from "react-native";
 import { create } from "zustand";
 import type { Routine } from "../../shared/types";
 import { api, ApiError } from "./api";
-import { currentPairing, currentSession, newestOnly, onForget, onServerEvent } from "./connection";
+import { currentSession, newestOnly, onForget, onServerEvent } from "./connection";
 import { shareDeskFile } from "./files";
 import { connected, notConnected, pullDown, showLoaded, type Loaded } from "./loading";
 
@@ -120,12 +120,11 @@ export function createDesk(botId: string) {
       const setSwitching = (value?: boolean) => set({ switching: { ...get().switching, [id]: value } });
       const problem = notConnected();
       if (problem) return failed(problem);
-      const same = currentPairing();
       const here = currentVisit();
       setSwitching(enabled);
       try {
         const saved = await api<Routine>(`/api/routines/${id}`, { method: "PATCH", body: { enabled } });
-        if (same()) set({ routines: { data: get().routines.data?.map((r) => (r.id === id ? saved : r)) } });
+        if (here()) set({ routines: { data: get().routines.data?.map((r) => (r.id === id ? saved : r)) } });
       } catch (e) {
         if (here()) failed((e as Error).message);
       }

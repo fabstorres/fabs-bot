@@ -284,3 +284,16 @@ test("a file tapped while a folder opens is ignored, and files open again after 
     expect(downloads).toHaveLength(i + 1);
   }
 });
+
+test("a switch answered after coming back doesn't undo what the new list says", async () => {
+  const { desk, leave, contents } = await openDesk();
+  const switching = desk.switchRoutine(routine(true), false);
+  leave();
+  desk.show();
+  callTo("/api/routines").resolve([routine(true)]);
+  await settled();
+  callTo("/api/routines/r1").resolve(routine(false));
+  await switching;
+  expect(contents().routines.data).toEqual([routine(true)]);
+  expect(contents().switching.r1).toBeUndefined();
+});
