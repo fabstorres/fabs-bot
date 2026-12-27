@@ -1,5 +1,5 @@
 import * as ImagePicker from "expo-image-picker";
-import { ArrowUp, Plus, RefreshCw, Square, WifiOff, X } from "lucide-react-native";
+import { ArrowUp, File as FileIcon, Plus, RefreshCw, Square, WifiOff, X } from "lucide-react-native";
 import type { RefObject } from "react";
 import { ActionSheetIOS, ActivityIndicator, Image, Pressable, ScrollView, TextInput, type TextInputInstance, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -9,25 +9,32 @@ import { Glass } from "@/components/Glass";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
 import { currentPairing, reconnect } from "@/connection";
+import { deleteCopy } from "@/files";
 import { cn } from "@/lib/utils";
-import { PICKER, pickPhotos, readPhotos } from "@/photos";
+import { isPhoto, PICKER, pickFiles, pickPhotos, readPhotos } from "@/photos";
 import { useStore } from "@/store";
 import { useTheme } from "@/theme";
 
 const MAX_PHOTOS = 6;
+const MAX_FILE_MB = 100;
 
 export const bottomGap = (inset: number) => Math.max(inset, 12);
 
-function toPhotos(threadId: string, assets: ImagePicker.ImagePickerAsset[]) {
+function add(threadId: string, same: () => boolean, copies: string[], photos: Photo[], leftOut: string) {
+  const added = same() ? photos : [];
+  for (const uri of copies) if (!added.some((p) => p.uri === uri)) deleteCopy(uri);
+  if (same()) addPhotos(threadId, added, leftOut);
+}
+
+function toPhotos(threadId: string, same: () => boolean, assets: ImagePicker.ImagePickerAsset[]) {
   const photos = readPhotos(assets);
-  addPhotos(threadId, photos);
-  if (photos.length < assets.length) notice(threadId, "A photo was left out because bots can't read its format. Try another one.");
+  add(threadId, same, assets.map((a) => a.uri), photos, photos.length < assets.length ? "A photo was left out because bots can't read its format. Try another one." : "");
 }
 
 async function choosePhotos(threadId: string, room: number, same: () => boolean) {
   try {
     const result = await pickPhotos(room);
-    if (same() && !result.canceled) toPhotos(threadId, result.assets.slice(0, room));
+    if (!result.canceled) toPhotos(threadId, same, result.assets.slice(0, room));
   } catch {
     if (same()) notice(threadId, "Couldn't open your photos. Try again.");
   }
@@ -39,9 +46,21 @@ async function takePhoto(threadId: string, same: () => boolean) {
     if (!same()) return;
     if (!permission.granted) return notice(threadId, "The camera is off for Fabs Bot. Turn it on in Settings to take photos.");
     const result = await ImagePicker.launchCameraAsync(PICKER);
-    if (same() && !result.canceled) toPhotos(threadId, result.assets);
+    if (!result.canceled) toPhotos(threadId, same, result.assets);
   } catch {
     if (same()) notice(threadId, "Couldn't take a photo. Try again.");
+  }
+}
+
+async function chooseFiles(threadId: string, room: number, same: () => boolean) {
+  try {
+    const files = await pickFiles();
+    if (!files.length) return;
+    const small = files.filter((f) => f.size <= MAX_FILE_MB * 1024 * 1024);
+    const reasons = [small.length < files.length && `Files over ${MAX_FILE_MB} MB can't be sent.`, small.length > room && `You can send ${MAX_PHOTOS} photos and files at a time.`].filter(Boolean);
+    add(threadId, same, files.map((f) => f.photo.uri), small.slice(0, room).map((f) => f.photo), reasons.length ? `Not everything was added. ${reasons.join(" ")}` : "");
+  } catch {
+    if (same()) notice(threadId, "Couldn't open your files. Try again.");
   }
 }
 
@@ -83,7 +102,16 @@ function Thumbnail({ threadId, photo }: { threadId: string; photo: Photo }) {
   const { colors } = useTheme();
   return (
     <View className="size-16">
-      <Image source={{ uri: photo.uri }} accessible accessibilityLabel={photo.name} className="size-16 rounded-xl border border-border bg-muted" />
+      {isPhoto(photo) ? (
+        <Image source={{ uri: photo.uri }} accessible accessibilityLabel={photo.name} className="size-16 rounded-xl border border-border bg-muted" />
+      ) : (
+        <View accessible accessibilityLabel={photo.name} className="size-16 items-center justify-center gap-1 rounded-xl border border-border bg-muted px-1">
+          <FileIcon size={20} color={colors["muted-foreground"]} />
+          <Text numberOfLines={1} ellipsizeMode="middle" maxFontSizeMultiplier={1.2} className="text-[11px] text-muted-foreground">
+            {photo.name}
+          </Text>
+        </View>
+      )}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`Remove ${photo.name}`}
@@ -123,11 +151,13 @@ export function Composer({ thread, name, card, working, input, onSend }: { threa
 
   const pick = () => {
     if (room <= 0) return;
-    const same = currentPairing();
-    ActionSheetIOS.showActionSheetWithOptions({ options: ["Take Photo", "Choose from Library", "Cancel"], cancelButtonIndex: 2 }, (choice) => {
+    const paired = currentPairing();
+    const same = () => paired() && useStore.getState().threads.some((t) => t.id === thread.id);
+    ActionSheetIOS.showActionSheetWithOptions({ options: ["Take Photo", "Choose from Library", "Choose File", "Cancel"], cancelButtonIndex: 3 }, (choice) => {
       if (!same()) return;
       if (choice === 0) void takePhoto(thread.id, same);
       if (choice === 1) void choosePhotos(thread.id, room, same);
+      if (choice === 2) void chooseFiles(thread.id, room, same);
     });
   };
 
@@ -156,7 +186,7 @@ export function Composer({ thread, name, card, working, input, onSend }: { threa
         <View className="min-h-[49px] flex-row items-end">
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Add photos"
+            accessibilityLabel="Add photos or files"
             accessibilityState={{ disabled: room <= 0 }}
             disabled={room <= 0}
             onPress={pick}
@@ -170,7 +200,7 @@ export function Composer({ thread, name, card, working, input, onSend }: { threa
             multiline
             value={draft.text}
             onChangeText={(text) => setText(thread.id, text)}
-            placeholder={card ? "Type your answer" : `Ask ${name}`}
+            placeholder={card && !draft.photos.length ? "Type your answer" : `Ask ${name}`}
             placeholderTextColor={colors["muted-foreground"]}
             accessibilityLabel="Message"
             className="max-h-36 flex-1 py-[13px] text-[17px] text-foreground"

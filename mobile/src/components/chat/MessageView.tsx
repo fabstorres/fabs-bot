@@ -153,14 +153,9 @@ const badgeOf = (name: string) => {
   return ext === "md" ? "M↓" : ext.slice(0, 4).toUpperCase() || "FILE";
 };
 
-function FileChip({ fileId, name, size }: { fileId: string; name: string; size: number }) {
+export function FileBox({ name, detail }: { name: string; detail?: string }) {
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`File ${name}, ${formatSize(size)}`}
-      onPress={() => void shareFile(fileId, name)}
-      className="w-64 max-w-full flex-row items-center gap-3 rounded-2xl border border-border bg-background p-3 active:bg-accent"
-    >
+    <View className="w-64 max-w-full flex-row items-center gap-3 rounded-2xl border border-border bg-background p-3 group-active:bg-accent">
       <View className="size-10 items-center justify-center rounded-xl bg-secondary">
         <RNText maxFontSizeMultiplier={1.2} className="text-[10px] font-bold text-muted-foreground">
           {badgeOf(name)}
@@ -170,8 +165,16 @@ function FileChip({ fileId, name, size }: { fileId: string; name: string; size: 
         <Text numberOfLines={2} className="text-[15px] font-medium">
           {name}
         </Text>
-        <Text className="text-[13px] text-muted-foreground">{formatSize(size)}</Text>
+        {detail && <Text className="text-[13px] text-muted-foreground">{detail}</Text>}
       </View>
+    </View>
+  );
+}
+
+function FileChip({ fileId, name, size }: { fileId: string; name: string; size: number }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={`File ${name}, ${formatSize(size)}`} onPress={() => void shareFile(fileId, name)} className="group max-w-full">
+      <FileBox name={name} detail={formatSize(size)} />
     </Pressable>
   );
 }

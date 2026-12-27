@@ -22,6 +22,7 @@ const forgotten: (() => void)[] = [];
 const listeners: ((event: ServerEvent) => void)[] = [];
 const navigate = mock((_: string | { params: { id: string } }) => {});
 let alerts: string[] = [];
+let copiesDeleted: string[] = [];
 let leaveChat: () => void = () => {};
 
 mock.module("react", () => ({ ...React, default: React, useCallback: <T>(f: T) => f }));
@@ -31,7 +32,7 @@ mock.module("expo-file-system", () => ({ File: class { bytes = async () => new U
 mock.module("expo", () => ({ uuid: { v4: () => crypto.randomUUID() } }));
 const home = create<HomeState>(() => ({ threadId: null, listOpen: false, dragging: false }));
 mock.module("./home", () => ({ showChat: () => {}, useHome: home }));
-mock.module("./files", () => ({ clearFiles: () => {}, shareDeskFile: () => {} }));
+mock.module("./files", () => ({ clearFiles: () => {}, shareDeskFile: () => {}, deleteCopy: (uri: string) => copiesDeleted.push(uri) }));
 mock.module("./api", () => ({
   ApiError,
   UNREACHABLE: "Can't reach your PC.",
@@ -108,6 +109,7 @@ async function open(threadId: string, messages: Message[], unread = 0, atHome = 
 beforeEach(() => {
   calls = [];
   alerts = [];
+  copiesDeleted = [];
   navigate.mockClear();
 });
 
@@ -376,6 +378,21 @@ test("after a lost connection the new line skips the replies that were already s
   callTo("/api/threads/t31/messages?limit=50").resolve([seen, message("missed", "t31", 2, text("Two"))]);
   await settled();
   expect(chat.useChat.getState().newFrom.t31).toBe("missed");
+});
+
+test("the copy of a photo survives the move from the draft to sending and goes once the PC has it", async () => {
+  await open("t50", []);
+  chat.addPhotos("t50", [photo("kept"), photo("removed")]);
+  chat.removePhoto("t50", "removed");
+  expect(copiesDeleted).toEqual(["file:///removed.png"]);
+  chat.send("t50");
+  await settled();
+  callTo("/api/upload").resolve([{ fileId: "f1" }]);
+  await settled();
+  expect(copiesDeleted).toEqual(["file:///removed.png"]);
+  callTo("/api/threads/t50/messages").resolve({});
+  await settled();
+  expect(copiesDeleted).toEqual(["file:///removed.png", "file:///kept.png"]);
 });
 
 test("a page asked for before a reconnect is dropped, so it neither marks the chat read nor hides the retry", async () => {

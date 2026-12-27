@@ -10,7 +10,7 @@ import type { blankBot } from "../../shared/templates";
 import type { Bot, Message, ScreenSurface, ServerEvent, Thread } from "../../shared/types";
 import { api, ApiError } from "./api";
 import { currentPairing, currentSession, newestOnly, onForget, onServerEvent } from "./connection";
-import { clearFiles } from "./files";
+import { clearFiles, deleteCopy } from "./files";
 import { showChat, useHome } from "./home";
 import { EMPTY_WINDOW, mergeNewest, mergeOlder, PAGE_SIZE, removeMessage, upsertLive, type Window } from "./messages";
 import { isDirectWith, type Row } from "./rows";
@@ -103,7 +103,8 @@ export const ANSWERED_ELSEWHERE = "Already answered on another device.";
 const QUESTION_CLOSED = "This question was already answered. Try again sends it as a message.";
 const CATCHING_UP = "This chat is still catching up.";
 const STILL_LOADING = "Not sent: this chat is still loading. Your message is kept here.";
-const PHOTO_GONE = "A photo is no longer on this iPhone. Delete this message and add the photo again.";
+const PHOTO_GONE = "A photo or file is no longer on this iPhone. Delete this message and add it again.";
+const NOT_AN_ANSWER = "With a photo or file, this goes as a message and not as the answer to the question.";
 const DROPPED = "The connection to your PC dropped. Try again.";
 const GONE = "It was deleted on your PC.";
 const CHAT_GONE = "The chat was deleted on your PC. Try again.";
@@ -242,6 +243,14 @@ AppState.addEventListener("change", (state) => {
   wasAway = false;
 });
 
+const copiesIn = (s: Chat) => new Set([...Object.values(s.drafts), ...Object.values(s.outbox).flat()].flatMap((d) => d.photos.map((p) => p.uri)));
+
+useChat.subscribe((now, before) => {
+  if (now.drafts === before.drafts && now.outbox === before.outbox) return;
+  const kept = copiesIn(now);
+  for (const uri of copiesIn(before)) if (!kept.has(uri)) deleteCopy(uri);
+});
+
 useHome.subscribe((home, before) => {
   if (home.listOpen === before.listOpen && home.dragging === before.dragging) return;
   nextOpen();
@@ -286,9 +295,11 @@ export function pickCard(threadId: string, card: Card) {
   notice(threadId, null);
 }
 
-export function addPhotos(threadId: string, photos: Photo[]) {
+export function addPhotos(threadId: string, photos: Photo[], leftOut = "") {
+  const answering = draftCard(windowOf(get(), threadId).messages, draftOf(get(), threadId), takenOf(get(), threadId));
   updateDraft(threadId, (d) => ({ ...d, photos: [...d.photos, ...photos] }));
-  notice(threadId, null);
+  const attached = draftOf(get(), threadId).photos.length > 0;
+  notice(threadId, [leftOut, answering && attached && NOT_AN_ANSWER].filter(Boolean).join(" ") || null);
 }
 
 export function removePhoto(threadId: string, key: string) {
@@ -296,9 +307,10 @@ export function removePhoto(threadId: string, key: string) {
 }
 
 function uploadName(name: string) {
-  const extension = /\.[a-z]+$/i.exec(name)?.[0] ?? "";
-  const plain = name.slice(0, name.length - extension.length).replace(/[^\w-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
-  return `${plain || "photo"}${extension}`;
+  const extension = /\.[a-z0-9]+$/i.exec(name)?.[0] ?? "";
+  const plain = name.slice(0, name.length - extension.length).replace(/[^\w-]+/g, "-").replace(/^-+|-+$/g, "");
+  const short = plain.length > 40 ? `${plain.slice(0, 24)}-${plain.slice(-15)}` : plain;
+  return `${short || "file"}${extension}`;
 }
 
 export async function uploadPhoto(photo: Photo, wanted: () => boolean, gone: string) {
@@ -308,7 +320,7 @@ export async function uploadPhoto(photo: Photo, wanted: () => boolean, gone: str
   const form = new FormData();
   form.append("file", { name: uploadName(photo.name), type: photo.type, bytes: () => bytes });
   const [file] = await api<{ fileId: string }[]>("/api/upload", { method: "POST", form, timeoutMs: UPLOAD_TIMEOUT_MS });
-  if (!file) throw new ApiError(0, "The photo didn't upload.");
+  if (!file) throw new ApiError(0, "The upload didn't finish.");
   return file.fileId;
 }
 
@@ -362,8 +374,12 @@ export function send(threadId: string) {
   }
   const card = draft.photos.length ? null : draftCard(windowOf(get(), threadId).messages, draft, takenOf(get(), threadId));
   const id = uuid.v4();
-  set({ drafts: { ...get().drafts, [threadId]: EMPTY_DRAFT }, notices: { ...get().notices, [threadId]: null } });
-  updateOutbox(threadId, (list) => [...list, { id, text, photos: draft.photos, card, problem: null }]);
+  const out = { id, text, photos: draft.photos, card, problem: null };
+  set({
+    drafts: { ...get().drafts, [threadId]: EMPTY_DRAFT },
+    notices: { ...get().notices, [threadId]: null },
+    outbox: { ...get().outbox, [threadId]: [...outboxOf(get(), threadId), out] },
+  });
   void deliver(threadId, id);
   return true;
 }
