@@ -8,7 +8,7 @@ import { BotShape } from "@/components/BotShape";
 import { ChatsSection } from "@/components/desk/ChatsSection";
 import { FilesSection } from "@/components/desk/FilesSection";
 import { RoutinesSection } from "@/components/desk/RoutinesSection";
-import { ScreenSection } from "@/components/desk/ScreenSection";
+import { type HandOver, ScreenSection } from "@/components/desk/ScreenSection";
 import { RoundButton } from "@/components/RoundButton";
 import { useUnreachable } from "@/components/settings/Section";
 import { Text } from "@/components/ui/text";
@@ -36,7 +36,7 @@ function MemberPicker({ members, shown, onPick }: { members: Bot[]; shown: Bot; 
   );
 }
 
-function BotDesk({ bot, threadId, takeOver, onScreenClose, picker }: { bot: Bot; threadId: string; takeOver?: ScreenSurface; onScreenClose(): void; picker: ReactNode }) {
+function BotDesk({ bot, threadId, handOver, takeOver, onScreenClose, picker }: { bot: Bot; threadId: string; handOver?: HandOver; takeOver: boolean; onScreenClose(): void; picker: ReactNode }) {
   const [desk] = useState(() => createDesk(bot.id));
   useFocusEffect(desk.show);
   const insets = useSafeAreaInsets();
@@ -52,7 +52,7 @@ function BotDesk({ bot, threadId, takeOver, onScreenClose, picker }: { bot: Bot;
     >
       <View className="gap-7 px-4 pt-3">
         {picker}
-        <ScreenSection bot={bot} threadId={threadId} takeOver={takeOver} onClose={onScreenClose} />
+        <ScreenSection bot={bot} threadId={threadId} handOver={handOver} takeOver={takeOver} onClose={onScreenClose} />
         <FilesSection desk={desk} />
         <RoutinesSection bot={bot} desk={desk} />
         <ChatsSection bot={bot} openId={threadId} />
@@ -62,7 +62,7 @@ function BotDesk({ bot, threadId, takeOver, onScreenClose, picker }: { bot: Bot;
 }
 
 export default function DeskPage() {
-  const { id, takeOver, surface } = useLocalSearchParams<{ id: string; takeOver?: string; surface?: ScreenSurface }>();
+  const { id, takeOver, surface, messageId, partIndex } = useLocalSearchParams<{ id: string; takeOver?: string; surface?: ScreenSurface; messageId?: string; partIndex?: string }>();
   const insets = useSafeAreaInsets();
   const thread = useStore((s) => s.threads.find((t) => t.id === id));
   const bots = useStore((s) => s.bots);
@@ -70,6 +70,7 @@ export default function DeskPage() {
   const [takesOver, setTakesOver] = useState(!!takeOver);
   const members = (thread?.memberIds ?? []).map((memberId) => bots.find((b) => b.id === memberId)).filter((b): b is Bot => !!b);
   const bot = members.find((b) => b.id === pickedId) ?? members[0];
+  const handOver = surface && messageId && bot?.id === takeOver ? { surface, card: { messageId, partIndex: Number(partIndex) } } : undefined;
   const pick = (botId: string) => {
     setPickedId(botId);
     setTakesOver(false);
@@ -89,7 +90,8 @@ export default function DeskPage() {
           key={bot.id}
           bot={bot}
           threadId={id}
-          takeOver={takesOver && bot.id === takeOver ? surface : undefined}
+          handOver={handOver}
+          takeOver={takesOver && !!handOver}
           onScreenClose={() => setTakesOver(false)}
           picker={members.length > 1 && <MemberPicker members={members} shown={bot} onPick={pick} />}
         />

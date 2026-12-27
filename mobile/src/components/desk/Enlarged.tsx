@@ -3,7 +3,7 @@ import { type ReactNode, useState } from "react";
 import { type GestureResponderEvent, KeyboardAvoidingView, Modal, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Bot, ScreenSurface } from "../../../../shared/types";
-import { finishHandOver } from "@/chat";
+import { type Card, finishHandOver } from "@/chat";
 import { RoundButton } from "@/components/RoundButton";
 import { useUnreachable } from "@/components/settings/Section";
 import { Button } from "@/components/ui/button";
@@ -60,28 +60,25 @@ function Stage({ live, typing, label, children }: { live: LiveScreen; typing: Ty
   );
 }
 
-type Props = { bot: Bot; surface: ScreenSurface; threadId: string; name: string; words?: string; old: boolean; live: LiveScreen; onClose(): void; children: ReactNode };
+type Props = { bot: Bot; surface: ScreenSurface; threadId: string; card?: Card; name: string; words?: string; old: boolean; live: LiveScreen; onClose(): void; children: ReactNode };
 
-export function Enlarged({ bot, surface, threadId, name, words, old, live, onClose, children }: Props) {
+export function Enlarged({ bot, surface, threadId, card, name, words, old, live, onClose, children }: Props) {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const relayout = useRelayoutOnTextSize();
-  const { mine, chooser } = live.useControl();
+  const { mine, releasing, chooser } = live.useControl();
   const state = useScreenState(bot.id, surface);
   const connected = useStore((s) => s.connection === "connected");
   const unreachable = useUnreachable();
   const [keyboard, setKeyboard] = useState<Typing | null>(null);
   const typing = mine && !chooser ? keyboard : null;
-  const elsewhere = state.controller === "user" && !mine && !old;
+  const elsewhere = state.controller === "user" && !mine && !releasing && !old;
 
   const take = () => {
     setKeyboard(null);
     live.take();
   };
-  const handBack = () => {
-    live.release();
-    void finishHandOver(threadId, bot.id, surface);
-  };
+  const handBack = () => void finishHandOver(threadId, bot.id, surface, live.release(), card);
 
   return (
     <Modal visible animationType="fade" presentationStyle="overFullScreen" backdropColor={colors.background} onRequestClose={onClose}>
@@ -113,7 +110,7 @@ export function Enlarged({ bot, surface, threadId, name, words, old, live, onClo
               </Button>
             </>
           ) : (
-            <Button size="lg" disabled={state.status === "closed" || !connected || elsewhere} onPress={take} className="flex-1 rounded-full">
+            <Button size="lg" disabled={state.status === "closed" || !connected || elsewhere || releasing} onPress={take} className="flex-1 rounded-full">
               <Text maxFontSizeMultiplier={2}>Take control</Text>
             </Button>
           )}

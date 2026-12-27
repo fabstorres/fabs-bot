@@ -214,36 +214,55 @@ const TAKE = '{"type":"take"}';
 const RELEASE = '{"type":"release"}';
 const tell = (message: object) => latest().onmessage!({ data: JSON.stringify(message) });
 
-test("control lost to a dropped connection is asked for again, but not once it was handed back or refused", () => {
-  const live = createLiveScreen("a", "browser");
+test("control is asked for by itself only once, not after a dropped connection or a return to the app", () => {
+  const live = createLiveScreen("a", "browser", true);
   const leave = live.watch();
-  const drop = () => {
-    latest().onclose!();
-    expect(live.useControl.getState().mine).toBe(false);
-    jest.advanceTimersByTime(2_000);
-    latest().onopen!();
-    return latest().sent;
-  };
+  latest().onopen!();
+  expect(latest().sent).toEqual([TAKE]);
+  tell({ type: "control", mine: true });
+  latest().onclose!();
+  expect(live.useControl.getState().mine).toBe(false);
+  jest.advanceTimersByTime(2_000);
+  latest().onopen!();
+  expect(latest().sent).toEqual([]);
   live.take();
   tell({ type: "control", mine: true });
-  expect(drop()).toEqual([TAKE]);
-  tell({ type: "control", mine: true });
-  live.release();
-  expect(drop()).toEqual([]);
-  live.take();
-  tell({ type: "control", mine: false });
-  expect(drop()).toEqual([]);
+  setApp("background");
+  setApp("active");
+  latest().onopen!();
+  expect(latest().sent).toEqual([]);
   leave();
 });
 
-test("control that arrives after the user already gave it up goes straight back", () => {
+test("control can't be taken again before the PC confirmed it has it back, so the late answer cancels nothing", async () => {
   const live = createLiveScreen("a", "browser");
   const leave = live.watch();
   live.take();
-  live.release();
   tell({ type: "control", mine: true });
-  expect(live.useControl.getState().mine).toBe(false);
-  expect(latest().sent).toEqual([TAKE, RELEASE, RELEASE]);
+  const confirmed = live.release();
+  live.take();
+  expect(live.useControl.getState()).toMatchObject({ mine: false, releasing: true });
+  expect(latest().sent).toEqual([TAKE, RELEASE]);
+  tell({ type: "control", mine: false });
+  expect(await confirmed).toBe(true);
+  live.take();
+  tell({ type: "control", mine: true });
+  expect(live.useControl.getState()).toMatchObject({ mine: true, releasing: false });
+  const lost = live.release();
+  latest().onclose!();
+  expect(await lost).toBe(false);
+  leave();
+});
+
+test("control granted after the user already gave it up is never shown", () => {
+  const live = createLiveScreen("a", "browser");
+  const leave = live.watch();
+  live.take();
+  void live.release();
+  tell({ type: "control", mine: true });
+  expect(live.useControl.getState()).toMatchObject({ mine: false, releasing: true });
+  tell({ type: "control", mine: false });
+  expect(live.useControl.getState()).toMatchObject({ mine: false, releasing: false });
   leave();
 });
 
@@ -271,11 +290,7 @@ test("a screen that closes while in control ends it, though the PC only says it 
   tell({ type: "control", mine: true });
   tell({ type: "chooser", chooser: { id: 1, accept: "", multiple: false } });
   tell({ type: "blank" });
-  expect(live.useControl.getState()).toEqual({ mine: false, chooser: null });
-  latest().onclose!();
-  jest.advanceTimersByTime(2_000);
-  latest().onopen!();
-  expect(latest().sent).toEqual([]);
+  expect(live.useControl.getState()).toEqual({ mine: false, releasing: false, chooser: null });
   leave();
 });
 

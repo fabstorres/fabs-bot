@@ -3,7 +3,7 @@ import { create } from "zustand";
 import { closedScreen } from "../../shared/screens";
 import type { ScreenSurface } from "../../shared/types";
 import { currentPc } from "./connection";
-import { apply, useStore } from "./store";
+import { useStore } from "./store";
 
 const ACK = JSON.stringify({ type: "ack" });
 const TAKE = JSON.stringify({ type: "take" });
@@ -21,7 +21,7 @@ export type Input =
   | { type: "key"; action: "down" | "up"; key: string }
   | { type: "text"; text: string };
 
-type Control = { mine: boolean; chooser: Chooser | null };
+type Control = { mine: boolean; releasing: boolean; chooser: Chooser | null };
 type ServerMessage =
   | { type: "hello"; width: number; height: number }
   | { type: "blank" }
@@ -31,7 +31,7 @@ type ServerMessage =
 type NativeBlob = { data: { blobId: string; offset: number }; size: number };
 
 const NOTHING: LivePicture = { frame: null, seenAt: null, live: false };
-const NO_CONTROL: Control = { mine: false, chooser: null };
+const NO_CONTROL: Control = { mine: false, releasing: false, chooser: null };
 
 const blobUri = ({ data, size }: NativeBlob) => `blob:${data.blobId}?offset=${data.offset}&size=${size}`;
 
@@ -43,7 +43,8 @@ export function createLiveScreen(botId: string, surface: ScreenSurface, takeOnOp
   const usePicture = create<LivePicture>(() => NOTHING);
   const useControl = create<Control>(() => NO_CONTROL);
   const set = usePicture.setState;
-  let wantsControl = takeOnOpen;
+  let asking = takeOnOpen;
+  let released: ((confirmed: boolean) => void) | undefined;
   let page = { width: 1280, height: 800 };
   let socket: WebSocket | null = null;
   let retry: ReturnType<typeof setTimeout> | undefined;
@@ -57,7 +58,7 @@ export function createLiveScreen(botId: string, surface: ScreenSurface, takeOnOp
     const ws = new WebSocket(`${pc.origin.replace(/^http/, "ws")}${path}?bot=${encodeURIComponent(botId)}`, null, { headers: { Authorization: `Bearer ${pc.token}` } });
     Object.assign(ws, { binaryType: "blob" });
     socket = ws;
-    ws.onopen = () => wantsControl && ws.send(TAKE);
+    ws.onopen = () => asking && ws.send(TAKE);
     ws.onmessage = ({ data }) => {
       if (typeof data === "string") return read(JSON.parse(data) as ServerMessage);
       const frame = { uri: blobUri(data), from: ws, at: Date.now(), free: () => data.close() };
@@ -79,19 +80,19 @@ export function createLiveScreen(botId: string, surface: ScreenSurface, takeOnOp
   }
 
   function read(message: ServerMessage) {
-    const { mine } = useControl.getState();
+    const { mine, releasing } = useControl.getState();
     switch (message.type) {
       case "hello":
         page = { width: message.width, height: message.height };
         return;
       case "blank":
         if (waiting) say(ACK);
-        if (mine) wantsControl = false;
         setMine(false);
+        endRelease(true);
         return clear();
       case "control":
-        if (message.mine && !wantsControl) return say(RELEASE);
-        wantsControl = message.mine;
+        if (releasing) return message.mine ? undefined : endRelease(true);
+        asking = false;
         return setMine(message.mine);
       case "chooser":
         if (!mine) return;
@@ -106,17 +107,16 @@ export function createLiveScreen(botId: string, surface: ScreenSurface, takeOnOp
     AccessibilityInfo.announceForAccessibility(mine ? "You're in control." : "You're not in control anymore.");
   }
 
-  function showReleased() {
-    const { screens, computers } = useStore.getState();
-    const state = (surface === "computer" ? computers : screens)[botId];
-    if (!state) return;
-    const released = { ...state, controller: "bot" as const };
-    apply(surface === "computer" ? { type: "computer", computer: released } : { type: "screen", screen: released });
+  function endRelease(confirmed: boolean) {
+    useControl.setState({ releasing: false });
+    released?.(confirmed);
+    released = undefined;
   }
 
   function close() {
     clearTimeout(retry);
     retry = undefined;
+    asking = false;
     if (!socket) return;
     socket.onopen = null;
     socket.onmessage = null;
@@ -125,6 +125,7 @@ export function createLiveScreen(botId: string, surface: ScreenSurface, takeOnOp
     socket = null;
     set({ live: false });
     setMine(false);
+    endRelease(false);
   }
 
   function clear() {
@@ -151,7 +152,6 @@ export function createLiveScreen(botId: string, surface: ScreenSurface, takeOnOp
       return () => {
         app.remove();
         forget();
-        wantsControl = false;
         close();
         clear();
       };
@@ -167,15 +167,19 @@ export function createLiveScreen(botId: string, surface: ScreenSurface, takeOnOp
     },
 
     take() {
-      wantsControl = true;
+      if (useControl.getState().releasing) return;
+      asking = true;
       say(TAKE);
     },
 
-    release() {
-      wantsControl = false;
+    async release() {
+      const mayHaveControl = asking || useControl.getState().mine;
+      asking = false;
+      if (!mayHaveControl || socket?.readyState !== WebSocket.OPEN) return false;
       say(RELEASE);
-      if (useControl.getState().mine) showReleased();
+      useControl.setState({ releasing: true });
       setMine(false);
+      return new Promise<boolean>((resolve) => (released = resolve));
     },
 
     send(input: Input) {

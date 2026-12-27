@@ -4,6 +4,7 @@ import { useState } from "react";
 import { ActivityIndicator, Image, Pressable, View } from "react-native";
 import { ago, displayUrl, screenStatus, shownSurface, surfaceName } from "../../../../shared/screens";
 import type { Bot, ScreenSurface } from "../../../../shared/types";
+import type { Card } from "@/chat";
 import { BotShape } from "@/components/BotShape";
 import { Note, Section, useUnreachable } from "@/components/settings/Section";
 import { Text } from "@/components/ui/text";
@@ -14,6 +15,7 @@ import { useTheme } from "@/theme";
 import { cn } from "@/lib/utils";
 import { Enlarged, RATIO } from "./Enlarged";
 
+export type HandOver = { surface: ScreenSurface; card: Card };
 type Look = { picture?: "live" | "old"; mark?: "bot" | "missing" | "busy"; words?: string };
 
 function useLook(bot: Bot, surface: ScreenSurface, { seenAt, live }: LivePicture): Look {
@@ -58,9 +60,9 @@ function Picture({ bot, look, frame, live }: { bot: Bot; look: Look; frame: Fram
   );
 }
 
-type TileProps = { bot: Bot; surface: ScreenSurface; threadId: string; takeOver: boolean; onClose(): void };
+type TileProps = { bot: Bot; surface: ScreenSurface; threadId: string; card?: Card; takeOver: boolean; onClose(): void };
 
-function LiveTile({ bot, surface, threadId, takeOver, onClose }: TileProps) {
+function LiveTile({ bot, surface, threadId, card, takeOver, onClose }: TileProps) {
   const [live] = useState(() => createLiveScreen(bot.id, surface, takeOver));
   useFocusEffect(live.watch);
   const picture = live.usePicture();
@@ -72,7 +74,7 @@ function LiveTile({ bot, surface, threadId, takeOver, onClose }: TileProps) {
   const name = `${bot.name}'s ${surfaceName(surface)}`;
   const canEnlarge = look.picture === "live";
   const close = () => {
-    live.release();
+    void live.release();
     setEnlarged(null);
     onClose();
   };
@@ -102,7 +104,7 @@ function LiveTile({ bot, surface, threadId, takeOver, onClose }: TileProps) {
         </Text>
       )}
       {enlarged && (
-        <Enlarged bot={bot} surface={surface} threadId={threadId} name={name} words={look.words} old={look.picture === "old"} live={live} onClose={close}>
+        <Enlarged bot={bot} surface={surface} threadId={threadId} card={card} name={name} words={look.words} old={look.picture === "old"} live={live} onClose={close}>
           <Picture bot={bot} look={look} frame={frame} live={live} />
         </Enlarged>
       )}
@@ -110,12 +112,12 @@ function LiveTile({ bot, surface, threadId, takeOver, onClose }: TileProps) {
   );
 }
 
-export function ScreenSection({ bot, threadId, takeOver, onClose }: { bot: Bot; threadId: string; takeOver?: ScreenSurface; onClose(): void }) {
+export function ScreenSection({ bot, threadId, handOver, takeOver, onClose }: { bot: Bot; threadId: string; handOver?: HandOver; takeOver: boolean; onClose(): void }) {
   const shown = useStore((s) => shownSurface(s.computers, bot.id));
-  const surface = takeOver ?? shown;
+  const surface = takeOver && handOver ? handOver.surface : shown;
   return (
     <Section title="Screen">
-      <LiveTile key={surface} bot={bot} surface={surface} threadId={threadId} takeOver={!!takeOver} onClose={onClose} />
+      <LiveTile key={surface} bot={bot} surface={surface} threadId={threadId} card={handOver?.surface === surface ? handOver.card : undefined} takeOver={takeOver} onClose={onClose} />
     </Section>
   );
 }

@@ -506,3 +506,20 @@ test("only a deleted bot uses up its id: a deleted chat doesn't, and a try with 
   expect(await statusOf("new-8")).toBe(410);
   expect(calls).toHaveLength(0);
 });
+
+test("handing back settles only the card the screen was opened from, and only once the PC has the screen back", async () => {
+  const marked = () => calls.filter((c) => c.path.endsWith("/screen")).map((c) => c.path);
+  const card = { messageId: "older", partIndex: 1 };
+  await chat.finishHandOver("t9", "a", "browser", Promise.resolve(false), card);
+  expect(marked()).toEqual([]);
+  expect(alerts).toHaveLength(1);
+  const done = chat.finishHandOver("t9", "a", "browser", Promise.resolve(true), card);
+  await settled();
+  const { path, body, reject } = callTo("/api/messages/older/screen");
+  expect({ path, body }).toEqual({ path: "/api/messages/older/screen", body: { partIndex: 1, outcome: "done" } });
+  reject(new ApiError(409, "closed"));
+  await done;
+  expect(marked()).toHaveLength(1);
+  expect(calls.some((c) => c.path.includes("/api/threads/t9/messages"))).toBe(false);
+  expect(alerts).toHaveLength(1);
+});

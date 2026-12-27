@@ -104,7 +104,7 @@ function ScreenCard({ part, index, message }: { part: ScreenPart; index: number;
   const [problem, setProblem] = useState<string | null>(null);
   const surface = part.surface ?? "browser";
   const pending = !part.outcome && !!bot;
-  const open = () => openScreen({ pathname: "/desk/[id]", params: { id: message.threadId, takeOver: part.botId, surface } });
+  const open = () => openScreen({ pathname: "/desk/[id]", params: { id: message.threadId, takeOver: part.botId, surface, messageId: message.id, partIndex: index } });
   const skip = async () => {
     setBusy(true);
     setProblem(null);

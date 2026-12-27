@@ -366,12 +366,20 @@ export async function skipHandOver(threadId: string, card: Card) {
   }
 }
 
-export async function finishHandOver(threadId: string, botId: string, surface: ScreenSurface) {
+async function pendingCard(threadId: string, botId: string, surface: ScreenSurface): Promise<Card | null> {
+  const pending = pendingHandOver(await api<Message[]>(`/api/threads/${threadId}/messages?limit=${PAGE_SIZE}`), botId, surface);
+  return pending && { messageId: pending.messageId, partIndex: pending.index };
+}
+
+export async function finishHandOver(threadId: string, botId: string, surface: ScreenSurface, release: Promise<boolean>, opened?: Card) {
   const same = currentPairing();
   try {
-    const messages = await api<Message[]>(`/api/threads/${threadId}/messages?limit=${PAGE_SIZE}`);
-    const card = same() ? pendingHandOver(messages, botId, surface) : null;
-    if (card) await api(`/api/messages/${card.messageId}/screen`, { method: "POST", body: { partIndex: card.index, outcome: "done" } });
+    const confirmed = await release;
+    if (!same()) return;
+    const card = opened ?? (await pendingCard(threadId, botId, surface));
+    if (!card || !same()) return;
+    if (!confirmed) throw new Error("Your PC didn't confirm that it has the screen back.");
+    await api(`/api/messages/${card.messageId}/screen`, { method: "POST", body: { partIndex: card.partIndex, outcome: "done" } });
   } catch (e) {
     if (same() && !isSettled(e)) Alert.alert(`Couldn't tell ${botOf(botId)?.name ?? "the bot"} you're done`, `${(e as Error).message} If the chat still says "Needs you", open the screen from there and hand it back again.`);
   }
