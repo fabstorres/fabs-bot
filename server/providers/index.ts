@@ -50,6 +50,7 @@ async function readVersion(path: string, env: Record<string, string>): Promise<s
 }
 
 async function inspect(p: Provider): Promise<ProviderInfo> {
+  const checkedAt = Date.now();
   const launch = launchFor(p.id);
   const path = p.signIn ? null : which(launch.bin);
   const installed = !!path || !!p.signIn;
@@ -73,7 +74,7 @@ async function inspect(p: Provider): Promise<ProviderInfo> {
     models: installed && p.listModels ? await p.listModels(launch) : p.models,
     settings: providerSettings(p.id),
     signIn: p.signIn?.status(),
-    checkedAt: Date.now(),
+    checkedAt,
   };
 }
 
@@ -91,7 +92,7 @@ export async function providerInfo(refresh = false): Promise<ProviderInfo[]> {
 async function recheck(id: ProviderId): Promise<ProviderInfo> {
   await probing;
   const info = await inspect(providers[id]);
-  if (cache) cache = cache.map((p) => (p.id === id ? info : p));
+  if (cache) cache = cache.map((p) => (p.id === id && p.checkedAt <= info.checkedAt ? info : p));
   return info;
 }
 
