@@ -27,7 +27,7 @@ export function TypeField({ typing, onClose }: { typing: Typing; onClose(): void
         onSubmitEditing={typing.enter}
         onBlur={onClose}
         className="absolute inset-0 px-4 py-2.5"
-        style={{ color: "transparent", fontSize: 2 }}
+        style={{ color: "transparent", fontSize: 1 }}
       />
     </View>
   );
