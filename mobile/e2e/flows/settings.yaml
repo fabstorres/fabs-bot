@@ -1,0 +1,45 @@
+appId: codes.fabs.bot.mobile
+---
+- runScript: { file: control.js, env: { ACTION: /pair-laptop } }
+- tapOn: PC and settings, connected
+- assertVisible: Connected, all quiet
+- assertVisible: Fabs Bot version.*
+- assertVisible: Disconnect this iPhone
+- extendedWaitUntil:
+    visible: Session.*58% left.*
+    timeout: 30000
+- runFlow: { file: shoot.yaml, env: { NAME: 09-settings } }
+- scrollUntilVisible:
+    element: Providers and plugins are set up.*
+- assertVisible: Antigravity CLI isn't signed in.*
+- assertVisible: This iPhone
+- runFlow: { file: shoot.yaml, env: { NAME: 09-settings-devices } }
+- tapOn: Remove Firefox on Linux
+- tapOn: Remove
+- extendedWaitUntil:
+    notVisible: Remove Firefox on Linux
+    timeout: 15000
+- runScript: { file: control.js, env: { ACTION: /laptop-gone } }
+- runScript: { file: control.js, env: { ACTION: "/text-size?size=accessibility-extra-large" } }
+- runFlow: { file: shoot.yaml, env: { NAME: 09-settings-large-text } }
+- runScript: { file: control.js, env: { ACTION: "/text-size?size=large" } }
+- scrollUntilVisible:
+    element: System
+    direction: UP
+- tapOn: Dark
+- assertVisible: { text: Dark, selected: true }
+- runScript: { file: control.js, env: { ACTION: /fixed-theme } }
+- tapOn: Back
+- tapOn: Search
+- runFlow: { file: shoot.yaml, env: { NAME: 09-dark-keyboard } }
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: Design Studio.*
+    timeout: 30000
+- tapOn: PC and settings.*
+- assertVisible: { text: Dark, selected: true }
+- tapOn: System
+- assertVisible: { text: System, selected: true }
+- tapOn: Back
+- assertVisible: Search

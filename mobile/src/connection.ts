@@ -205,6 +205,7 @@ async function open() {
     save(pc).catch(() => undefined);
     set({ hostname: host.hostname });
   }
+  if (host?.version) set({ version: host.version });
   const ws = new WebSocket(`${origin.replace(/^http/, "ws")}/ws`, null, { headers: { Authorization: `Bearer ${token}` } });
   socket = ws;
   watch(ws, FIRST_BEAT_MS);

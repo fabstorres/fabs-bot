@@ -7,7 +7,7 @@ name: iPhone app start
 - runFlow: pair.yaml
 - runFlow: live-updates.yaml
 - runFlow: search.yaml
-- runFlow: pc.yaml
+- runFlow: settings.yaml
 - runFlow: pc-offline.yaml
 - runFlow: relaunch.yaml
 - runFlow: offline-launch.yaml

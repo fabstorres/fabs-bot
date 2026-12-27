@@ -1,6 +1,5 @@
 import "../global.css";
 import { Stack } from "expo-router";
-import { StatusBar } from "expo-status-bar";
 import { View } from "react-native";
 import { start } from "@/connection";
 import { useStore } from "@/store";
@@ -15,14 +14,13 @@ export default function Root() {
   const relayout = useRelayoutOnTextSize();
   return (
     <View style={theme.vars} className="flex-1 bg-background">
-      <StatusBar style={theme.dark ? "light" : "dark"} />
       {phase !== "starting" && (
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.colors.background, ...relayout } }}>
+        <Stack screenOptions={{ headerShown: false, statusBarStyle: theme.dark ? "light" : "dark", contentStyle: { backgroundColor: theme.colors.background, ...relayout } }}>
           <Stack.Protected guard={phase === "paired"} redirectTo="connect">
             <Stack.Screen name="index" />
             <Stack.Screen name="chat/[id]" />
             <Stack.Screen name="new-bot" />
-            <Stack.Screen name="pc" options={{ presentation: "formSheet", sheetAllowedDetents: "fitToContents", sheetGrabberVisible: true }} />
+            <Stack.Screen name="settings" />
           </Stack.Protected>
           <Stack.Protected guard={phase === "unpaired"} redirectTo="index">
             <Stack.Screen name="connect" />

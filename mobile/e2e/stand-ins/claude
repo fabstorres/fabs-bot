@@ -8,12 +8,23 @@ if (args.includes("--version")) {
 }
 if (!args.includes("-p")) process.exit(0);
 
+const say = (event: object) => console.log(JSON.stringify(event));
+if (args.includes("--input-format")) {
+  const inHours = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString();
+  const rate_limits = { five_hour: { utilization: 42, resets_at: inHours(3.2) }, seven_day: { utilization: 71, resets_at: inHours(98) } };
+  const usage = { subscription_type: "max", rate_limits_available: true, rate_limits };
+  for await (const line of console) {
+    const { request_id, request } = JSON.parse(line);
+    say({ type: "control_response", response: { subtype: "success", request_id, response: request.subtype === "get_usage" ? usage : {} } });
+  }
+  process.exit(0);
+}
+
 const prompt = await Bun.stdin.text();
 const mcpUrl: string = JSON.parse(args[args.indexOf("--mcp-config") + 1]!).mcpServers.fabsbot.url;
 const MARKERS = ["work", "ask", "now", "markdown", "slow", "approve", "file", "multi", "other", "relay", "cards", "limit"] as const;
 const marker = MARKERS.reduce<string>((best, m) => (prompt.lastIndexOf(`[${m}]`) > prompt.lastIndexOf(`[${best}]`) ? m : best), "work");
 const sessionId = crypto.randomUUID();
-const say = (event: object) => console.log(JSON.stringify(event));
 const PICTURE = "iVBORw0KGgoAAAANSUhEUgAAAGAAAABACAIAAABqVuVZAAAAhElEQVR42u3XwQ0AEBBFwS1VU/pRgJ7oAIlwYJJ3/snObaPlmFcXenQnAAECBAgQIECAAAECBOgE0MfHr+wAAgQIECBAgAABAgQI0BEgz6pvHhAgQIAAAQIECBAgQNeBoiSNQgAIECBAgAABAiRAgAABAgQIECABAgQIECBAgAAJEKC9OhK2kz8+8JOPAAAAAElFTkSuQmCC";
 const MARKDOWN = [
   "## Weekly plan",
