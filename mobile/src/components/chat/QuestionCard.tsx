@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import { chosenOptions, customAnswerIndex, isSomethingElse, letterOf, type QuestionPart } from "../../../../shared/questions";
 import type { Message } from "../../../../shared/types";
-import { ALREADY_ANSWERED, answer, useReady } from "@/chat";
+import { ALREADY_ANSWERED, answer, takenOf, useChat, useReady } from "@/chat";
 import { Mentions } from "@/components/Markdown";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
@@ -22,7 +22,7 @@ function Letter({ index, on, label }: { index: number; on: boolean; label?: stri
 export function QuestionCard({ part, index, message, onSomethingElse }: { part: QuestionPart; index: number; message: Message; onSomethingElse(messageId: string, partIndex: number): void }) {
   const bots = useStore((s) => s.bots);
   const ready = useReady(message.threadId);
-  const [busy, setBusy] = useState(false);
+  const taken = useChat((s) => takenOf(s, message.threadId).some((c) => c.messageId === message.id && c.partIndex === index));
   const [picked, setPicked] = useState<number[]>([]);
   const [problem, setProblem] = useState<string | null>(null);
   const answering = useRef(false);
@@ -33,11 +33,9 @@ export function QuestionCard({ part, index, message, onSomethingElse }: { part: 
   const submit = async (input: { option?: number; options?: number[] }) => {
     if (answering.current) return;
     answering.current = true;
-    setBusy(true);
     const result = await answer(message, index, input);
     answering.current = false;
     setProblem(result);
-    if (result) setBusy(false);
   };
 
   const choose = (i: number) => {
@@ -48,7 +46,7 @@ export function QuestionCard({ part, index, message, onSomethingElse }: { part: 
 
   const chosen = chosenOptions(part).map((i) => ({ index: i, text: options[i] ?? "", custom: false }));
   if (part.customAnswer) chosen.push({ index: customAnswerIndex(part), text: part.customAnswer, custom: true });
-  const disabled = busy || !ready;
+  const disabled = taken || !ready;
 
   return (
     <View className="w-full max-w-[340px] rounded-3xl border border-border bg-card p-4">

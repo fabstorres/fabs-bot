@@ -4,6 +4,7 @@ appId: codes.fabs.bot.mobile
 - tapOn: PC and settings, connected
 - assertVisible: Connected, all quiet
 - assertVisible: Fabs Bot version.*
+- assertVisible: App version.*
 - assertVisible: Disconnect this iPhone
 - extendedWaitUntil:
     visible: Session.*58% left.*

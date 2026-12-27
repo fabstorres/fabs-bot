@@ -14,6 +14,7 @@ import { Outbox } from "@/components/chat/Outbox";
 import { RoundButton } from "@/components/RoundButton";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
+import { useHourCycle } from "@/hour-cycle";
 import { threadTitle } from "@/rows";
 import { useStore } from "@/store";
 import { buildItems, draftCard, type Item } from "@/thread";
@@ -68,9 +69,11 @@ function Gone({ what }: { what: "bot" | "chat" }) {
 
 function Conversation({ thread }: { thread: Thread }) {
   const insets = useSafeAreaInsets();
+  const hourCycle = useHourCycle();
   const bots = useStore((s) => s.bots);
   const chat = useChat((s) => windowOf(s, thread.id));
   const loadFailed = useChat((s) => !!s.loadFailed[thread.id]);
+  const offlineShown = useStore((s) => s.offlineShown);
   const draft = useChat((s) => draftOf(s, thread.id));
   const outbox = useChat((s) => outboxOf(s, thread.id));
   const taken = useChat(useShallow((s) => takenOf(s, thread.id)));
@@ -84,7 +87,7 @@ function Conversation({ thread }: { thread: Thread }) {
   const multi = thread.kind !== "direct";
   const title = threadTitle(thread, bots);
   const name = members.length === 1 ? members[0]!.name : thread.kind === "backchannel" ? "both bots" : "the group";
-  const items = useMemo(() => buildItems(chat.messages, multi), [chat.messages, multi]);
+  const items = useMemo(() => buildItems(chat.messages, multi, hourCycle), [chat.messages, multi, hourCycle]);
   const card = draftCard(chat.messages, draft, taken);
   const working = chat.messages.some((m) => m.status === "streaming" || m.parts.some((p) => p.type === "limit" && p.auto && !p.ended));
 
@@ -113,7 +116,7 @@ function Conversation({ thread }: { thread: Thread }) {
 
   const body = !chat.loaded ? (
     <View className="flex-1 items-center justify-center gap-3" style={{ paddingTop: insets.top + HEADER_HEIGHT }}>
-      {loadFailed ? (
+      {offlineShown ? null : loadFailed ? (
         <>
           <Text className="text-center text-muted-foreground">Couldn't load this chat.</Text>
           <Button variant="secondary" onPress={() => void loadNewest(thread.id)} className="rounded-full">
