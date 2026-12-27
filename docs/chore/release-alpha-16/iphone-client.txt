@@ -1,0 +1,35 @@
+# Pairing
+ok   the app redeems the pairing link with POST /pair and keeps the token
+ok   the app reads the PC's version: 0.1.0-alpha.16
+ok   the same link a second time is refused
+
+# Bots
+ok   the list shows Helper, Scout, Chief of Staff
+
+# A chat
+ok   the newest 50 messages load first, then the older ones, 62 in all, the same as on the PC
+ok   a message sent from the app gets its answer live
+ok   a picture a bot shared opens
+
+# PC and settings
+ok   paired devices: App on iPhone, marked as this one
+ok   providers: Claude Code, Codex, Cursor, OpenCode, Antigravity CLI
+ok   usage limits: Session 42% used, Weekly 71% used
+
+# A bot's desk
+ok   files: notes, today.md, MEMORY.md
+ok   routines: Morning brief, with its next run
+
+# Its live screen
+ok   the browser's picture moves: 6 KB JPEG, about 10 pictures a second
+ok   the bot's computer shows its picture: 83 KB PNG
+
+# The sign-in
+ok   all 10 requests and 3 live connections used the token, never a cookie, and all were answered
+ok   without the token, or with a made-up one, everything answers 401
+ok   removed on the PC, the token stops working and the app forgets it: "This iPhone was removed on your PC. Scan a new pairing code to connect again."
+
+# Stopping it
+ok   exit 0, processes 22 -> 0, mounts 1 -> 0
+
+All passed

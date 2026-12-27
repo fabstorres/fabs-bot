@@ -1,0 +1,3 @@
+$ bunx expo config --type introspect --json   (in mobile/, the values the Info.plist gets)
+CFBundleShortVersionString  0.1.0
+CFBundleVersion             16
