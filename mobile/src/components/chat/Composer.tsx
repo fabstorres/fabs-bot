@@ -73,14 +73,14 @@ function OfflineNote({ showing }: { showing: string | null }) {
   );
 }
 
-function RefreshNote({ threadId }: { threadId: string }) {
+function RefreshNote({ threadId, showing }: { threadId: string; showing: string | null }) {
   const { colors } = useTheme();
   return (
     <View accessibilityRole="alert" className="flex-row items-center gap-3 rounded-2xl bg-secondary py-2 pr-1 pl-4">
       <RefreshCw size={18} color={colors["muted-foreground"]} />
       <View className="min-w-0 flex-1">
         <Text className="text-sm font-medium">Couldn't refresh this chat</Text>
-        <Text className="text-xs text-muted-foreground">Showing the last messages.</Text>
+        {showing && <Text className="text-xs text-muted-foreground">{showing}</Text>}
       </View>
       <Button variant="ghost" size="sm" onPress={() => void loadNewest(threadId)}>
         <Text>Try again</Text>
@@ -143,7 +143,7 @@ export function Composer({ thread, name, card, working, input, onSend }: { threa
 
   return (
     <View className="gap-2 bg-background px-3 pt-2" style={{ paddingBottom: insets.bottom + 8 }}>
-      {offlineShown ? <OfflineNote showing={showing} /> : refreshFailed && <RefreshNote threadId={thread.id} />}
+      {offlineShown ? <OfflineNote showing={showing} /> : refreshFailed && <RefreshNote threadId={thread.id} showing={showing} />}
       {problem && (
         <Text role="alert" className="px-2 text-sm text-failing">
           {problem}
