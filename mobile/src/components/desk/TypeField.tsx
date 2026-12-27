@@ -20,6 +20,7 @@ export function TypeField({ typing, onClose }: { typing: Typing; onClose(): void
         autoComplete="off"
         textContentType="none"
         allowFontScaling={false}
+        selectionColor="transparent"
         onFocus={typing.start}
         onKeyPress={typing.key}
         onChangeText={typing.change}
