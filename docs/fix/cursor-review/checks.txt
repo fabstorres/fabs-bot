@@ -1,0 +1,20 @@
+The same script on main and on this branch. A stand-in for the sign-in process sets the timing.
+
+== before
+2 overlapping sign-in, second canceled  -> signed-in | key file: true
+  normal sign-in                       -> signed-in [{"id":"old-model","name":"Old model"}]
+3 key rejected, after Refresh          -> signed-in | 
+  accepted again, after Refresh        -> signed-in
+4 late models after sign-out           -> signed-out [{"id":"old-model","name":"Old model"}]
+
+== after
+2 overlapping sign-in, second canceled  -> signed-out | key file: false
+  normal sign-in                       -> signed-in [{"id":"old-model","name":"Old model"}]
+3 key rejected, after Refresh          -> signed-out | Cursor no longer accepts this sign-in. Sign in again.
+  accepted again, after Refresh        -> signed-in
+4 late models after sign-out           -> signed-out []
+
+== Bot editor left open while another client signs in and out (this branch)
+signed out: "true Cursor / not signed in"
+after sign-in elsewhere: "false Cursor / full team tools"
+after sign-out elsewhere: "true Cursor / not signed in"
