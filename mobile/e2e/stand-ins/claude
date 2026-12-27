@@ -22,7 +22,7 @@ if (args.includes("--input-format")) {
 
 const prompt = await Bun.stdin.text();
 const mcpUrl: string = JSON.parse(args[args.indexOf("--mcp-config") + 1]!).mcpServers.fabsbot.url;
-const MARKERS = ["work", "ask", "now", "markdown", "slow", "approve", "file", "multi", "other", "relay", "cards", "limit", "screen", "computer", "close"] as const;
+const MARKERS = ["work", "ask", "now", "markdown", "slow", "approve", "file", "multi", "other", "relay", "cards", "limit", "screen", "handover", "computer", "close"] as const;
 const marker = MARKERS.reduce<string>((best, m) => (prompt.lastIndexOf(`[${m}]`) > prompt.lastIndexOf(`[${best}]`) ? m : best), "work");
 const sessionId = crypto.randomUUID();
 const PICTURE = "iVBORw0KGgoAAAANSUhEUgAAAGAAAABACAIAAABqVuVZAAAAhElEQVR42u3XwQ0AEBBFwS1VU/pRgJ7oAIlwYJJ3/snObaPlmFcXenQnAAECBAgQIECAAAECBOgE0MfHr+wAAgQIECBAgAABAgQI0BEgz6pvHhAgQIAAAQIECBAgQNeBoiSNQgAIECBAgAABAiRAgAABAgQIECABAgQIECBAgAAJEKC9OhK2kz8+8JOPAAAAAElFTkSuQmCC";
@@ -115,6 +115,10 @@ if (marker === "now") {
 } else if (marker === "screen") {
   await call("screen_open", { url: process.env.FABS_E2E_PAGE });
   reply("The page is open on my screen.");
+} else if (marker === "handover") {
+  await call("screen_open", { url: process.env.FABS_E2E_FORM });
+  await call("screen_hand_over", { reason: "Order the seeds, then hand the screen back." });
+  reply("I need you on my screen.");
 } else if (marker === "computer") {
   await call("computer_open", { command: "true" });
   reply("My computer is on.");

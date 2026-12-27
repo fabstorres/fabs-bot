@@ -74,6 +74,7 @@ async function startServer() {
       FABS_E2E_TAILNET_IP: tailnetIp,
       FABS_E2E_WORK_MS: "10000",
       FABS_E2E_PAGE: `http://127.0.0.1:${controlPort}/page`,
+      FABS_E2E_FORM: `http://127.0.0.1:${controlPort}/form`,
     },
     stdout: Bun.file(join(out, `server-${Date.now()}.log`)),
     stderr: "inherit",
@@ -226,6 +227,23 @@ const PAGE = `<!doctype html><title>Garden plan</title>
 <header>Garden plan</header><main>Beds watered: <b>0</b></main>
 <script>let n = 0; setInterval(() => (document.querySelector("b").textContent = ++n), 3000)</script>`;
 
+let formState: Record<string, unknown> = {};
+let otherViewer: WebSocket | null = null;
+
+async function controlFromPc(name: string) {
+  const viewer = new WebSocket(`${loopback.replace("http", "ws")}/screen?bot=${(await botByName(name)).id}`);
+  otherViewer = viewer;
+  const mine = await new Promise<boolean>((resolve) => {
+    viewer.onopen = () => viewer.send(JSON.stringify({ type: "take" }));
+    viewer.onclose = () => resolve(false);
+    viewer.onmessage = ({ data }) => {
+      const message = typeof data === "string" ? JSON.parse(data) : null;
+      if (message?.type === "control") resolve(message.mine);
+    };
+  });
+  record(mine, `the PC has control of ${name}'s screen`);
+}
+
 async function seedDesk(name: string) {
   const bot = await botByName(name);
   mkdirSync(join(bot.cwd, "Sketches/Old ones"), { recursive: true });
@@ -338,6 +356,10 @@ const actions: Record<string, (q: URLSearchParams) => Promise<unknown>> = {
   "seed-desk": (q) => seedDesk(q.get("bot")!),
   "check-routine": (q) => settled(`${q.get("name")} is ${q.get("enabled") === "true" ? "on" : "off"} on the PC`, async () => String((await routineNamed(q.get("name")!))?.enabled) === q.get("enabled")),
   "check-ran": (q) => settled(`Run now ran ${q.get("name")} on the PC`, async () => !!(await routineNamed(q.get("name")!))?.lastRunAt),
+  "check-form": (q) => settled(`the page on the bot's screen has ${q.get("field")} "${q.get("value")}"`, async () => String(formState[q.get("field")!]) === q.get("value")),
+  "check-form-photo": () => settled("the photo picked on the iPhone is in the page's file field", async () => /\.(jpe?g|png)$/.test(String(formState.photo))),
+  "pc-control": (q) => controlFromPc(q.get("bot")!),
+  "pc-hand-back": async () => otherViewer?.close(),
   decide: (q) => decide(q.get("bot")!, q.get("decision")!),
   "answer-on-pc": async (q) => {
     const open = openQuestion(await messagesOf(q.get("bot")!));
@@ -371,6 +393,11 @@ const control = Bun.serve({
   idleTimeout: 120,
   async fetch(req) {
     const url = new URL(req.url);
+    if (url.pathname === "/form") return new Response(Bun.file(join(mobile, "e2e/form.html")));
+    if (url.pathname === "/form-state") {
+      formState = (await req.json()) as Record<string, unknown>;
+      return Response.json({ ok: true });
+    }
     if (url.pathname === "/page") return new Response(PAGE, { headers: { "Content-Type": "text/html; charset=utf-8" } });
     const action = actions[url.pathname.slice(1)];
     if (!action) return new Response("unknown action", { status: 404 });
