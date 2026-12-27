@@ -26,7 +26,7 @@ export default function Root() {
             <Stack.Screen name="bot/[id]/routines" />
             <Stack.Screen name="group/[id]" />
             <Stack.Screen name="new-bot" />
-            <Stack.Screen name="settings" />
+            <Stack.Screen name="settings" options={{ presentation: "modal" }} />
           </Stack.Protected>
           <Stack.Protected guard={phase === "unpaired"} redirectTo="index">
             <Stack.Screen name="connect" />

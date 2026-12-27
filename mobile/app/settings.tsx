@@ -1,4 +1,6 @@
+import { X } from "lucide-react-native";
 import { Page } from "@/components/Page";
+import { About } from "@/components/settings/About";
 import { AppearanceSection } from "@/components/settings/AppearanceSection";
 import { DevicesSection } from "@/components/settings/DevicesSection";
 import { LimitsSection } from "@/components/settings/LimitsSection";
@@ -11,12 +13,13 @@ export default function PcAndSettings() {
   const unreachable = useUnreachable();
   const refreshing = useSettings((s) => s.refreshing) && !unreachable;
   return (
-    <Page title="PC and settings" refreshing={refreshing} onRefresh={() => void refreshSettings()}>
+    <Page sheet title="PC and settings" icon={X} label="Close" refreshing={refreshing} onRefresh={() => void refreshSettings()}>
       <PcSection />
       <AppearanceSection />
       <LimitsSection />
       <DevicesSection />
       <Note>Providers and plugins are set up in Fabs Bot on your PC, where their sign-ins happen.</Note>
+      <About />
     </Page>
   );
 }
