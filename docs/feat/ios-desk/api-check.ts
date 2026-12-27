@@ -457,8 +457,8 @@ try {
   console.log("\n# This iPhone disconnects with the page open");
   const [quiet, opened] = [alerts.length, shared.length];
   hold((call) => call !== "GET /api/host");
-  const late = [desk.refresh(), desk.openFolder("notes", "notes"), desk.openFile(today), desk.switchRoutine(evening, true), desk.runRoutine(evening)];
-  await until("the requests", () => held.length === 6);
+  const late = [desk.refresh(), desk.openFile(today), desk.switchRoutine(evening, true), desk.runRoutine(evening)];
+  await until("the requests", () => held.length === 5);
   holds = () => false;
   await disconnect();
   await until("the connection to close", () => !watching.size);
@@ -469,7 +469,7 @@ try {
   const next = createDesk(bot.id);
   close = next.show();
   await until("the new page", () => !!next.useContents.getState().files.data);
-  for (const h of letGo()) /notes|run$/.test(h.call) ? h.lose() : h.answer();
+  for (const h of letGo()) h.call.endsWith("/run") ? h.lose() : h.answer();
   await Promise.all(late);
   check(!contents().files.data && !contents().routines.data && alerts.length === quiet && shared.length === opened, "after pairing again, late answers of the first pairing fill no list, open no file and show no error");
   close();

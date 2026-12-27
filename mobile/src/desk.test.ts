@@ -115,7 +115,7 @@ test("disconnecting empties the page, and late answers neither fill it again nor
   callTo("/api/routines").resolve([routine(true)]);
   callTo("/api/routines/r1").reject(new ApiError(0, "Can't reach your PC."));
   await settled();
-  expect(contents()).toEqual({ files: {}, routines: {}, switching: {}, refreshing: false });
+  expect(contents()).toEqual({ files: {}, opening: false, routines: {}, switching: {}, refreshing: false });
   expect(alerts).toEqual([]);
 });
 
@@ -135,11 +135,13 @@ test("when the open folder was deleted on the PC, coming back online shows the d
   void desk.openFolder("notes", "notes");
   callTo(filesOf("notes")).resolve(folder("notes"));
   await settled();
+  void desk.openFile({ name: "old.md", dir: false, size: 1, path: "notes/old.md" });
   hello();
   callTo(filesOf("notes")).reject(new ApiError(404, "no such folder"));
   await settled();
   callTo(filesOf("")).resolve(folder("", "plan.md"));
   await settled();
+  expect(downloads[0]!.wanted()).toBe(false);
   expect(contents().files).toEqual({ data: folder("", "plan.md") });
 });
 
@@ -266,4 +268,19 @@ test.each(["another bot's desk", "the same desk again"])("late answers of an ear
   expect(alerts).toEqual([]);
   expect(calls).toHaveLength(asked);
   expect(contents().switching.r1).toBeUndefined();
+});
+
+test("a file tapped while a folder opens is ignored, and files open again after the folder did, didn't, or was cancelled by a reload", async () => {
+  const { desk, contents } = await openDesk();
+  const plan = contents().files.data!.entries[0]!;
+  const ends = [() => callTo(filesOf("notes")).resolve(folder("notes")), () => callTo(filesOf("notes")).reject(new ApiError(0, "Can't reach your PC.")), hello];
+  for (const [i, end] of ends.entries()) {
+    void desk.openFolder("notes", "notes");
+    void desk.openFile(plan);
+    expect(downloads).toHaveLength(i);
+    end();
+    await settled();
+    void desk.openFile(plan);
+    expect(downloads).toHaveLength(i + 1);
+  }
 });

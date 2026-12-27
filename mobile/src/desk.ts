@@ -8,11 +8,11 @@ import { connected, notConnected, pullDown, showLoaded, type Loaded } from "./lo
 
 export type Entry = { name: string; dir: boolean; size: number; path: string };
 type Folder = { path: string; entries: Entry[] };
-type Contents = { files: Loaded<Folder>; routines: Loaded<Routine[]>; switching: Record<string, boolean | undefined>; refreshing: boolean };
+type Contents = { files: Loaded<Folder>; opening: boolean; routines: Loaded<Routine[]>; switching: Record<string, boolean | undefined>; refreshing: boolean };
 type Visit = { load(): Promise<void>; clear(): void };
 export type Desk = ReturnType<typeof createDesk>;
 
-const NOTHING: Contents = { files: {}, routines: {}, switching: {}, refreshing: false };
+const NOTHING: Contents = { files: {}, opening: false, routines: {}, switching: {}, refreshing: false };
 
 const isGone = (e: unknown) => e instanceof ApiError && e.status === 404;
 
@@ -48,16 +48,22 @@ export function createDesk(botId: string) {
     return () => session() && latest() && here();
   }
 
+  function changeFolder() {
+    sameFolder = nextFolder();
+    set({ opening: true });
+  }
+
   const readFolder = (path: string) => api<Folder>(`/api/bots/${botId}/files?path=${encodeURIComponent(path)}`);
 
   function loadFiles() {
     const current = reading(nextFiles);
     const path = get().files.data?.path;
     const files = readFolder(path ?? "").catch((e: unknown) => {
-      if (path && isGone(e) && current()) return readFolder("");
-      throw e;
+      if (!path || !isGone(e) || !current()) throw e;
+      changeFolder();
+      return readFolder("");
     });
-    return showLoaded(files, (change) => set((s) => ({ files: { ...s.files, ...change } })), current);
+    return showLoaded(files, (change) => set((s) => ({ files: { ...s.files, ...change }, opening: false })), current);
   }
 
   function loadRoutines() {
@@ -88,19 +94,21 @@ export function createDesk(botId: string) {
     refresh: () => pullDown(set, load),
 
     async openFolder(path: string, name: string) {
-      sameFolder = nextFolder();
+      changeFolder();
       const current = reading(nextFiles);
       try {
         const data = await readFolder(path);
-        if (current()) set({ files: { data } });
+        if (current()) set({ files: { data }, opening: false });
       } catch (e) {
         if (!current()) return;
+        set({ opening: false });
         Alert.alert(`Can't open ${name}`, isGone(e) ? "This folder isn't on your PC anymore." : (e as Error).message);
         if (isGone(e)) await loadFiles();
       }
     },
 
     async openFile(file: Entry) {
+      if (get().opening) return;
       const here = currentVisit();
       const inFolder = sameFolder;
       const wanted = () => here() && inFolder();

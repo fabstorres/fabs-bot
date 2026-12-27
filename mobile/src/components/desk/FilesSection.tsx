@@ -11,13 +11,14 @@ import { cn } from "@/lib/utils";
 
 const FIRST = 50;
 
-type RowProps = { icon: LucideIcon; title: string; detail?: string; label: string; opens?: boolean; onPress(): Promise<unknown> };
+type RowProps = { icon: LucideIcon; title: string; detail?: string; label: string; opens?: boolean; waits?: boolean; onPress(): Promise<unknown> };
 
-function Row({ icon: Icon, title, detail, label, opens, onPress }: RowProps) {
+function Row({ icon: Icon, title, detail, label, opens, waits, onPress }: RowProps) {
   const { colors } = useTheme();
   const connected = useStore((s) => s.connection === "connected");
   const [busy, setBusy] = useState(false);
-  const disabled = busy || !connected;
+  const dimmed = waits || !connected;
+  const disabled = busy || dimmed;
 
   const press = async () => {
     setBusy(true);
@@ -32,7 +33,7 @@ function Row({ icon: Icon, title, detail, label, opens, onPress }: RowProps) {
       accessibilityState={{ disabled, busy }}
       disabled={disabled}
       onPress={() => void press()}
-      className={cn("min-h-12 flex-row items-center gap-3 px-4 py-2.5 active:bg-accent", !connected && "opacity-50")}
+      className={cn("min-h-12 flex-row items-center gap-3 px-4 py-2.5 active:bg-accent", dimmed && "opacity-50")}
     >
       <Icon size={20} color={colors["muted-foreground"]} />
       <View className="min-w-0 flex-1">
@@ -47,10 +48,11 @@ function Row({ icon: Icon, title, detail, label, opens, onPress }: RowProps) {
 }
 
 function EntryRow({ entry, desk }: { entry: Entry; desk: Desk }) {
+  const opening = desk.useContents((s) => s.opening);
   const { name, path, dir } = entry;
   const size = formatSize(entry.size);
   if (dir) return <Row icon={Folder} title={name} label={`Folder ${name}`} opens onPress={() => desk.openFolder(path, name)} />;
-  return <Row icon={File} title={name} detail={size} label={`File ${name}, ${size}`} onPress={() => desk.openFile(entry)} />;
+  return <Row icon={File} title={name} detail={size} label={`File ${name}, ${size}`} waits={opening} onPress={() => desk.openFile(entry)} />;
 }
 
 function FolderList({ entries, path, desk }: { entries: Entry[]; path: string; desk: Desk }) {
