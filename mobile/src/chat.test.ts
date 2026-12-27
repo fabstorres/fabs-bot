@@ -23,7 +23,7 @@ let alerts: string[] = [];
 let leaveChat: () => void = () => {};
 
 mock.module("react", () => ({ ...React, default: React, useCallback: <T>(f: T) => f }));
-mock.module("react-native", () => ({ Alert: { alert: (_: string, why: string) => alerts.push(why) }, AppState: { currentState: "active", addEventListener: () => {} } }));
+mock.module("react-native", () => ({ AccessibilityInfo: {}, Alert: { alert: (_: string, why: string) => alerts.push(why) }, AppState: { currentState: "active", addEventListener: () => {} } }));
 mock.module("expo-router", () => ({ router: { navigate }, useFocusEffect: (effect: () => () => void) => (leaveChat = effect()) }));
 mock.module("expo-file-system", () => ({ File: class { bytes = async () => new Uint8Array(1); } }));
 mock.module("expo", () => ({ uuid: { v4: () => crypto.randomUUID() } }));

@@ -1,12 +1,13 @@
-import { Clock, FileQuestionMark, Hourglass, KeyRound, Monitor, Plug, Shapes, Webhook, type LucideIcon } from "lucide-react-native";
+import { Clock, Computer, FileQuestionMark, Hourglass, KeyRound, Monitor, Plug, Shapes, Webhook, type LucideIcon } from "lucide-react-native";
 import { Component, memo, useState, type ReactNode } from "react";
 import { Image, Pressable, Text as RNText, View } from "react-native";
 import { clockTime } from "../../../../shared/clock";
 import { formatSize } from "../../../../shared/files";
+import { surfaceName } from "../../../../shared/screens";
 import type { Bot, BotState, Message, MessagePart } from "../../../../shared/types";
 import { workingLabel } from "../../../../shared/working";
 import { fileSource } from "@/api";
-import { openThread, settleLimit, useReady } from "@/chat";
+import { openScreen, openThread, settleLimit, skipHandOver, useReady } from "@/chat";
 import { BotShape } from "@/components/BotShape";
 import { Markdown } from "@/components/Markdown";
 import { Button } from "@/components/ui/button";
@@ -22,7 +23,8 @@ import { QuestionCard } from "./QuestionCard";
 
 type ToolPart = Extract<MessagePart, { type: "tool" }>;
 type LimitPart = Extract<MessagePart, { type: "limit" }>;
-type PcPart = Extract<MessagePart, { type: "html" | "screen" | "connector" | "secret" | "webhook" | "webhook-setup" }>;
+type ScreenPart = Extract<MessagePart, { type: "screen" }>;
+type PcPart = Extract<MessagePart, { type: "html" | "connector" | "secret" | "webhook" | "webhook-setup" }>;
 
 const ACTIVE: BotState[] = ["thinking", "working", "waiting", "blocked"];
 const SETTLED = { done: "Handed back", skipped: "Skipped", closed: "Closed" } as const;
@@ -48,15 +50,10 @@ function InfoCard({ icon: Icon, title, detail, wrapTitle, children }: { icon: Lu
   );
 }
 
-function describe(part: PcPart, bots: Bot[]): { icon: LucideIcon; title: string; detail: string } {
+function describe(part: PcPart): { icon: LucideIcon; title: string; detail: string } {
   switch (part.type) {
     case "html":
       return { icon: Shapes, title: part.title || "Visual", detail: "A visual. Open Fabs Bot on your PC to see it." };
-    case "screen": {
-      const name = bots.find((b) => b.id === part.botId)?.name ?? "A former bot";
-      const where = part.surface === "computer" ? "computer" : "screen";
-      return { icon: Monitor, title: `${name}'s ${where}: ${part.reason}`, detail: part.outcome ? SETTLED[part.outcome] : "Needs you. Open Fabs Bot on your PC to take over." };
-    }
     case "connector":
       return { icon: Plug, title: `Connect ${part.name}`, detail: part.connected ? "Connected" : part.closed ? "Closed" : "App sign-in. Open Fabs Bot on your PC to connect it." };
     case "secret":
@@ -93,6 +90,47 @@ function LimitCard({ part, message }: { part: LimitPart; message: Message }) {
             <Text>{continues ? "Cancel" : "Continue"}</Text>
           </Button>
         </View>
+      )}
+    </InfoCard>
+  );
+}
+
+function ScreenCard({ part, index, message }: { part: ScreenPart; index: number; message: Message }) {
+  const bot = useStore((s) => s.bots.find((b) => b.id === part.botId));
+  const ready = useReady(message.threadId);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const surface = part.surface ?? "browser";
+  const pending = !part.outcome && !!bot;
+  const open = () => openScreen({ pathname: "/desk/[id]", params: { id: message.threadId, takeOver: part.botId, surface } });
+  const skip = async () => {
+    setBusy(true);
+    setProblem(null);
+    const failed = await skipHandOver(message.threadId, { messageId: message.id, partIndex: index });
+    setProblem(failed);
+    if (failed) setBusy(false);
+  };
+  return (
+    <InfoCard
+      icon={surface === "computer" ? Computer : Monitor}
+      title={`${bot?.name ?? "A former bot"}'s ${surfaceName(surface)}: ${part.reason}`}
+      wrapTitle
+      detail={pending ? "Needs you" : SETTLED[part.outcome ?? "closed"]}
+    >
+      {pending && (
+        <View className="flex-row flex-wrap items-center justify-end gap-1">
+          <Button variant="ghost" disabled={busy || !ready} onPress={() => void skip()} className="rounded-full">
+            <Text className="text-muted-foreground">Skip</Text>
+          </Button>
+          <Button disabled={busy || !ready} onPress={open} className="rounded-full px-5">
+            <Text>Open screen</Text>
+          </Button>
+        </View>
+      )}
+      {pending && problem && (
+        <Text role="alert" className="text-sm text-failing">
+          {problem}
+        </Text>
       )}
     </InfoCard>
   );
@@ -227,7 +265,6 @@ export function Bubble({ text, mine, error }: { text: string; mine: boolean; err
 }
 
 function PartView({ part, index, message, bot, error, onSomethingElse }: { part: MessagePart; index: number; message: Message; bot?: Bot; error: boolean; onSomethingElse(messageId: string, partIndex: number): void }) {
-  const bots = useStore((s) => s.bots);
   const mine = message.author === "user";
   switch (part.type) {
     case "text":
@@ -242,13 +279,14 @@ function PartView({ part, index, message, bot, error, onSomethingElse }: { part:
       return <ApprovalCard part={part} threadId={message.threadId} />;
     case "limit":
       return <LimitCard part={part} message={message} />;
-    case "html":
     case "screen":
+      return <ScreenCard part={part} index={index} message={message} />;
+    case "html":
     case "connector":
     case "secret":
     case "webhook":
     case "webhook-setup":
-      return <InfoCard {...describe(part, bots)} />;
+      return <InfoCard {...describe(part)} />;
     default:
       return null;
   }

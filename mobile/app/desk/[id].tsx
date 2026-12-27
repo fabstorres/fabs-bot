@@ -3,7 +3,7 @@ import { ChevronLeft } from "lucide-react-native";
 import { type ReactNode, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import type { Bot } from "../../../shared/types";
+import type { Bot, ScreenSurface } from "../../../shared/types";
 import { BotShape } from "@/components/BotShape";
 import { ChatsSection } from "@/components/desk/ChatsSection";
 import { FilesSection } from "@/components/desk/FilesSection";
@@ -36,7 +36,7 @@ function MemberPicker({ members, shown, onPick }: { members: Bot[]; shown: Bot; 
   );
 }
 
-function BotDesk({ bot, threadId, picker }: { bot: Bot; threadId: string; picker: ReactNode }) {
+function BotDesk({ bot, threadId, takeOver, onScreenClose, picker }: { bot: Bot; threadId: string; takeOver?: ScreenSurface; onScreenClose(): void; picker: ReactNode }) {
   const [desk] = useState(() => createDesk(bot.id));
   useFocusEffect(desk.show);
   const insets = useSafeAreaInsets();
@@ -51,7 +51,7 @@ function BotDesk({ bot, threadId, picker }: { bot: Bot; threadId: string; picker
     >
       <View className="gap-7 px-4 pt-3">
         {picker}
-        <ScreenSection bot={bot} />
+        <ScreenSection bot={bot} threadId={threadId} takeOver={takeOver} onClose={onScreenClose} />
         <FilesSection desk={desk} />
         <RoutinesSection bot={bot} desk={desk} />
         <ChatsSection bot={bot} openId={threadId} />
@@ -61,13 +61,18 @@ function BotDesk({ bot, threadId, picker }: { bot: Bot; threadId: string; picker
 }
 
 export default function DeskPage() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, takeOver, surface } = useLocalSearchParams<{ id: string; takeOver?: string; surface?: ScreenSurface }>();
   const insets = useSafeAreaInsets();
   const thread = useStore((s) => s.threads.find((t) => t.id === id));
   const bots = useStore((s) => s.bots);
-  const [pickedId, setPickedId] = useState<string>();
+  const [pickedId, setPickedId] = useState(takeOver);
+  const [takesOver, setTakesOver] = useState(!!takeOver);
   const members = (thread?.memberIds ?? []).map((memberId) => bots.find((b) => b.id === memberId)).filter((b): b is Bot => !!b);
   const bot = members.find((b) => b.id === pickedId) ?? members[0];
+  const pick = (botId: string) => {
+    setPickedId(botId);
+    setTakesOver(false);
+  };
   const back = () => (router.canGoBack() ? router.back() : router.replace("/"));
 
   return (
@@ -79,7 +84,14 @@ export default function DeskPage() {
         </Text>
       </View>
       {bot ? (
-        <BotDesk key={bot.id} bot={bot} threadId={id} picker={members.length > 1 && <MemberPicker members={members} shown={bot} onPick={setPickedId} />} />
+        <BotDesk
+          key={bot.id}
+          bot={bot}
+          threadId={id}
+          takeOver={takesOver && bot.id === takeOver ? surface : undefined}
+          onScreenClose={() => setTakesOver(false)}
+          picker={members.length > 1 && <MemberPicker members={members} shown={bot} onPick={pick} />}
+        />
       ) : (
         <View className="flex-1 items-center justify-center px-10">
           <Text role="alert" className="text-center text-muted-foreground">

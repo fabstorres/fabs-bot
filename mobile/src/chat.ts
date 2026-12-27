@@ -5,8 +5,9 @@ import { useCallback } from "react";
 import { Alert, AppState } from "react-native";
 import { create } from "zustand";
 import type { AnswerInput } from "../../shared/questions";
+import { pendingHandOver } from "../../shared/screens";
 import type { blankBot } from "../../shared/templates";
-import type { Bot, Message, ServerEvent, Thread } from "../../shared/types";
+import type { Bot, Message, ScreenSurface, ServerEvent, Thread } from "../../shared/types";
 import { api, ApiError } from "./api";
 import { currentPairing, currentSession, newestOnly, onForget, onServerEvent } from "./connection";
 import { clearFiles } from "./files";
@@ -249,16 +250,22 @@ function uploadName(name: string) {
   return `${plain || "photo"}${extension}`;
 }
 
+export async function uploadPhoto(photo: Photo, wanted: () => boolean, gone: string) {
+  const bytes = await new File(photo.uri).bytes().catch(() => null);
+  if (!wanted()) return null;
+  if (!bytes) throw new ApiError(0, gone);
+  const form = new FormData();
+  form.append("file", { name: uploadName(photo.name), type: photo.type, bytes: () => bytes });
+  const [file] = await api<{ fileId: string }[]>("/api/upload", { method: "POST", form, timeoutMs: UPLOAD_TIMEOUT_MS });
+  if (!file) throw new ApiError(0, "The photo didn't upload.");
+  return file.fileId;
+}
+
 async function upload(threadId: string, id: string) {
   for (const photo of outgoing(threadId, id)?.photos.filter((p) => !p.fileId) ?? []) {
-    const bytes = await new File(photo.uri).bytes().catch(() => null);
-    if (!outgoing(threadId, id)) return;
-    if (!bytes) throw new ApiError(0, PHOTO_GONE);
-    const form = new FormData();
-    form.append("file", { name: uploadName(photo.name), type: photo.type, bytes: () => bytes });
-    const [file] = await api<{ fileId: string }[]>("/api/upload", { method: "POST", form, timeoutMs: UPLOAD_TIMEOUT_MS });
-    if (!file) throw new ApiError(0, "The photo didn't upload.");
-    updateOutgoing(threadId, id, (o) => ({ ...o, photos: o.photos.map((p) => (p.key === photo.key ? { ...p, fileId: file.fileId } : p)) }));
+    const fileId = await uploadPhoto(photo, () => !!outgoing(threadId, id), PHOTO_GONE);
+    if (!fileId) return;
+    updateOutgoing(threadId, id, (o) => ({ ...o, photos: o.photos.map((p) => (p.key === photo.key ? { ...p, fileId } : p)) }));
   }
 }
 
@@ -345,6 +352,28 @@ export async function decide(threadId: string, requestId: string, decision: "all
     return null;
   } catch (e) {
     return e instanceof ApiError && e.status === 409 ? ANSWERED_ELSEWHERE : (e as Error).message;
+  }
+}
+
+const isSettled = (e: unknown) => e instanceof ApiError && e.status === 409;
+
+export async function skipHandOver(threadId: string, card: Card) {
+  try {
+    await post(threadId, `/api/messages/${card.messageId}/screen`, { partIndex: card.partIndex, outcome: "skipped" });
+    return null;
+  } catch (e) {
+    return isSettled(e) ? ANSWERED_ELSEWHERE : (e as Error).message;
+  }
+}
+
+export async function finishHandOver(threadId: string, botId: string, surface: ScreenSurface) {
+  const same = currentPairing();
+  try {
+    const messages = await api<Message[]>(`/api/threads/${threadId}/messages?limit=${PAGE_SIZE}`);
+    const card = same() ? pendingHandOver(messages, botId, surface) : null;
+    if (card) await api(`/api/messages/${card.messageId}/screen`, { method: "POST", body: { partIndex: card.index, outcome: "done" } });
+  } catch (e) {
+    if (same() && !isSettled(e)) Alert.alert(`Couldn't tell ${botOf(botId)?.name ?? "the bot"} you're done`, `${(e as Error).message} If the chat still says "Needs you", open the screen from there and hand it back again.`);
   }
 }
 

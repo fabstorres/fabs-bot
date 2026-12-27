@@ -3,8 +3,11 @@ import { afterAll, beforeEach, expect, jest, mock, test } from "bun:test";
 type Handler = ((event: { data: unknown }) => void) | null;
 
 class FakeSocket {
+  static OPEN = 1;
+  readyState = 1;
   sent: string[] = [];
   closed = false;
+  onopen: (() => void) | null = null;
   onmessage: Handler = null;
   onclose: (() => void) | null = null;
   constructor(
@@ -29,6 +32,7 @@ const RealSocket = globalThis.WebSocket;
 
 mock.module("react-native", () => ({
   default: {},
+  AccessibilityInfo: { announceForAccessibility: () => {} },
   Alert: { alert: () => {} },
   AppState: {
     get currentState() {
@@ -203,5 +207,89 @@ test("once the PC says the screen closed, its last picture is gone, and one that
   expect(freed).toEqual(["one", "undrawn"]);
   jest.advanceTimersByTime(100);
   expect(latest().sent).toEqual(['{"type":"ack"}', '{"type":"ack"}']);
+  leave();
+});
+
+const TAKE = '{"type":"take"}';
+const RELEASE = '{"type":"release"}';
+const tell = (message: object) => latest().onmessage!({ data: JSON.stringify(message) });
+
+test("control lost to a dropped connection is asked for again, but not once it was handed back or refused", () => {
+  const live = createLiveScreen("a", "browser");
+  const leave = live.watch();
+  const drop = () => {
+    latest().onclose!();
+    expect(live.useControl.getState().mine).toBe(false);
+    jest.advanceTimersByTime(2_000);
+    latest().onopen!();
+    return latest().sent;
+  };
+  live.take();
+  tell({ type: "control", mine: true });
+  expect(drop()).toEqual([TAKE]);
+  tell({ type: "control", mine: true });
+  live.release();
+  expect(drop()).toEqual([]);
+  live.take();
+  tell({ type: "control", mine: false });
+  expect(drop()).toEqual([]);
+  leave();
+});
+
+test("control that arrives after the user already gave it up goes straight back", () => {
+  const live = createLiveScreen("a", "browser");
+  const leave = live.watch();
+  live.take();
+  live.release();
+  tell({ type: "control", mine: true });
+  expect(live.useControl.getState().mine).toBe(false);
+  expect(latest().sent).toEqual([TAKE, RELEASE, RELEASE]);
+  leave();
+});
+
+test("taps and keys are only sent while this phone has control", () => {
+  const live = createLiveScreen("a", "browser");
+  const leave = live.watch();
+  const type = () => live.send({ type: "text", text: "a" });
+  type();
+  live.take();
+  type();
+  expect(latest().sent).toEqual([TAKE]);
+  tell({ type: "control", mine: true });
+  type();
+  expect(latest().sent).toEqual([TAKE, '{"type":"text","text":"a"}']);
+  tell({ type: "control", mine: false });
+  type();
+  expect(latest().sent).toHaveLength(2);
+  leave();
+});
+
+test("a screen that closes while in control ends it, though the PC only says it went blank", () => {
+  const live = createLiveScreen("a", "browser");
+  const leave = live.watch();
+  live.take();
+  tell({ type: "control", mine: true });
+  tell({ type: "chooser", chooser: { id: 1, accept: "", multiple: false } });
+  tell({ type: "blank" });
+  expect(live.useControl.getState()).toEqual({ mine: false, chooser: null });
+  latest().onclose!();
+  jest.advanceTimersByTime(2_000);
+  latest().onopen!();
+  expect(latest().sent).toEqual([]);
+  leave();
+});
+
+test("a photo for a request the page has already replaced is not sent", () => {
+  const live = createLiveScreen("a", "browser");
+  const leave = live.watch();
+  live.take();
+  tell({ type: "control", mine: true });
+  tell({ type: "chooser", chooser: { id: 1, accept: "", multiple: false } });
+  const first = live.useControl.getState().chooser!;
+  tell({ type: "chooser", chooser: { id: 2, accept: "", multiple: false } });
+  live.choose(first, ["f1"]);
+  expect(latest().sent).toEqual([TAKE]);
+  live.choose(live.useControl.getState().chooser!, ["f2"]);
+  expect(latest().sent).toEqual([TAKE, '{"type":"choose","id":2,"fileIds":["f2"]}']);
   leave();
 });
