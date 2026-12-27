@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
+import { shownSurface } from "../../shared/screens";
 import { useWindowEvent } from "./hooks";
-import { backToDesk, offlineReason, offlineTitle, reconnect, restoreView, showOffline, shownSurface, useStore } from "./store";
+import { backToDesk, offlineReason, offlineTitle, reconnect, restoreView, showOffline, useStore } from "./store";
 import { BotAvatar } from "./components/BotAvatar";
 import { BotEditor } from "./components/BotEditor";
 import { Chat } from "./components/Chat";

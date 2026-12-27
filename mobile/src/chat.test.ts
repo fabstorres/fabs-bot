@@ -27,13 +27,15 @@ mock.module("react-native", () => ({ Alert: { alert: (_: string, why: string) =>
 mock.module("expo-router", () => ({ router: { navigate }, useFocusEffect: (effect: () => () => void) => (leaveChat = effect()) }));
 mock.module("expo-file-system", () => ({ File: class { bytes = async () => new Uint8Array(1); } }));
 mock.module("expo", () => ({ uuid: { v4: () => crypto.randomUUID() } }));
-mock.module("./files", () => ({ clearFiles: () => {} }));
+mock.module("./files", () => ({ clearFiles: () => {}, shareDeskFile: () => {} }));
 mock.module("./api", () => ({
   ApiError,
+  UNREACHABLE: "Can't reach your PC.",
   isPicture: () => false,
   api: (path: string, options: { body?: unknown } = {}) => new Promise((resolve, reject) => calls.push({ path, body: options.body, resolve, reject })),
 }));
 mock.module("./connection", () => ({
+  currentPc: () => null,
   currentPairing: () => {
     const mine = pairing;
     return () => mine === pairing;
@@ -51,6 +53,7 @@ mock.module("./connection", () => ({
   },
   onForget: (listener: () => void) => forgotten.push(listener),
   onServerEvent: (listener: (event: ServerEvent) => void) => listeners.push(listener),
+  reconnect: () => {},
 }));
 
 const chat = await import("./chat");

@@ -11,7 +11,7 @@ Every bot has its own screen: a headless Chromium on the PC that runs Fabs Bot, 
 - `screen-hand-over` shows the bot's request as a card; `Take over` opens the screen already in control, `Hand back to <Bot>` or `I'm done` settle it and the bot carries on, `Skip` tells the bot to go without it. The sidebar row reads `Needs you on its screen` with the `Needs you` dot until then.
 - `screen-upload` handles file fields without a native dialog. The bot fills one with `screen_upload` (the ref of a file field or of a button that opens a picker, plus paths in its workspace), and `screen_read` says when a picker is open. When the user has control and the page opens a picker, the controlling device shows a `Choose a file` / `Choose files` dialog that uses that device's own picker (honoring the field's accept and multiple), uploads the pick and puts it on the page; `Cancel` drops the picker.
 - `screen-logins` keeps a bot's cookies and storage in its own profile, across chats and after `screen_close`.
-- `screen-states` shows `Loading` with the address, `Last seen …` dimmed when the PC is unreachable, and `No Chromium browser found` when the PC has no Chrome, Chromium, Edge or Brave.
+- `screen-states` shows `Loading` with the address, `Last seen …` dimmed when the PC is unreachable, and `No Chromium browser found` when the PC has no Chrome, Chromium, Edge or Brave. After the bot closes its screen and opens it again, the tile shows `Loading` until the new page is there, never the old picture.
 - `screen-phone` shows the tile in the full-screen phone desk and the expanded screen full screen with a status chip and a full-width `Take control`.
 
 ## How to get to it (user POV)
@@ -53,4 +53,5 @@ Preconditions:
 - Haiku sometimes calls `screen_hand_over` without a reason. The tool refuses that and the bot retries, so expect one failed step before the card.
 - Leaving the expanded view while in control hands control back. `Take over` from a card takes control again on open.
 - Each tile, card thumbnail and expanded view opens its own `/screen` socket; the browser only streams while one is open.
+- The stream starts again after each page load, because a stream that starts while a page loads can freeze after one picture. Only a full Chrome or Chromium does that, so check changes to the stream with one in `FABS_CHROMIUM`, not with the headless shell, and open the desk while a page loads many times in a row.
 - A headless browser never shows a native file dialog, so `--choose-files` on the click that opens one is the only way to pick files in the app. A picker the page opens while nobody has control waits for the bot; taking control later shows its dialog.

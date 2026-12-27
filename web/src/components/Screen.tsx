@@ -11,10 +11,11 @@ import {
 } from "react";
 import { ChevronLeft, Keyboard, LoaderCircle, Maximize2, MonitorOff, X } from "lucide-react";
 import { toast } from "sonner";
+import { ago, closedScreen, displayUrl, screenStatus, shownSurface, surfaceName, usingScreen } from "../../../shared/screens";
 import type { Bot, Message, ScreenState, ScreenSurface, Thread } from "../../../shared/types";
 import { api } from "../api";
 import { useNow } from "../hooks";
-import { closeScreen, isConnected, shownSurface, useStore, usingScreen } from "../store";
+import { closeScreen, isConnected, useStore } from "../store";
 import { BotAvatar, LiveAvatar } from "./BotAvatar";
 import { Modal } from "./Modal";
 import { Button } from "@/components/ui/button";
@@ -31,15 +32,7 @@ const TAP_SLOP_PX = 8;
 const BUTTONS = ["left", "middle", "right"] as const;
 const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform);
 
-export const displayUrl = (url: string) => url.replace(/^https?:\/\//, "").replace(/\/$/, "");
-
-function closedState(botId: string): ScreenState {
-  return { botId, status: "closed", url: "", title: "", controller: "bot", activeAt: 0, updatedAt: 0 };
-}
-
-const useScreenState = (botId: string, surface: ScreenSurface) => useStore((s) => (surface === "computer" ? s.computers : s.screens)[botId]) ?? closedState(botId);
-
-const noun = (surface: ScreenSurface) => (surface === "computer" ? "computer" : "screen");
+const useScreenState = (botId: string, surface: ScreenSurface) => useStore((s) => (surface === "computer" ? s.computers : s.screens)[botId]) ?? closedScreen(botId);
 
 type Chooser = { id: number; accept: string; multiple: boolean };
 
@@ -69,6 +62,7 @@ export function useScreenStream(botId: string, surface: ScreenSurface, takeOnOpe
   useEffect(() => {
     let stopped = false;
     let retry: ReturnType<typeof setTimeout> | undefined;
+    let blanks = 0;
     const connect = () => {
       const path = surface === "computer" ? "/computer" : "/screen";
       const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}${path}?bot=${encodeURIComponent(botId)}`);
@@ -77,6 +71,10 @@ export function useScreenStream(botId: string, surface: ScreenSurface, takeOnOpe
       ws.onmessage = async (m) => {
         if (typeof m.data === "string") {
           const e = JSON.parse(m.data);
+          if (e.type === "blank") {
+            blanks++;
+            setHasFrame(false);
+          }
           if (e.type === "pointer") setPointer({ x: e.x, y: e.y, at: Date.now() });
           if (e.type === "control") {
             wantsControl.current = e.mine;
@@ -89,9 +87,10 @@ export function useScreenStream(botId: string, surface: ScreenSurface, takeOnOpe
           }
           return;
         }
+        const before = blanks;
         const bitmap = await createImageBitmap(m.data as Blob).catch(() => null);
         const c = canvas.current;
-        if (bitmap && c) {
+        if (bitmap && c && before === blanks) {
           if (c.width !== bitmap.width) c.width = bitmap.width;
           if (c.height !== bitmap.height) c.height = bitmap.height;
           c.getContext("2d")?.drawImage(bitmap, 0, 0);
@@ -173,13 +172,6 @@ function ScreenFrame({ bot, surface, state, stream, dim = false }: { bot: Bot; s
   );
 }
 
-function ago(ms: number) {
-  const minutes = Math.floor(ms / 60_000);
-  if (minutes < 1) return "just now";
-  if (minutes < 60) return `${minutes} min ago`;
-  return `${Math.floor(minutes / 60)} h ago`;
-}
-
 export function ScreenTile({ bot, onOpen }: { bot: Bot; onOpen(): void }) {
   const surface = useStore((s) => shownSurface(s.computers, bot.id));
   return <SurfaceTile key={surface} bot={bot} surface={surface} onOpen={onOpen} />;
@@ -193,12 +185,12 @@ function SurfaceTile({ bot, surface, onOpen }: { bot: Bot; surface: ScreenSurfac
   const live = state.status !== "closed" && stream.hasFrame;
   const stale = live && !online;
   return (
-    <section className="mb-6" aria-label={`${bot.name}'s ${noun(surface)}`}>
+    <section className="mb-6" aria-label={`${bot.name}'s ${surfaceName(surface)}`}>
       <button
         type="button"
         disabled={!live || stale}
         onClick={onOpen}
-        aria-label={`Open ${bot.name}'s ${noun(surface)}`}
+        aria-label={`Open ${bot.name}'s ${surfaceName(surface)}`}
         className="group relative block aspect-[16/10] w-full overflow-hidden rounded-2xl border bg-muted disabled:cursor-default"
       >
         <ScreenFrame bot={bot} surface={surface} state={state} stream={stream} dim={stale} />
@@ -215,13 +207,11 @@ function SurfaceTile({ bot, surface, onOpen }: { bot: Bot; surface: ScreenSurfac
         )}
       </button>
       <p className="mt-2 text-center text-[13px] text-muted-foreground">
-        {bot.name}'s {noun(surface)} · <span className="font-medium text-foreground">{tileStatus(state, now)}</span>
+        {bot.name}'s {surfaceName(surface)} · <span className="font-medium text-foreground">{screenStatus(state, now)}</span>
       </p>
     </section>
   );
 }
-
-const tileStatus = (state: ScreenState, now: number) => (state.status === "closed" ? "Asleep" : usingScreen(state, now) ? "Active" : "Idle");
 
 export function ScreenThumb({ bot, surface }: { bot: Bot; surface: ScreenSurface }) {
   const state = useScreenState(bot.id, surface);
@@ -442,7 +432,7 @@ export function ScreenView({ bot, surface, thread, onBack }: { bot: Bot; surface
     <section
       className="@container fixed inset-0 z-40 flex min-w-0 flex-col bg-background animate-in fade-in-0 md:static md:z-auto md:flex-1"
       role="region"
-      aria-label={`${bot.name}'s ${noun(surface)}`}
+      aria-label={`${bot.name}'s ${surfaceName(surface)}`}
     >
       <header className="window-drag max-md:traffic-lights-space flex h-14 flex-none items-center gap-2 overflow-hidden px-3 md:px-4">
         <WindowControls className="md:hidden" />
@@ -452,7 +442,7 @@ export function ScreenView({ bot, surface, thread, onBack }: { bot: Bot; surface
         </Button>
         <LiveAvatar bot={bot} size={28} />
         <h2 className="min-w-0 flex-1 truncate text-[17px] font-semibold md:@[42rem]:flex-initial">
-          {bot.name}'s {noun(surface)}
+          {bot.name}'s {surfaceName(surface)}
         </h2>
         {controlling ? (
           <p className="hidden min-w-0 flex-1 truncate text-sm md:@[42rem]:block">You're in control. {bot.name} is waiting.</p>
@@ -475,7 +465,7 @@ export function ScreenView({ bot, surface, thread, onBack }: { bot: Bot; surface
             Take control
           </Button>
         )}
-        <Button variant="ghost" size="icon" className="shrink-0 rounded-full" onClick={closeScreen} aria-label={`Close ${noun(surface)}`}>
+        <Button variant="ghost" size="icon" className="shrink-0 rounded-full" onClick={closeScreen} aria-label={`Close ${surfaceName(surface)}`}>
           <X className="size-5" />
         </Button>
       </header>
@@ -502,7 +492,7 @@ export function ScreenView({ bot, surface, thread, onBack }: { bot: Bot; surface
         </div>
         <textarea
           ref={keys}
-          aria-label={`Type on ${bot.name}'s ${noun(surface)}`}
+          aria-label={`Type on ${bot.name}'s ${surfaceName(surface)}`}
           tabIndex={controlling ? 0 : -1}
           className="pointer-events-none fixed top-0 left-0 size-px opacity-0"
           autoCapitalize="off"

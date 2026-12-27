@@ -1,9 +1,11 @@
 import { useRef, useState, type ReactNode, type RefObject } from "react";
 import { Clock, KeyRound, Play, Plus, RefreshCw, Trash2 } from "lucide-react";
 import type { Bot, Connector, ProviderInfo, Routine, SecretInfo } from "../../../shared/types";
+import { SCHEDULES, scheduleLabel } from "../../../shared/routines";
 import { COLORS, SHAPES } from "../../../shared/templates";
 import { api, formatTime } from "../api";
 import { useLoad } from "../hooks";
+import { runRoutine } from "../routines";
 import { closeModal, useStore } from "../store";
 import { BotAvatar } from "./BotAvatar";
 import { Modal } from "./Modal";
@@ -19,17 +21,6 @@ import { onRadioGroupKeyDown, radioTabIndex } from "@/lib/radio";
 import { cn } from "@/lib/utils";
 
 type Draft = Omit<Bot, "id" | "createdAt">;
-
-const SCHEDULES: [string, string][] = [
-  ["Every day at 8:00 AM", "0 8 * * *"],
-  ["Weekdays at 8:00 AM", "0 8 * * 1-5"],
-  ["Every day at 9:00 PM", "0 21 * * *"],
-  ["Sundays at 8:41 AM", "41 8 * * 0"],
-  ["Every hour", "0 * * * *"],
-  ["Every 15 minutes", "*/15 * * * *"],
-];
-
-export const scheduleLabel = (cron: string) => SCHEDULES.find((s) => s[1] === cron)?.[0] ?? cron;
 
 export function BotEditor({ botId }: { botId: string }) {
   const existing = useStore((s) => s.bots.find((b) => b.id === botId));
@@ -287,7 +278,7 @@ function Routines({ bot }: { bot: Bot }) {
                 {r.nextRunAt ? ` · next ${formatTime(r.nextRunAt)}` : ""}
               </div>
             </div>
-            <Button variant="secondary" size="sm" className="rounded-full" onClick={() => api.post(`/api/routines/${r.id}/run`)}>
+            <Button variant="secondary" size="sm" className="rounded-full" onClick={() => runRoutine(r, routines.reload)}>
               <Play /> Run now
             </Button>
             <Button variant="ghost" size="icon-sm" onClick={() => api.del(`/api/routines/${r.id}`).then(routines.reload)} aria-label="Delete">

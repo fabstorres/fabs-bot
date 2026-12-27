@@ -157,6 +157,16 @@ function broadcast(botId: string, message: object) {
   for (const v of viewersOf(botId)) v.send(text);
 }
 
+const tellBlank = (v: Viewer) => v.send(JSON.stringify({ type: "blank" }));
+
+function forgetPicture(botId: string) {
+  lastFrames.delete(botId);
+  for (const v of viewersOf(botId)) {
+    v.pending = null;
+    tellBlank(v);
+  }
+}
+
 const tellControl = (v: Viewer, mine: boolean) => v.send(JSON.stringify({ type: "control", mine }));
 
 const watchdog = (serverPid: number) => `#!/bin/sh
@@ -349,7 +359,10 @@ async function ensure(botId: string): Promise<Computer> {
 }
 
 async function stop(c: Computer) {
-  if (computers.get(c.botId) === c) computers.delete(c.botId);
+  if (computers.get(c.botId) === c) {
+    computers.delete(c.botId);
+    forgetPicture(c.botId);
+  }
   c.input.close();
   c.wallpaper?.close();
   const groups = [c.tree.pid, ...c.apps];
@@ -420,7 +433,7 @@ async function stream(c: Computer) {
   c.streaming = true;
   while (computers.get(c.botId) === c && viewersOf(c.botId).size) {
     const shot = await capture(c).catch(() => null);
-    if (shot && shot.hash !== c.frameHash) {
+    if (shot && shot.hash !== c.frameHash && computers.get(c.botId) === c) {
       c.frameHash = shot.hash;
       deliver(c.botId, encodePng(shot));
     }
@@ -620,6 +633,7 @@ export function watchComputer(v: Viewer) {
   const c = computers.get(v.botId);
   const last = lastFrames.get(v.botId);
   if (c && last) push(v, last);
+  else tellBlank(v);
   if (c) void stream(c);
 }
 

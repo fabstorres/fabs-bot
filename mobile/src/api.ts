@@ -34,10 +34,4 @@ export function fileSource(fileId: string) {
   return pc ? { uri: fileUrl(pc.origin, fileId), headers: { Authorization: `Bearer ${pc.token}` } } : null;
 }
 
-export function formatSize(n: number) {
-  if (n < 1024) return `${n} B`;
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
-  return `${(n / 1024 / 1024).toFixed(1)} MB`;
-}
-
 export const isPicture = (name: string) => /\.(png|jpe?g|gif|webp|heic|heif|bmp)$/i.test(name);

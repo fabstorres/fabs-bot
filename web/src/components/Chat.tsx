@@ -2,10 +2,11 @@ import { type ReactNode, type RefObject, type UIEvent, useId, useRef, useState }
 import { ArrowUp, ChevronLeft, Ellipsis, LoaderCircle, Mic, Paperclip, Pencil, Square, Trash2, UserPlus, Webhook, X } from "lucide-react";
 import { mentionedBots } from "../../../shared/mentions";
 import { openQuestion } from "../../../shared/questions";
+import { shownSurface, usingScreen } from "../../../shared/screens";
 import type { Bot, Thread } from "../../../shared/types";
 import { api, isImage } from "../api";
 import { toast } from "sonner";
-import { attachFiles, enterThread, goBack, isConnected, openModal, shownSurface, threadTitle, togglePanel, updateAttachments, useStore, usingScreen } from "../store";
+import { attachFiles, enterThread, goBack, isConnected, openModal, threadTitle, togglePanel, updateAttachments, useStore } from "../store";
 import { useNow } from "../hooks";
 import { canDictate, useDictation } from "./useDictation";
 import { accentStyle, useTheme } from "../theme";

@@ -154,6 +154,16 @@ function broadcast(botId: string, message: object) {
   for (const v of viewersOf(botId)) v.send(text);
 }
 
+const tellBlank = (v: Viewer) => v.send(JSON.stringify({ type: "blank" }));
+
+function forgetPicture(botId: string) {
+  lastFrames.delete(botId);
+  for (const v of viewersOf(botId)) {
+    v.pending = null;
+    tellBlank(v);
+  }
+}
+
 async function startCast(s: Screen) {
   if (s.cdp || !viewersOf(s.botId).size || screens.get(s.botId) !== s) return;
   const page = s.page;
@@ -190,6 +200,11 @@ async function within<T>(work: Promise<T>, ms: number, fallback: T): Promise<T> 
   } finally {
     clearTimeout(timer);
   }
+}
+
+async function restartCast(s: Screen) {
+  await within(stopCast(s), CLOSE_TIMEOUT_MS, undefined);
+  await startCast(s);
 }
 
 const stillShowing = (s: Screen, page: Page) => screens.get(s.botId) === s && s.page === page;
@@ -229,6 +244,9 @@ function follow(s: Screen, page: Page) {
   page.on("filechooser", (chooser) => {
     if (stillShowing(s, page)) setChooser(s, chooser);
   });
+  page.on("domcontentloaded", () => {
+    if (stillShowing(s, page)) void restartCast(s);
+  });
   page.on("load", async () => {
     if (!stillShowing(s, page)) return;
     const t = await title(page);
@@ -243,9 +261,7 @@ function follow(s: Screen, page: Page) {
 async function show(s: Screen, page: Page) {
   s.page = page;
   if (s.chooser) setChooser(s, null);
-  await within(stopCast(s), CLOSE_TIMEOUT_MS, undefined);
-  if (!stillShowing(s, page)) return;
-  void startCast(s);
+  void restartCast(s);
   const t = await title(page);
   if (stillShowing(s, page)) update(s.botId, { url: page.url(), title: t });
 }
@@ -275,7 +291,6 @@ async function launch(botId: string): Promise<Screen> {
     void show(s, p);
   });
   context.on("close", () => dropScreen(s));
-  void startCast(s);
   return s;
 }
 
@@ -332,6 +347,7 @@ export function openPage(botId: string, raw: string) {
       update(botId, { status: "loading", url });
       const res = await s.page.goto(url, { waitUntil: "domcontentloaded", timeout: LOAD_TIMEOUT_MS }).catch((e) => {
         update(botId, { status: "live", url: s.page.url() });
+        void startCast(s);
         return fail("load_failed", `Couldn't load ${url}: ${firstLine(e)}`);
       });
       const t = await title(s.page);
@@ -462,6 +478,8 @@ async function chooseFor(s: Screen, v: Viewer, m: { id: unknown; fileIds: unknow
 function dropScreen(s: Screen) {
   if (screens.get(s.botId) !== s) return;
   screens.delete(s.botId);
+  s.cdp = null;
+  forgetPicture(s.botId);
   update(s.botId, { status: "closed", url: "", title: "", controller: "bot" });
 }
 
@@ -532,6 +550,7 @@ export function watchScreen(v: Viewer) {
   const s = screens.get(v.botId);
   const last = lastFrames.get(v.botId);
   if (s && last) push(v, last);
+  else tellBlank(v);
   if (s) void startCast(s);
 }
 

@@ -1,12 +1,14 @@
 import { useState } from "react";
 import { ChevronRight, Clock, File, Folder, Play, X } from "lucide-react";
 import { toast } from "sonner";
+import { formatSize } from "../../../shared/files";
+import { scheduleLabel } from "../../../shared/routines";
 import type { Bot, Routine, Thread } from "../../../shared/types";
-import { api, formatSize, formatTime } from "../api";
+import { api, formatTime } from "../api";
 import { useLoad } from "../hooks";
+import { runRoutine } from "../routines";
 import { closePanel, openModal, openNestedThread, openScreen, openThread, threadTitle, useStore } from "../store";
 import { BotAvatar, LiveAvatar } from "./BotAvatar";
-import { scheduleLabel } from "./BotEditor";
 import { ScreenTile } from "./Screen";
 import { Button } from "@/components/ui/button";
 import { WindowControls } from "./WindowControls";
@@ -215,7 +217,7 @@ function Routines({ bot }: { bot: Bot }) {
               variant="ghost"
               size="icon-sm"
               className="rounded-full opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
-              onClick={() => api.post(`/api/routines/${r.id}/run`)}
+              onClick={() => runRoutine(r, routines.reload)}
               aria-label={`Run ${r.name} now`}
               title="Run now"
             >

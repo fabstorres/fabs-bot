@@ -390,14 +390,8 @@ export function toggleSidebar() {
 
 export const openScreen = (botId: string, take = false, surface?: ScreenSurface) => set({ screen: { botId, take, openedAt: Date.now(), surface } });
 
-export const shownSurface = (computers: Record<string, ScreenState>, botId: string): ScreenSurface =>
-  computers[botId] && computers[botId].status !== "closed" ? "computer" : "browser";
 export const closeScreen = () => set({ screen: null });
 export const backToDesk = () => set({ screen: null, panelOpen: true });
-
-export const SCREEN_ACTIVE_MS = 20_000;
-export const usingScreen = (s: ScreenState | undefined, now: number) =>
-  !!s && s.status !== "closed" && s.controller === "bot" && now - s.activeAt < SCREEN_ACTIVE_MS;
 
 function savedAttachments(): Record<string, Attachment[]> {
   try {

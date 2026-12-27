@@ -120,3 +120,107 @@ test.skipIf(!screen.findChromium())(
   },
   60_000,
 );
+
+const counting = (botId: string) => {
+  const v = {
+    ...viewer(botId),
+    pictures: 0,
+    send(data: string | Uint8Array) {
+      if (typeof data === "string") return;
+      v.pictures++;
+      screen.viewerMessage(v, JSON.stringify({ type: "ack" }));
+    },
+  };
+  return v;
+};
+
+test.skipIf(!screen.findChromium())(
+  "a viewer who joins while a page is loading keeps getting pictures",
+  async () => {
+    const moving = `<title>Moving</title><p></p><script>let n = 0; setInterval(() => (document.querySelector("p").textContent = ++n), 30)</script>`;
+    const site = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response(moving, { headers: { "Content-Type": "text/html" } }) });
+    const botId = crypto.randomUUID();
+    await screen.openPage(botId, `http://127.0.0.1:${site.port}`);
+    for (let i = 0; i < 12; i++) {
+      const v = counting(botId);
+      const opening = screen.openPage(botId, `http://${i % 2 ? "127.0.0.1" : "localhost"}:${site.port}`);
+      await Bun.sleep(i * 4);
+      screen.watchScreen(v);
+      await opening;
+      await until(() => v.pictures > 10);
+      screen.unwatchScreen(v);
+      expect(v.pictures).toBeGreaterThan(10);
+    }
+    await screen.closeScreen(botId);
+    site.stop(true);
+  },
+  60_000,
+);
+
+test.skipIf(!screen.findChromium())(
+  "when the first address only downloads a file, a waiting viewer still gets a picture",
+  async () => {
+    const site = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response("zip", { headers: { "Content-Disposition": "attachment; filename=a.zip", "Content-Type": "application/zip" } }) });
+    const botId = crypto.randomUUID();
+    const v = counting(botId);
+    screen.watchScreen(v);
+    const failed = await screen.openPage(botId, `http://127.0.0.1:${site.port}`).catch((e: unknown) => e);
+    expect(failed).toMatchObject({ code: "load_failed" });
+    await until(() => v.pictures > 0);
+    expect(v.pictures).toBeGreaterThan(0);
+    await screen.closeScreen(botId);
+    site.stop(true);
+  },
+  60_000,
+);
+
+test.skipIf(!screen.findChromium())(
+  "while a reopened browser still loads, nobody gets the picture of the one that closed",
+  async () => {
+    const script = Promise.withResolvers<Response>();
+    const scriptAsked = Promise.withResolvers<void>();
+    const site = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      fetch({ url }) {
+        if (url.endsWith("/slow.js")) {
+          scriptAsked.resolve();
+          return script.promise;
+        }
+        return new Response(url.endsWith("/slow") ? `<script src="/slow.js"></script>` : "Hello", { headers: { "Content-Type": "text/html" } });
+      },
+    });
+    const botId = crypto.randomUUID();
+    const watching = () => {
+      const got: (string | Uint8Array)[] = [];
+      const v: Viewer = { ...viewer(botId), send: (d) => got.push(d) };
+      screen.watchScreen(v);
+      return { v, got, hasPicture: () => got.some((d) => typeof d !== "string") };
+    };
+    try {
+      const first = watching();
+      await screen.openPage(botId, site.url.href);
+      await until(() => !!first.v.pending);
+      const last = first.v.pending;
+      expect(last).not.toBeNull();
+      await screen.closeScreen(botId);
+      expect(first.v.pending).toBeNull();
+      expect(first.got.at(-1)).toBe('{"type":"blank"}');
+      first.got.length = 0;
+      const opening = screen.openPage(botId, `${site.url}slow`);
+      await scriptAsked.promise;
+      const second = watching();
+      screen.viewerMessage(first.v, JSON.stringify({ type: "ack" }));
+      script.resolve(new Response(""));
+      await opening;
+      await until(() => first.hasPicture() && second.hasPicture());
+      expect([first.hasPicture(), second.hasPicture()]).toEqual([true, true]);
+      expect([...first.got, ...second.got].filter((d) => d === last)).toEqual([]);
+    } finally {
+      script.resolve(new Response(""));
+      await screen.closeScreen(botId);
+      site.stop(true);
+    }
+  },
+  60_000,
+);

@@ -7,6 +7,8 @@ const TIMEOUT_MS = 10_000;
 
 export type RequestOptions = Omit<FetchRequestInit, "headers"> & { headers?: Record<string, string> };
 
+export class TooLarge extends Error {}
+
 type FetchResponse = Awaited<ReturnType<typeof fetch>>;
 type Reply<T> = { status: number; ok: boolean; body: T };
 
@@ -22,10 +24,7 @@ async function send<T>(origin: string, path: string, init: RequestOptions, token
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const deadline = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => {
-      controller.abort();
-      reject(new Error(`${path} took longer than ${timeoutMs / 1000} seconds`));
-    }, timeoutMs);
+    timer = setTimeout(() => reject(new Error(`${path} took longer than ${timeoutMs / 1000} seconds`)), timeoutMs);
   });
   const reply = async () => {
     const res = await fetch(`${origin}${path}`, {
@@ -39,6 +38,9 @@ async function send<T>(origin: string, path: string, init: RequestOptions, token
   };
   try {
     return await Promise.race([reply(), deadline]);
+  } catch (e) {
+    controller.abort();
+    throw e;
   } finally {
     clearTimeout(timer);
   }
@@ -47,4 +49,8 @@ async function send<T>(origin: string, path: string, init: RequestOptions, token
 export const request = (origin: string, path: string, init: RequestOptions = {}, token?: string, timeoutMs = TIMEOUT_MS) =>
   send(origin, path, init, token, timeoutMs, async (res) => parse(await res.text()));
 
-export const download = (origin: string, path: string, token: string, timeoutMs: number) => send(origin, path, {}, token, timeoutMs, (res) => res.bytes());
+export const download = (origin: string, path: string, token: string, timeoutMs: number, maxBytes: number) =>
+  send(origin, path, {}, token, timeoutMs, async (res) => {
+    if (res.ok && Number(res.headers.get("content-length") ?? Infinity) > maxBytes) throw new TooLarge();
+    return res.bytes();
+  });

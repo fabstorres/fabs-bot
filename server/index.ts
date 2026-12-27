@@ -575,6 +575,7 @@ route("POST", "/api/upload", async (req) => {
   return json(out);
 });
 
+const NO_ROUTINE = "This routine was deleted.";
 route("GET", "/api/routines", () => json(db.listRoutines().map(withNextRun)));
 route("POST", "/api/routines", async (req) => {
   const b = await body(req);
@@ -595,7 +596,7 @@ route("PATCH", "/api/routines/:id", async (req, p) => {
   const enabled = (await body(req))?.enabled;
   if (typeof enabled !== "boolean") return bad("enabled must be true or false");
   const r = db.setRoutineEnabled(p.id!, enabled);
-  if (!r) return bad("not found", 404);
+  if (!r) return bad(NO_ROUTINE, 404);
   reschedule();
   return json(withNextRun(r));
 });
@@ -605,6 +606,7 @@ route("DELETE", "/api/routines/:id", (_r, p) => {
   return json({ ok: true });
 });
 route("POST", "/api/routines/:id/run", (_r, p) => {
+  if (!db.getRoutine(p.id!)) return bad(NO_ROUTINE, 404);
   void fireRoutine(p.id!);
   return json({ ok: true });
 });
