@@ -4,19 +4,20 @@ type Mark = { seen: string; sent: string[] };
 type Field = { marks: Mark[]; from: number; to: number };
 export type Typing = ReturnType<typeof createTyping>;
 
-const SYMBOL = /(?:\r\n|\p{Regional_Indicator}{2}|.)(?:[\p{Emoji_Modifier}\u{E0020}-\u{E007F}\uFE0F\u20E3]|\u200D\p{Extended_Pictographic})*/gsu;
+const SYMBOL = /(?:\r\n|\p{Regional_Indicator}{2}|.)(?:[\p{Emoji_Modifier}\u{E0020}-\u{E007F}\uFE00-\uFE0F\u{E0100}-\u{E01EF}\u20E3]|\u200D\p{Extended_Pictographic})*/gsu;
 const PIECE = /[^]{1,9000}(?![\uDC00-\uDFFF])/g;
 const STRAIGHT: Record<string, string> = { "“": '"', "”": '"', "„": '"', "‘": "'", "’": "'", "‚": "'" };
 const JOINED: Record<string, string> = { "—": "--", "–": "--", "…": "..." };
 
-export const FILLER = `${"fill ".repeat(200)}\n`;
+const WORD = `${"\uA797".repeat(4)}\u2005`;
+export const FILLER = `${WORD.repeat(200)}\u2029`;
 
 const symbols = (text: string): string[] => text.match(SYMBOL) ?? [];
-
-const FILLED = symbols(FILLER).length;
+const isFiller = (mark: Mark | undefined) => mark?.sent.length === 0;
+const sentBy = (marks: Mark[]) => marks.flatMap((m) => m.sent);
 
 function openField(): Field {
-  const marks = symbols(FILLER).map((seen) => ({ seen, sent: [seen] }));
+  const marks = symbols(FILLER).map((seen) => ({ seen, sent: [] }));
   return { marks, from: marks.length, to: marks.length };
 }
 
@@ -25,7 +26,7 @@ function asKeyed(symbol: string, replaced: Mark | undefined) {
   return joined && replaced?.seen === joined[0] ? [...joined] : [STRAIGHT[symbol] ?? symbol];
 }
 
-function edit({ marks, from, to }: Field, text: string, pasted: boolean) {
+function edit({ marks, from, to }: Field, text: string, key: string | null) {
   const now = symbols(text);
   const shorter = Math.min(marks.length, now.length);
   let start = 0;
@@ -34,25 +35,28 @@ function edit({ marks, from, to }: Field, text: string, pasted: boolean) {
   while (same < shorter - start && marks[marks.length - 1 - same]!.seen === now[now.length - 1 - same]) same++;
   const stop = marks.length - same;
   const replaced = marks.slice(start, stop);
-  const fresh = now.slice(start, now.length - same).map((seen) => ({ seen, sent: pasted ? [seen] : asKeyed(seen, replaced[0]) }));
+  const fresh = now.slice(start, now.length - same).map((seen) => ({ seen, sent: key ? asKeyed(seen, replaced[0]) : [seen] }));
   const next = [...marks.slice(0, start), ...fresh, ...marks.slice(stop)];
-  const swappedElsewhere = stop <= from && replaced.length > 0 && fresh.length > 0;
-  if (swappedElsewhere && start >= FILLED) {
-    const longer = next.length - marks.length;
+  const inside = start >= from && stop <= to;
+  const backspace = key === "Backspace" && !fresh.length && stop === to;
+  const settled = marks[start] && !isFiller(marks[start]);
+  if (settled && !inside && !backspace) {
+    const longer = stop <= from ? next.length - marks.length : 0;
     return { field: { marks: next, from: from + longer, to: to + longer }, erase: 0, text: "" };
   }
-  const inside = start >= from && stop <= to;
   const again = inside ? marks.slice(stop, to) : [];
+  const gone = backspace ? replaced : marks.slice(Math.max(start, from), stop);
+  const filler = fresh.length ? 0 : replaced.filter(isFiller).length;
   return {
     field: { marks: next, from: inside ? from : start, to: start + fresh.length + again.length },
-    erase: swappedElsewhere ? 0 : [...replaced, ...again].flatMap((m) => m.sent).length,
-    text: [...fresh, ...again].flatMap((m) => m.sent).join(""),
+    erase: sentBy([...gone, ...again]).length + (filler <= WORD.length + 1 ? filler : 0),
+    text: sentBy([...fresh, ...again]).join(""),
   };
 }
 
 export function createTyping(send: (input: Input) => void) {
   let field = openField();
-  let keyed = false;
+  let key: string | null = null;
 
   function press(key: string) {
     send({ type: "key", action: "down", key });
@@ -60,7 +64,8 @@ export function createTyping(send: (input: Input) => void) {
   }
 
   function settle() {
-    field = { ...field, from: field.marks.length, to: field.marks.length };
+    field = { ...field, from: field.to };
+    key = null;
   }
 
   return {
@@ -68,17 +73,17 @@ export function createTyping(send: (input: Input) => void) {
 
     start() {
       field = openField();
-      keyed = false;
+      key = null;
     },
 
-    key() {
-      keyed = true;
+    key(pressed: string) {
+      key = pressed;
     },
 
     change(text: string) {
-      const changed = edit(field, text, !keyed);
+      const changed = edit(field, text, key);
       field = changed.field;
-      keyed = false;
+      key = null;
       for (let i = 0; i < changed.erase; i++) press("Backspace");
       for (const piece of changed.text.match(PIECE) ?? []) send({ type: "text", text: piece });
     },

@@ -22,7 +22,7 @@ export function TypeField({ typing, onClose }: { typing: Typing; onClose(): void
         allowFontScaling={false}
         selectionColor="transparent"
         onFocus={typing.start}
-        onKeyPress={typing.key}
+        onKeyPress={(e) => typing.key(e.nativeEvent.key)}
         onChangeText={typing.change}
         onSubmitEditing={typing.enter}
         onBlur={onClose}

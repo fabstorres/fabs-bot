@@ -17,7 +17,7 @@ function phone(start = "") {
   return {
     typing,
     keys(from: number, to: number, text: string) {
-      typing.key();
+      typing.key(text || "Backspace");
       this.paste(from, to, text);
     },
     paste(from: number, to: number, text: string) {
@@ -57,7 +57,7 @@ test("dictation that rewrites an earlier word keeps the words after it", () => {
 test("Backspace takes a whole emoji, and goes on past what was typed here", () => {
   const p = phone("old text");
   p.type("a");
-  for (const emoji of ["👍🏽", "👨‍👩‍👧", "🇩🇪", "🏴󠁧󠁢󠁥󠁮󠁧󠁿", "❤️"]) {
+  for (const emoji of ["👍🏽", "👨‍👩‍👧", "🇩🇪", "🏴󠁧󠁢󠁥󠁮󠁧󠁿", "❤️", "\u2708\uFE0E", "\u845B\u{E0100}"]) {
     p.keys(p.end(), p.end(), emoji);
     p.backspace(emoji.length);
   }
@@ -97,22 +97,51 @@ test("Backspace after a dash the phone joined takes both, as it does on the phon
   expect(p.page()).toBe("a");
 });
 
-test("dictation that rewrites a word from before a tap or Return leaves the new place alone", () => {
-  const p = phone();
-  p.paste(p.end(), p.end(), "Mayor");
-  p.typing.settle();
-  p.paste(p.end() - "Mayor".length, p.end(), "Meyer");
-  p.type("ab");
-  p.paste(p.end() - "Meyerab".length, p.end() - "ab".length, "Maier");
-  p.type("c");
-  expect(p.page()).toBe("Mayorabc");
+test("dictation that changes a word from before a tap or Return leaves the new place alone", () => {
+  for (const [said, meant] of [["Mayor", "Meyer"], ["carts", "carats"], ["seeds", "seed"], ["cream", "ice cream"]] as const) {
+    for (const already of ["", "ab"]) {
+      const p = phone();
+      p.paste(p.end(), p.end(), said);
+      p.typing.settle();
+      p.type(already);
+      p.paste(p.end() - already.length - said.length, p.end() - already.length, meant);
+      p.type("c");
+      p.backspace();
+      p.type("d");
+      expect(p.page()).toBe(`${said}${already}d`);
+    }
+  }
 });
 
-test("pasting over a word selected in the hidden text only adds what was pasted", () => {
-  const p = phone("abcdef");
-  p.paste(p.end() - "fill \n".length, p.end() - " \n".length, "!");
-  p.type("?");
-  expect(p.page()).toBe("abcdef!?");
+test("Backspace after a tap deletes in the new place", () => {
+  const p = phone("price");
+  p.type("seeds");
+  p.typing.settle();
+  p.backspace(2);
+  p.type("!");
+  expect(p.page()).toBe("priceseeds".slice(0, -2) + "!");
+});
+
+test("pasting over a selection adds all of it and erases only what was typed here", () => {
+  const everything = phone("page ");
+  everything.type("a");
+  everything.paste(0, everything.end(), "seed ");
+  everything.type("!");
+  expect(everything.page()).toBe("page seed !");
+  const word = phone("page ");
+  word.paste(word.end() - 6, word.end() - 1, "Bill fill ");
+  word.typing.settle();
+  word.type("!");
+  expect(word.page()).toBe("page Bill fill !");
+});
+
+test("held Backspace that deletes whole words keeps its speed, and deleting everything at once doesn't empty the page", () => {
+  const p = phone("a long text");
+  p.backspace(6);
+  p.backspace(1);
+  expect(p.page()).toBe("a lo");
+  p.keys(0, p.end(), "");
+  expect(p.page()).toBe("a lo");
 });
 
 test("a long paste arrives in pieces the PC takes, with no emoji cut in half", () => {
