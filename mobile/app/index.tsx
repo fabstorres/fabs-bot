@@ -8,6 +8,7 @@ import { OfflineNote } from "@/components/OfflineNote";
 import { RoundButton } from "@/components/RoundButton";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
+import { useHourCycle } from "@/hour-cycle";
 import { botNote, buildRows, formatTime, type Flag, type Row } from "@/rows";
 import { useStore } from "@/store";
 import { useAccessibilityText } from "@/text-size";
@@ -21,6 +22,7 @@ function FlagDot({ flag }: { flag: Exclude<Flag, null> }) {
 }
 
 function RowView({ row }: { row: Row }) {
+  const hourCycle = useHourCycle();
   const bots = useStore((s) => s.bots);
   const stacked = useAccessibilityText();
   const status = useStore((s) => (row.kind === "bot" ? s.statuses[row.bot.id] : undefined));
@@ -48,7 +50,7 @@ function RowView({ row }: { row: Row }) {
           </View>
           {updated ? (
             <Text numberOfLines={1} className="shrink-0 text-[13px] text-muted-foreground">
-              {formatTime(updated)}
+              {formatTime(updated, hourCycle)}
             </Text>
           ) : null}
         </View>

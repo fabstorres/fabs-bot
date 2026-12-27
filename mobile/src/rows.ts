@@ -1,3 +1,4 @@
+import type { HourCycle } from "../../shared/clock";
 import type { Bot, BotStatus, Thread } from "../../shared/types";
 
 export type Flag = "needs" | "unread" | null;
@@ -46,10 +47,10 @@ export function botNote(row: Extract<Row, { kind: "bot" }>, status: BotStatus | 
   return { text: row.latest?.preview || row.bot.role, tone: "muted" } as const;
 }
 
-export function formatTime(ts: number) {
+export function formatTime(ts: number, hourCycle: HourCycle) {
   const d = new Date(ts);
   const now = new Date();
-  if (d.toDateString() === now.toDateString()) return d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  if (d.toDateString() === now.toDateString()) return d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit", hourCycle });
   const diff = (now.getTime() - ts) / 86_400_000;
   if (diff < 6) return d.toLocaleDateString([], { weekday: "short" });
   return d.toLocaleDateString([], { month: "short", day: "numeric" });
