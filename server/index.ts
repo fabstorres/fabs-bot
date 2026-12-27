@@ -92,10 +92,11 @@ function shutdown() {
 const json = (data: unknown, status = 200) => Response.json(data, { status });
 const API: db.EventOrigin = { actor: "api" };
 const bad = (message: string, status = 400) => json({ error: message }, status);
-const MESSAGE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const positiveWhole = (text: string) => (/^[1-9]\d*$/.test(text) && Number.isSafeInteger(Number(text)) ? Number(text) : null);
 const MESSAGE_PAGE_MAX = 200;
 const PAIR_BODY_MAX = 1024;
+const BOT_DELETED = "It was deleted on your PC.";
 const PAIRING_REFUSED = "This pairing link expired or was already used. On your PC, open This PC and choose Pair a device to get a new one.";
 
 class HttpError extends Error {
@@ -151,7 +152,7 @@ function fileHeaders(name: string, download: boolean): Record<string, string> {
 function sanitizeBot(input: Partial<Bot>, existing?: Bot): Omit<Bot, "createdAt"> {
   const name = String(input.name ?? existing?.name ?? "").trim() || "New Bot";
   return {
-    id: existing?.id ?? db.newId(),
+    id: existing?.id ?? input.id ?? db.newId(),
     name,
     label: String(input.label ?? existing?.label ?? "").trim(),
     role: String(input.role ?? existing?.role ?? ""),
@@ -276,11 +277,18 @@ route("DELETE", "/api/providers/:id/sign-in", async (_r, p) => {
 });
 
 route("GET", "/api/bots", () => json(db.listBots()));
-route("POST", "/api/bots", async (req) => json(createBot(await body(req))));
+route("POST", "/api/bots", async (req) => {
+  const b = await body<Partial<Bot>>(req);
+  if (b.id !== undefined && !(typeof b.id === "string" && UUID.test(b.id))) return bad("id must be a UUID");
+  const made = b.id ? db.getBot(b.id) : null;
+  if (b.id && !made && db.wasDeleted(b.id)) return bad(BOT_DELETED, 410);
+  return json(made ?? createBot(b));
+});
 route("PUT", "/api/bots/:id", async (req, p) => {
+  const input = await body<Partial<Bot>>(req);
   const existing = db.getBot(p.id!);
   if (!existing) return bad("not found", 404);
-  const next = sanitizeBot(await body(req), existing);
+  const next = sanitizeBot(input, existing);
   if (next.provider !== existing.provider || next.cwd !== existing.cwd) db.resetSessionsForBot(existing.id);
   const bot = saveAndPublish({ ...next, createdAt: existing.createdAt });
   botSaved(existing, bot);
@@ -317,7 +325,7 @@ route("DELETE", "/api/bots/:id/secrets/:envKey", (_r, p) => {
   if (!deleteSecret(p.id!, p.envKey!)) return bad("not found", 404);
   return json(listSecrets(p.id!));
 });
-route("POST", "/api/bots/:id/direct", (_r, p) => json(directThread(p.id!, API)));
+route("POST", "/api/bots/:id/direct", (_r, p) => (db.getBot(p.id!) ? json(directThread(p.id!, API)) : bad(BOT_DELETED, 410)));
 route("GET", "/api/bots/:id/files", (_r, p, url) => {
   const bot = db.getBot(p.id!);
   if (!bot) return bad("not found", 404);
@@ -407,7 +415,7 @@ route("GET", "/api/usage", (_r, _p, url) => {
 });
 route("POST", "/api/threads/:id/messages", async (req, p) => {
   const b = await body<{ id?: string; text?: string; fileIds?: string[] }>(req);
-  if (b.id !== undefined && !(typeof b.id === "string" && MESSAGE_ID.test(b.id))) return bad("id must be a UUID");
+  if (b.id !== undefined && !(typeof b.id === "string" && UUID.test(b.id))) return bad("id must be a UUID");
   const parts = messageParts(b.text, b.fileIds);
   if (!parts.length) return bad("empty message");
   const m = await postUserMessage(p.id!, parts, undefined, b.id);

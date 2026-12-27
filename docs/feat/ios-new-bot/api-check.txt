@@ -1,0 +1,165 @@
+# A suggestion
+ok   the PC has one bot named Engineer
+ok   it is a hex in #1478FF
+ok   its role is "Builds and fixes code in your repos", its instructions match and it uses codex
+ok   the chat that opens is its direct chat
+ok   it says hello as Engineer and asks its first question
+ok   the app's own list has the bot and the chat once
+
+# A made-up bot
+ok   the PC has one bot named Garden Helper
+ok   it is a flower in #FF2E93
+ok   its role is "", its instructions match and it uses claude
+ok   the chat that opens is its direct chat
+ok   it says hello as Garden Helper and asks its first question
+ok   the app's own list has the bot and the chat once
+
+# The PC's answer gets lost
+ok   the screen gets the app's usual reason
+ok   the PC has one bot named Trip Planner
+ok   it is a blob in #7B3FF2
+ok   its role is "", its instructions match and it uses claude
+ok   the chat that opens is its direct chat
+ok   it says hello as Trip Planner and asks its first question
+ok   the app's own list has the bot and the chat once
+
+# The first try only reaches the PC after the second one
+ok   the PC has one bot named Slow Road
+ok   it is a blob in #7B3FF2
+ok   its role is "", its instructions match and it uses claude
+ok   the chat that opens is its direct chat
+ok   it says hello as Slow Road and asks its first question
+ok   the app's own list has the bot and the chat once
+
+# The bot is changed on the PC before trying again
+ok   the PC has one bot named Repainted
+ok   it is a blob in #00C060
+ok   its role is "Changed on the PC", its instructions match and it uses claude
+ok   the chat that opens is its direct chat
+ok   it says hello as Repainted and asks its first question
+ok   the app's own list has the bot and the chat once
+
+# The PC has another bot that looks the same, which the app hasn't heard about
+ok   a first try makes a new bot and opens that one's chat
+
+# The answer gets lost, and the live connection stopped delivering without closing
+ok   the app still says connected and hasn't heard about the bot
+ok   the PC has one bot named Quiet Line
+ok   it is a blob in #7B3FF2
+ok   its role is "", its instructions match and it uses claude
+ok   the chat that opens is its direct chat
+ok   it says hello as Quiet Line and asks its first question
+ok   the app's own list has the bot and the chat once
+
+# The PC drops between making the bot and opening its chat
+ok   the screen says why: "The connection to your PC dropped. Try again."
+ok   the PC has one bot named Dropped Line
+ok   it is a blob in #7B3FF2
+ok   its role is "", its instructions match and it uses claude
+ok   the chat that opens is its direct chat
+ok   it says hello as Dropped Line and asks its first question
+ok   the app's own list has the bot and the chat once
+
+# The app already has the bot and its chat when the PC drops
+ok   the screen still says it, and no chat opens: "The connection to your PC dropped. Try again."
+ok   the PC has one bot named Heard Early
+ok   it is a blob in #7B3FF2
+ok   its role is "", its instructions match and it uses claude
+ok   the chat that opens is its direct chat
+ok   it says hello as Heard Early and asks its first question
+ok   the app's own list has the bot and the chat once
+
+# The bot is deleted on the PC while the app waits for its chat
+ok   the screen says why: "It was deleted on your PC."
+ok   its chat doesn't reach the app's list
+
+# The bot is deleted on the PC after a lost answer, and the app hears about it
+ok   the next try makes nothing and says why: "It was deleted on your PC."
+ok   the deleted bot is out of the app's list
+ok   the PC has one bot named Second Life
+ok   it is a blob in #7B3FF2
+ok   its role is "", its instructions match and it uses claude
+ok   the chat that opens is its direct chat
+ok   it says hello as Second Life and asks its first question
+ok   the app's own list has the bot and the chat once
+ok   its chat on the PC gets the first message
+
+# The bot is deleted on the PC after a lost answer, and the app doesn't hear about it
+ok   the next try makes nothing and says why: "It was deleted on your PC."
+ok   the deleted bot is out of the app's list
+ok   the PC has one bot named Third Life
+ok   it is a blob in #7B3FF2
+ok   its role is "", its instructions match and it uses claude
+ok   the chat that opens is its direct chat
+ok   it says hello as Third Life and asks its first question
+ok   the app's own list has the bot and the chat once
+ok   its chat on the PC gets the first message
+
+# The bot is deleted on the PC after a lost answer, after its chat, and the app doesn't hear about either
+ok   the next try makes nothing and says why: "It was deleted on your PC."
+ok   the deleted bot is out of the app's list
+ok   the PC has one bot named Fourth Life
+ok   it is a blob in #7B3FF2
+ok   its role is "", its instructions match and it uses claude
+ok   the chat that opens is its direct chat
+ok   it says hello as Fourth Life and asks its first question
+ok   the app's own list has the bot and the chat once
+ok   its chat on the PC gets the first message
+
+# The bot is deleted on the PC after a lost answer, after its chat, and the PC restarts
+ok   the next try makes nothing and says why: "It was deleted on your PC."
+ok   the deleted bot is out of the app's list
+ok   the PC has one bot named Fifth Life
+ok   it is a blob in #7B3FF2
+ok   its role is "", its instructions match and it uses claude
+ok   the chat that opens is its direct chat
+ok   it says hello as Fifth Life and asks its first question
+ok   the app's own list has the bot and the chat once
+ok   its chat on the PC gets the first message
+
+# Only the chat is deleted on the PC after a lost answer, and the app doesn't hear about it
+ok   trying again opens the same bot's chat of today
+ok   its chat on the PC gets the first message
+ok   a tap on its row opens that one too, not the old one that still asked something
+
+# The bot is deleted on the PC before the app asks for its chat, and the app doesn't hear about it
+ok   the screen says why, and the bot is out of the app's list: "It was deleted on your PC."
+ok   the next try makes a new bot
+
+# The same id twice at once, and ids that aren't lowercase UUIDs
+ok   both answers are the same one bot
+ok   it says hello once, and one live update goes out
+ok   5 bad ids are refused with 400 and make no bot
+ok   without an id, like the web app, it works as before
+
+# Tapping rows in the list
+ok   a slow chat doesn't open over New bot after a tap on +
+ok   a second tap in the same moment wins over a chat the app already has
+ok   with the PC off, a row still opens the chat the app already has
+ok   one it doesn't have says why: "Can't reach your PC. Check that Tailscale is on."
+
+# The PC drops between making the bot and the first message
+ok   the message is kept: "Not sent: still reconnecting to your PC. Your message is kept here."
+ok   the PC hasn't got it yet
+ok   once the PC is back it goes out as the answer to the bot's first question, but the PC's reply and the live update get lost: "Can't reach your PC. Check that Tailscale is on."
+ok   Try again settles it, and the PC has the message once
+
+# The PC says no
+ok   the screen gets the PC's own reason
+ok   no bot was made
+
+# The PC is off
+ok   nothing goes out: "The connection to your PC dropped. Try again."
+ok   no bot was made
+
+# This iPhone disconnects while the PC makes the bot
+ok   there is no chat to open
+ok   the app is on the connect screen with nothing from the PC
+
+# Another PC is paired while the first one makes the bot
+ok   there is no chat to open
+ok   the first PC has the bot
+ok   the app shows the second PC's own bots and chats, nothing else
+ok   the app never asks the second PC for its chat
+
+All passed

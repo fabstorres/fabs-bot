@@ -36,6 +36,7 @@ CREATE TABLE IF NOT EXISTS bots (
   connector_ids TEXT NOT NULL DEFAULT '[]',
   created_at INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS deleted_bots (id TEXT PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS threads (
   id TEXT PRIMARY KEY,
   title TEXT NOT NULL DEFAULT '',
@@ -261,9 +262,11 @@ export const saveBot = db.transaction((bot: Omit<Bot, "createdAt"> & { createdAt
   });
   return getBot(bot.id)!;
 });
-export function deleteBot(id: string) {
+export const wasDeleted = (botId: string) => !!db.query("SELECT 1 FROM deleted_bots WHERE id = ?").get(botId);
+export const deleteBot = db.transaction((id: string) => {
+  db.query("INSERT OR IGNORE INTO deleted_bots SELECT id FROM bots WHERE id = ?").run(id);
   db.query("DELETE FROM bots WHERE id = ?").run(id);
-}
+});
 
 export const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 

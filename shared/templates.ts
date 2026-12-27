@@ -1,4 +1,4 @@
-import type { Connector, ProviderId, Shape } from "./types";
+import type { Bot, Connector, ProviderId, Shape } from "./types";
 
 export interface BotTemplate {
   key: string;
@@ -72,6 +72,21 @@ export const BOT_TEMPLATES: BotTemplate[] = [
     provider: "claude",
   },
 ];
+
+export const blankBot: Omit<Bot, "id" | "createdAt"> = {
+  name: "",
+  label: "",
+  role: "",
+  instructions: "",
+  shape: "blob",
+  color: "#7B3FF2",
+  provider: "claude",
+  model: "",
+  cwd: "",
+  autonomy: "full",
+  connectorIds: [],
+  isTeamLead: false,
+};
 
 export const SHAPES: Shape[] = ["blob", "cloud", "drop", "hex", "square", "egg", "pill", "triangle", "flower", "bean"];
 export const COLORS = [

@@ -21,6 +21,7 @@ export default function Root() {
           <Stack.Protected guard={phase === "paired"} redirectTo="connect">
             <Stack.Screen name="index" />
             <Stack.Screen name="chat/[id]" />
+            <Stack.Screen name="new-bot" />
             <Stack.Screen name="pc" options={{ presentation: "formSheet", sheetAllowedDetents: "fitToContents", sheetGrabberVisible: true }} />
           </Stack.Protected>
           <Stack.Protected guard={phase === "unpaired"} redirectTo="index">

@@ -1,6 +1,7 @@
 import { beforeEach, expect, mock, test } from "bun:test";
 import * as React from "react";
-import type { Message, MessagePart, ServerEvent, Thread } from "../../shared/types";
+import { blankBot } from "../../shared/templates";
+import type { Bot, Message, MessagePart, ServerEvent, Thread } from "../../shared/types";
 
 type Call = { path: string; body?: unknown; resolve(value: unknown): void; reject(error: unknown): void };
 
@@ -17,11 +18,13 @@ let pairing = 0;
 let session = 0;
 const forgotten: (() => void)[] = [];
 const listeners: ((event: ServerEvent) => void)[] = [];
-const navigate = mock((_: { params: { id: string } }) => {});
+const navigate = mock((_: string | { params: { id: string } }) => {});
+let alerts: string[] = [];
+let leaveChat: () => void = () => {};
 
 mock.module("react", () => ({ ...React, default: React, useCallback: <T>(f: T) => f }));
-mock.module("react-native", () => ({ Alert: { alert: () => {} }, AppState: { currentState: "active", addEventListener: () => {} } }));
-mock.module("expo-router", () => ({ router: { navigate }, useFocusEffect: (effect: () => void) => effect() }));
+mock.module("react-native", () => ({ Alert: { alert: (_: string, why: string) => alerts.push(why) }, AppState: { currentState: "active", addEventListener: () => {} } }));
+mock.module("expo-router", () => ({ router: { navigate }, useFocusEffect: (effect: () => () => void) => (leaveChat = effect()) }));
 mock.module("expo-file-system", () => ({ File: class { bytes = async () => new Uint8Array(1); } }));
 mock.module("expo", () => ({ uuid: { v4: () => crypto.randomUUID() } }));
 mock.module("./files", () => ({ clearFiles: () => {} }));
@@ -51,7 +54,7 @@ mock.module("./connection", () => ({
 }));
 
 const chat = await import("./chat");
-const { useStore } = await import("./store");
+const { apply, reset, useStore, wasDeleted } = await import("./store");
 const { draftCard } = await import("./thread");
 
 const emit = (event: ServerEvent) => listeners.forEach((listener) => listener(event));
@@ -97,6 +100,7 @@ async function open(threadId: string, messages: Message[], unread = 0) {
 
 beforeEach(() => {
   calls = [];
+  alerts = [];
   navigate.mockClear();
 });
 
@@ -358,25 +362,144 @@ test("a photo that finishes uploading while the chat catches up isn't sent, and 
   expect(outbox("t7")[0]).toMatchObject({ problem: "This chat is still catching up.", photos: [{ fileId: "f7" }] });
 });
 
+const bot = (id: string): Bot => ({ ...blankBot, id, createdAt: 1 });
+const direct = (id: string, botId: string): Thread => ({ ...thread(id), kind: "direct", memberIds: [botId] });
+const opened = () => navigate.mock.calls.map(([to]) => (typeof to === "string" ? to : to.params.id));
+
 test("a slow new direct chat neither beats a later tap, nor comes back after it was deleted, missed a reconnect or belongs to an earlier pairing", async () => {
+  useStore.setState({ bots: ["bot-a", "bot-b", "bot-c", "bot-d", "bot-e"].map(bot) });
   const first = chat.openDirect("bot-a");
   chat.openThread("t8");
-  callTo("/api/bots/bot-a/direct").resolve(thread("direct-a"));
+  callTo("/api/bots/bot-a/direct").resolve(direct("direct-a", "bot-a"));
   await first;
   const second = chat.openDirect("bot-b");
   emit({ type: "thread.deleted", threadId: "direct-b" });
-  callTo("/api/bots/bot-b/direct").resolve(thread("direct-b"));
+  callTo("/api/bots/bot-b/direct").resolve(direct("direct-b", "bot-b"));
   await second;
   const third = chat.openDirect("bot-c");
   hello();
-  callTo("/api/bots/bot-c/direct").resolve(thread("direct-c"));
+  callTo("/api/bots/bot-c/direct").reject(new ApiError(0, "Can't reach your PC."));
   await third;
-  expect(navigate.mock.calls.map(([to]) => to.params.id)).toEqual(["t8"]);
-  expect(useStore.getState().threads.some((t) => t.id.startsWith("direct-"))).toBe(false);
-  const fourth = chat.openDirect("bot-d");
-  unpair();
-  useStore.setState({ threads: [thread("direct-d")] });
-  callTo("/api/bots/bot-d/direct").resolve(thread("direct-d"));
+  const fourth = chat.openDirect("bot-e");
+  apply({ type: "bot.deleted", botId: "bot-e" });
+  callTo("/api/bots/bot-e/direct").resolve(direct("direct-e", "bot-e"));
   await fourth;
-  expect(navigate.mock.calls.map(([to]) => to.params.id)).toEqual(["t8"]);
+  expect(opened()).toEqual(["t8"]);
+  expect(alerts).toEqual(["The chat was deleted on your PC. Try again.", "The connection to your PC dropped. Try again.", "It was deleted on your PC."]);
+  expect(useStore.getState().threads.some((t) => t.id.startsWith("direct-"))).toBe(false);
+  const fifth = chat.openDirect("bot-d");
+  unpair();
+  useStore.setState({ threads: [direct("direct-d", "bot-d")] });
+  callTo("/api/bots/bot-d/direct").resolve(direct("direct-d", "bot-d"));
+  await fifth;
+  expect(opened()).toEqual(["t8"]);
+});
+
+test("a chat the phone already knows opens offline, but never over what was tapped right after it", async () => {
+  useStore.setState({ connection: "offline", bots: [bot("bot-f")], threads: [direct("direct-f", "bot-f")] });
+  await chat.openDirect("bot-f");
+  expect(opened()).toEqual(["direct-f"]);
+  const late = chat.openDirect("bot-f");
+  chat.openScreen("/new-bot");
+  await late;
+  expect(opened()).toEqual(["direct-f", "/new-bot"]);
+});
+
+test("leaving a chat cancels the one still opening from it, without an alert", async () => {
+  useStore.setState({ bots: [bot("bot-g")], threads: [] });
+  await open("t11", []);
+  const late = chat.openDirect("bot-g");
+  leaveChat();
+  hello();
+  callTo("/api/bots/bot-g/direct").reject(new ApiError(0, "Can't reach your PC."));
+  await late;
+  const next = chat.openDirect("bot-g");
+  callTo("/api/bots/bot-g/direct").resolve(direct("direct-g", "bot-g"));
+  await next;
+  expect(alerts).toEqual([]);
+  expect(opened()).toEqual(["direct-g"]);
+});
+
+async function makeBot(id: string, meanwhile: () => void) {
+  const starting = chat.startBot({ ...blankBot, id }).catch((e: Error) => e.message);
+  meanwhile();
+  callTo("/api/bots").resolve(bot(id));
+  await settled();
+  return starting;
+}
+
+test("a new bot's late answer never opens its chat or reaches the lists, and only says why while New bot still waits for it", async () => {
+  useStore.setState({ connection: "connected", bots: [], threads: [] });
+  expect(await makeBot("new-1", () => chat.openThread("t9"))).toBeNull();
+  expect(await makeBot("new-2", () => apply({ type: "bot.deleted", botId: "new-2" }))).toMatch(/deleted/);
+  expect(await makeBot("new-3", hello)).toMatch(/dropped/);
+  expect(await makeBot("new-3", () => (hello(), callTo("/api/bots").reject(new ApiError(0, "Can't reach your PC."))))).toMatch(/dropped/);
+  expect(await makeBot("new-4", unpair)).toBeNull();
+  expect(await makeBot("new-9", () => (chat.openScreen("/pc"), callTo("/api/bots").reject(new ApiError(0, "Can't reach your PC."))))).toBeNull();
+  expect(calls.some((c) => c.path.endsWith("/direct"))).toBe(false);
+  expect(useStore.getState().bots).toEqual([]);
+  for (const [id, meanwhile, said] of [
+    ["new-5", () => apply({ type: "bot.deleted", botId: "new-5" }), "It was deleted on your PC."],
+    ["new-6", unpair, null],
+    ["new-10", hello, "The connection to your PC dropped. Try again."],
+  ] as const) {
+    const starting = makeBot(id, () => {});
+    await settled();
+    meanwhile();
+    callTo(`/api/bots/${id}/direct`).resolve(direct(`direct-${id}`, id));
+    expect(await starting).toBe(said);
+  }
+  expect(useStore.getState().threads).toEqual([]);
+});
+
+test("a tap on Start chat in the moment the connection drops asks the PC for nothing", async () => {
+  useStore.setState({ connection: "connecting" });
+  expect(await chat.startBot({ ...blankBot, id: "new-0" }).catch((e: Error) => e.message)).toMatch(/dropped/);
+  expect(calls).toHaveLength(0);
+});
+
+test("a bot and chat already in the lists don't open once the connection dropped, and then the PC says which chat is the bot's", async () => {
+  useStore.setState({ connection: "connected", bots: [bot("new-7")], threads: [direct("direct-7", "new-7"), thread("t12")] });
+  expect(await makeBot("new-7", hello)).toMatch(/dropped/);
+  const again = makeBot("new-7", () => {});
+  await settled();
+  callTo("/api/bots/new-7/direct").resolve(direct("direct-7b", "new-7"));
+  expect(await again).toBe("direct-7b");
+  expect(useStore.getState().threads.map((t) => t.id)).toEqual(["direct-7b", "t12"]);
+});
+
+test("when the PC says a bot is deleted, it leaves the list and a late update can't put it back, unless a reconnect brought a newer one", async () => {
+  useStore.setState({ connection: "connected", bots: [bot("bot-h"), bot("bot-i"), bot("bot-j")], threads: [] });
+  const gone = new ApiError(410, "It was deleted on your PC.");
+  const tapped = chat.openDirect("bot-h");
+  callTo("/api/bots/bot-h/direct").reject(gone);
+  await tapped;
+  apply({ type: "bot", bot: bot("bot-h") });
+  const missed = chat.openDirect("bot-i");
+  hello();
+  callTo("/api/bots/bot-i/direct").reject(gone);
+  await missed;
+  expect(alerts).toEqual(["It was deleted on your PC.", "The connection to your PC dropped. Try again."]);
+  expect(await makeBot("bot-j", () => callTo("/api/bots").reject(gone))).toBe(gone.message);
+  expect(useStore.getState().bots.map((b) => b.id)).toEqual(["bot-i"]);
+  calls = [];
+  expect(await chat.startBot({ ...blankBot, id: "bot-j" }).catch((e: Error) => e.message)).toBe(gone.message);
+  expect(calls).toHaveLength(0);
+  reset({ phase: "unpaired" });
+  expect(wasDeleted("bot-j")).toBe(false);
+});
+
+test("only a deleted bot uses up its id: a deleted chat doesn't, and a try with a used id asks the PC for nothing", async () => {
+  useStore.setState({ connection: "connected", bots: [], threads: [] });
+  const statusOf = (id: string) => chat.startBot({ ...blankBot, id }).then(() => null, (e: ApiError) => e.status);
+  const first = statusOf("new-8");
+  callTo("/api/bots").resolve(bot("new-8"));
+  await settled();
+  emit({ type: "thread.deleted", threadId: "direct-8" });
+  callTo("/api/bots/new-8/direct").resolve(direct("direct-8", "new-8"));
+  expect(await first).toBe(0);
+  apply({ type: "bot.deleted", botId: "new-8" });
+  calls = [];
+  expect(await statusOf("new-8")).toBe(410);
+  expect(calls).toHaveLength(0);
 });

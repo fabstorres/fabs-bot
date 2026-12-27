@@ -1,17 +1,18 @@
 import { uuid } from "expo";
 import { File } from "expo-file-system";
-import { router, useFocusEffect } from "expo-router";
+import { type Href, router, useFocusEffect } from "expo-router";
 import { useCallback } from "react";
 import { Alert, AppState } from "react-native";
 import { create } from "zustand";
 import type { AnswerInput } from "../../shared/questions";
-import type { Message, ServerEvent, Thread } from "../../shared/types";
+import type { blankBot } from "../../shared/templates";
+import type { Bot, Message, ServerEvent, Thread } from "../../shared/types";
 import { api, ApiError } from "./api";
 import { currentPairing, currentSession, newestOnly, onForget, onServerEvent } from "./connection";
 import { clearFiles } from "./files";
 import { EMPTY_WINDOW, mergeNewest, mergeOlder, PAGE_SIZE, removeMessage, upsertLive, type Window } from "./messages";
-import type { Row } from "./rows";
-import { useStore } from "./store";
+import { isDirectWith, type Row } from "./rows";
+import { apply, useStore, wasDeleted } from "./store";
 import { draftCard } from "./thread";
 
 export type Photo = { key: string; uri: string; name: string; type: string; width: number; height: number; fileId?: string };
@@ -49,6 +50,7 @@ let clock = 0;
 let focused: string | null = null;
 
 const active = () => AppState.currentState === "active";
+const botOf = (botId: string) => useStore.getState().bots.find((b) => b.id === botId);
 const threadOf = (threadId: string) => useStore.getState().threads.find((t) => t.id === threadId);
 
 function ready(threadId: string) {
@@ -96,6 +98,9 @@ const QUESTION_CLOSED = "This question was already answered. Try again sends it 
 const CATCHING_UP = "This chat is still catching up.";
 const STILL_LOADING = "Not sent: this chat is still loading. Your message is kept here.";
 const PHOTO_GONE = "A photo is no longer on this iPhone. Delete this message and add the photo again.";
+const DROPPED = "The connection to your PC dropped. Try again.";
+const GONE = "It was deleted on your PC.";
+const CHAT_GONE = "The chat was deleted on your PC. Try again.";
 
 function markRead(threadId: string) {
   if (focused === threadId && active() && ready(threadId) && threadOf(threadId)?.unread) void api(`/api/threads/${threadId}/read`, { method: "POST" }).catch(() => null);
@@ -212,6 +217,7 @@ export function useOpenChat(threadId: string) {
       markRead(threadId);
       void loadNewest(threadId);
       return () => {
+        nextOpen();
         if (focused === threadId) focused = null;
       };
     }, [threadId]),
@@ -342,23 +348,57 @@ export async function decide(threadId: string, requestId: string, decision: "all
   }
 }
 
-export function openThread(threadId: string) {
+export function openScreen(href: Href) {
   nextOpen();
-  router.navigate({ pathname: "/chat/[id]", params: { id: threadId } });
+  router.navigate(href);
+}
+
+export const openThread = (threadId: string) => openScreen({ pathname: "/chat/[id]", params: { id: threadId } });
+
+async function directWith(botId: string, latest: () => boolean, session: () => boolean) {
+  const thread = await api<Thread>(`/api/bots/${botId}/direct`, { method: "POST" });
+  if (!latest()) return null;
+  if (!session()) throw new ApiError(0, DROPPED);
+  if (!botOf(botId)) throw new ApiError(410, GONE);
+  if (deletedThreads.has(thread.id)) throw new ApiError(0, CHAT_GONE);
+  const others = useStore.getState().threads.filter((t) => t.id !== thread.id && !isDirectWith(t, botId));
+  useStore.setState({ threads: [threadOf(thread.id) ?? thread, ...others].sort((a, b) => b.updatedAt - a.updatedAt) });
+  return thread.id;
+}
+
+function reasonFor(e: Error, botId: string, session: () => boolean) {
+  if (!session()) return new ApiError(0, DROPPED);
+  if (e instanceof ApiError && e.status === 410) apply({ type: "bot.deleted", botId });
+  return e;
 }
 
 export async function openDirect(botId: string) {
-  const known = useStore.getState().threads.find((t) => t.kind === "direct" && t.memberIds.length === 1 && t.memberIds[0] === botId);
-  if (known) return openThread(known.id);
+  const latest = nextOpen();
+  const session = currentSession();
+  const known = useStore.getState().threads.find((t) => isDirectWith(t, botId));
+  try {
+    const threadId = await (known?.id ?? directWith(botId, latest, session));
+    if (threadId && latest()) openThread(threadId);
+  } catch (e) {
+    if (latest()) Alert.alert("Can't open this chat", reasonFor(e as Error, botId, session).message);
+  }
+}
+
+export async function startBot(draft: typeof blankBot & { id: string }) {
   const latest = nextOpen();
   const session = currentSession();
   try {
-    const thread = await api<Thread>(`/api/bots/${botId}/direct`, { method: "POST" });
-    if (!latest() || deletedThreads.has(thread.id) || !(session() || threadOf(thread.id))) return;
-    if (!threadOf(thread.id)) useStore.setState({ threads: [thread, ...useStore.getState().threads].sort((a, b) => b.updatedAt - a.updatedAt) });
-    openThread(thread.id);
+    if (useStore.getState().connection !== "connected") throw new ApiError(0, DROPPED);
+    if (wasDeleted(draft.id)) throw new ApiError(410, GONE);
+    const bot = await api<Bot>("/api/bots", { method: "POST", body: draft });
+    if (!latest()) return null;
+    if (!session()) throw new ApiError(0, DROPPED);
+    if (wasDeleted(bot.id)) throw new ApiError(410, GONE);
+    if (!botOf(bot.id)) apply({ type: "bot", bot });
+    return await directWith(bot.id, latest, session);
   } catch (e) {
-    if (latest() && session()) Alert.alert("Can't open this chat", (e as Error).message);
+    if (latest()) throw reasonFor(e as Error, draft.id, session);
+    return null;
   }
 }
 
