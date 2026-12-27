@@ -1,4 +1,4 @@
-import { beforeEach, expect, test } from "bun:test";
+import { beforeEach, expect, spyOn, test } from "bun:test";
 import { chmodSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -6,7 +6,7 @@ import { join } from "node:path";
 const scratch = mkdtempSync(join(tmpdir(), "fabs-providers-test-"));
 process.env.FABS_DATA_DIR = join(scratch, "data");
 process.env.FABS_WORK_ROOT = join(scratch, "work");
-const { providerInfo, providers, updateProvider } = await import("./index");
+const { providerInfo, providers, signOut, updateProvider } = await import("./index");
 const { setSetting } = await import("../db");
 
 beforeEach(() => {
@@ -41,3 +41,16 @@ test("a version command that ignores SIGTERM and leaves stdout open still lets s
   expect(saveMs).toBeLessThan(6500);
   expect((await check).find((p) => p.id === "opencode")?.version).toBe("");
 }, 15_000);
+
+test("a check that started before a sign-out can't bring the old account's models back", async () => {
+  await providerInfo(true);
+  const oldLookup = Promise.withResolvers<{ id: string; name: string }[]>();
+  const lookup = spyOn(providers.cursor, "listModels").mockReturnValueOnce(oldLookup.promise);
+  const save = updateProvider("cursor", { displayName: "Grok" });
+  await signOut("cursor", providers.cursor.signIn!);
+  oldLookup.resolve([{ id: "old-model", name: "Old model" }]);
+  await save;
+
+  expect((await providerInfo()).find((p) => p.id === "cursor")?.models).toEqual([]);
+  lookup.mockRestore();
+});

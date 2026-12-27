@@ -230,6 +230,12 @@ export function summarizeToolInput(name: string, input: any, scrub?: (s: string)
   return json === "{}" ? "" : safeClip(json);
 }
 
+export function approvalText(input: unknown): string {
+  const { command, file_path, path, url } = (input ?? {}) as Record<string, unknown>;
+  const value = command ?? file_path ?? path ?? url ?? input ?? {};
+  return typeof value === "string" ? value : JSON.stringify(value);
+}
+
 export function unwrapToolCall(server: string, tool: string, input: any, scrub?: (s: string) => string): { name: string; summary: string } {
   const inner = server === "fabsbot" && tool === "tool_call" && typeof input?.name === "string" ? input.name.trim() : "";
   if (inner) {

@@ -49,7 +49,10 @@ async function readVersion(path: string, env: Record<string, string>): Promise<s
   return text;
 }
 
+let lastCheck = 0;
+
 async function inspect(p: Provider): Promise<ProviderInfo> {
+  const checkedAt = (lastCheck = Math.max(Date.now(), lastCheck + 1));
   const launch = launchFor(p.id);
   const path = p.signIn ? null : which(launch.bin);
   const installed = !!path || !!p.signIn;
@@ -73,42 +76,45 @@ async function inspect(p: Provider): Promise<ProviderInfo> {
     models: installed && p.listModels ? await p.listModels(launch) : p.models,
     settings: providerSettings(p.id),
     signIn: p.signIn?.status(),
-    checkedAt: Date.now(),
+    checkedAt,
   };
 }
 
 let cache: ProviderInfo[] | null = null;
 let probing: Promise<ProviderInfo[]> | null = null;
 
+const signIns = (list: ProviderInfo[]) => JSON.stringify(list.map((p) => p.signIn));
+
+function remember(list: ProviderInfo[]) {
+  const changed = cache && signIns(cache) !== signIns(list);
+  cache = list;
+  if (changed) publish({ type: "providers" });
+  return list;
+}
+
 export async function providerInfo(refresh = false): Promise<ProviderInfo[]> {
   if (cache && !refresh) return cache;
   probing ??= Promise.all(Object.values(providers).map(inspect))
-    .then((list) => (cache = list))
+    .then(remember)
     .finally(() => (probing = null));
   return probing;
 }
 
-async function recheck(id: ProviderId): Promise<ProviderInfo> {
+export async function recheck(id: ProviderId): Promise<ProviderInfo> {
   await probing;
   const info = await inspect(providers[id]);
-  if (cache) cache = cache.map((p) => (p.id === id ? info : p));
-  return info;
-}
-
-async function recheckEverywhere(id: ProviderId): Promise<ProviderInfo> {
-  const info = await recheck(id);
-  publish({ type: "providers" });
+  if (cache) remember(cache.map((p) => (p.id === id && p.checkedAt <= info.checkedAt ? info : p)));
   return info;
 }
 
 export async function startSignIn(id: ProviderId, account: ProviderAccount): Promise<ProviderInfo> {
-  await account.start(() => void recheckEverywhere(id));
-  return recheckEverywhere(id);
+  await account.start(() => void recheck(id));
+  return recheck(id);
 }
 
 export async function signOut(id: ProviderId, account: ProviderAccount): Promise<ProviderInfo> {
   await account.forget();
-  return recheckEverywhere(id);
+  return recheck(id);
 }
 
 export async function updateProvider(id: ProviderId, patch: Partial<ProviderSettings>): Promise<ProviderInfo> {

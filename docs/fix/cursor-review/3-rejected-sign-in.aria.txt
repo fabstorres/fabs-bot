@@ -1,0 +1,19 @@
+# http://127.0.0.1:4870/  viewport=1440x900
+- region "Cursor settings":
+  - heading "Cursor" [level=3]
+  - code: v1.7.0
+  - text: Account
+  - status: Not signed in.
+  - paragraph: Works with a Cursor or Grok subscription. Models come from your plan.
+  - alert: Cursor no longer accepts this sign-in. Sign in again.
+  - button "Sign in"
+  - text: Display name
+  - textbox "Display name":
+    - /placeholder: Cursor
+  - heading "Environment" [level=4]
+  - group "Environment variables":
+    - text: Variables API keys, base URLs, and other settings this CLI reads from its environment. Stored on this PC only.
+    - button "Add variable"
+  - heading "Models" [level=4]
+  - text: Default model New Cursor bots start on this model. Change it per bot in its settings.
+  - combobox "Default model": Pick a model

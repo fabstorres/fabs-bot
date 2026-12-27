@@ -1,0 +1,68 @@
+The same script on main and on this branch. A stand-in for the sign-in process sets the timing.
+
+== before
+2 overlapping sign-in, second canceled  -> signed-in | key file: true
+  normal sign-in                       -> signed-in [{"id":"old-model","name":"Old model"}]
+3 key rejected, after Refresh          -> signed-in | 
+  accepted again, after Refresh        -> signed-in
+4 late models after sign-out           -> signed-out [{"id":"old-model","name":"Old model"}]
+
+== after
+2 overlapping sign-in, second canceled  -> signed-out | key file: false
+  normal sign-in                       -> signed-in [{"id":"old-model","name":"Old model"}]
+3 key rejected, after Refresh          -> signed-out | Cursor no longer accepts this sign-in. Sign in again.
+  accepted again, after Refresh        -> signed-in
+4 late models after sign-out           -> signed-out []
+
+== Bot editor left open while another client signs in and out (this branch)
+signed out: "true Cursor / not signed in"
+after sign-in elsewhere: "false Cursor / full team tools"
+after sign-out elsewhere: "true Cursor / not signed in"
+
+
+Second round, after the review of 61171b5f. The same script on that commit and on the new code.
+
+== 61171b5f
+approved sign-in, then a newer one that fails:       signed-in | 
+approved sign-in, then a newer one that's canceled:  signed-out
+save and sign out at the same moment, old models back: 1 of 8
+new key rejected, old key's late answer, offline:    signed-in
+sign-out that can't delete the key, then again:      failed, then failed | signed-in
+Refresh finds a rejected key, other tabs told:       false
+
+== new code
+approved sign-in, then a newer one that fails:       signed-out | Cursor can't be reached.
+approved sign-in, then a newer one that's canceled:  signed-out
+save and sign out at the same moment, old models back: 0 of 8
+new key rejected, old key's late answer, offline:    signed-out
+sign-out that can't delete the key, then again:      failed, then worked | signed-out
+Refresh finds a rejected key, other tabs told:       true
+
+
+Third round, after the review of fc376c2d. The same script on that commit and on the new code.
+
+== fc376c2d
+folder and key file after signing in over open ones:       755 644
+newer rejection, late success for the same key, offline:   signed-in
+  accepted again after Refresh:                            signed-in
+a settings save finds the rejection, editors told:         false
+a bot turn is rejected, then no Refresh:                   signed-in, editors told: false
+secret across the 10,000 limit is on the card:             true
+computer_open without a command:                           card: "Run on its computer: "
+
+== new code
+folder and key file after signing in over open ones:       700 600
+newer rejection, late success for the same key, offline:   signed-out
+  accepted again after Refresh:                            signed-in
+a settings save finds the rejection, editors told:         true
+a bot turn is rejected, then no Refresh:                   signed-out, editors told: true
+secret across the 10,000 limit is on the card:             false
+computer_open without a command:                           Pass command as non-empty text.
+
+The second round's cases again, on the new code:
+approved sign-in, then a newer one that fails:       signed-out | Cursor can't be reached.
+approved sign-in, then a newer one that's canceled:  signed-out
+save and sign out at the same moment, old models back: 0 of 8
+new key rejected, old key's late answer, offline:    signed-out
+sign-out that can't delete the key, then again:      failed, then worked | signed-out
+Refresh finds a rejected key, other tabs told:       true

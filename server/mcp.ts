@@ -17,7 +17,7 @@ import { getStatus, publish, setStatus } from "./bus";
 import { bringInBot, directThread, kickoff, messageBot, needsSecret, removedNote, turnsByToken, type TurnContext } from "./orchestrator";
 import { reschedule } from "./scheduler";
 import { envKeyProblem, scrubBotSecrets } from "./secrets";
-import { clip } from "./providers/spawn";
+import { approvalText, clip } from "./providers/spawn";
 import * as computer from "./computer";
 import * as screen from "./screen";
 import { access } from "./oauth";
@@ -173,9 +173,13 @@ function describeMessage(m: Message, bots: Bot[]): string {
   return `#${m.seq} · ${isoTime(m.createdAt)} · ${author}:\n${text || "(no text)"}${attachments}`;
 }
 
+const CARD_MAX = 10_000;
+
 export async function askApproval(ctx: TurnContext, callId: string, tool: string, summary: string): Promise<"allow" | "deny"> {
   const requestId = crypto.randomUUID();
-  const part: MessagePart = { type: "approval", requestId, tool, summary: scrubBotSecrets(ctx.botId, summary) };
+  const text = scrubBotSecrets(ctx.botId, summary);
+  const hidden = text.length - CARD_MAX;
+  const part: MessagePart = { type: "approval", requestId, tool, summary: hidden > 0 ? `${text.slice(0, CARD_MAX)}\n… ${hidden} more characters not shown` : text };
   logTurnEvent(ctx, callId, { type: "approval.request", approvalId: requestId, toolName: tool });
   const index = ctx.addPart(part);
   publishThread(ctx.threadId);
@@ -780,8 +784,11 @@ const tools: ToolDef[] = [
     description:
       `Start a program on your computer: your own Linux desktop on the user's PC (1280x800, no taskbar), which the user can watch as your computer. Use it for desktop apps and native dialogs outside a web page; use screen_open for web pages. Pass a shell command, e.g. ${computer.programExamples().join(" or ")}. Starts the computer if it's off, closing your browser screen first (only one can be open at a time), and returns a screenshot.`,
     inputSchema: { type: "object", properties: { command: str("Shell command that starts the program, run in your workspace folder") }, required: ["command"] },
-    async run(args, ctx) {
-      const command = String(args.command ?? "");
+    async run(args, ctx, callId) {
+      const command = requiredText(args, "command");
+      if (db.getBot(ctx.botId)?.autonomy === "ask" && (await askApproval(ctx, callId, "computer_open", `Run on its computer: ${command}`)) !== "allow") {
+        return "The user declined running it. Nothing was started.";
+      }
       const { closedScreen, started } = await oneSurfaceAtATime(ctx.botId, async () => {
         const closedScreen = await makeRoomForComputer(ctx.botId);
         return { closedScreen, started: await computer.openProgram(ctx.botId, command, db.getBot(ctx.botId)?.cwd ?? "") };
@@ -874,8 +881,7 @@ const tools: ToolDef[] = [
     },
     async run(args, ctx, callId) {
       const input = args.input ?? {};
-      const summary = clip(String(input.command ?? input.file_path ?? input.url ?? JSON.stringify(input)), 300);
-      const decision = await askApproval(ctx, callId, String(args.tool_name), summary);
+      const decision = await askApproval(ctx, callId, String(args.tool_name), approvalText(input));
       return JSON.stringify(
         decision === "allow" ? { behavior: "allow", updatedInput: input } : { behavior: "deny", message: "The user declined this action." },
       );

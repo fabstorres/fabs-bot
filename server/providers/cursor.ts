@@ -1,13 +1,13 @@
-import type { McpServerConfig, SDKToolUseMessage, StoredSdkCredentials, ToolApprovalRequest, TokenUsage } from "@cursor/sdk";
-import { readFileSync, rmSync } from "node:fs";
+import type { McpServerConfig, SDKToolUseMessage, ToolApprovalRequest, TokenUsage } from "@cursor/sdk";
+import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { dependencies } from "../../package.json";
 import type { ProviderSignIn, TurnUsage } from "../../shared/types";
 import { DATA_DIR } from "../config";
 import { pluginKey } from "./agy";
-import type { CursorEvent, CursorJob, CursorProblem, CursorReply } from "./cursor-worker";
-import { clip, parseJson, signalCli, spawnGroup, summarizeToolInput, unwrapToolCall } from "./spawn";
+import type { CursorEvent, CursorJob, CursorKey, CursorProblem, CursorReply } from "./cursor-worker";
+import { approvalText, clip, parseJson, signalCli, spawnGroup, summarizeToolInput, unwrapToolCall } from "./spawn";
 import type { Provider, RunOptions } from "./types";
 
 const WORKER = join(import.meta.dir, "cursor-worker.ts");
@@ -32,16 +32,23 @@ const TOOL_NAMES: Record<string, string> = {
 };
 const APPROVAL_NAMES = { shell: "Shell", write: "Edit", delete: "Delete", read: "Read" };
 
-function savedKey(): StoredSdkCredentials | null {
+function saveKey(key: CursorKey) {
+  mkdirSync(CURSOR_DIR, { recursive: true });
+  chmodSync(CURSOR_DIR, 0o700);
+  rmSync(KEY_FILE, { force: true });
+  writeFileSync(KEY_FILE, JSON.stringify(key), { mode: 0o600 });
+}
+
+function savedKey(): CursorKey | null {
   try {
-    const key = JSON.parse(readFileSync(KEY_FILE, "utf8")) as StoredSdkCredentials;
+    const key = JSON.parse(readFileSync(KEY_FILE, "utf8")) as CursorKey;
     return key.apiKey ? key : null;
   } catch {
     return null;
   }
 }
 
-const expired = (key: StoredSdkCredentials) => (key.apiKeyExpiresAtMs ?? Infinity) <= Date.now();
+const expired = (key: CursorKey) => (key.apiKeyExpiresAtMs ?? Infinity) <= Date.now();
 
 function usableKey(): string | null {
   const key = savedKey();
@@ -96,8 +103,9 @@ async function runWorker(job: CursorJob, o: WorkerOptions, onEvent: (event: Curs
   return stderr.trim();
 }
 
-let signingIn: { ctrl: AbortController; url: string; done: Promise<void> } | null = null;
+let signingIn: { ctrl: AbortController; url: string } | null = null;
 let signInProblem = "";
+const rejectedKeys = new Set<string>();
 
 const signIn = {
   status(): ProviderSignIn {
@@ -105,18 +113,20 @@ const signIn = {
     const key = savedKey();
     if (!key) return { state: "signed-out", problem: signInProblem };
     if (expired(key)) return { state: "signed-out", problem: signInProblem || "Your sign-in expired. Sign in again." };
+    if (rejectedKeys.has(key.apiKey)) return { state: "signed-out", problem: signInProblem || "Cursor no longer accepts this sign-in. Sign in again." };
     return { state: "signed-in", account: key.email, expiresAt: key.apiKeyExpiresAtMs };
   },
 
   async start(onEnd: () => void) {
     signingIn?.ctrl.abort();
-    const flow = { ctrl: new AbortController(), url: "", done: Promise.resolve() };
+    const flow = { ctrl: new AbortController(), url: "" };
     signingIn = flow;
     signInProblem = "";
     let problem = "";
     const linkReady = Promise.withResolvers<void>();
-    flow.done = runWorker({ type: "sign-in", keyFile: KEY_FILE, keyName: "Fabs Bot" }, { cwd: tmpdir(), signal: flow.ctrl.signal }, (event) => {
+    void runWorker({ type: "sign-in", keyName: "Fabs Bot" }, { cwd: tmpdir(), signal: flow.ctrl.signal }, (event) => {
       if (event.type === "problem") problem = event.detail;
+      if (event.type === "key" && signingIn === flow) saveKey(event.key);
       if (event.type !== "url") return;
       flow.url = event.url;
       linkReady.resolve();
@@ -126,18 +136,16 @@ const signIn = {
         linkReady.resolve();
         if (signingIn !== flow) return;
         signingIn = null;
-        signInProblem = usableKey() ? "" : problem || "The sign-in didn't finish. Try again.";
+        signInProblem = signIn.status().state === "signed-in" ? "" : problem || "The sign-in didn't finish. Try again.";
         onEnd();
       });
     await linkReady.promise;
   },
 
   async forget() {
-    const flow = signingIn;
+    signingIn?.ctrl.abort();
     signingIn = null;
     signInProblem = "";
-    flow?.ctrl.abort();
-    await flow?.done;
     rmSync(KEY_FILE, { force: true });
   },
 };
@@ -172,10 +180,9 @@ export function describeCursorTool(call: Pick<SDKToolUseMessage, "name" | "args"
   return { name, summary: summarizeToolInput(name, args.globPattern ? { pattern: args.globPattern } : args, scrub) };
 }
 
-function describeApproval(request: ToolApprovalRequest, scrub?: (s: string) => string) {
-  if (request.kind === "mcp") return unwrapToolCall(request.serverName, request.toolName, request.args, scrub);
-  const name = APPROVAL_NAMES[request.kind];
-  return { name, summary: summarizeToolInput(name, request, scrub) };
+function describeApproval(request: ToolApprovalRequest, scrub = (s: string) => s) {
+  if (request.kind !== "mcp") return { name: APPROVAL_NAMES[request.kind], summary: scrub(approvalText(request)) };
+  return { name: unwrapToolCall(request.serverName, request.toolName, request.args, scrub).name, summary: scrub(approvalText(request.args)) };
 }
 
 export const isTeamTool = (request: ToolApprovalRequest, teamTools: string[]) =>
@@ -230,9 +237,13 @@ export const cursor: Provider = {
   async listModels() {
     const apiKey = usableKey();
     if (!apiKey) return [];
+    const rejectedBefore = rejectedKeys.has(apiKey);
     let models: { id: string; name: string }[] = [];
     await runWorker({ type: "models", apiKey }, { cwd: tmpdir(), signal: AbortSignal.timeout(MODELS_DEADLINE_MS) }, (event) => {
-      if (event.type === "models") models = event.models;
+      if (event.type === "problem" && event.problem === "signed-out") rejectedKeys.add(apiKey);
+      if (event.type !== "models") return;
+      models = event.models;
+      if (rejectedBefore) rejectedKeys.delete(apiKey);
     }).catch(() => {});
     return models;
   },
@@ -292,6 +303,7 @@ export const cursor: Provider = {
           break;
         case "problem":
           if (event.problem === "lost-session") emit({ type: "session", id: null });
+          if (event.problem === "signed-out") rejectedKeys.add(apiKey);
           problem = event.problem === "other" ? event.detail : PROBLEMS[event.problem](o.bot.model);
           break;
       }

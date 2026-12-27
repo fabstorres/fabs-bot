@@ -477,7 +477,7 @@ function ApprovalCard({ part }: { part: Extract<MessagePart, { type: "approval" 
           Wants to use <b>{part.tool}</b>
         </span>
       </div>
-      <pre className="mt-2 max-h-48 overflow-auto rounded-xl bg-muted p-3 font-mono text-xs whitespace-pre-wrap">{part.summary}</pre>
+      <pre className={cn("mt-2 overflow-auto rounded-xl bg-muted p-3 font-mono text-xs wrap-anywhere whitespace-pre-wrap", part.decision && "max-h-48")}>{part.summary}</pre>
       {part.decision ? (
         <div className={cn("mt-3 text-sm font-medium", part.decision === "allow" ? "text-green-600" : "text-failing")} role="status">
           {part.decision === "allow" ? "Allowed" : "Denied"}

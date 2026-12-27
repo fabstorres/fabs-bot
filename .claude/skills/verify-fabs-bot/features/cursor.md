@@ -38,6 +38,8 @@ Preconditions:
 - **Plugin.** Add an HTTP plugin, attach it to that bot and ask it to use one of its tools. The card names the plugin. Repeat with a plugin called `fabsbot`: it shows as `plugin_fabsbot` and still asks.
 - **Stop.** Ask for `sleep 300`, click `Stop`, and check that `pgrep -f "^sleep 300"` is empty within a few seconds.
 - **Signed out.** Sign out and send a message. The reply points to Settings → Providers → Cursor.
+- **Rejected sign-in.** Without a real sign-in, write a made-up `apiKey` with a future `apiKeyExpiresAtMs` to `<dataDir>/cursor/key.json` and open Settings → Providers → Cursor. The row reads `Not signed in.` and `Cursor no longer accepts this sign-in. Sign in again.`
+- **Open editor.** With `Edit Engineer` open, sign in and out through `$C api POST` and `DELETE /api/providers/cursor/sign-in`. The `Cursor` option turns on and off without a reload.
 - **Proof.** Capture `cursor/*.aria.txt` plus `.png` for each step at 1440x900, and the `Account` row at 430x932.
 
 ## Gotchas

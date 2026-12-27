@@ -45,7 +45,8 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
 }
 
 function Editor({ existing, nameRef }: { existing: Bot; nameRef: RefObject<HTMLInputElement | null> }) {
-  const providers = useLoad(() => api.get<ProviderInfo[]>("/api/providers"), []).data ?? [];
+  const providersVersion = useStore((s) => s.providersVersion);
+  const providers = useLoad(() => api.get<ProviderInfo[]>("/api/providers"), [providersVersion]).data ?? [];
   const connectors = useLoad(() => api.get<Connector[]>("/api/connectors"), []).data ?? [];
   const [draft, setDraft] = useState<Draft>(existing);
   const [lead, setLead] = useState<boolean | null>(null);
