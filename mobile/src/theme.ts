@@ -7,6 +7,7 @@ export type Theme = "system" | "light" | "dark";
 const light = {
   background: "#ffffff",
   foreground: "#111111",
+  sheet: "#f2f2f7",
   card: "#ffffff",
   primary: "#111111",
   "primary-foreground": "#ffffff",
@@ -35,7 +36,8 @@ export type Palette = typeof light;
 const dark: Palette = {
   background: "#161616",
   foreground: "#ececec",
-  card: "#161616",
+  sheet: "#1e1e1e",
+  card: "#2c2c2e",
   primary: "#f0f0f0",
   "primary-foreground": "#161616",
   bubble: "#5c5c5c",

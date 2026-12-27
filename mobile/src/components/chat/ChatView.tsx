@@ -197,7 +197,7 @@ function Conversation({ thread, onMenu }: { thread: Thread; onMenu?(): void }) {
             <Composer thread={thread} name={name} card={card} working={working} input={input} onSend={onSend} />
           </View>
         </View>
-        <ChatHeader threadId={thread.id} title={title} members={members} desk={thread.kind !== "backchannel" && members.length > 0} onMenu={onMenu} />
+        <ChatHeader threadId={thread.id} title={title} members={members} direct={thread.kind === "direct"} opens={thread.kind !== "backchannel" && members.length > 0} onMenu={onMenu} />
       </View>
     </KeyboardAvoidingView>
   );

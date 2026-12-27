@@ -74,7 +74,7 @@ export function PcSection() {
         </View>
         {version && <VersionRow label="Fabs Bot version" version={version} />}
         <VersionRow label="App version" version={appVersion() ?? "Unknown"} />
-        <Pressable accessibilityRole="button" onPress={confirm} className="px-4 py-3 active:bg-accent">
+        <Pressable accessibilityRole="button" onPress={confirm} className="px-4 py-3 active:bg-foreground/5">
           <Text className="text-base text-destructive">Disconnect this iPhone</Text>
         </Pressable>
       </Group>

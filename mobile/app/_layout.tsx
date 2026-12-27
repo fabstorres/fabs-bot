@@ -19,7 +19,12 @@ export default function Root() {
           <Stack.Protected guard={phase === "paired"} redirectTo="connect">
             <Stack.Screen name="index" />
             <Stack.Screen name="chat/[id]" />
-            <Stack.Screen name="desk/[id]" />
+            <Stack.Screen name="bot/[id]/index" />
+            <Stack.Screen name="bot/[id]/computer" />
+            <Stack.Screen name="bot/[id]/edit" />
+            <Stack.Screen name="bot/[id]/files" />
+            <Stack.Screen name="bot/[id]/routines" />
+            <Stack.Screen name="group/[id]" />
             <Stack.Screen name="new-bot" />
             <Stack.Screen name="settings" />
           </Stack.Protected>

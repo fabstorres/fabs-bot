@@ -60,9 +60,9 @@ function Stage({ live, typing, label, children }: { live: LiveScreen; typing: Ty
   );
 }
 
-type Props = { bot: Bot; surface: ScreenSurface; threadId: string; card?: Card; name: string; words?: string; old: boolean; live: LiveScreen; onClose(): void; children: ReactNode };
+type Props = { bot: Bot; surface: ScreenSurface; chat?: string; card?: Card; name: string; words?: string; old: boolean; live: LiveScreen; onClose(): void; children: ReactNode };
 
-export function Enlarged({ bot, surface, threadId, card, name, words, old, live, onClose, children }: Props) {
+export function Enlarged({ bot, surface, chat, card, name, words, old, live, onClose, children }: Props) {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const relayout = useRelayoutOnTextSize();
@@ -78,7 +78,7 @@ export function Enlarged({ bot, surface, threadId, card, name, words, old, live,
     setKeyboard(null);
     live.take();
   };
-  const handBack = () => void finishHandOver(threadId, bot.id, surface, live.release, card);
+  const handBack = () => void (chat ? finishHandOver(chat, bot.id, surface, live.release, card) : live.release());
 
   return (
     <Modal visible animationType="fade" presentationStyle="overFullScreen" backdropColor={colors.background} onRequestClose={onClose}>
