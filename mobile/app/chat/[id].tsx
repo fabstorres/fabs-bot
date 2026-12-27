@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { ArrowDown } from "lucide-react-native";
 import { useCallback, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, FlatList, KeyboardAvoidingView, Pressable, ScrollView, type TextInputInstance, View } from "react-native";
+import { ActivityIndicator, FlatList, KeyboardAvoidingView, Pressable, type ScrollEvent, ScrollView, type TextInputInstance, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useShallow } from "zustand/react/shallow";
 import type { Bot, Thread } from "../../../shared/types";
@@ -20,6 +20,7 @@ import { useStore } from "@/store";
 import { buildItems, draftCard, type Item } from "@/thread";
 
 const AWAY_PX = 320;
+const AT_NEWEST_PX = 40;
 
 function Hello({ members, title }: { members: Bot[]; title: string }) {
   const solo = members.length === 1 ? members[0] : undefined;
@@ -82,6 +83,7 @@ function Conversation({ thread }: { thread: Thread }) {
   const input = useRef<TextInputInstance>(null);
   const following = useRef(true);
   const dragging = useRef(false);
+  const fromStart = useRef<number | null>(null);
 
   const members = thread.memberIds.map((id) => bots.find((b) => b.id === id)).filter((b): b is Bot => !!b);
   const multi = thread.kind !== "direct";
@@ -104,8 +106,18 @@ function Conversation({ thread }: { thread: Thread }) {
     list.current?.scrollToOffset({ offset: 0, animated: true });
   };
 
-  const followAtNewest = (y: number) => {
-    if (y <= 0 && !dragging.current) following.current = true;
+  const onRest = ({ nativeEvent: { contentOffset, contentSize, layoutMeasurement } }: ScrollEvent) => {
+    if (dragging.current) return;
+    const { y } = contentOffset;
+    if (y <= 0) following.current = true;
+    const distance = contentSize.height - y;
+    const nearStart = chat.start && y > AT_NEWEST_PX && distance - layoutMeasurement.height < AWAY_PX;
+    fromStart.current = nearStart ? distance : null;
+  };
+
+  const keepPlace = (height: number) => {
+    if (following.current) toNewest();
+    else if (chat.start && fromStart.current !== null) list.current?.scrollToOffset({ offset: height - fromStart.current, animated: false });
   };
 
   const onSend = () => {
@@ -142,20 +154,25 @@ function Conversation({ thread }: { thread: Thread }) {
       onEndReachedThreshold={0.6}
       ListHeaderComponent={<Outbox threadId={thread.id} />}
       ListFooterComponent={<Top thread={thread} members={members} />}
-      maintainVisibleContentPosition={{ minIndexForVisible: 0, autoscrollToTopThreshold: 40 }}
+      maintainVisibleContentPosition={{ minIndexForVisible: 0, autoscrollToTopThreshold: AT_NEWEST_PX }}
       contentContainerStyle={{ paddingTop: 8, paddingBottom: insets.top + HEADER_HEIGHT + 8 }}
       keyboardDismissMode="interactive"
       keyboardShouldPersistTaps="handled"
-      onContentSizeChange={() => following.current && toNewest()}
+      onContentSizeChange={(_, height) => keepPlace(height)}
+      onScrollToTop={toNewest}
       onScrollBeginDrag={() => {
         dragging.current = true;
         following.current = false;
+        fromStart.current = null;
       }}
       onScrollEndDrag={(e) => {
         dragging.current = false;
-        followAtNewest(e.nativeEvent.contentOffset.y);
+        onRest(e);
       }}
-      onMomentumScrollEnd={(e) => followAtNewest(e.nativeEvent.contentOffset.y)}
+      onMomentumScrollBegin={() => {
+        fromStart.current = null;
+      }}
+      onMomentumScrollEnd={onRest}
       onScroll={(e) => {
         const { y } = e.nativeEvent.contentOffset;
         if (y > AWAY_PX && !away) following.current = false;
