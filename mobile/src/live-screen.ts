@@ -45,6 +45,7 @@ export function createLiveScreen(botId: string, surface: ScreenSurface, takeOnOp
   const set = usePicture.setState;
   let asking = takeOnOpen;
   let released: ((confirmed: boolean) => void) | undefined;
+  let releaseSent = false;
   let handedBack = Promise.resolve(false);
   let page = { width: 1280, height: 800 };
   let socket: WebSocket | null = null;
@@ -92,7 +93,7 @@ export function createLiveScreen(botId: string, surface: ScreenSurface, takeOnOp
         endRelease(false);
         return clear();
       case "control":
-        if (releasing) return message.mine ? undefined : endRelease(true);
+        if (releasing) return message.mine ? undefined : endRelease(releaseSent);
         asking = false;
         if (message.mine) handedBack = Promise.resolve(false);
         return setMine(message.mine);
@@ -181,8 +182,13 @@ export function createLiveScreen(botId: string, surface: ScreenSurface, takeOnOp
       useControl.setState({ releasing: true });
       setMine(false);
       handedBack = new Promise<boolean>((resolve) => {
-        const send = () => released === resolve && say(RELEASE);
+        const send = () => {
+          if (released !== resolve) return;
+          releaseSent = true;
+          say(RELEASE);
+        };
         released = resolve;
+        releaseSent = false;
         if (after) void after.then(send, send);
         else send();
       });

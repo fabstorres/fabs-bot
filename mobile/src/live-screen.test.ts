@@ -272,7 +272,7 @@ test("a screen that closes before the PC answers isn't confirmed as handed back,
   leave();
 });
 
-test("handing back that still waits for the chat can't end control taken after it", async () => {
+test("handing back that still waits for the chat can't end control taken after it, and isn't confirmed if the PC ended control first", async () => {
   const live = createLiveScreen("a", "browser");
   const leave = live.watch();
   let found = () => {};
@@ -293,7 +293,7 @@ test("handing back that still waits for the chat can't end control taken after i
   expect(await first).toBe(true);
   const takenBack = handBack();
   tell({ type: "control", mine: false });
-  expect(await takenBack).toBe(true);
+  expect(await takenBack).toBe(false);
   live.take();
   tell({ type: "control", mine: true });
   found();
