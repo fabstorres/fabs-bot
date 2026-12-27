@@ -1,0 +1,50 @@
+# Taking control
+ok   opened from the card, the app asks for control by itself; while the PC has it, the app is refused and sends nothing more
+ok   once it's free again, asking again gets it
+
+# Tapping
+ok   an upright tap clicks the button under it
+ok   so does a tap on the turned picture, also near the button's corner
+ok   a tap just outside the button does nothing, and a long press is one right click
+ok   a drag scrolls the list and clicks nothing
+
+# Typing
+ok   umlauts and emoji arrive, and the phone's curly quotes arrive straight
+ok   Backspace takes one letter each, and a whole emoji at once
+ok   a word the keyboard replaces is neither doubled nor lost
+ok   a paste arrives as it is
+ok   Return submits the form
+ok   Backspace works through the whole field and past its start
+ok   a paste of 16000 characters arrives whole
+
+# The page asks for a file
+ok   the app hears that the page wants one picture
+ok   Cancel leaves the page without one
+ok   a picture uploaded from the phone lands in the page's field
+
+# Losing the connection while in control
+ok   the app stops saying it's in control at once
+ok   and takes control again once it's back
+ok   taps work again
+ok   leaving the app gives control back on the PC
+ok   coming back takes it again
+
+# Handing back
+ok   until now the card still needs the user
+ok   the app shows it at once
+ok   the card is settled as handed back
+ok   and the bot carries on
+ok   after that, a lost connection takes no control
+ok   Skip settles the next card as skipped
+
+# The screen goes away while in control
+ok   leaving the page gives control back on the PC
+ok   deleting the bot on the PC ends control in the app
+
+# The bot's computer
+ok   letters, signs, Backspace and Return arrive in a Linux app
+ok   turning the PC off ends control in the app
+ok   once the PC is back the computer is off, and the app doesn't pretend to have control
+ok   no error came up on the way
+
+All passed

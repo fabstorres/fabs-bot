@@ -29,6 +29,7 @@ name: iPhone app start
 - runFlow: chat-photo.yaml
 - runFlow: chat-files.yaml
 - runFlow: desk.yaml
+- runFlow: screen-control.yaml
 - runFlow: disconnect.yaml
 - runFlow: tailnet-ip.yaml
 - runFlow: empty-list.yaml

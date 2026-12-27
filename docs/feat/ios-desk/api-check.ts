@@ -76,7 +76,7 @@ Object.assign(globalThis, {
       sent.push(String(text));
       send(text);
     };
-    const phone = { send: ws.send, close: () => ws.close(), onmessage: null as ((e: { data: unknown }) => void) | null, onclose: null as (() => void) | null };
+    const phone = { get readyState() { return ws.readyState; }, send: ws.send, close: () => ws.close(), onmessage: null as ((e: { data: unknown }) => void) | null, onclose: null as (() => void) | null };
     ws.binaryType = "blob";
     ws.onmessage = ({ data }: { data: unknown }) => phone.onmessage?.({ data: data instanceof Blob ? nativeBlob(data) : data });
     ws.onclose = () => phone.onclose?.();
@@ -85,6 +85,7 @@ Object.assign(globalThis, {
     return phone;
   },
 });
+Object.assign(WebSocket, { OPEN: Socket.OPEN });
 
 class Directory {
   exists = false;
@@ -122,6 +123,7 @@ const native: Record<string, object> = {
   "expo-router": { useFocusEffect: () => null },
   "expo-secure-store": { setItemAsync: async () => null, getItemAsync: async () => null, deleteItemAsync: async () => null },
   "react-native": {
+    AccessibilityInfo: { announceForAccessibility: () => null },
     Alert: { alert: (title: string, text: string) => alerts.push(`${title}: ${text}`) },
     AppState: {
       get currentState() {

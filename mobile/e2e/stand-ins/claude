@@ -120,7 +120,7 @@ if (marker === "now") {
   await call("screen_hand_over", { reason: "Order the seeds, then hand the screen back." });
   reply("I need you on my screen.");
 } else if (marker === "computer") {
-  await call("computer_open", { command: "true" });
+  await call("computer_open", { command: process.env.FABS_E2E_COMMAND ?? "true" });
   reply("My computer is on.");
 } else if (marker === "close") {
   await call("screen_close", {});
