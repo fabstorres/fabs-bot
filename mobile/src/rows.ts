@@ -14,6 +14,8 @@ export function threadTitle(t: Thread, bots: Bot[]) {
   return t.memberIds.map((id) => bots.find((b) => b.id === id)?.name ?? "Former bot").join(", ");
 }
 
+const isLead = (row: Row) => row.kind === "bot" && row.bot.isTeamLead;
+
 export function buildRows(bots: Bot[], threads: Thread[], search: string): Row[] {
   const query = search.trim().toLowerCase();
   const rows: Row[] = [
@@ -38,8 +40,14 @@ export function buildRows(bots: Bot[], threads: Thread[], search: string): Row[]
       ),
   ];
   const text = (r: Row) => (r.kind === "bot" ? `${r.bot.name} ${r.bot.label} ${r.bot.role} ${r.latest?.preview ?? ""}` : `${r.title} ${r.thread.preview}`);
-  return rows.filter((r) => !query || text(r).toLowerCase().includes(query)).sort((a, b) => b.at - a.at);
+  return rows.filter((r) => !query || text(r).toLowerCase().includes(query)).sort((a, b) => Number(isLead(b)) - Number(isLead(a)) || b.at - a.at);
 }
+
+const chatOf = (row: Row) => (row.kind === "group" ? row.thread : (row.pending ?? row.latest));
+
+export const firstChat = (bots: Bot[], threads: Thread[]) => buildRows(bots, threads, "").map(chatOf).find((t) => !!t);
+
+export const holds = (row: Row, thread: Thread) => (row.kind === "group" ? row.thread.id === thread.id : isDirectWith(thread, row.bot.id) || row.pending?.id === thread.id);
 
 export function botNote(row: Extract<Row, { kind: "bot" }>, status: BotStatus | undefined, bots: Bot[]) {
   if (status && status.state !== "idle" && status.text) return { text: status.text, tone: status.state === "blocked" ? "blocked" : "muted" } as const;

@@ -1,6 +1,6 @@
 appId: codes.fabs.bot.mobile
 ---
-- tapOn: Back
+- runFlow: open-list.yaml
 - tapOn: { id: "group-UX Research, Design Studio, Chief of Staff" }
 - extendedWaitUntil:
     visible: "@Design sketch the welcome screen \\[work\\]"

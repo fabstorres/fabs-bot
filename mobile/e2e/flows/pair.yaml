@@ -1,6 +1,7 @@
 appId: codes.fabs.bot.mobile
 ---
 - runFlow: { file: paste.yaml, env: { KIND: name } }
+- runFlow: open-list.yaml
 - extendedWaitUntil:
     visible: Meal Prep, .*Unread.*
     timeout: 30000

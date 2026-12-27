@@ -13,6 +13,7 @@ import { OfflineNote } from "@/components/OfflineNote";
 import { RoundButton } from "@/components/RoundButton";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
+import { showChat } from "@/home";
 import { useStore } from "@/store";
 
 export default function NewBot() {
@@ -39,7 +40,10 @@ export default function NewBot() {
     setProblem(null);
     try {
       const threadId = await startBot(bot);
-      if (threadId && navigation.isFocused()) return router.replace({ pathname: "/chat/[id]", params: { id: threadId } });
+      if (threadId && navigation.isFocused()) {
+        showChat(threadId);
+        return router.dismissTo("/");
+      }
     } catch (e) {
       const { status, message } = e as ApiError;
       if (status === 410) setId(uuid.v4());

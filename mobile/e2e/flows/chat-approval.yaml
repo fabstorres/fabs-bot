@@ -1,6 +1,6 @@
 appId: codes.fabs.bot.mobile
 ---
-- tapOn: Back
+- runFlow: open-list.yaml
 - tapOn: { id: bot-Meal Prep }
 - tapOn: Message
 - inputText: Clean the build cache [approve]

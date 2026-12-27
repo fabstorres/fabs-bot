@@ -1,0 +1,9 @@
+appId: codes.fabs.bot.mobile
+---
+- extendedWaitUntil:
+    visible: Bots and chats.*
+    timeout: 30000
+- tapOn: Bots and chats.*
+- extendedWaitUntil:
+    visible: Search
+    timeout: 10000

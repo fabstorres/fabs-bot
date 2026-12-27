@@ -11,6 +11,7 @@ import type { Bot, Message, ScreenSurface, ServerEvent, Thread } from "../../sha
 import { api, ApiError } from "./api";
 import { currentPairing, currentSession, newestOnly, onForget, onServerEvent } from "./connection";
 import { clearFiles } from "./files";
+import { showChat, useHome } from "./home";
 import { EMPTY_WINDOW, mergeNewest, mergeOlder, PAGE_SIZE, removeMessage, upsertLive, type Window } from "./messages";
 import { isDirectWith, type Row } from "./rows";
 import { apply, useStore, wasDeleted } from "./store";
@@ -49,6 +50,7 @@ const newest: Record<string, number> = {};
 const held: Record<string, Record<string, Message> | undefined> = {};
 let clock = 0;
 let focused: string | null = null;
+let focusedAtHome = false;
 
 const active = () => AppState.currentState === "active";
 const botOf = (botId: string) => useStore.getState().bots.find((b) => b.id === botId);
@@ -103,8 +105,13 @@ const DROPPED = "The connection to your PC dropped. Try again.";
 const GONE = "It was deleted on your PC.";
 const CHAT_GONE = "The chat was deleted on your PC. Try again.";
 
+function outOfSight() {
+  const { threadId, listOpen, dragging } = useHome.getState();
+  return focusedAtHome && (listOpen || dragging || threadId !== focused);
+}
+
 function markRead(threadId: string) {
-  if (focused === threadId && active() && ready(threadId) && threadOf(threadId)?.unread) void api(`/api/threads/${threadId}/read`, { method: "POST" }).catch(() => null);
+  if (focused === threadId && !outOfSight() && active() && ready(threadId) && threadOf(threadId)?.unread) void api(`/api/threads/${threadId}/read`, { method: "POST" }).catch(() => null);
 }
 
 function post<T>(threadId: string, path: string, body?: unknown, timeoutMs?: number) {
@@ -200,6 +207,12 @@ AppState.addEventListener("change", (state) => {
   if (state === "active" && focused) markRead(focused);
 });
 
+useHome.subscribe((home, before) => {
+  if (home.listOpen === before.listOpen && home.dragging === before.dragging) return;
+  nextOpen();
+  if (focused) markRead(focused);
+});
+
 onForget(() => {
   nextOpen();
   focused = null;
@@ -211,17 +224,18 @@ onForget(() => {
 
 clearFiles();
 
-export function useOpenChat(threadId: string) {
+export function useOpenChat(threadId: string, atHome: boolean) {
   useFocusEffect(
     useCallback(() => {
       focused = threadId;
+      focusedAtHome = atHome;
       markRead(threadId);
       void loadNewest(threadId);
       return () => {
         nextOpen();
         if (focused === threadId) focused = null;
       };
-    }, [threadId]),
+    }, [threadId, atHome]),
   );
 }
 
@@ -410,13 +424,13 @@ function reasonFor(e: Error, botId: string, session: () => boolean) {
   return e;
 }
 
-export async function openDirect(botId: string) {
+export async function openDirect(botId: string, open = openThread) {
   const latest = nextOpen();
   const session = currentSession();
   const known = useStore.getState().threads.find((t) => isDirectWith(t, botId));
   try {
     const threadId = await (known?.id ?? directWith(botId, latest, session));
-    if (threadId && latest()) openThread(threadId);
+    if (threadId && latest()) open(threadId);
   } catch (e) {
     if (latest()) Alert.alert("Can't open this chat", reasonFor(e as Error, botId, session).message);
   }
@@ -440,8 +454,13 @@ export async function startBot(draft: typeof blankBot & { id: string }) {
   }
 }
 
+function openAtHome(threadId: string) {
+  nextOpen();
+  showChat(threadId);
+}
+
 export function openRow(row: Row) {
-  if (row.kind === "group") return openThread(row.thread.id);
-  if (row.pending) return openThread(row.pending.id);
-  void openDirect(row.bot.id);
+  if (row.kind === "group") return openAtHome(row.thread.id);
+  if (row.pending) return openAtHome(row.pending.id);
+  void openDirect(row.bot.id, openAtHome);
 }

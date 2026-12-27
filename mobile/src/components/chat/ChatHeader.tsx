@@ -7,13 +7,14 @@ import { openScreen } from "@/chat";
 import { BotShape, ShapeCluster } from "@/components/BotShape";
 import { Fade } from "@/components/Fade";
 import { Glass } from "@/components/Glass";
+import { MenuButton } from "@/components/MenuButton";
 import { RoundButton } from "@/components/RoundButton";
 import { Text } from "@/components/ui/text";
 
 export const HEADER_HEIGHT = 88;
 const PICTURE = 52;
 
-export function ChatHeader({ threadId, title, members, desk }: { threadId: string; title: string; members: Bot[]; desk: boolean }) {
+export function ChatHeader({ threadId, title, members, desk, onMenu }: { threadId: string; title: string; members: Bot[]; desk: boolean; onMenu?(): void }) {
   const insets = useSafeAreaInsets();
   const solo = members.length === 1 ? members[0] : undefined;
   const openDesk = () => openScreen({ pathname: "/desk/[id]", params: { id: threadId } });
@@ -40,7 +41,7 @@ export function ChatHeader({ threadId, title, members, desk }: { threadId: strin
         </Pressable>
       </View>
       <View className="absolute left-4" style={{ top: insets.top }}>
-        <RoundButton icon={ChevronLeft} label="Back" onPress={back} />
+        {onMenu ? <MenuButton threadId={threadId} onPress={onMenu} /> : <RoundButton icon={ChevronLeft} label="Back" onPress={back} />}
       </View>
     </View>
   );

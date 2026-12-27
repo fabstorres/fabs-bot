@@ -88,5 +88,4 @@ appId: codes.fabs.bot.mobile
     visible: Skipped
     timeout: 15000
 - runFlow: { file: shoot.yaml, env: { NAME: 57-hand-over-settled } }
-- tapOn: Back
-- assertVisible: Search
+- runFlow: open-list.yaml

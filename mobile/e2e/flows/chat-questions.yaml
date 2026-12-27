@@ -1,6 +1,6 @@
 appId: codes.fabs.bot.mobile
 ---
-- tapOn: Back
+- runFlow: open-list.yaml
 - tapOn: { id: bot-Inbox Triage }
 - extendedWaitUntil:
     visible: Which day should I book\?

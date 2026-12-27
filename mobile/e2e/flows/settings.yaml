@@ -35,6 +35,7 @@ appId: codes.fabs.bot.mobile
 - runFlow: { file: shoot.yaml, env: { NAME: 09-dark-keyboard } }
 - stopApp
 - launchApp
+- runFlow: open-list.yaml
 - extendedWaitUntil:
     visible: Design Studio.*
     timeout: 30000
