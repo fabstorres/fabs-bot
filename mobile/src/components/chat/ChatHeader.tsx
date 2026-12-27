@@ -9,7 +9,6 @@ import { Fade } from "@/components/Fade";
 import { Glass } from "@/components/Glass";
 import { RoundButton } from "@/components/RoundButton";
 import { Text } from "@/components/ui/text";
-import { useStore } from "@/store";
 
 export const HEADER_HEIGHT = 88;
 const PICTURE = 52;
@@ -17,7 +16,6 @@ const PICTURE = 52;
 export function ChatHeader({ threadId, title, members, desk }: { threadId: string; title: string; members: Bot[]; desk: boolean }) {
   const insets = useSafeAreaInsets();
   const solo = members.length === 1 ? members[0] : undefined;
-  const state = useStore((s) => (solo ? s.statuses[solo.id]?.state : undefined));
   const openDesk = () => openScreen({ pathname: "/desk/[id]", params: { id: threadId } });
   const back = () => (router.canGoBack() ? router.back() : router.replace("/"));
   return (
@@ -33,7 +31,7 @@ export function ChatHeader({ threadId, title, members, desk }: { threadId: strin
           onPress={openDesk}
           className="group max-w-full items-center"
         >
-          {solo ? <BotShape shape={solo.shape} color={solo.color} size={PICTURE} state={state} /> : <ShapeCluster bots={members} size={PICTURE} />}
+          {solo ? <BotShape shape={solo.shape} color={solo.color} size={PICTURE} /> : <ShapeCluster bots={members} size={PICTURE} />}
           <Glass interactive={desk} className="-mt-1.5 min-h-9 max-w-full justify-center rounded-full px-3.5 py-1">
             <Text numberOfLines={1} maxFontSizeMultiplier={1.6} className="text-[17px] font-semibold">
               {title}
