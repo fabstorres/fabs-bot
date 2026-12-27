@@ -15,6 +15,8 @@ ok   a word the keyboard replaces is neither doubled nor lost
 ok   a paste arrives as it is
 ok   Return submits the form
 ok   Backspace works through the whole field and past its start
+ok   a paste over everything selected in the hidden field erases only what was typed there
+ok   one Backspace takes a plain-text symbol and nothing before it
 ok   a paste of 16000 characters arrives whole
 
 # The page asks for a file
@@ -24,17 +26,24 @@ ok   a picture uploaded from the phone lands in the page's field
 
 # Losing the connection while in control
 ok   the app stops saying it's in control at once
-ok   and takes control again once it's back
+ok   once it's back, the app doesn't take control by itself
+ok   asking again gets it
 ok   taps work again
 ok   leaving the app gives control back on the PC
-ok   coming back takes it again
+ok   coming back doesn't take it either
 
 # Handing back
-ok   until now the card still needs the user
-ok   the app shows it at once
-ok   the card is settled as handed back
+ok   handing back ends control at once, and it can't be taken again before the PC answers
+ok   the PC answers that it has the screen back
+ok   handing back from a card the bot has replaced leaves the new one alone
+ok   handing back ends control at once, and it can't be taken again before the PC answers
+ok   the PC answers that it has the screen back
+ok   from the new card, it's settled as handed back
 ok   and the bot carries on
 ok   after that, a lost connection takes no control
+ok   handing back ends control at once, and it can't be taken again before the PC answers
+ok   the PC answers that it has the screen back
+ok   without a card, the one still waiting for this screen is settled
 ok   Skip settles the next card as skipped
 
 # The screen goes away while in control

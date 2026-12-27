@@ -208,11 +208,13 @@ async function lastCard(thread: Thread) {
 }
 
 async function askForHandOver(thread: Thread) {
+  const before = (await lastCard(thread))?.messageId;
   await pc(`/api/threads/${thread.id}/messages`, "POST", { text: "Order the seeds [handover]" });
   await until("the hand-over card", async () => {
     const card = await lastCard(thread);
-    return card && !card.outcome;
+    return card && card.messageId !== before && !card.outcome;
   });
+  return (await lastCard(thread))!;
 }
 
 function openScreen(bot: Bot, surface: ScreenSurface, takeOver: boolean) {
@@ -255,18 +257,19 @@ function keyboard(live: Live) {
   const typing = createTyping(live.send);
   let field = FILLER;
   typing.start();
-  const change = (next: string, byKey: boolean) => {
-    if (byKey) typing.key();
+  const change = (next: string, key?: string) => {
+    if (key) typing.key(key);
     field = next;
     typing.change(field);
   };
   return {
-    type: (text: string) => symbols(text).forEach((symbol) => change(field + symbol, true)),
-    paste: (text: string) => change(field + text, false),
-    correct: (from: string, to: string) => change(`${field.slice(0, field.lastIndexOf(from))}${to}${field.slice(field.lastIndexOf(from) + from.length)}`, true),
+    type: (text: string) => symbols(text).forEach((symbol) => change(field + symbol, symbol)),
+    paste: (text: string) => change(field + text),
+    correct: (from: string, to: string) => change(`${field.slice(0, field.lastIndexOf(from))}${to}${field.slice(field.lastIndexOf(from) + from.length)}`, to),
     backspace: (times: number) => {
-      for (let i = 0; i < times; i++) change(symbols(field).slice(0, -1).join(""), true);
+      for (let i = 0; i < times; i++) change(symbols(field).slice(0, -1).join(""), "Backspace");
     },
+    pasteOverEverything: (text: string) => change(text),
     enter: typing.enter,
   };
 }
@@ -336,6 +339,18 @@ async function tapAndType() {
   check(await comes(() => form.ordered === "Grüße the beans, “new” — 👨‍👩‍👧"), "Return submits the form", form.ordered);
   keys.backspace(40);
   check(await reads(""), "Backspace works through the whole field and past its start", form.text);
+  keys.paste("old");
+  await tap(FIELD, { turned: false });
+  const again = keyboard(live);
+  again.type("a");
+  again.pasteOverEverything("seed ");
+  check(await reads("oldseed "), "a paste over everything selected in the hidden field erases only what was typed there", form.text);
+  again.paste("\u2708\uFE0E");
+  await until("the plane", () => form.text === "oldseed \u2708\uFE0E");
+  again.backspace(1);
+  check(await reads("oldseed "), "one Backspace takes a plain-text symbol and nothing before it", form.text);
+  keyboard(live).backspace(20);
+  await until("an empty field", () => form.text === "");
   const long = "Wort 😀 ".repeat(2_000);
   keys.paste(long);
   check(await reads(long), `a paste of ${long.length} characters arrives whole`, form.text?.length);
@@ -360,28 +375,43 @@ async function tapAndType() {
 
 async function dropAndHandBack() {
   const { bot, thread } = await makeBot("Baker");
-  await askForHandOver(thread);
+  const replaced = await askForHandOver(thread);
 
   console.log("\n# Losing the connection while in control");
   const { live, close, mine } = openScreen(bot, "browser", true);
   await until("control", mine);
   cutWire();
   check(await comes(() => !mine(), 1_500), "the app stops saying it's in control at once");
-  check(await comes(mine, 30_000), "and takes control again once it's back");
+  await connected();
+  await until("the screen's picture", () => live.usePicture.getState().live);
+  await Bun.sleep(300);
+  check(!mine() && onPc.get(bot.id) === "bot", "once it's back, the app doesn't take control by itself");
+  live.take();
+  check(await comes(mine), "asking again gets it");
   await hand(live).tap(WATER);
   check(await comes(() => form.clicks === 1), "taps work again", form);
   setApp("background");
   check(!mine() && (await comes(() => onPc.get(bot.id) === "bot")), "leaving the app gives control back on the PC");
   setApp("active");
-  check(await comes(mine, 30_000), "coming back takes it again");
+  await until("the screen's picture", () => live.usePicture.getState().live);
+  await Bun.sleep(300);
+  check(!mine() && onPc.get(bot.id) === "bot", "coming back doesn't take it either");
 
   console.log("\n# Handing back");
-  check(!(await lastCard(thread))?.outcome, "until now the card still needs the user");
-  live.release();
-  check(!mine() && useStore.getState().screens[bot.id]?.controller === "bot", "the app shows it at once");
-  await connected();
-  await finishHandOver(thread.id, bot.id, "browser");
-  check((await lastCard(thread))?.outcome === "done", "the card is settled as handed back");
+  const card = await askForHandOver(thread);
+  const handBack = async (from?: typeof card) => {
+    live.take();
+    await until("control", mine);
+    const confirmed = live.release();
+    live.take();
+    check(!mine() && live.useControl.getState().releasing, "handing back ends control at once, and it can't be taken again before the PC answers");
+    await finishHandOver(thread.id, bot.id, "browser", confirmed, from);
+    check(!live.useControl.getState().releasing && (await comes(() => onPc.get(bot.id) === "bot")), "the PC answers that it has the screen back");
+  };
+  await handBack(replaced);
+  check(!(await lastCard(thread))?.outcome, "handing back from a card the bot has replaced leaves the new one alone");
+  await handBack(card);
+  check((await lastCard(thread))?.outcome === "done", "from the new card, it's settled as handed back");
   check(await comes(async () => (await messagesOf(thread)).at(-1)?.parts.some((p) => p.type === "text" && p.text.startsWith("Done."))), "and the bot carries on");
   cutWire();
   await until("the app to notice", () => useStore.getState().connection !== "connected");
@@ -389,9 +419,11 @@ async function dropAndHandBack() {
   await Bun.sleep(2_500);
   check(!mine() && onPc.get(bot.id) === "bot", "after that, a lost connection takes no control");
   await askForHandOver(thread);
+  await handBack();
+  check((await lastCard(thread))?.outcome === "done", "without a card, the one still waiting for this screen is settled");
+  const skipped = await askForHandOver(thread);
   useChat.setState({ windows: { [thread.id]: { ...EMPTY_WINDOW, loaded: true } } });
-  const card = (await lastCard(thread))!;
-  check((await skipHandOver(thread.id, card)) === null && (await lastCard(thread))?.outcome === "skipped", "Skip settles the next card as skipped");
+  check((await skipHandOver(thread.id, skipped)) === null && (await lastCard(thread))?.outcome === "skipped", "Skip settles the next card as skipped");
 
   console.log("\n# The screen goes away while in control");
   live.take();
