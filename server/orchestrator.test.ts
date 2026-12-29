@@ -291,6 +291,7 @@ test("a set answered one question at a time stays open until the last one, then 
 test("a set sent twice reaches the bot once, and a different late copy is turned away", async () => {
   const { card, answers, idle } = askSet("Doubler");
   const sent = [{ partIndex: 0, option: 1 }, { partIndex: 1, options: [1, 0] }, { partIndex: 2, skip: true }];
+  expect(await answerCard(card.id, [...sent, { partIndex: 0, option: 0 }])).toBe("can't answer that");
   expect(await Promise.all([answerCard(card.id, sent), answerCard(card.id, sent)])).toEqual([null, null]);
   expect(await answerCard(card.id, [{ partIndex: 0, option: 0 }, ...sent.slice(1)])).toBe("can't answer that");
   expect(answers()).toHaveLength(1);
@@ -353,6 +354,15 @@ test("a closed set is mentioned once, with the next message meant for the bot th
     [{ type: "text", text: `${mentionOf({ id: card.botId! })} what's next?` }],
     [{ type: "text", text: `${mentionOf({ id: card.botId! })} thanks` }],
   ]);
+});
+
+test("a group message to another bot closes the card and stops the asker waiting", async () => {
+  const { thread, card, idle } = askSet("Bystander", design);
+  replies.set("Design", ["Hi."]);
+  setStatus(card.botId!, { state: "blocked", text: WAITING_FOR_ANSWER, threadId: thread.id });
+  await postUserMessage(thread.id, [{ type: "text", text: `${mentionOf(design)} hello` }]);
+  expect(getStatus(card.botId!)).toMatchObject({ state: "idle", text: "" });
+  await idle();
 });
 
 test("closing one of two open sets keeps the bot waiting for the other", async () => {

@@ -1242,6 +1242,7 @@ export async function postUserMessage(threadId: string, parts: MessagePart[], ca
   for (const open of db.listMessages(threadId).filter((m) => m.parts.some(isOpenCard) && (!cardBotId || m.botId === cardBotId))) {
     editMessageParts(open.id, closeQuestions);
     for (const set of halfAnswered(open.parts)) tellBot(open, answersText(set));
+    if (open.botId) stopWaiting(threadId, open.botId);
   }
   const text = textOf({ parts });
   const named = cardBotId ? [cardBotId] : mentioned(text, thread, null);
@@ -1282,7 +1283,7 @@ export async function answerCard(messageId: string, given: CardAnswer[]): Promis
   const first = given[0]!.partIndex;
   const set = askedTogether(m?.parts ?? [], first);
   const asked = given.flatMap((input) => set.filter((q) => q.index === input.partIndex).map((q) => ({ ...q, input })));
-  if (!m || asked.length < given.length) return "can't answer that";
+  if (!m || asked.length < given.length || new Set(given.map((input) => input.partIndex)).size < given.length) return "can't answer that";
   const open = asked.filter((q) => isOpen(q.part));
   if (!open.length) return asked.every((q) => isSameAnswer(q.part, q.input)) ? null : "can't answer that";
   const settled = open.map((q) => ({ index: q.index, answer: cardAnswer(q.part, q.input) }));
