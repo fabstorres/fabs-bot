@@ -3,7 +3,8 @@ import { discard, isSending, outboxOf, retry, useChat, useReady, type Outgoing, 
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
 import { cn } from "@/lib/utils";
-import { Bubble } from "./MessageView";
+import { isPhoto } from "@/photos";
+import { Bubble, FileBox } from "./MessageView";
 
 const ratioOf = (p: Photo) => Math.min(2, Math.max(0.5, p.width / p.height || 1));
 
@@ -21,13 +22,17 @@ function Photos({ photos }: { photos: Photo[] }) {
 function OutgoingView({ threadId, out }: { threadId: string; out: Outgoing }) {
   const ready = useReady(threadId);
   const sending = useChat((s) => isSending(s, threadId));
-  const count = out.photos.length;
-  const what = [count ? `${count} ${count === 1 ? "photo" : "photos"}` : "", out.text].filter(Boolean).join(", ");
+  const photos = out.photos.filter(isPhoto);
+  const files = out.photos.filter((p) => !isPhoto(p));
+  const what = [photos.length ? `${photos.length} ${photos.length === 1 ? "photo" : "photos"}` : "", ...files.map((f) => f.name), out.text].filter(Boolean).join(", ");
   return (
     <View className="items-end gap-1.5 px-4 pt-2">
       <View accessible accessibilityLabel={out.problem ? `Not sent: ${what}. ${out.problem}` : `Sending: ${what}`} className="items-end gap-1.5">
         <View className={cn("items-end gap-1.5", !out.problem && "opacity-50")}>
-          {count > 0 && <Photos photos={out.photos} />}
+          {photos.length > 0 && <Photos photos={photos} />}
+          {files.map((f) => (
+            <FileBox key={f.key} name={f.name} />
+          ))}
           {!!out.text && <Bubble text={out.text} mine />}
         </View>
         <Text className={cn("text-right", out.problem ? "text-sm text-failing" : "text-xs text-muted-foreground")}>{out.problem ? `Not sent. ${out.problem}` : "Sending…"}</Text>

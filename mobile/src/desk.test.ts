@@ -22,7 +22,7 @@ const forgotten: (() => void)[] = [];
 const listeners: ((event: ServerEvent) => void)[] = [];
 
 mock.module("react-native", () => ({ default: {}, AccessibilityInfo: {}, Alert: { alert: (title: string, text: string) => alerts.push(`${title}: ${text}`) }, AppState: { currentState: "active", addEventListener: () => {} } }));
-mock.module("./files", () => ({ default: {}, clearFiles: () => {}, shareDeskFile: (_bot: string, _file: unknown, wanted: () => boolean) => new Promise((finish) => downloads.push({ wanted, finish })) }));
+mock.module("./files", () => ({ default: {}, clearFiles: () => {}, deleteCopy: () => {}, shareDeskFile: (_bot: string, _file: unknown, wanted: () => boolean) => new Promise((finish) => downloads.push({ wanted, finish })) }));
 mock.module("./api", () => ({
   default: {},
   ApiError,
