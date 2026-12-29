@@ -1,0 +1,76 @@
+- complementary "Bots":
+  - heading "Fabs Bot" [level=1]
+  - button "Limits"
+  - button "New bot"
+  - textbox "Search bots":
+    - /placeholder: Search
+  - navigation "Chats":
+    - 'button "Thread: Autumn sale"': Autumn sale 9:09 AM Shared launch-checklist.md, a five-step autumn sale checklist.
+    - 'button "Thread: Landing page"': "Landing page 9:08 AM @Design Run exactly this in Bash: sleep 170 && echo done. Then say done."
+    - 'button "Thread: Newsletter"': Newsletter 9:06 AM
+    - button "Bot Engineer":
+      - text: Engineer 9:06 AM Hey, I'm Engineer. What's the main thing you want me on?
+      - img "Unread"
+    - button "Bot Careful":
+      - text: Careful 9:06 AM Hey, I'm Careful. What's the main thing you want me on?
+      - img "Unread"
+    - button "Bot Design":
+      - text: Design 9:06 AM Building a visual
+      - img "Unread"
+    - button "Bot Chief":
+      - text: Chief 9:06 AM Hey, I'm Chief. What's the main thing you want me on?
+      - img "Unread"
+    - button "Bot Chief of Staff":
+      - text: Chief of Staff 9:06 AM Hey, I'm Chief of Staff. What's the main thing you want me on?
+      - img "Unread"
+  - button "PC <pc>": <pc>
+  - button "Settings"
+- main:
+  - region "Thread with Autumn sale":
+    - button "Collapse sidebar" [expanded]
+    - button "Open desk" [pressed]: Autumn sale Banners and landing page
+    - button "More"
+    - log "Conversation":
+      - paragraph:
+        - button "@Design": Design
+        - text: Write banner-copy.md with three short banner lines for an autumn sale of a made-up plant shop, and share it with share_file. Then call show_html once with a small, simple bar chart titled "Plants sold by week" with made-up numbers for four weeks. Then reply in one short sentence.
+      - text: Design
+      - time: 9:09 AM
+      - button "File banner-copy.md": M↓ banner-copy.md 220 B
+      - 'group "Visual: Plants sold by week"':
+        - text: Plants sold by week
+        - button "Open Plants sold by week": Open
+        - iframe
+      - paragraph: Banner copy is shared as banner-copy.md, and the "Plants sold by week" chart is shown inline.
+      - paragraph:
+        - button "@Chief": Chief
+        - text: Write launch-checklist.md with five short steps for the autumn sale and share it with share_file. Reply in one short sentence.
+      - text: Chief
+      - time: 9:09 AM
+      - button "File launch-checklist.md": M↓ launch-checklist.md 288 B
+      - paragraph: Shared launch-checklist.md, a five-step autumn sale checklist.
+    - button "Attach"
+    - textbox "Message":
+      - paragraph
+    - button "Dictate"
+    - button "Send" [disabled]
+  - complementary "Group details":
+    - button "Close desk"
+    - heading "Autumn sale" [level=2]
+    - tablist "Group sections":
+      - tab "Details"
+      - tab "Library"
+      - tab "Members" [selected]
+    - tabpanel "Members":
+      - list "Members":
+        - listitem:
+          - button "Chat with Chief": Chief
+          - button "Remove Chief": Remove
+        - listitem:
+          - button "Chat with Design": Design
+          - button "Remove Design": Remove
+        - listitem:
+          - button "Chat with Careful": Careful
+          - button "Remove Careful": Remove
+      - button "Add member"
+- region "Notifications alt+T"
