@@ -59,6 +59,16 @@ export interface Thread {
   firstUnreadId?: string;
   /** An unanswered question or approval is waiting on the user. */
   needsYou: boolean;
+  hasWebhook?: boolean;
+}
+
+export interface SharedItem {
+  fileId: string;
+  type: "file" | "html";
+  name: string;
+  size: number;
+  botId: string;
+  sharedAt: number;
 }
 
 export type MessagePart =

@@ -235,22 +235,40 @@ export function stopTurns(threadId: string) {
   for (const [k, turn] of live) if (k.startsWith(threadId + ":")) turn.ctrl.abort();
 }
 
-export function removeBot(botId: string) {
-  for (const turn of db.savedTurns()) if (turn.botId === botId && turn.askedBy) db.noteSavedTurn(turn.askedBy, helperNote(botId, turn.threadId, "removed"));
-  for (const turn of waitingTurns()) if (turn.botId === botId) endWait(turn.id);
-  const ofBot = (k: string) => k.endsWith(`:${botId}`);
+function dropTurns(dropped: (k: string) => boolean) {
   for (const [k, waiting] of batching) {
-    if (!ofBot(k)) continue;
+    if (!dropped(k)) continue;
     clearTimeout(waiting.timer);
     batching.delete(k);
   }
-  for (const [k, queue] of queues) if (ofBot(k)) for (const turn of queue.splice(0)) turn.done.resolve(null);
-  for (const [k, turn] of live) if (ofBot(k)) turn.ctrl.abort();
+  for (const [k, queue] of queues) if (dropped(k)) for (const turn of queue.splice(0)) turn.done.resolve(null);
+  for (const [k, turn] of live) if (dropped(k)) turn.ctrl.abort();
+}
+
+export function removeBot(botId: string) {
+  for (const turn of db.savedTurns()) if (turn.botId === botId && turn.askedBy) db.noteSavedTurn(turn.askedBy, helperNote(botId, turn.threadId, "removed"));
+  for (const turn of waitingTurns()) if (turn.botId === botId) endWait(turn.id);
+  dropTurns((k) => k.endsWith(`:${botId}`));
   db.deleteBot(botId);
 }
 
-export function settleStatusesIn(threadId: string) {
-  for (const bot of db.listBots()) {
+export function removeFromGroup(threadId: string, botId: string) {
+  const left = key(threadId, botId);
+  for (const turn of waitingTurns()) if (turn.threadId === threadId && turn.botId === botId) endWait(turn.id);
+  dropTurns((k) => k === left);
+  live.delete(left);
+  db.removeMember(threadId, botId);
+  for (const m of db.listMessages(threadId)) if (m.botId === botId && m.parts.some((p) => isOpenCard(p) || isOpenSecret(p))) editMessageParts(m.id, closeCards);
+  const bot = db.getBot(botId)!;
+  settleStatusesIn(threadId, [bot]);
+  publish({ type: "message", message: db.addMessage({ threadId, author: "system", parts: [{ type: "text", text: `${bot.name} left the chat` }] }) });
+  const thread = db.getThread(threadId)!;
+  publish({ type: "thread", thread });
+  return thread;
+}
+
+export function settleStatusesIn(threadId: string, bots = db.listBots()) {
+  for (const bot of bots) {
     if (getStatus(bot.id).threadId !== threadId) continue;
     const other = [...live.keys()].find((k) => k.endsWith(`:${bot.id}`) && !k.startsWith(`${threadId}:`));
     if (other) setStatus(bot.id, { state: "thinking", text: "Thinking…", threadId: other.slice(0, other.indexOf(":")) });
@@ -433,6 +451,13 @@ const closeQuestions = (parts: MessagePart[]) => {
 
 export const isPendingSecret = (p: Extract<MessagePart, { type: "secret" }>) => (p.status ?? "pending") === "pending";
 export const needsSecret = (name: string) => clip(`Needs a secret: ${name}`, 60);
+
+const isOpenSecret = (p: MessagePart) => p.type === "secret" && isPendingSecret(p);
+
+function closeCards(parts: MessagePart[]) {
+  closeQuestions(parts);
+  for (const p of parts) if (p.type === "secret" && isPendingSecret(p)) p.status = "cancelled";
+}
 
 const isOpenCard = (p: MessagePart) =>
   (p.type === "question" && p.answered === undefined) || (p.type === "screen" && !p.outcome) || (p.type === "connector" && !p.connected && !p.closed);
@@ -694,7 +719,7 @@ function buildPrompt(thread: Thread, bot: Bot, msgs: Message[], fresh: boolean):
 async function executeTurn(threadId: string, botId: string, opts: TurnOptions, saved: Saved, note: string): Promise<Message | null> {
   const bot = db.getBot(botId);
   const thread = db.getThread(threadId);
-  if (!bot || !thread) return null;
+  if (!bot || !thread?.memberIds.includes(botId)) return null;
   let routineRun: RoutineRun | null = null;
   if (opts.routine) {
     const { prevPreview = thread.preview, prevUpdatedAt = thread.updatedAt } = opts.routine;
@@ -919,7 +944,7 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions, s
   const onEvent = (e: ProviderEvent) => {
     switch (e.type) {
       case "session":
-        if (provider.resumable && e.id !== sessionId) db.setMemberSession(threadId, botId, e.id, member.last_seen_seq, member.context_hash);
+        if (live.has(key(threadId, botId)) && provider.resumable && e.id !== sessionId) db.setMemberSession(threadId, botId, e.id, member.last_seen_seq, member.context_hash);
         sessionId = e.id;
         break;
       case "text.break":
@@ -1014,8 +1039,8 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions, s
     clearInterval(timer);
     cancelApprovals(ctx);
     turnsByToken.delete(token);
-    live.delete(key(threadId, botId));
   }
+  const leftGroup = !live.delete(key(threadId, botId));
   if (!startsTurns && error && !ctrl.signal.aborted) {
     db.uncountTry(saved.id);
     flush();
@@ -1069,7 +1094,8 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions, s
   // A turn that never produced a session (e.g. auth failure) shouldn't advance what the bot has "seen".
   const passed = !!opts.canPass && !error && isPass(parts);
   const quiet = !passed && !!opts.canQuiet && !error && isQuiet(parts);
-  if (sessionId || resume || !provider.resumable) {
+  if (leftGroup) closeCards(parts);
+  else if (sessionId || resume || !provider.resumable) {
     db.setMemberSession(threadId, botId, sessionId, steered || quiet || waiting ? member.last_seen_seq : snapshotSeq, error || ctrl.signal.aborted ? member.context_hash : contextHash);
   }
   if (routineRun) routineRuns.delete(routineRun);
@@ -1116,10 +1142,10 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions, s
   if (resetsAt && waiting && !gone) holdWait({ id: saved.id, threadId, botId, askedBy: saved.askedBy ?? null, opts }, { resetsAt, auto, messageId: msg.id });
   const asked = parts.some((p) => p.type === "question" && p.answered === undefined);
   const handedOver = parts.findLast((p) => p.type === "screen" && !p.outcome);
-  const connecting = parts.findLast((p) => p.type === "connector" && !p.connected);
+  const connecting = parts.findLast((p) => p.type === "connector" && !p.connected && !p.closed);
   const wantsSecret = parts.findLast((p) => p.type === "secret" && isPendingSecret(p));
   if (remaining <= 0 && !(waiting && !gone)) {
-    if (error && !limit) setStatus(botId, { state: "error", text: clip(error, 60), threadId: null });
+    if (error && !limit && !leftGroup) setStatus(botId, { state: "error", text: clip(error, 60), threadId: null });
     else if (gone) settle(botId);
     else if (wantsSecret?.type === "secret") setStatus(botId, { state: "blocked", text: needsSecret(wantsSecret.name), threadId });
     else if (handedOver?.type === "screen") setStatus(botId, { state: "blocked", text: `Needs you on its ${handedOver.surface === "computer" ? "computer" : "screen"}`, threadId });
@@ -1210,8 +1236,8 @@ export function mentioned(text: string, thread: Thread, selfId: string | null): 
 }
 
 function meantFor(m: Message, thread: Thread, botId: string) {
-  const named = mentioned(textOf(m), thread, null);
-  return !named.length || named.includes(botId);
+  const named = mentionedBots(textOf(m), db.listBots());
+  return thread.kind === "direct" || !named.length || named.some((b) => b.id === botId);
 }
 
 /** The user posts in a thread; decide who answers. */

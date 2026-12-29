@@ -10,6 +10,7 @@ import type {
   Message,
   MessagePart,
   Routine,
+  SharedItem,
   Thread,
   ThreadKind,
   TurnUsage,
@@ -298,6 +299,7 @@ function toThread(r: ThreadRow): Thread {
     preview: cleanPreview(r.id, r.preview),
     unread: r.unread,
     firstUnreadId: r.first_unread_id ?? undefined,
+    hasWebhook: !!getWebhook(r.id),
     needsYou: !!db
       .query(
         `SELECT 1 FROM messages m, json_each(m.parts) p
@@ -364,9 +366,13 @@ export function addUnread(message: Message, preview: string) {
   return updateThread(t.id, { preview, unread: t.unread + 1, firstUnreadId: keep ? t.firstUnreadId : message.id });
 }
 export function addMember(threadId: string, botId: string) {
-  const pos = (db.query("SELECT COUNT(*) AS n FROM thread_members WHERE thread_id = ?").get(threadId) as { n: number }).n;
+  const pos = (db.query("SELECT COALESCE(MAX(position) + 1, 0) AS n FROM thread_members WHERE thread_id = ?").get(threadId) as { n: number }).n;
   db.query("INSERT OR IGNORE INTO thread_members (thread_id, bot_id, position) VALUES (?, ?, ?)").run(threadId, botId, pos);
 }
+export const removeMember = db.transaction((threadId: string, botId: string) => {
+  db.query("DELETE FROM saved_turns WHERE thread_id = ? AND bot_id = ?").run(threadId, botId);
+  db.query("DELETE FROM thread_members WHERE thread_id = ? AND bot_id = ?").run(threadId, botId);
+});
 export function deleteThread(id: string, origin: EventOrigin = { actor: "system" }) {
   db.transaction(() => {
     const row = db.query("SELECT kind FROM threads WHERE id = ?").get(id) as { kind: ThreadKind } | null;
@@ -721,6 +727,24 @@ export function addFile(f: Omit<FileRow, "id" | "created_at">): FileRow {
 }
 export function getFile(id: string): FileRow | null {
   return db.query("SELECT * FROM files WHERE id = ?").get(id) as FileRow | null;
+}
+
+export function listShared(threadId: string): SharedItem[] {
+  const shared = db
+    .query(
+      `SELECT f.id AS fileId, json_extract(p.value, '$.type') AS type, COALESCE(json_extract(p.value, '$.title'), f.name) AS name,
+         f.size, m.bot_id AS botId, m.created_at AS sharedAt
+       FROM messages m, json_each(m.parts) p JOIN files f ON f.id = json_extract(p.value, '$.fileId')
+       WHERE m.thread_id = ? AND m.author = 'bot' AND json_extract(p.value, '$.type') IN ('file', 'html')
+       ORDER BY m.seq DESC, p.key DESC`,
+    )
+    .all(threadId) as SharedItem[];
+  const newest = new Map<string, SharedItem>();
+  for (const item of shared) {
+    const same = JSON.stringify([item.type, item.name, item.size]);
+    if (!newest.has(same)) newest.set(same, item);
+  }
+  return [...newest.values()];
 }
 
 export const TOOL_NAMES = [
