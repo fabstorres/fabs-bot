@@ -39,3 +39,17 @@ export function formatTime(ts: number) {
   if (diff < 6) return d.toLocaleDateString([], { weekday: "short" });
   return d.toLocaleDateString([], { month: "short", day: "numeric" });
 }
+
+export function formatTimeLine(ts: number, now: number) {
+  const date = new Date(ts);
+  const today = new Date(now);
+  const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
+  const year = date.getFullYear() === today.getFullYear() ? undefined : "numeric";
+  const day =
+    date.toDateString() === today.toDateString()
+      ? "Today"
+      : date.toDateString() === yesterday.toDateString()
+        ? "Yesterday"
+        : date.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric", year });
+  return `${day} ${date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
+}

@@ -186,7 +186,7 @@ test.skipIf(!screen.findChromium() || computer.computerSupport() !== "ready")(
     const page = join(scratch, "page.html");
     writeFileSync(page, "<title>Page</title><h1>Page</h1>");
     expect((await call(caller, "screen_open", { url: `file://${page}` })).result.isError).toBeFalsy();
-    const viewer = { botId: caller.id, ready: true, pending: null, send() {} };
+    const viewer = { botId: caller.id, deviceId: null, ready: true, pending: null, send() {} };
     screen.watchScreen(viewer);
     screen.viewerMessage(viewer, JSON.stringify({ type: "take" }));
     expect((await call(caller, "computer_open", { command: "true" })).result.isError).toBe(true);
