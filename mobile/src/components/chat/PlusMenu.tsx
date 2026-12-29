@@ -7,6 +7,7 @@ import { Glass } from "@/components/Glass";
 import { Text } from "@/components/ui/text";
 import { currentPairing } from "@/connection";
 import { deleteCopy } from "@/files";
+import { useListMoved } from "@/home";
 import { cn } from "@/lib/utils";
 import { PICKER, pickFiles, pickPhotos, readPhotos } from "@/photos";
 import { useStore } from "@/store";
@@ -70,6 +71,7 @@ const OPTIONS: { label: string; icon: LucideIcon; circle: string; choose: Choose
 ];
 
 export function PlusMenu({ threadId, bottom, onClose }: { threadId: string; bottom: number; onClose(): void }) {
+  useListMoved(onClose);
   const pick = (choose: Choose) => {
     onClose();
     const paired = currentPairing();
