@@ -1,22 +1,17 @@
 import * as ImagePicker from "expo-image-picker";
 import { Camera, Folder, Image as ImageIcon, type LucideIcon } from "lucide-react-native";
 import { Pressable, View } from "react-native";
-import Animated, { ReduceMotion, ZoomIn, ZoomOut } from "react-native-reanimated";
 import { addPhotos, draftOf, notice, useChat, type Photo } from "@/chat";
-import { Glass } from "@/components/Glass";
+import { Menu } from "@/components/Menu";
 import { Text } from "@/components/ui/text";
 import { currentPairing } from "@/connection";
 import { deleteCopy } from "@/files";
-import { useListMoved } from "@/home";
 import { cn } from "@/lib/utils";
 import { PICKER, pickFiles, pickPhotos, readPhotos } from "@/photos";
-import { useReduceMotion } from "@/reduce-motion";
 import { useStore } from "@/store";
 
 export const MAX_PHOTOS = 6;
 const MAX_FILE_MB = 100;
-const OPEN = ZoomIn.duration(180).reduceMotion(ReduceMotion.Never);
-const CLOSE = ZoomOut.duration(120).reduceMotion(ReduceMotion.Never);
 
 const roomIn = (threadId: string) => MAX_PHOTOS - draftOf(useChat.getState(), threadId).photos.length;
 
@@ -74,8 +69,6 @@ const OPTIONS: { label: string; icon: LucideIcon; circle: string; choose: Choose
 ];
 
 export function PlusMenu({ threadId, bottom, onClose }: { threadId: string; bottom: number; onClose(): void }) {
-  useListMoved(onClose);
-  const animated = useReduceMotion() === false;
   const pick = (choose: Choose) => {
     onClose();
     const paired = currentPairing();
@@ -83,22 +76,17 @@ export function PlusMenu({ threadId, bottom, onClose }: { threadId: string; bott
     if (same() && roomIn(threadId) > 0) void choose(threadId, same);
   };
   return (
-    <View accessibilityViewIsModal onAccessibilityEscape={onClose} className="absolute inset-0">
-      <Pressable accessibilityRole="button" accessibilityLabel="Close menu" onPressIn={onClose} onPress={onClose} className="absolute inset-0" />
-      <Animated.View entering={animated ? OPEN : undefined} exiting={animated ? CLOSE : undefined} className="absolute left-5" style={{ bottom, transformOrigin: "bottom left" }}>
-        <Glass accessibilityRole="menu" className="min-w-[275px] rounded-[32px] py-2">
-          {OPTIONS.map(({ label, icon: Icon, circle, choose }) => (
-            <Pressable key={label} accessibilityRole="button" onPress={() => pick(choose)} className="min-h-[52px] flex-row items-center gap-3.5 px-4 active:opacity-50">
-              <View className={cn("size-[34px] items-center justify-center rounded-full", circle)}>
-                <Icon size={18} strokeWidth={2.25} color="#ffffff" />
-              </View>
-              <Text maxFontSizeMultiplier={2} className="text-[17px]">
-                {label}
-              </Text>
-            </Pressable>
-          ))}
-        </Glass>
-      </Animated.View>
-    </View>
+    <Menu place={{ left: 20, bottom, minWidth: 275, transformOrigin: "bottom left" }} onClose={onClose}>
+      {OPTIONS.map(({ label, icon: Icon, circle, choose }) => (
+        <Pressable key={label} accessibilityRole="button" onPress={() => pick(choose)} className="min-h-[52px] flex-row items-center gap-3.5 px-4 active:opacity-50">
+          <View className={cn("size-[34px] items-center justify-center rounded-full", circle)}>
+            <Icon size={18} strokeWidth={2.25} color="#ffffff" />
+          </View>
+          <Text maxFontSizeMultiplier={2} className="text-[17px]">
+            {label}
+          </Text>
+        </Pressable>
+      ))}
+    </Menu>
   );
 }
