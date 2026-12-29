@@ -513,7 +513,7 @@ function RailItem({
 }) {
   return (
     <Tooltip>
-      <TooltipTrigger asChild onFocus={(e) => !e.currentTarget.matches(":focus-visible") && e.preventDefault()}>
+      <TooltipTrigger asChild onFocus={(e) => !(e.relatedTarget && e.currentTarget.matches(":focus-visible")) && e.preventDefault()}>
         <button
           aria-label={label}
           aria-current={active ? "page" : undefined}
