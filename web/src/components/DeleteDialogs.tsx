@@ -1,7 +1,7 @@
 import { useId, useState, type ReactNode } from "react";
 import type { Bot, Thread } from "../../../shared/types";
 import { api } from "../api";
-import { chatDeleted, closeModal, focusChat, threadTitle, useStore } from "../store";
+import { apply, chatPlace, closeModal, focusChat, threadTitle, useStore } from "../store";
 import { BotAvatar } from "./BotAvatar";
 import { Modal } from "./Modal";
 import { Button } from "@/components/ui/button";
@@ -95,7 +95,8 @@ function DeleteBot({ bot, ...closing }: Closing & { bot: Bot }) {
 export function DeleteChat({ id }: { id: string }) {
   const bot = useStore((s) => s.bots.find((b) => b.id === id));
   const thread = useStore((s) => s.threads.find((t) => t.id === id));
-  const closing = { onDeleted: () => chatDeleted(id), onClose: closeModal, onClosed: () => focusChat(id) };
-  if (bot) return <DeleteBot bot={bot} {...closing} />;
-  return thread ? <DeleteThread thread={thread} {...closing} /> : null;
+  const [place] = useState(() => chatPlace(id));
+  const closing = { onClose: closeModal, onClosed: () => focusChat(id, place) };
+  if (bot) return <DeleteBot bot={bot} onDeleted={() => apply({ type: "bot.deleted", botId: id })} {...closing} />;
+  return thread ? <DeleteThread thread={thread} onDeleted={() => apply({ type: "thread.deleted", threadId: id })} {...closing} /> : null;
 }

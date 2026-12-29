@@ -60,6 +60,7 @@ export function useRows() {
 
 export function Sidebar() {
   const bots = useStore((s) => s.bots);
+  const hasChats = useStore((s) => s.bots.length > 0 || s.threads.some((t) => t.kind === "group"));
   const creating = useStore((s) => s.creating);
   const collapsed = useStore((s) => s.sidebarCollapsed);
   const wide = useWide();
@@ -73,7 +74,7 @@ export function Sidebar() {
         <WindowControls />
         <h1 className="flex-1 text-lg font-semibold tracking-tight md:sr-only [[data-title-bar]_&]:sr-only">Fabs Bot</h1>
         <SearchButton side="bottom" className="ml-auto" />
-        <Button variant="ghost" size="icon" className="rounded-full" onClick={startCreating} aria-label="New bot" title="New bot">
+        <Button id="new-bot" variant="ghost" size="icon" className="rounded-full" onClick={startCreating} aria-label="New bot" title="New bot">
           <Plus className="size-5" />
         </Button>
       </header>
@@ -94,14 +95,12 @@ export function Sidebar() {
 
         <nav aria-label="Chats" className="flex-1 overflow-y-auto px-2 pb-2">
           {bots.length === 0 && (
-            <>
-              <div className="flex items-center gap-3 rounded-2xl bg-sidebar-accent px-3 py-3">
-                <BotAvatar shape="blob" color="#1478FF" size={44} />
-                <span className="font-medium">Create your first Bot</span>
-              </div>
-              <p className="mt-24 text-center text-muted-foreground">No chats yet</p>
-            </>
+            <div className="flex items-center gap-3 rounded-2xl bg-sidebar-accent px-3 py-3">
+              <BotAvatar shape="blob" color="#1478FF" size={44} />
+              <span className="font-medium">Create your first Bot</span>
+            </div>
           )}
+          {!hasChats && <p className="mt-24 text-center text-muted-foreground">No chats yet</p>}
           {creating && bots.length > 0 && (
             <div className="flex items-center gap-3 rounded-2xl bg-sidebar-accent px-3 py-3">
               <BotAvatar shape="blob" color="#CFCFCA" size={44} />
@@ -153,7 +152,7 @@ function RowMenu({ row, children }: { row: Row; children: ReactNode }) {
   const name = useStore((s) => (row.kind === "bot" ? row.bot.name : threadTitle(row.thread, s.bots)));
   const threads = row.kind === "bot" ? row.threads : [row.thread];
   const unread = threads.filter((t) => t.unread > 0);
-  const latest = threads[0];
+  const chat = useStore((s) => threads.find((t) => t.id === s.openThreadId)) ?? threads[0];
 
   async function copyId(threadId: string) {
     if (await copyToClipboard(threadId)) toast.success("Conversation ID copied");
@@ -171,24 +170,24 @@ function RowMenu({ row, children }: { row: Row; children: ReactNode }) {
             {pinned ? <PinOff /> : <Pin />} {pinned ? "Unpin" : "Pin"}
           </ContextMenuItem>
         )}
-        {latest && (
+        {chat && (
           <>
             {unread.length > 0 ? (
               <ContextMenuItem onSelect={() => updateChat(Promise.all(unread.map((t) => api.post(`/api/threads/${t.id}/read`))))}>
                 <Bell /> Mark as read
               </ContextMenuItem>
             ) : (
-              <ContextMenuItem onSelect={() => updateChat(markUnread(latest.id))}>
+              <ContextMenuItem onSelect={() => updateChat(markUnread(chat.id))}>
                 <BellDot /> Mark as unread
               </ContextMenuItem>
             )}
             <ContextMenuSeparator />
-            <ContextMenuItem onSelect={() => updateChat(copyId(latest.id))}>
+            <ContextMenuItem onSelect={() => updateChat(copyId(chat.id))}>
               <Copy /> Copy conversation ID
             </ContextMenuItem>
           </>
         )}
-        {(latest || !isLead(row)) && <ContextMenuSeparator />}
+        {(chat || !isLead(row)) && <ContextMenuSeparator />}
         <ContextMenuItem variant="destructive" onSelect={() => openModal({ kind: "delete", id, name })}>
           <Trash2 /> Delete
         </ContextMenuItem>
@@ -434,7 +433,7 @@ function Rail({ pinned, rest }: { pinned: Row[]; rest: Row[] }) {
           </nav>
         </div>
         <footer className="flex flex-col items-center gap-1 pt-2 pb-[max(12px,env(safe-area-inset-bottom))]">
-          <RailButton label="New bot" onClick={startCreating}>
+          <RailButton id="new-bot" label="New bot" onClick={startCreating}>
             <Plus className="size-5" />
           </RailButton>
           <SearchButton side="right" />

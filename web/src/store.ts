@@ -93,11 +93,12 @@ function upsert<T extends { id: string }>(list: T[], item: T): T[] {
   return next;
 }
 
-function apply(e: ServerEvent) {
+export function apply(e: ServerEvent) {
   switch (e.type) {
     case "hello": {
       const { loaded, openThreadId, modal } = get();
       const threads = e.threads.filter((t) => t.kind !== "direct" || t.memberIds.length > 0);
+      if (!threads.find((t) => t.id === keptUnread)?.unread) keptUnread = null;
       set({
         bots: e.bots,
         statuses: Object.fromEntries(e.statuses.map((s) => [s.botId, s])),
@@ -107,7 +108,7 @@ function apply(e: ServerEvent) {
         screens: Object.fromEntries(e.screens.map((s) => [s.botId, s])),
         chromium: e.chromium,
         computers: Object.fromEntries(e.computers.map((s) => [s.botId, s])),
-        pins: e.pins,
+        pins: e.pins ?? [],
         loaded: true,
         devicesVersion: get().devicesVersion + 1,
         connectorsVersion: get().connectorsVersion + 1,
@@ -133,10 +134,12 @@ function apply(e: ServerEvent) {
     case "status":
       set({ statuses: { ...get().statuses, [e.status.botId]: e.status } });
       break;
-    case "thread":
-      if (e.thread.id === keptUnread && !e.thread.unread) keptUnread = null;
+    case "thread": {
+      const before = get().threads.find((t) => t.id === e.thread.id);
+      if (e.thread.id === keptUnread && before?.unread && !e.thread.unread) keptUnread = null;
       set({ threads: upsert(get().threads, e.thread).sort((a, b) => b.updatedAt - a.updatedAt) });
       break;
+    }
     case "thread.deleted":
       set({
         threads: get().threads.filter((t) => t.id !== e.threadId),
@@ -174,9 +177,9 @@ function apply(e: ServerEvent) {
       set({ links: get().links.filter((l) => l.id !== e.linkId) });
       break;
     case "pins": {
-      const focused = document.activeElement?.closest<HTMLElement>("[data-chat]")?.dataset.chat;
+      const focused = chatOf(document.activeElement);
       flushSync(() => set({ pins: e.ids }));
-      if (focused && document.activeElement === document.body) focusChat(focused);
+      if (focused) focusChat(focused);
       break;
     }
     case "devices":
@@ -372,9 +375,17 @@ export async function openDirect(botId: string) {
   enterThread(await api.post<Thread>(`/api/bots/${botId}/direct`));
 }
 
-export const focusChat = (id: string) => document.querySelector<HTMLElement>(`[data-chat="${id}"] button`)?.focus();
+const chatOf = (element: Element | null) => element?.closest<HTMLElement>("[data-chat]")?.dataset.chat;
+const chatButtons = () => [...document.querySelectorAll<HTMLElement>("[data-chat] button")];
+export const chatPlace = (id: string) => chatButtons().findIndex((button) => chatOf(button) === id);
 
-export function chatDeleted(id: string) {
+export function focusChat(id: string, place = 0) {
+  if (document.activeElement !== document.body) return;
+  const chats = chatButtons();
+  (chats[chatPlace(id)] ?? chats[place] ?? chats.at(-1) ?? document.getElementById("new-bot"))?.focus();
+}
+
+function chatDeleted(id: string) {
   const { modal } = get();
   if (modal?.kind !== "delete" || modal.id !== id) return;
   set({ modal: null });
@@ -382,8 +393,13 @@ export function chatDeleted(id: string) {
 }
 
 export async function markUnread(threadId: string) {
-  await api.post(`/api/threads/${threadId}/unread`);
   if (threadId === get().openThreadId) keptUnread = threadId;
+  try {
+    await api.post(`/api/threads/${threadId}/unread`);
+  } catch (e) {
+    if (keptUnread === threadId) keptUnread = null;
+    throw e;
+  }
 }
 
 export function enterThread(t: Thread) {
