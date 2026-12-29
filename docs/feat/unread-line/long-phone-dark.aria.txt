@@ -1,0 +1,39 @@
+# Onyx, 430x932, dark
+- region "Thread with Onyx":
+  - button "Back"
+  - button "Open desk": Onyx
+  - button "More"
+  - log "Conversation":
+    - time: Today 6:27 AM
+    - paragraph: Check every supplier and tell me what you find.
+    - paragraph: On it. I'll write one note per supplier.
+    - separator "Unread"
+    - paragraph: "Supplier 1: they can deliver 120 mugs a week. The first box takes 2 days, and a sample is on its way."
+    - paragraph: "Supplier 2: they can deliver 160 mugs a week. The first box takes 3 days, and a sample is on its way."
+    - paragraph: "Supplier 3: they can deliver 200 mugs a week. The first box takes 4 days, and a sample is on its way."
+    - paragraph: "Supplier 4: they can deliver 240 mugs a week. The first box takes 5 days, and a sample is on its way."
+    - paragraph: "Supplier 5: they can deliver 280 mugs a week. The first box takes 6 days, and a sample is on its way."
+    - paragraph: "Supplier 6: they can deliver 320 mugs a week. The first box takes 2 days, and a sample is on its way."
+    - paragraph: "Supplier 7: they can deliver 360 mugs a week. The first box takes 3 days, and a sample is on its way."
+    - paragraph: "Supplier 8: they can deliver 400 mugs a week. The first box takes 4 days, and a sample is on its way."
+    - paragraph: "Supplier 9: they can deliver 440 mugs a week. The first box takes 5 days, and a sample is on its way."
+    - paragraph: "Supplier 10: they can deliver 480 mugs a week. The first box takes 6 days, and a sample is on its way."
+    - paragraph: "Supplier 11: they can deliver 520 mugs a week. The first box takes 2 days, and a sample is on its way."
+    - paragraph: "Supplier 12: they can deliver 560 mugs a week. The first box takes 3 days, and a sample is on its way."
+    - paragraph: "Supplier 13: they can deliver 600 mugs a week. The first box takes 4 days, and a sample is on its way."
+    - paragraph: "Supplier 14: they can deliver 640 mugs a week. The first box takes 5 days, and a sample is on its way."
+    - paragraph: "Supplier 15: they can deliver 680 mugs a week. The first box takes 6 days, and a sample is on its way."
+    - paragraph: "Supplier 16: they can deliver 720 mugs a week. The first box takes 2 days, and a sample is on its way."
+    - paragraph: "Supplier 17: they can deliver 760 mugs a week. The first box takes 3 days, and a sample is on its way."
+    - paragraph: "Supplier 18: they can deliver 800 mugs a week. The first box takes 4 days, and a sample is on its way."
+    - paragraph: "Supplier 19: they can deliver 840 mugs a week. The first box takes 5 days, and a sample is on its way."
+    - paragraph: "Supplier 20: they can deliver 880 mugs a week. The first box takes 6 days, and a sample is on its way."
+    - paragraph: "Supplier 21: they can deliver 920 mugs a week. The first box takes 2 days, and a sample is on its way."
+    - paragraph: "Supplier 22: they can deliver 960 mugs a week. The first box takes 3 days, and a sample is on its way."
+    - paragraph: "Supplier 23: they can deliver 1000 mugs a week. The first box takes 4 days, and a sample is on its way."
+    - paragraph: "Supplier 24: they can deliver 1040 mugs a week. The first box takes 5 days, and a sample is on its way."
+  - button "Attach"
+  - textbox "Message":
+    - paragraph
+  - button "Dictate"
+  - button "Send" [disabled]

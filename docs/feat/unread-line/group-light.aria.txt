@@ -1,0 +1,23 @@
+# Coffee launch, 1440x900, light
+- region "Thread with Coffee launch":
+  - button "Collapse sidebar" [expanded]
+  - button "Open desk": Coffee launch
+  - button "More"
+  - log "Conversation":
+    - time: Today 9:07 AM
+    - paragraph: Can you three get the coffee launch ready for Friday?
+    - text: Maple
+    - paragraph: Yes. Juno takes the copy and Onyx checks the budget. I'll keep the list.
+    - text: Juno
+    - paragraph: Here is a first draft. It leads with the taste, then the price.
+    - paragraph: I made the headline shorter.
+    - separator "Unread"
+    - text: Juno
+    - paragraph: It fits on the poster in one line now.
+    - text: Onyx
+    - paragraph: The budget holds at 1,200 mugs. Above that we need a second supplier.
+  - button "Attach"
+  - textbox "Message":
+    - paragraph
+  - button "Dictate"
+  - button "Send" [disabled]
