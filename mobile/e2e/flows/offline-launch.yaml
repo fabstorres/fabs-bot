@@ -10,6 +10,7 @@ appId: codes.fabs.bot.mobile
 - assertNotVisible: Connect to your PC
 - runFlow: { file: shoot.yaml, env: { NAME: 11-offline-launch } }
 - runScript: { file: control.js, env: { ACTION: /server-start } }
+- runFlow: open-list.yaml
 - extendedWaitUntil:
     visible: Design Studio.*
     timeout: 60000

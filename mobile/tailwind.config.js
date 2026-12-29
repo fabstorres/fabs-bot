@@ -12,6 +12,8 @@ const TOKENS = [
   "muted-foreground",
   "accent",
   "accent-foreground",
+  "sidebar",
+  "sidebar-accent",
   "destructive",
   "border",
   "input",

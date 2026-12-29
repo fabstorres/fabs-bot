@@ -1,6 +1,6 @@
 appId: codes.fabs.bot.mobile
 ---
-- tapOn: Back
+- runFlow: open-list.yaml
 - tapOn: { id: bot-Chief of Staff }
 - extendedWaitUntil:
     visible: What should I own for you\?

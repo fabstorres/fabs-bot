@@ -2,6 +2,7 @@ appId: codes.fabs.bot.mobile
 ---
 - stopApp
 - launchApp
+- runFlow: open-list.yaml
 - extendedWaitUntil:
     visible: Design Studio.*
     timeout: 30000

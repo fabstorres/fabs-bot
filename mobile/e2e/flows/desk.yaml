@@ -82,8 +82,8 @@ appId: codes.fabs.bot.mobile
     notVisible: Couldn't refresh.*
     timeout: 60000
 - repeat:
-    times: 4
+    times: 3
     commands:
       - tapOn: Back
       - waitForAnimationToEnd
-- assertVisible: Search
+- runFlow: open-list.yaml

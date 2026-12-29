@@ -1,140 +1,89 @@
-import { Plus, Search, Settings } from "lucide-react-native";
-import { useState } from "react";
-import { ActivityIndicator, FlatList, Pressable, TextInput, View } from "react-native";
+import type { ReactNode } from "react";
+import { ActivityIndicator, View } from "react-native";
+import { Drawer, useDrawerProgress } from "react-native-drawer-layout";
+import Animated, { useAnimatedStyle } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { openRow, openScreen } from "@/chat";
-import { BotShape, ShapeCluster } from "@/components/BotShape";
+import { openScreen } from "@/chat";
+import { BotList } from "@/components/BotList";
+import { ChatView } from "@/components/chat/ChatView";
+import { MenuButton } from "@/components/MenuButton";
 import { OfflineNote } from "@/components/OfflineNote";
-import { RoundButton } from "@/components/RoundButton";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
-import { useHourCycle } from "@/hour-cycle";
-import { botNote, buildRows, formatTime, type Flag, type Row } from "@/rows";
+import { setDragging, setListOpen, useHome } from "@/home";
 import { useStore } from "@/store";
-import { useAccessibilityText } from "@/text-size";
 import { useTheme } from "@/theme";
-import { cn } from "@/lib/utils";
 
-const FLAG_LABEL = { needs: "Needs you", unread: "Unread" } as const;
+const CORNER = 44;
+const SWIPE_EDGE = 80;
+const WIDTH_NO_SWIPE_ENDS_ON = "80.01%";
 
-function FlagDot({ flag }: { flag: Exclude<Flag, null> }) {
-  return <View className={cn("size-2.5 rounded-full", flag === "needs" ? "bg-waiting" : "bg-blue-500")} />;
+const openList = () => setListOpen(true);
+const closeList = () => setListOpen(false);
+const startDragging = () => setDragging(true);
+const stopDragging = () => setDragging(false);
+
+function Card({ children }: { children: ReactNode }) {
+  const progress = useDrawerProgress();
+  const { colors } = useTheme();
+  const style = useAnimatedStyle(() => ({ borderRadius: CORNER * progress.value }));
+  return <Animated.View style={[{ flex: 1, overflow: "hidden", borderCurve: "continuous", backgroundColor: colors.background }, style]}>{children}</Animated.View>;
 }
 
-function RowView({ row }: { row: Row }) {
-  const hourCycle = useHourCycle();
-  const bots = useStore((s) => s.bots);
-  const stacked = useAccessibilityText();
-  const status = useStore((s) => (row.kind === "bot" ? s.statuses[row.bot.id] : undefined));
-  const name = row.kind === "bot" ? row.bot.name : row.title;
-  const tag = row.kind === "bot" ? row.bot.label : "";
-  const updated = row.kind === "bot" ? row.latest?.updatedAt : row.thread.updatedAt;
-  const note = row.kind === "bot" ? botNote(row, status, bots) : { text: row.thread.preview, tone: "muted" as const };
-  const label = [name, tag, row.flag && FLAG_LABEL[row.flag], note.text].filter(Boolean).join(", ");
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} testID={`${row.kind}-${name}`} onPress={() => openRow(row)} className="flex-row items-center gap-3 px-4 py-2.5 active:bg-accent">
-      {row.kind === "bot" ? <BotShape shape={row.bot.shape} color={row.bot.color} state={status?.state} /> : <ShapeCluster bots={row.members} />}
-      <View className="min-w-0 flex-1 gap-0.5">
-        <View className={cn("gap-x-2", !stacked && "flex-row items-center")}>
-          <View className={cn("min-w-0 flex-row items-center gap-1.5", !stacked && "flex-1")}>
-            <Text numberOfLines={stacked ? 2 : 1} className="shrink text-base font-semibold">
-              {name}
-            </Text>
-            {tag && !stacked ? (
-              <View className="max-w-[45%] shrink-0 rounded-md bg-secondary px-1.5 py-0.5">
-                <Text numberOfLines={1} className="text-xs text-muted-foreground">
-                  {tag}
-                </Text>
-              </View>
-            ) : null}
-          </View>
-          {updated ? (
-            <Text numberOfLines={1} className="shrink-0 text-[13px] text-muted-foreground">
-              {formatTime(updated, hourCycle)}
-            </Text>
-          ) : null}
-        </View>
-        <View className="flex-row items-center gap-2">
-          <Text numberOfLines={1} className={cn("flex-1 text-sm", note.tone === "blocked" ? "text-blocked" : "text-muted-foreground")}>
-            {note.text || " "}
-          </Text>
-          {row.flag && <FlagDot flag={row.flag} />}
-        </View>
-      </View>
-    </Pressable>
-  );
-}
-
-function Empty({ search }: { search: string | null }) {
+function NoChat() {
+  const insets = useSafeAreaInsets();
   const loaded = useStore((s) => s.loaded);
   const offline = useStore((s) => s.offlineShown);
+  const empty = useStore((s) => s.bots.length === 0);
   const hostname = useStore((s) => s.hostname) ?? "your PC";
-  if (search) return <Text className="mt-16 px-8 text-center text-muted-foreground">Nothing matches "{search}".</Text>;
-  if (loaded) return <Text className="mt-16 px-8 text-center text-muted-foreground">No bots yet. Tap + to make one.</Text>;
-  if (offline) return null;
   return (
-    <View className="mt-16 items-center gap-3">
-      <ActivityIndicator />
-      <Text className="text-muted-foreground">Connecting to {hostname}…</Text>
+    <View className="flex-1" style={{ paddingTop: insets.top }}>
+      <View className="mb-2 flex-row px-4">
+        <MenuButton onPress={openList} />
+      </View>
+      {offline && <OfflineNote />}
+      <View className="flex-1 items-center justify-center gap-4 px-8" style={{ paddingBottom: insets.top + insets.bottom }}>
+        {loaded ? (
+          <>
+            <Text className="text-center text-[17px] text-muted-foreground">{empty ? "No bots yet." : "Pick a bot to start chatting."}</Text>
+            <Button onPress={() => (empty ? openScreen("/new-bot") : openList())} className="min-h-12 rounded-full px-6">
+              <Text className="text-[17px]">{empty ? "Make a bot" : "Show bots"}</Text>
+            </Button>
+          </>
+        ) : (
+          !offline && (
+            <>
+              <ActivityIndicator />
+              <Text className="text-center text-muted-foreground">Connecting to {hostname}…</Text>
+            </>
+          )
+        )}
+      </View>
     </View>
   );
 }
 
-export default function Bots() {
-  const insets = useSafeAreaInsets();
-  const { colors } = useTheme();
-  const bots = useStore((s) => s.bots);
-  const threads = useStore((s) => s.threads);
-  const connected = useStore((s) => s.connection === "connected");
-  const offlineShown = useStore((s) => s.offlineShown);
+export default function Home() {
+  const { colors, dark } = useTheme();
+  const threadId = useHome((s) => s.threadId);
+  const listOpen = useHome((s) => s.listOpen);
   const loaded = useStore((s) => s.loaded);
-  const [search, setSearch] = useState<string | null>(null);
-  const rows = buildRows(bots, threads, search ?? "");
-
   return (
-    <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
-      <View className="min-h-14 flex-row items-center gap-2 px-4 py-1.5">
-        {search === null ? (
-          <>
-            <RoundButton icon={Settings} label={`PC and settings, ${connected ? "connected" : "not connected"}`} onPress={() => openScreen("/settings")}>
-              <View className={cn("absolute right-0.5 bottom-0.5 size-3 rounded-full border-2 border-background", connected ? "bg-working" : "bg-muted-foreground")} />
-            </RoundButton>
-            <View className="flex-1" />
-            <RoundButton icon={Search} label="Search" onPress={() => setSearch("")} />
-            <RoundButton icon={Plus} label="New bot" onPress={() => openScreen("/new-bot")} />
-          </>
-        ) : (
-          <>
-            <View className="min-h-11 flex-1 flex-row items-center gap-2 rounded-full bg-secondary px-4 py-2">
-              <Search size={16} color={colors["muted-foreground"]} />
-              <TextInput
-                autoFocus
-                value={search}
-                onChangeText={setSearch}
-                placeholder="Search"
-                placeholderTextColor={colors["muted-foreground"]}
-                accessibilityLabel="Search bots and chats"
-                autoCorrect={false}
-                returnKeyType="search"
-                className="flex-1 text-[1rem] text-foreground"
-              />
-            </View>
-            <Button variant="ghost" onPress={() => setSearch(null)}>
-              <Text>Cancel</Text>
-            </Button>
-          </>
-        )}
-      </View>
-      {offlineShown && <OfflineNote showing={loaded ? "Showing the last list." : undefined} />}
-      <FlatList
-        data={rows}
-        keyExtractor={(row) => row.key}
-        renderItem={({ item }) => <RowView row={item} />}
-        ListEmptyComponent={<Empty search={search} />}
-        keyboardDismissMode="on-drag"
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingBottom: insets.bottom + 16 }}
-      />
-    </View>
+    <Drawer
+      open={listOpen}
+      onOpen={openList}
+      onClose={closeList}
+      onGestureStart={startDragging}
+      onGestureEnd={stopDragging}
+      drawerType="back"
+      swipeEdgeWidth={SWIPE_EDGE}
+      overlayAccessibilityLabel="Close the list"
+      overlayStyle={{ backgroundColor: dark ? "rgba(0,0,0,0.45)" : "rgba(0,0,0,0.12)", borderRadius: CORNER }}
+      drawerStyle={{ width: WIDTH_NO_SWIPE_ENDS_ON }}
+      style={{ backgroundColor: colors.sidebar }}
+      renderDrawerContent={() => <BotList />}
+    >
+      <Card>{threadId && loaded ? <ChatView key={threadId} threadId={threadId} onMenu={openList} /> : <NoChat />}</Card>
+    </Drawer>
   );
 }

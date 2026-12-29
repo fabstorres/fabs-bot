@@ -59,7 +59,7 @@ const native: Record<string, object> = {
   "expo-network": { getNetworkStateAsync: async () => ({ isConnected: true }), addNetworkStateListener: () => null },
   "expo-router": { router: { navigate: (to: string | { params: { id: string } }) => opened.push(typeof to === "string" ? to : to.params.id) }, useFocusEffect: () => null },
   "expo-secure-store": { setItemAsync: async () => null, getItemAsync: async () => null, deleteItemAsync: async () => null },
-  "react-native": { Alert: { alert: (_: string, why: string) => alerts.push(why) }, AppState: { currentState: "active", addEventListener: () => null }, Platform: { Version: "26.2" }, Share: {} },
+  "react-native": { Alert: { alert: (_: string, why: string) => alerts.push(why) }, AppState: { currentState: "active", addEventListener: () => null }, Keyboard: {}, Platform: { Version: "26.2" }, Settings: { get: () => null, set: ({ chat }: { chat: string }) => chat && opened.push(chat) }, Share: {} },
 };
 plugin({
   name: "the iPhone's own modules",
