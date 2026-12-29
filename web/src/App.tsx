@@ -5,6 +5,7 @@ import { backToDesk, offlineReason, offlineTitle, reconnect, restoreView, showOf
 import { BotAvatar } from "./components/BotAvatar";
 import { BotEditor } from "./components/BotEditor";
 import { Chat } from "./components/Chat";
+import { DeleteChat } from "./components/DeleteDialogs";
 import { DeskPanel } from "./components/DeskPanel";
 import { NewBot } from "./components/NewBot";
 import { LimitsDialog } from "./components/Limits";
@@ -88,6 +89,7 @@ export function App() {
       {modal?.kind === "bot" && <BotEditor botId={modal.botId} />}
       {modal?.kind === "file" && <FileViewer url={modal.url} name={modal.name} />}
       {modal?.kind === "visual" && <VisualModal fileId={modal.fileId} title={modal.title} />}
+      {modal?.kind === "delete" && <DeleteChat id={modal.id} />}
     </div>
   );
 }

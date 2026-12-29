@@ -1,13 +1,13 @@
 import { useId, useState, type ReactNode } from "react";
 import type { Bot, Thread } from "../../../shared/types";
 import { api } from "../api";
-import { threadTitle, useStore } from "../store";
+import { chatDeleted, closeModal, focusChat, threadTitle, useStore } from "../store";
 import { BotAvatar } from "./BotAvatar";
 import { Modal } from "./Modal";
 import { Button } from "@/components/ui/button";
 
 interface Closing {
-  onDeleted?(): void;
+  onDeleted(): void;
   onClose(): void;
   onClosed(): void;
 }
@@ -21,8 +21,7 @@ function DeleteDialog({ name, path, children, onDeleted, onClose, onClosed }: Cl
     setError("");
     try {
       await api.del(path);
-      onClose();
-      onDeleted?.();
+      onDeleted();
     } catch (e) {
       setError((e as Error).message);
       setBusy(false);
@@ -84,11 +83,19 @@ export function DeleteThread({ thread, ...closing }: Closing & { thread: Thread 
   );
 }
 
-export function DeleteBot({ bot, ...closing }: Closing & { bot: Bot }) {
+function DeleteBot({ bot, ...closing }: Closing & { bot: Bot }) {
   return (
     <DeleteDialog name={bot.name} path={`/api/bots/${bot.id}`} {...closing}>
       <p className="text-muted-foreground">You lose this bot, your chat with it, its routines and its saved secrets. This can't be undone.</p>
       <p className="text-muted-foreground">Its group chats stay, and so does its work on disk.</p>
     </DeleteDialog>
   );
+}
+
+export function DeleteChat({ id }: { id: string }) {
+  const bot = useStore((s) => s.bots.find((b) => b.id === id));
+  const thread = useStore((s) => s.threads.find((t) => t.id === id));
+  const closing = { onDeleted: () => chatDeleted(id), onClose: closeModal, onClosed: () => focusChat(id) };
+  if (bot) return <DeleteBot bot={bot} {...closing} />;
+  return thread ? <DeleteThread thread={thread} {...closing} /> : null;
 }

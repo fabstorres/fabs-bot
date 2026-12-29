@@ -1,9 +1,10 @@
 import { flushSync } from "react-dom";
+import { toast } from "sonner";
 import { create } from "zustand";
 import type { Bot, BotStatus, HostInfo, Link, Message, ScreenState, ScreenSurface, ServerEvent, Thread } from "../../shared/types";
 import { api, Unpaired } from "./api";
 
-export type Modal = { kind: "bot"; botId: string } | { kind: "file"; url: string; name: string } | { kind: "visual"; fileId: string; title: string } | null;
+export type Modal = { kind: "bot"; botId: string } | { kind: "file"; url: string; name: string } | { kind: "visual"; fileId: string; title: string } | { kind: "delete"; id: string; name: string } | null;
 
 export type SettingsSection = "providers" | "plugins" | "pc" | "appearance";
 
@@ -97,11 +98,13 @@ function upsert<T extends { id: string }>(list: T[], item: T): T[] {
 function apply(e: ServerEvent) {
   switch (e.type) {
     case "hello": {
-      const firstLoad = !get().loaded;
+      const { loaded, openThreadId, modal } = get();
+      const threads = e.threads.filter((t) => t.kind !== "direct" || t.memberIds.length > 0);
       set({
         bots: e.bots,
         statuses: Object.fromEntries(e.statuses.map((s) => [s.botId, s])),
-        threads: e.threads,
+        threads,
+        openThreadId: threads.some((t) => t.id === openThreadId) ? openThreadId : null,
         links: e.links,
         screens: Object.fromEntries(e.screens.map((s) => [s.botId, s])),
         chromium: e.chromium,
@@ -112,8 +115,9 @@ function apply(e: ServerEvent) {
         connectorsVersion: get().connectorsVersion + 1,
         providersVersion: get().providersVersion + 1,
       });
+      if (modal?.kind === "delete" && ![...e.bots, ...threads].some((chat) => chat.id === modal.id)) chatDeleted(modal.id);
       if (get().openThreadId) void loadMessages(get().openThreadId!);
-      else if (firstLoad) land(e.threads);
+      else if (!loaded) land(threads);
       break;
     }
     case "bot":
@@ -125,6 +129,7 @@ function apply(e: ServerEvent) {
         bots: get().bots.filter((b) => b.id !== e.botId),
         openThreadId: open && isDirectWith(open, e.botId) ? null : get().openThreadId,
       });
+      chatDeleted(e.botId);
       break;
     }
     case "status":
@@ -139,6 +144,7 @@ function apply(e: ServerEvent) {
         threads: get().threads.filter((t) => t.id !== e.threadId),
         openThreadId: get().openThreadId === e.threadId ? null : get().openThreadId,
       });
+      chatDeleted(e.threadId);
       break;
     case "thread.open":
       if (get().openThreadId === e.fromThreadId) openNestedThread(e.threadId);
@@ -169,9 +175,12 @@ function apply(e: ServerEvent) {
     case "link.end":
       set({ links: get().links.filter((l) => l.id !== e.linkId) });
       break;
-    case "pins":
-      set({ pins: e.ids });
+    case "pins": {
+      const focused = document.activeElement?.closest<HTMLElement>("[data-chat]")?.dataset.chat;
+      flushSync(() => set({ pins: e.ids }));
+      if (focused && document.activeElement === document.body) focusChat(focused);
       break;
+    }
     case "devices":
       set({ devicesVersion: get().devicesVersion + 1 });
       break;
@@ -333,7 +342,7 @@ const wide = () => wideQuery().matches;
 /** On desktop, start in the latest chat instead of an empty pane. */
 function land(threads: Thread[]) {
   if (get().creating || !wide()) return;
-  const latest = threads.find((t) => t.kind === "group" || (t.kind === "direct" && t.memberIds.length > 0));
+  const latest = threads.find((t) => t.kind !== "backchannel");
   if (!latest) return;
   history.replaceState({ view: { thread: latest.id } }, "");
   show({ thread: latest.id });
@@ -365,12 +374,13 @@ export async function openDirect(botId: string) {
   enterThread(await api.post<Thread>(`/api/bots/${botId}/direct`));
 }
 
-export const focusChat = (id: string) => document.getElementById(`chat-${id}`)?.querySelector("button")?.focus();
+export const focusChat = (id: string) => document.querySelector<HTMLElement>(`[data-chat="${id}"] button`)?.focus();
 
-export async function setPinned(id: string, pinned: boolean) {
-  const pins = await (pinned ? api.put<string[]>(`/api/pins/${id}`, {}) : api.del<string[]>(`/api/pins/${id}`));
-  flushSync(() => set({ pins }));
-  focusChat(id);
+export function chatDeleted(id: string) {
+  const { modal } = get();
+  if (modal?.kind !== "delete" || modal.id !== id) return;
+  set({ modal: null });
+  toast(`“${modal.name}” was deleted`);
 }
 
 export async function markUnread(threadId: string) {

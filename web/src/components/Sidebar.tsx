@@ -1,20 +1,19 @@
-import { useState, type ComponentProps, type ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { Bell, BellDot, Copy, Gauge, PanelLeft, Pin, PinOff, Plug, Plus, Search, Settings, Star, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import type { Bot, Thread } from "../../../shared/types";
 import { api, formatTime } from "../api";
 import { useWide } from "../hooks";
 import {
-  focusChat,
   isDirectWith,
   markUnread,
   openDirect,
   openLimits,
+  openModal,
   openNestedThread,
   openSettings,
   openSettingsSection,
   openThread,
-  setPinned,
   startCreating,
   threadTitle,
   toggleSidebar,
@@ -22,7 +21,6 @@ import {
 } from "../store";
 import { AvatarStack, BotAvatar, LiveAvatar } from "./BotAvatar";
 import { copyToClipboard } from "./CodeBlock";
-import { DeleteBot, DeleteThread } from "./DeleteDialogs";
 import { PcMenu } from "./PcMenu";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -172,12 +170,11 @@ export function SidebarToggle() {
 function RowMenu({ row, children }: { row: Row; children: ReactNode }) {
   const id = rowId(row);
   const pinned = useStore((s) => s.pins.includes(id));
-  const [deleting, setDeleting] = useState(false);
+  const name = useStore((s) => (row.kind === "bot" ? row.bot.name : threadTitle(row.thread, s.bots)));
   const threads = row.kind === "bot" ? row.threads : [row.thread];
   const unread = threads.filter((t) => t.unread > 0);
   const latest = threads[0];
   const run = (action: Promise<unknown>) => void action.catch((e: Error) => toast.error("Couldn't update this chat", { description: e.message }));
-  const closing = { onClose: () => setDeleting(false), onClosed: () => focusChat(id) };
 
   async function copyId(threadId: string) {
     if (await copyToClipboard(threadId)) toast.success("Conversation ID copied");
@@ -186,12 +183,12 @@ function RowMenu({ row, children }: { row: Row; children: ReactNode }) {
 
   return (
     <ContextMenu>
-      <ContextMenuTrigger id={`chat-${id}`} className="contents select-none">
+      <ContextMenuTrigger data-chat={id} className="contents select-none">
         {children}
       </ContextMenuTrigger>
-      <ContextMenuContent className="w-56" aria-label="Chat menu">
+      <ContextMenuContent data-chat={id} className="w-56" aria-label="Chat menu">
         {!isLead(row) && (
-          <ContextMenuItem onSelect={() => run(setPinned(id, !pinned))}>
+          <ContextMenuItem onSelect={() => run(pinned ? api.del(`/api/pins/${id}`) : api.put(`/api/pins/${id}`, {}))}>
             {pinned ? <PinOff /> : <Pin />} {pinned ? "Unpin" : "Pin"}
           </ContextMenuItem>
         )}
@@ -213,11 +210,10 @@ function RowMenu({ row, children }: { row: Row; children: ReactNode }) {
           </>
         )}
         {(latest || !isLead(row)) && <ContextMenuSeparator />}
-        <ContextMenuItem variant="destructive" onSelect={() => setDeleting(true)}>
+        <ContextMenuItem variant="destructive" onSelect={() => openModal({ kind: "delete", id, name })}>
           <Trash2 /> Delete
         </ContextMenuItem>
       </ContextMenuContent>
-      {deleting && (row.kind === "bot" ? <DeleteBot bot={row.bot} {...closing} /> : <DeleteThread thread={row.thread} {...closing} />)}
     </ContextMenu>
   );
 }

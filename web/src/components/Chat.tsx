@@ -247,7 +247,17 @@ function ThreadMenu({ thread, members }: { thread: Thread; members: Bot[] }) {
         </DropdownMenuItem>
       </DropdownMenuContent>
       {renaming && <RenameThread thread={thread} trigger={more} onClose={() => setRenaming(false)} />}
-      {deleting && <DeleteThread thread={thread} onDeleted={goBack} onClose={() => setDeleting(false)} onClosed={() => more.current?.focus()} />}
+      {deleting && (
+        <DeleteThread
+          thread={thread}
+          onDeleted={() => {
+            setDeleting(false);
+            goBack();
+          }}
+          onClose={() => setDeleting(false)}
+          onClosed={() => more.current?.focus()}
+        />
+      )}
       {webhook && <WebhookDialog threadId={thread.id} trigger={more} onClose={() => setWebhook(false)} />}
     </DropdownMenu>
   );
