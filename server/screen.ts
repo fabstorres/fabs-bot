@@ -94,10 +94,13 @@ export const profileDir = (botId: string) => join(DATA_DIR, "screens", botId);
 
 export type Viewer = {
   botId: string;
+  deviceId: string | null;
   send(data: string | Uint8Array): void;
   ready: boolean;
   pending: Uint8Array | null;
 };
+
+type MouseButton = "left" | "right" | "middle";
 
 type Screen = {
   botId: string;
@@ -107,6 +110,8 @@ type Screen = {
   cdp: CDPSession | null;
   queue: Promise<unknown>;
   input: Promise<unknown>;
+  heldKeys: Set<string>;
+  heldButtons: Set<MouseButton>;
   controller: Viewer | null;
   chooser: FileChooser | null;
   chooserId: number;
@@ -188,7 +193,7 @@ async function stopCast(s: Screen) {
   await cdp.detach().catch(() => {});
 }
 
-async function within<T>(work: Promise<T>, ms: number, fallback: T): Promise<T> {
+export async function within<T>(work: Promise<T>, ms: number, fallback: T): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     return await Promise.race([
@@ -283,7 +288,7 @@ async function launch(botId: string): Promise<Screen> {
   context.setDefaultTimeout(ACTION_TIMEOUT_MS);
   const page = context.pages()[0] ?? (await context.newPage());
   const pid = await browserPid(context, dir);
-  const s: Screen = { botId, context, page, pid, cdp: null, queue: Promise.resolve(), input: Promise.resolve(), controller: null, chooser: null, chooserId: 0, usedAt: Date.now() };
+  const s: Screen = { botId, context, page, pid, cdp: null, queue: Promise.resolve(), input: Promise.resolve(), heldKeys: new Set(), heldButtons: new Set(), controller: null, chooser: null, chooserId: 0, usedAt: Date.now() };
   screens.set(botId, s);
   follow(s, page);
   context.on("page", (p) => {
@@ -535,13 +540,37 @@ export async function closeAllScreens() {
 
 const tellControl = (v: Viewer, mine: boolean) => v.send(JSON.stringify({ type: "control", mine }));
 
+export const mayTake = (owner: Viewer | null, v: Viewer) => !owner || owner === v || (!!v.deviceId && owner.deviceId === v.deviceId);
+
+function letGo(s: Screen) {
+  s.input = s.input
+    .then(async () => {
+      for (const button of s.heldButtons) await s.page.mouse.up({ button });
+      for (const key of s.heldKeys) await s.page.keyboard.up(key);
+    })
+    .catch(() => {})
+    .then(() => {
+      s.heldButtons.clear();
+      s.heldKeys.clear();
+    });
+}
+
 export function releaseScreen(botId: string) {
   const s = screens.get(botId);
   const owner = s?.controller;
   if (!s || !owner) return;
+  letGo(s);
   s.controller = null;
   tellControl(owner, false);
   update(botId, { controller: "bot" });
+}
+
+export async function handBackScreen(botId: string) {
+  const s = screens.get(botId);
+  const owner = s?.controller;
+  if (!s || !owner) return;
+  await within(s.input, ACTION_TIMEOUT_MS, undefined);
+  if (s.controller === owner) releaseScreen(botId);
 }
 
 export function watchScreen(v: Viewer) {
@@ -566,7 +595,7 @@ type ViewerMessage =
   | { type: "ack" }
   | { type: "take" }
   | { type: "release" }
-  | { type: "mouse"; action: "down" | "up" | "move"; x: number; y: number; button?: "left" | "right" | "middle" }
+  | { type: "mouse"; action: "down" | "up" | "move"; x: number; y: number; button?: MouseButton }
   | { type: "wheel"; x: number; y: number; dx: number; dy: number }
   | { type: "key"; action: "down" | "up"; key: string }
   | { type: "text"; text: string }
@@ -582,15 +611,30 @@ async function drive(s: Screen, m: ViewerMessage) {
       const y = inside(m.y, VIEWPORT.height);
       const button = m.button === "right" || m.button === "middle" ? m.button : "left";
       await mouse.move(x, y);
-      if (m.action === "down") await mouse.down({ button });
-      if (m.action === "up") await mouse.up({ button });
+      if (m.action === "down") {
+        await mouse.down({ button });
+        s.heldButtons.add(button);
+      }
+      if (m.action === "up") {
+        await mouse.up({ button });
+        s.heldButtons.delete(button);
+      }
       return;
     }
     case "wheel":
       await mouse.move(inside(m.x, VIEWPORT.width), inside(m.y, VIEWPORT.height));
       return mouse.wheel(Number(m.dx) || 0, Number(m.dy) || 0);
-    case "key":
-      return m.action === "down" ? keyboard.down(String(m.key)) : keyboard.up(String(m.key));
+    case "key": {
+      const key = String(m.key);
+      if (m.action === "down") {
+        await keyboard.down(key);
+        s.heldKeys.add(key);
+      } else {
+        await keyboard.up(key);
+        s.heldKeys.delete(key);
+      }
+      return;
+    }
     case "text":
       return keyboard.insertText(String(m.text).slice(0, 10_000));
   }
@@ -611,9 +655,13 @@ export function viewerMessage(v: Viewer, raw: string) {
     return;
   }
   const s = screens.get(v.botId);
-  if (m.type === "take" && (!s || (s.controller && s.controller !== v))) return tellControl(v, false);
+  if (m.type === "take" && (!s || !mayTake(s.controller, v))) return tellControl(v, false);
   if (!s) return;
   if (m.type === "take") {
+    if (s.controller && s.controller !== v) {
+      letGo(s);
+      tellControl(s.controller, false);
+    }
     s.controller = v;
     s.usedAt = Date.now();
     tellControl(v, true);
@@ -622,7 +670,7 @@ export function viewerMessage(v: Viewer, raw: string) {
     return;
   }
   if (m.type === "release") {
-    if (s.controller === v) releaseScreen(v.botId);
+    if (s.controller === v) void handBackScreen(v.botId);
     return;
   }
   if (s.controller !== v) return;

@@ -12,7 +12,7 @@ process.env.FABS_WORK_ROOT = join(scratch, "work");
 const computer = await import("./computer");
 
 const SHIFT = 42;
-const viewer = (botId: string): Viewer => ({ botId, ready: true, pending: null, send() {} });
+const viewer = (botId: string, deviceId: string | null = null): Viewer => ({ botId, deviceId, ready: true, pending: null, send() {} });
 const alive = (pid: number) => {
   try {
     process.kill(pid, 0);
@@ -83,6 +83,41 @@ test.skipIf(computer.computerSupport() !== "ready")(
     await expect(typing).rejects.toMatchObject({ code: "user_has_control" });
     expect(Date.now() - startedAt).toBeLessThan(1_500);
     computer.unwatchComputer(v);
+    await computer.closeComputer(botId);
+  },
+  60_000,
+);
+
+test.skipIf(computer.computerSupport() !== "ready")(
+  "a paired device's new connection takes control from its old one, and handing back waits for text that's still being typed, but leaving doesn't",
+  async () => {
+    const botId = crypto.randomUUID();
+    const [old, fresh, tablet, pc] = [viewer(botId, "phone"), viewer(botId, "phone"), viewer(botId, "tablet"), viewer(botId)];
+    const say = (v: Viewer, message: object) => computer.computerViewerMessage(v, JSON.stringify(message));
+    const controller = () => computer.computerState(botId).controller;
+    const paste = { type: "text", text: "a".repeat(100) };
+    await computer.openProgram(botId, "true", scratch);
+    say(old, { type: "take" });
+    say(old, paste);
+    for (const v of [tablet, pc]) say(v, { type: "take" });
+    say(tablet, { type: "release" });
+    expect(controller()).toBe("user");
+    say(fresh, { type: "take" });
+    computer.unwatchComputer(old);
+    expect(controller()).toBe("user");
+
+    say(fresh, paste);
+    const startedAt = Date.now();
+    say(fresh, { type: "release" });
+    await expect(computer.screenshot(botId)).rejects.toMatchObject({ code: "user_has_control" });
+    while (controller() === "user") await Bun.sleep(10);
+    expect(Date.now() - startedAt).toBeGreaterThan(800);
+
+    say(fresh, { type: "take" });
+    say(fresh, paste);
+    say(fresh, { type: "release" });
+    computer.unwatchComputer(fresh);
+    expect(controller()).toBe("bot");
     await computer.closeComputer(botId);
   },
   60_000,
