@@ -53,7 +53,7 @@ function ActionRow({ message, text, mine, startFocused, startOpen }: RowProps & 
         role="group"
         aria-label="Message actions"
         className={cn(
-          "message-actions pointer-events-none z-10 flex opacity-0 transition-opacity group-hover/message:pointer-events-auto group-hover/message:opacity-100 group-has-focus-visible/message:opacity-100 has-[[aria-expanded=true]]:opacity-100",
+          "message-actions pointer-events-none z-10 flex opacity-0 group-hover/message:pointer-events-auto group-hover/message:opacity-100 group-has-focus-visible/message:opacity-100 has-[[aria-expanded=true]]:opacity-100",
           mine ? "[position-area:left_span-top]" : "[position-area:right_span-top]",
         )}
       >
