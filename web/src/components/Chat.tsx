@@ -8,7 +8,7 @@ import { api, isImage } from "../api";
 import { toast } from "sonner";
 import { attachFiles, enterThread, goBack, isConnected, openModal, threadTitle, togglePanel, updateAttachments, useStore } from "../store";
 import { useNow } from "../hooks";
-import { answerStep, questionToAnswer, useSteps } from "../questionSteps";
+import { answerStep, finishedElsewhere, leaveAnswered, questionToAnswer, useSteps } from "../questionSteps";
 import { canDictate, useDictation } from "./useDictation";
 import { accentStyle, useTheme } from "../theme";
 import { AvatarStack, BotAvatar, LiveAvatar } from "./BotAvatar";
@@ -376,8 +376,10 @@ function Composer({ thread, members, working, card, onClearCard }: { thread: Thr
   const input = useRef<MentionInputHandle>(null);
   const dictation = useDictation(redraft);
   const setId = card ? askedTogether(card.message.parts, card.index)[0]?.part.setId : undefined;
+  const [draftSet, setDraftSet] = useState(text ? setId : undefined);
 
   function draft(next: string) {
+    if (!text) setDraftSet(setId);
     setText(next);
     sessionStorage.setItem(draftKey, next);
   }
@@ -407,6 +409,12 @@ function Composer({ thread, members, working, card, onClearCard }: { thread: Thr
       return;
     }
     const answering = card && !files.length && mentionedBots(body, bots).every((b) => b.id === card.message.botId);
+    const missed = !!draftSet && draftSet !== setId && finishedElsewhere(draftSet);
+    if (missed || (answering && leaveAnswered(card.message, card.index))) {
+      if (missed) setDraftSet(undefined);
+      toast.info("Not sent yet", { id: "answered-elsewhere", description: "This question was answered or closed on another device. Your text is still in the box." });
+      return;
+    }
     const joining = answering || thread.kind !== "group" ? [] : mentionedBots(body, bots).filter((b) => !thread.memberIds.includes(b.id));
     for (const b of joining) await api.post(`/api/threads/${thread.id}/members`, { botId: b.id });
     const sending = files;
