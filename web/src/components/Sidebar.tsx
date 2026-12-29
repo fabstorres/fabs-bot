@@ -173,7 +173,7 @@ function RowMenu({ row, children }: { row: Row; children: ReactNode }) {
   const name = useStore((s) => (row.kind === "bot" ? row.bot.name : threadTitle(row.thread, s.bots)));
   const threads = row.kind === "bot" ? row.threads : [row.thread];
   const unread = threads.filter((t) => t.unread > 0);
-  const latest = threads[0];
+  const chat = useStore((s) => threads.find((t) => t.id === s.openThreadId)) ?? threads[0];
   const run = (action: Promise<unknown>) => void action.catch((e: Error) => toast.error("Couldn't update this chat", { description: e.message }));
 
   async function copyId(threadId: string) {
@@ -192,24 +192,24 @@ function RowMenu({ row, children }: { row: Row; children: ReactNode }) {
             {pinned ? <PinOff /> : <Pin />} {pinned ? "Unpin" : "Pin"}
           </ContextMenuItem>
         )}
-        {latest && (
+        {chat && (
           <>
             {unread.length > 0 ? (
               <ContextMenuItem onSelect={() => run(Promise.all(unread.map((t) => api.post(`/api/threads/${t.id}/read`))))}>
                 <Bell /> Mark as read
               </ContextMenuItem>
             ) : (
-              <ContextMenuItem onSelect={() => run(markUnread(latest.id))}>
+              <ContextMenuItem onSelect={() => run(markUnread(chat.id))}>
                 <BellDot /> Mark as unread
               </ContextMenuItem>
             )}
             <ContextMenuSeparator />
-            <ContextMenuItem onSelect={() => run(copyId(latest.id))}>
+            <ContextMenuItem onSelect={() => run(copyId(chat.id))}>
               <Copy /> Copy conversation ID
             </ContextMenuItem>
           </>
         )}
-        {(latest || !isLead(row)) && <ContextMenuSeparator />}
+        {(chat || !isLead(row)) && <ContextMenuSeparator />}
         <ContextMenuItem variant="destructive" onSelect={() => openModal({ kind: "delete", id, name })}>
           <Trash2 /> Delete
         </ContextMenuItem>
