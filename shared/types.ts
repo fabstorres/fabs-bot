@@ -11,7 +11,11 @@ export type Shape =
   | "pill"
   | "triangle"
   | "flower"
-  | "bean";
+  | "bean"
+  | "spark"
+  | "clover"
+  | "heart"
+  | "star";
 
 /** full = never ask (bypass permissions). ask = route risky tool calls to you for approval. */
 export type Autonomy = "full" | "ask";
