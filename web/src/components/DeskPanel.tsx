@@ -75,7 +75,6 @@ export function BotDesk({ bot, openId }: { bot: Bot; openId: string }) {
   );
 }
 
-/** The bot's side of the conversation: its desk, its routines and its other chats. */
 export function DeskPanel({ thread }: { thread: Thread }) {
   const bots = useStore((s) => s.bots);
   const members = thread.memberIds.map((id) => bots.find((b) => b.id === id)).filter((b): b is Bot => !!b);
