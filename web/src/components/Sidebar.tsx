@@ -101,43 +101,45 @@ export function Sidebar() {
           />
         </label>
       )}
-      {pinned.length > 0 && (
-        <div
-          role="group"
-          aria-label="Pinned"
-          className={cn("grid max-h-1/2 flex-none gap-1 overflow-y-auto px-2 pb-2", pinned.length === 1 ? "grid-cols-1" : pinned.length === 2 ? "grid-cols-[6rem_6rem] justify-center" : "grid-cols-3")}
-        >
-          {pinned.map((r) => (
-            <RowMenu key={rowId(r)} row={r}>
-              {r.kind === "bot" ? <BotTile bot={r.bot} threads={r.threads} pending={r.pending} alone={pinned.length === 1} /> : <GroupTile thread={r.thread} />}
-            </RowMenu>
-          ))}
-        </div>
-      )}
-
-      <nav aria-label="Chats" className="flex-1 overflow-y-auto px-2 pb-2">
-        {bots.length === 0 && (
-          <>
-            <div className="flex items-center gap-3 rounded-2xl bg-sidebar-accent px-3 py-3">
-              <BotAvatar shape="blob" color="#1478FF" size={44} />
-              <span className="font-medium">Create your first Bot</span>
-            </div>
-            <p className="mt-24 text-center text-muted-foreground">No chats yet</p>
-          </>
-        )}
-        {creating && bots.length > 0 && (
-          <div className="flex items-center gap-3 rounded-2xl bg-sidebar-accent px-3 py-3">
-            <BotAvatar shape="blob" color="#CFCFCA" size={44} />
-            <span className="font-medium">New Bot</span>
+      <div className="flex min-h-0 flex-1 flex-col">
+        {pinned.length > 0 && (
+          <div
+            role="group"
+            aria-label="Pinned"
+            className={cn("grid max-h-1/2 flex-none gap-1 overflow-y-auto px-2 pb-2", pinned.length === 1 ? "grid-cols-1" : pinned.length === 2 ? "grid-cols-[6rem_6rem] justify-center" : "grid-cols-3")}
+          >
+            {pinned.map((r) => (
+              <RowMenu key={rowId(r)} row={r}>
+                {r.kind === "bot" ? <BotTile bot={r.bot} threads={r.threads} pending={r.pending} alone={pinned.length === 1} /> : <GroupTile thread={r.thread} />}
+              </RowMenu>
+            ))}
           </div>
         )}
-        {rest.map((r) => (
-          <RowMenu key={rowId(r)} row={r}>
-            {r.kind === "bot" ? <BotRow bot={r.bot} threads={r.threads} pending={r.pending} /> : <GroupRow thread={r.thread} />}
-          </RowMenu>
-        ))}
-        {search && rows.length === 0 && <p className="mt-10 text-center text-sm text-muted-foreground">Nothing matches "{search}".</p>}
-      </nav>
+
+        <nav aria-label="Chats" className="flex-1 overflow-y-auto px-2 pb-2">
+          {bots.length === 0 && (
+            <>
+              <div className="flex items-center gap-3 rounded-2xl bg-sidebar-accent px-3 py-3">
+                <BotAvatar shape="blob" color="#1478FF" size={44} />
+                <span className="font-medium">Create your first Bot</span>
+              </div>
+              <p className="mt-24 text-center text-muted-foreground">No chats yet</p>
+            </>
+          )}
+          {creating && bots.length > 0 && (
+            <div className="flex items-center gap-3 rounded-2xl bg-sidebar-accent px-3 py-3">
+              <BotAvatar shape="blob" color="#CFCFCA" size={44} />
+              <span className="font-medium">New Bot</span>
+            </div>
+          )}
+          {rest.map((r) => (
+            <RowMenu key={rowId(r)} row={r}>
+              {r.kind === "bot" ? <BotRow bot={r.bot} threads={r.threads} pending={r.pending} /> : <GroupRow thread={r.thread} />}
+            </RowMenu>
+          ))}
+          {search && rows.length === 0 && <p className="mt-10 text-center text-sm text-muted-foreground">Nothing matches "{search}".</p>}
+        </nav>
+      </div>
       <footer className="flex items-center gap-1 px-3 pt-2 pb-[max(12px,env(safe-area-inset-bottom))]">
         <PcMenu />
         <Button id="open-settings" variant="ghost" size="icon" className="ml-auto rounded-full" onClick={() => openSettings()} aria-label="Settings" title="Settings">
@@ -442,17 +444,19 @@ function Rail({ pinned, rest }: { pinned: Row[]; rest: Row[] }) {
         <header className="window-drag flex w-full justify-center pt-3 pb-2 [[data-title-bar=darwin]_&]:pt-12">
           <WindowControls compact />
         </header>
-        {pinned.length > 0 && (
-          <>
-            <div role="group" aria-label="Pinned" className="flex max-h-1/2 w-full flex-none flex-col items-center gap-1 overflow-y-auto pb-2">
-              {pinned.map(icon)}
-            </div>
-            <div className="h-px w-14 flex-none bg-sidebar-border" />
-          </>
-        )}
-        <nav aria-label="Chats" className="flex w-full flex-1 flex-col items-center gap-1 overflow-y-auto py-2">
-          {rest.map(icon)}
-        </nav>
+        <div className="flex min-h-0 w-full flex-1 flex-col items-center">
+          {pinned.length > 0 && (
+            <>
+              <div role="group" aria-label="Pinned" className="flex max-h-1/2 w-full flex-none flex-col items-center gap-1 overflow-y-auto pb-2">
+                {pinned.map(icon)}
+              </div>
+              <div className="h-px w-14 flex-none bg-sidebar-border" />
+            </>
+          )}
+          <nav aria-label="Chats" className="flex w-full flex-1 flex-col items-center gap-1 overflow-y-auto py-2">
+            {rest.map(icon)}
+          </nav>
+        </div>
         <footer className="flex flex-col items-center gap-1 pt-2 pb-[max(12px,env(safe-area-inset-bottom))]">
           <RailButton label="New bot" onClick={startCreating}>
             <Plus className="size-5" />
