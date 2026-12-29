@@ -1,4 +1,4 @@
-const NEUTRAL = "#111111";
+export const NEUTRAL = "#111111";
 
 export const botPaint = (color: string) => (color === NEUTRAL ? "var(--bot-neutral)" : color);
 
