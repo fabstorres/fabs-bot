@@ -3,14 +3,15 @@ import Markdown from "react-markdown";
 import remarkBreaks from "remark-breaks";
 import remarkGfm from "remark-gfm";
 import QRCode from "qrcode";
-import { Check, Copy as CopyIcon, Ellipsis, ExternalLink, ListFilter, LoaderCircle, LogIn, Pencil, Plus, RefreshCw, Search, Trash2, Unplug } from "lucide-react";
+import { Check, Copy as CopyIcon, Ellipsis, ExternalLink, ListFilter, LoaderCircle, LogIn, Pencil, Plus, RefreshCw, Search, Trash2, Unplug, Users } from "lucide-react";
 import { toast } from "sonner";
 import type { Connector, ConnectorAccess, ConnectorCheck, ConnectorStatus, Device, HostInfo, PairingLink, ProviderInfo } from "../../../shared/types";
 import type { ConnectorPreset } from "../../../shared/templates";
-import { duplicateName, sameDestination } from "../../../shared/connectors";
+import { appKey, duplicateName, sameDestination } from "../../../shared/connectors";
 import { api, formatTime } from "../api";
 import { useLoad } from "../hooks";
-import { useStore } from "../store";
+import { openAppAccounts, openSettingsSection, useStore } from "../store";
+import { accountOf, AppPage, closeAndFocus, type NewConnector } from "./AppAccounts";
 import { BotAvatar } from "./BotAvatar";
 import { Modal } from "./Modal";
 import { AppsSection } from "./Apps";
@@ -255,6 +256,7 @@ export type SignInFlow = { connector: Connector; before: number | null; url?: st
 export function PluginsSettings() {
   const connectorsVersion = useStore((s) => s.connectorsVersion);
   const bots = useStore((s) => s.bots);
+  const app = useStore((s) => s.settings?.app);
   const plugins = useLoad(() => api.get<ConnectorStatus>("/api/connectors/status"), [connectorsVersion]);
   const connectors = plugins.data?.connectors ?? [];
   const status = plugins.error ? undefined : plugins.data;
@@ -266,7 +268,7 @@ export function PluginsSettings() {
   const [rescanning, setRescanning] = useState(false);
   const [query, setQuery] = useState("");
   const [source, setSource] = useState<PluginSource>("all");
-  const [form, setForm] = useState<(ConnectorPreset & { id?: string }) | null>(null);
+  const [form, setForm] = useState<NewConnector | null>(null);
   const inherited = rescanned ?? firstScan.data;
   const scanning = rescanning || (!inherited && !firstScan.error);
   const rescan = async () => {
@@ -323,6 +325,26 @@ export function PluginsSettings() {
       update({ error: (e as Error).message });
     }
   };
+  const endSignIn = (c: Connector) => {
+    setSignIn(null);
+    api.del(`/api/connectors/${c.id}/draft`).catch(() => {});
+  };
+  const addAccount = async (from: Connector, label: string) => {
+    const { account, typed } = accountOf(from, accessOf(from.id), label);
+    if (typed) return setForm(account);
+    try {
+      void beginSignIn(await api.post<Connector>("/api/connectors", { ...account, draft: true }));
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  };
+  const rename = async (c: Connector, name: string) => {
+    try {
+      applyChange(c.id, await api.post<Connector>("/api/connectors", { ...c, name }));
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  };
   const revoke = async (c: Connector) => {
     const { confirmed } = await api.del<{ confirmed: boolean }>(`/api/connectors/${c.id}/sign-in`);
     if (confirmed) toast.success(`Signed out of ${c.name}. Its bots lost access.`);
@@ -333,6 +355,70 @@ export function PluginsSettings() {
     const connector = connectors.find((c) => c.id === check.connectorId);
     return bot && connector ? [{ check, bot, connector }] : [];
   });
+
+  const accounts = connectors.filter((c) => appKey(c) === app);
+  const leaveApp = () => closeAndFocus(() => openSettingsSection("plugins"), "settings-section-title");
+  const stateOf = (c: Connector) => {
+    const access = accessOf(c.id);
+    if (!access) return <span className="text-muted-foreground">Checking…</span>;
+    if (c.kind === "http") return <AccessStatus name={c.name} access={access} onSignIn={() => beginSignIn(c)} />;
+    return <Check className="size-4" aria-label="Added" />;
+  };
+  const menuOf = (c: Connector) => (
+    <PluginRowMenu
+      connector={c}
+      access={accessOf(c.id)}
+      disabled={!lastAccessOf(c.id)}
+      onEdit={(c) => setForm({ ...c, blurb: "", secretKeys: [] })}
+      onRemove={async (c) => {
+        await api.del(`/api/connectors/${c.id}`);
+        applyChange(c.id);
+        if (accounts.length === 1) leaveApp();
+      }}
+      onSignIn={beginSignIn}
+      onRevoke={revoke}
+      onAccounts={app ? undefined : () => openAppAccounts(appKey(c))}
+    />
+  );
+  const dialogs = (
+    <>
+      {form && (
+        <ConnectorForm
+          initial={form}
+          access={lastAccessOf(form.id)}
+          callbackUrl={plugins.data?.callbackUrl ?? ""}
+          onDone={() => setForm(null)}
+          onSaved={(c) => (setForm(null), applyChange(c.id, c))}
+        />
+      )}
+      {signIn && (
+        <SignInDialog
+          flow={signIn}
+          access={accessOf(signIn.connector.id)}
+          onRetry={() => beginSignIn(signIn.connector)}
+          onClose={() => endSignIn(signIn.connector)}
+        />
+      )}
+    </>
+  );
+
+  if (app && !plugins.data && !plugins.error) return <p className="text-sm text-muted-foreground">Checking…</p>;
+  if (accounts.length > 0)
+    return (
+      <>
+        <AppPage
+          accounts={accounts}
+          connectors={connectors}
+          accessOf={accessOf}
+          stateOf={stateOf}
+          menuOf={menuOf}
+          onBack={leaveApp}
+          onAdd={addAccount}
+          onRename={rename}
+        />
+        {dialogs}
+      </>
+    );
 
   return (
     <div className="flex flex-col gap-6">
@@ -427,29 +513,15 @@ export function PluginsSettings() {
                   </div>
                 </TableCell>
                 <TableCell className="whitespace-normal">
-                  {r.connector && !accessOf(r.connector.id) ? (
-                    <span className="text-muted-foreground">Checking…</span>
-                  ) : r.connector?.kind === "http" ? (
-                    <AccessStatus name={r.name} access={accessOf(r.connector.id)!} onSignIn={() => beginSignIn(r.connector!)} />
+                  {r.connector ? (
+                    stateOf(r.connector)
                   ) : PLUGIN_READY[r.status] ? (
                     <Check className="size-4" aria-label={PLUGIN_READY[r.status]} />
                   ) : (
                     <span className="text-muted-foreground">{PLUGIN_STATUS[r.status] ?? r.status}</span>
                   )}
                 </TableCell>
-                <TableCell>
-                  {r.connector && (
-                    <PluginRowMenu
-                      connector={r.connector}
-                      access={accessOf(r.connector.id)}
-                      disabled={!lastAccessOf(r.connector.id)}
-                      onEdit={(c) => setForm({ ...c, blurb: "", secretKeys: [] })}
-                      onRemove={(c) => api.del(`/api/connectors/${c.id}`).then(() => applyChange(c.id))}
-                      onSignIn={beginSignIn}
-                      onRevoke={revoke}
-                    />
-                  )}
-                </TableCell>
+                <TableCell>{r.connector && menuOf(r.connector)}</TableCell>
               </TableRow>
             ))}
             {shown.length === 0 && (
@@ -535,16 +607,7 @@ export function PluginsSettings() {
           </Table>
         </section>
       )}
-      {form && (
-        <ConnectorForm
-          initial={form}
-          access={lastAccessOf(form.id)}
-          callbackUrl={plugins.data?.callbackUrl ?? ""}
-          onDone={() => setForm(null)}
-          onSaved={(c) => (setForm(null), applyChange(c.id, c))}
-        />
-      )}
-      {signIn && <SignInDialog flow={signIn} access={accessOf(signIn.connector.id)} onRetry={() => beginSignIn(signIn.connector)} onClose={() => setSignIn(null)} />}
+      {dialogs}
     </div>
   );
 }
@@ -703,6 +766,7 @@ function PluginRowMenu({
   onRemove,
   onSignIn,
   onRevoke,
+  onAccounts,
 }: {
   connector: Connector;
   access?: ConnectorAccess;
@@ -711,6 +775,7 @@ function PluginRowMenu({
   onRemove(c: Connector): void;
   onSignIn(c: Connector): void;
   onRevoke(c: Connector): void;
+  onAccounts?(): void;
 }) {
   const auth = access?.auth;
   return (
@@ -729,6 +794,11 @@ function PluginRowMenu({
         {auth === "signed-in" && (
           <DropdownMenuItem onSelect={() => onRevoke(connector)}>
             <Unplug /> Revoke access
+          </DropdownMenuItem>
+        )}
+        {onAccounts && (
+          <DropdownMenuItem onSelect={onAccounts}>
+            <Users /> Accounts
           </DropdownMenuItem>
         )}
         <DropdownMenuItem onSelect={() => onEdit(connector)}>
@@ -820,7 +890,7 @@ export function ConnectorForm({
   onDone,
   onSaved,
 }: {
-  initial: ConnectorPreset & { id?: string };
+  initial: NewConnector;
   access?: ConnectorAccess;
   callbackUrl: string;
   onDone(): void;

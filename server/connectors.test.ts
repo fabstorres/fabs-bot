@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Connector } from "../shared/types";
+import type { Bot, Connector } from "../shared/types";
 import type { CheckResult } from "./providers/types";
 
 const scratch = mkdtempSync(join(tmpdir(), "fabs-connectors-test-"));
@@ -10,7 +10,7 @@ process.env.FABS_DATA_DIR = join(scratch, "data");
 process.env.FABS_WORK_ROOT = join(scratch, "work");
 const { duplicateName, matchApp, sameDestination } = await import("../shared/connectors");
 const { CONNECTOR_PRESETS } = await import("../shared/templates");
-const { connectorSaved, connectorStatus, keepSaved, scrubSecrets, withoutValues } = await import("./connectors");
+const { connectorSaved, connectorsForRun, connectorStatus, dropDraft, findConnector, finishConnectorSignIn, holdDraft, keepSaved, scrubSecrets, withoutValues } = await import("./connectors");
 const { access, bearer, configureClient, finishSignIn, forget, renew, startSignIn } = await import("./oauth");
 const { providers } = await import("./providers");
 const db = await import("./db");
@@ -66,6 +66,57 @@ test("an app request prefers a plugin's own name over a preset, refuses two plug
   expect(matchApp("Gmail", [work, home], CONNECTOR_PRESETS)).toEqual({ ambiguous: ["Work mail", "Home mail"] });
   expect(matchApp(" GOOGLE CALENDAR ", [], CONNECTOR_PRESETS)).toEqual({ preset: CONNECTOR_PRESETS.find((p) => p.preset === "gcal") });
   expect(matchApp("custom", [], CONNECTOR_PRESETS)).toBeNull();
+});
+
+test("accounts whose labels have no Latin letters still get their own tool prefix", async () => {
+  const names = ["Notion", "Notion (work)", "Notion (仕事)", "Notion (家)", "仕事"];
+  for (const [i, name] of names.entries()) db.saveConnector(connector({ id: `key${i}`, name, kind: "stdio" }));
+  try {
+    const keysFor = async (ids: string[]) => (await connectorsForRun({ connectorIds: ids } as Bot)).connectors.map((c) => c.key);
+    expect(await keysFor(names.map((_, i) => `key${i}`))).toEqual(["notion", "notion_work", "notion_2", "notion_3", "plugin"]);
+    expect(await keysFor(["key3"])).toEqual(["notion_3"]);
+  } finally {
+    names.forEach((_, i) => db.deleteConnector(`key${i}`));
+  }
+});
+
+test("a new account is saved only once its sign-in works, and a dropped one can't be approved afterwards", async () => {
+  const server = Bun.serve({
+    port: 0,
+    hostname: "127.0.0.1",
+    fetch: (req) => {
+      const { origin, pathname } = new URL(req.url);
+      if (pathname === "/mcp") return new Response(null, { status: 401 });
+      if (pathname === "/.well-known/oauth-protected-resource/mcp") return Response.json({ resource: `${origin}/mcp`, authorization_servers: [origin] });
+      if (pathname === "/.well-known/oauth-authorization-server") return Response.json({ authorization_endpoint: `${origin}/authorize`, token_endpoint: `${origin}/token` });
+      return Response.json({ access_token: "made-up" });
+    },
+  });
+  const saved = () => connectorStatus().connectors.flatMap((c) => (["cancelled", "approved"].includes(c.id) ? c.id : []));
+  const begin = async (id: string) => {
+    const draft = holdDraft(connector({ id, name: id, url: `${server.url}mcp` }));
+    configureClient(draft, "test-client");
+    return new URL(await startSignIn(draft, "http://127.0.0.1/oauth/callback")).searchParams.get("state")!;
+  };
+  try {
+    const cancelled = await begin("cancelled");
+    expect(saved()).toEqual([]);
+    await dropDraft("cancelled");
+    expect(findConnector("cancelled")).toBeNull();
+    await expect(finishConnectorSignIn(new URLSearchParams({ state: cancelled, code: "late" }))).rejects.toThrow("expired");
+
+    const refused = await begin("approved");
+    await expect(finishConnectorSignIn(new URLSearchParams({ state: refused, error: "access_denied" }))).rejects.toThrow("cancelled");
+    expect(saved()).toEqual([]);
+    await finishConnectorSignIn(new URLSearchParams({ state: await begin("approved"), code: "ok" }));
+    expect(saved()).toEqual(["approved"]);
+    await dropDraft("approved");
+    expect(saved()).toEqual(["approved"]);
+  } finally {
+    server.stop(true);
+    await forget(connector({ id: "approved" }));
+    db.deleteConnector("approved");
+  }
 });
 
 test("an edit during a bot check drops the old server's result, and each address is probed once", async () => {

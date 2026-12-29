@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { hostname, userInfo } from "node:os";
 import { at, clockTime } from "../shared/clock";
+import { appKey } from "../shared/connectors";
 import { handleOf, linkHandles, mentionedBots, mentionOf, readable } from "../shared/mentions";
 import { SOMETHING_ELSE } from "../shared/questions";
 import { scanVisualMarkers, stripVisualMarkers, VISUAL_LOAD_ERROR, type VisualSegment } from "../shared/visuals";
@@ -15,7 +16,7 @@ import { askApproval, cancelApprovals, includesApprove, offeredToolSchemas } fro
 import { botMemoryDir, ensureBotMemory } from "./memory";
 import { launchFor, providers, recheck } from "./providers";
 import { limitResetsAt, wakeSlot } from "./providers/limits";
-import type { ProviderEvent } from "./providers/types";
+import { serverKey, type ProviderEvent, type RunConnector } from "./providers/types";
 import { clip, ServerStopping } from "./providers/spawn";
 import { listSecrets, scrubBotSecrets, scrubbable, secretEnv } from "./secrets";
 import { formatVisualPart, resolveVisualizeMarker } from "./visuals";
@@ -564,7 +565,7 @@ export function systemPrompt(bot: Bot, thread: Thread): string {
   return lines.filter(Boolean).join("\n");
 }
 
-export function dynamicContext(bot: Bot, thread: Thread, unavailable: string[] = []): string {
+export function dynamicContext(bot: Bot, thread: Thread, unavailable: string[] = [], connectors: RunConnector[] = []): string {
   const role = (b: Bot) => b.role || "general helper";
   const teammates = db
     .listBots()
@@ -578,6 +579,8 @@ export function dynamicContext(bot: Bot, thread: Thread, unavailable: string[] =
   const saved = listSecrets(bot.id).map((s) => s.envKey);
   if (saved.length) lines.push(`Saved secrets in env: ${saved.join(", ")}`);
   if (thread.kind === "group") lines.push(`Group webhook: ${db.getWebhook(thread.id) ? "set up" : "not set up yet"}`);
+  const accounts = connectors.filter((c) => connectors.some((other) => other !== c && appKey(other) === appKey(c)));
+  if (accounts.length) lines.push(`Accounts of the same app, each with its own tools: ${accounts.map((c) => `${c.name} is ${serverKey(c)}`).join(", ")}`);
   if (unavailable.length) lines.push(`Unavailable plugins (open Settings → Plugins or call request_connector): ${unavailable.join(", ")}`);
   return lines.join("\n");
 }
@@ -981,7 +984,7 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions, s
     plugins = await connectorsForRun(bot);
     const sysPrompt = systemPrompt(bot, thread);
     harness = harnessPrefix(sysPrompt, plugins.connectors.map((c) => c.id), { includeApprove: includesApprove(bot) });
-    const ctxText = dynamicContext(bot, thread, plugins.unavailable);
+    const ctxText = dynamicContext(bot, thread, plugins.unavailable, plugins.connectors);
     const ctxHash = createHash("sha256").update(ctxText).digest("hex");
     const prompt = buildPrompt(thread, bot, pending, fresh) + (opts.routine ? `\n\n${quietRule(thread)}` : "") + (note ? `\n\n${note}` : "");
     const withContext = fresh || member.context_hash !== ctxHash ? `${prompt}\n\n<context>\n${ctxText}\n</context>` : prompt;

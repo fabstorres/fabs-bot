@@ -3,15 +3,36 @@ import type { Bot, Connector, ConnectorAccess, ConnectorCheck, ConnectorStatus }
 import { publish } from "./bus";
 import { LOCAL_BASE } from "./config";
 import * as db from "./db";
-import { access, bearer, detect, finishSignIn, hasStaticAuth, needsDetect, needsToken, onAuthChange, renew } from "./oauth";
+import { access, bearer, detect, finishSignIn, forget, hasStaticAuth, needsDetect, needsToken, onAuthChange, renew } from "./oauth";
 import { launchFor, providers } from "./providers";
 import { ServerStopping } from "./providers/spawn";
-import type { CheckResult, RunConnector } from "./providers/types";
+import { nameKey, type CheckResult, type RunConnector } from "./providers/types";
 
 const CHECK_MS = 45_000;
 const NO_TOKEN = new Set<ConnectorAccess["auth"]>(["needed", "expired", "failed"]);
+const DRAFT_MS = 60 * 60_000;
 
-export const findConnector = (id: string) => db.listConnectors().find((c) => c.id === id) ?? null;
+const drafts = new Map<string, Connector>();
+
+export const findConnector = (id: string) => db.listConnectors().find((c) => c.id === id) ?? drafts.get(id) ?? null;
+
+export function holdDraft(c: Omit<Connector, "createdAt">): Connector {
+  const draft = { ...c, createdAt: Date.now() };
+  drafts.set(c.id, draft);
+  setTimeout(() => void dropDraft(c.id), DRAFT_MS).unref();
+  return draft;
+}
+
+export function keepDraft(c: Connector) {
+  if (drafts.delete(c.id)) db.saveConnector(c);
+}
+
+export async function dropDraft(id: string) {
+  const draft = drafts.get(id);
+  if (!draft) return;
+  drafts.delete(id);
+  await forget(draft);
+}
 
 const namesOnly = (values: Record<string, string>) =>
   Object.fromEntries(Object.entries(values).filter(([, v]) => v !== "").map(([k]) => [k, ""]));
@@ -59,10 +80,12 @@ let queue: Promise<unknown> = Promise.resolve();
 const usersOf = (connectorId: string) => db.listBots().filter((b) => b.connectorIds.includes(connectorId)).map((b) => b.id);
 
 onAuthChange((connectorId) => {
+  const c = findConnector(connectorId);
+  const signedIn = !!c && access(c).auth === "signed-in";
+  if (signedIn) keepDraft(c);
   db.clearChecks({ connectorId });
   publish({ type: "connectors" });
-  const c = findConnector(connectorId);
-  if (c && access(c).auth === "signed-in") void checkBots(usersOf(connectorId), connectorId);
+  if (signedIn) void checkBots(usersOf(connectorId), connectorId);
 });
 
 function detectLater(c: Connector) {
@@ -96,17 +119,32 @@ export function connectorStatus(): ConnectorStatus {
       .filter((c) => c.kind === "http" && bot.connectorIds.includes(c.id))
       .map((c) => checkFor(bot, accesses.find((a) => a.connectorId === c.id)!, saved.get(pair(bot.id, c.id)))),
   );
-  return { connectors: connectors.map(withoutValues), access: accesses, checks, callbackUrl: `${LOCAL_BASE}/oauth/callback` };
+  return { connectors: connectors.map(withoutValues), access: [...accesses, ...[...drafts.values()].map(access)], checks, callbackUrl: `${LOCAL_BASE}/oauth/callback` };
 }
 
 const withoutAuthorization = (headers: Record<string, string>) =>
   Object.fromEntries(Object.entries(headers).filter(([k]) => k.toLowerCase() !== "authorization"));
 
+function toolKeys(connectors: Connector[]) {
+  const keys = new Map<string, string>();
+  const taken = new Set<string>();
+  for (const c of connectors) {
+    const name = nameKey(c.name);
+    let key = name;
+    for (let n = 2; taken.has(key); n++) key = `${name}_${n}`;
+    taken.add(key);
+    keys.set(c.id, key);
+  }
+  return keys;
+}
+
 export async function connectorsForRun(bot: Bot) {
+  const all = db.listConnectors();
+  const keys = toolKeys(all);
   const connectors: RunConnector[] = [];
   const env: Record<string, string> = {};
   const unavailable: string[] = [];
-  for (const c of db.listConnectors().filter((x) => bot.connectorIds.includes(x.id))) {
+  for (const c of all.filter((x) => bot.connectorIds.includes(x.id)).map((x): RunConnector => ({ ...x, key: keys.get(x.id) }))) {
     if (c.kind !== "http" || hasStaticAuth(c)) {
       connectors.push(c);
       continue;
