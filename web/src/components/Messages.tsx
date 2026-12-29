@@ -148,6 +148,7 @@ function MessageView({
   gap: boolean;
   onSelectOther?: (messageId: string, index: number) => void;
 }) {
+  const [near, setNear] = useState(false);
   if (m.author === "system") {
     return (
       <p className="mx-auto w-full max-w-3xl py-1 text-center text-xs text-muted-foreground">
@@ -175,6 +176,8 @@ function MessageView({
       )}
       data-author={mine ? "user" : (bot?.name ?? "bot")}
       data-status={m.status}
+      onPointerEnter={() => setNear(true)}
+      onFocus={(e) => e.target.matches(":focus-visible") && setNear(true)}
     >
       {showName && !mine && <BotName bot={bot} className={cn("pl-11", hasWide && "mx-auto w-full max-w-3xl")} />}
       {groups.map((g, i) => {
@@ -184,7 +187,7 @@ function MessageView({
           g.kind === "images" ? (
             <ImageGrid files={g.files} />
           ) : (
-            <Part part={g.part} index={g.index} message={m} text={text} bot={bot} bots={bots} error={m.status === "error" && i === groups.length - 1} onSelectOther={onSelectOther} />
+            <Part part={g.part} index={g.index} message={m} text={text} near={near} bot={bot} bots={bots} error={m.status === "error" && i === groups.length - 1} onSelectOther={onSelectOther} />
           );
         const actionsHere = i === actionsAt && "message-end";
         if (isWide) return <div key={key} className={cn("mx-auto w-full max-w-5xl", actionsHere)}>{node}</div>;
@@ -204,7 +207,7 @@ function MessageView({
         </div>
       )}
       {m.status === "streaming" && <WorkingStatus message={m} bot={bot} className={cn(hasWide && "mx-auto w-full max-w-3xl")} />}
-      {m.status !== "streaming" && (empty || actionsAt >= 0) && <MessageActions message={m} text={text} mine={mine} />}
+      {m.status !== "streaming" && (empty || actionsAt >= 0) && <MessageActions message={m} text={text} mine={mine} near={near} />}
     </div>
   );
 }
@@ -251,6 +254,7 @@ function Part({
   index,
   message,
   text,
+  near,
   bot,
   bots,
   error,
@@ -260,6 +264,7 @@ function Part({
   index: number;
   message: Message;
   text: string;
+  near: boolean;
   bot?: Bot;
   bots: Bot[];
   error: boolean;
@@ -269,7 +274,7 @@ function Part({
     case "text": {
       const mine = message.author === "user";
       return (
-        <BubbleMenu message={message} text={text}>
+        <BubbleMenu message={message} text={text} near={near}>
           <div
             className={cn(
               "bubble max-w-[88%] rounded-3xl px-[18px] py-3 text-base leading-[1.45] wrap-anywhere pointer-coarse:select-none",

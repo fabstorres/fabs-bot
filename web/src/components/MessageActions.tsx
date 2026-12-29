@@ -1,4 +1,4 @@
-import { memo, type ReactNode, useRef } from "react";
+import { memo, type ReactNode, useRef, useState } from "react";
 import { Copy, Ellipsis, Hash, Volume2, VolumeOff } from "lucide-react";
 import { toast } from "sonner";
 import type { Message } from "../../../shared/types";
@@ -20,7 +20,25 @@ async function copy(what: string, text: string) {
   else toast.error(`Couldn't copy the ${what.toLowerCase()}`);
 }
 
-export const MessageActions = memo(function MessageActions({ message, text, mine }: { message: Message; text: string; mine: boolean }) {
+type RowProps = { message: Message; text: string; mine: boolean };
+
+export const MessageActions = memo(function MessageActions({ near, ...row }: RowProps & { near: boolean }) {
+  const [focused, setFocused] = useState(false);
+  const [open, setOpen] = useState(false);
+  if (near || open) return <ActionRow {...row} startFocused={focused} startOpen={open} />;
+  return (
+    <button
+      className="sr-only"
+      aria-label="More"
+      aria-haspopup="menu"
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
+      onClick={() => setOpen(true)}
+    />
+  );
+});
+
+function ActionRow({ message, text, mine, startFocused, startOpen }: RowProps & { startFocused: boolean; startOpen: boolean }) {
   const clicked = useRef<HTMLElement | null>(null);
 
   function returnFocus(e: Event) {
@@ -39,11 +57,17 @@ export const MessageActions = memo(function MessageActions({ message, text, mine
           mine ? "[position-area:left_span-top]" : "[position-area:right_span-top]",
         )}
       >
-        <DropdownMenu>
+        <DropdownMenu defaultOpen={startOpen}>
           <Tooltip>
             <TooltipTrigger asChild onFocus={(e) => !e.currentTarget.matches(":focus-visible") && e.preventDefault()}>
               <DropdownMenuTrigger asChild onPointerDown={(e) => (clicked.current = e.currentTarget)} onKeyDown={() => (clicked.current = null)}>
-                <Button variant="ghost" size="icon-xs" className="rounded-full text-muted-foreground aria-expanded:bg-accent" aria-label="More">
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  className="rounded-full text-muted-foreground aria-expanded:bg-accent"
+                  aria-label="More"
+                  autoFocus={startFocused}
+                >
                   <Ellipsis className="size-4" />
                 </Button>
               </DropdownMenuTrigger>
@@ -59,18 +83,20 @@ export const MessageActions = memo(function MessageActions({ message, text, mine
       </div>
     </TooltipProvider>
   );
-});
+}
 
-export function BubbleMenu({ message, text, children }: { message: Message; text: string; children: ReactNode }) {
+export function BubbleMenu({ message, text, near, children }: { message: Message; text: string; near: boolean; children: ReactNode }) {
   if (!touch.matches) return children;
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild disabled={message.status === "streaming"}>
         {children}
       </ContextMenuTrigger>
-      <ContextMenuContent className="w-48" aria-label="More">
-        <MenuItems message={message} text={text} Item={ContextMenuItem} />
-      </ContextMenuContent>
+      {near && (
+        <ContextMenuContent className="w-48" aria-label="More">
+          <MenuItems message={message} text={text} Item={ContextMenuItem} />
+        </ContextMenuContent>
+      )}
     </ContextMenu>
   );
 }

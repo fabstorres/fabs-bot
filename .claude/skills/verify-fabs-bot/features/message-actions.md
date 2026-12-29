@@ -32,5 +32,6 @@ Preconditions: a launched instance with `seed`, and a chat with a few user and b
 ## Gotchas
 
 - A browser on a PC without a mouse reports `hover: none`, and then no hover style applies. `browser start` tells Chromium there is a mouse. Other browsers you start yourself need the same `--blink-settings` flag.
+- The row is only added once the pointer or keyboard focus first reaches a message, which keeps long chats quick to open. Before that, a message has just a visually hidden `More` button, so `--role group --name "Message actions"` finds nothing.
 - While the menu is open, the chat is hidden from role queries. Close it before you look for a row, or use a CSS selector.
 - Don't test real speech through this PC's sound output: it can be someone's speaker.
