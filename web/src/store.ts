@@ -100,6 +100,7 @@ function apply(e: ServerEvent) {
     case "hello": {
       const { loaded, openThreadId, modal } = get();
       const threads = e.threads.filter((t) => t.kind !== "direct" || t.memberIds.length > 0);
+      if (!threads.find((t) => t.id === keptUnread)?.unread) keptUnread = null;
       set({
         bots: e.bots,
         statuses: Object.fromEntries(e.statuses.map((s) => [s.botId, s])),
@@ -135,10 +136,12 @@ function apply(e: ServerEvent) {
     case "status":
       set({ statuses: { ...get().statuses, [e.status.botId]: e.status } });
       break;
-    case "thread":
-      if (e.thread.id === keptUnread && !e.thread.unread) keptUnread = null;
+    case "thread": {
+      const before = get().threads.find((t) => t.id === e.thread.id);
+      if (e.thread.id === keptUnread && before?.unread && !e.thread.unread) keptUnread = null;
       set({ threads: upsert(get().threads, e.thread).sort((a, b) => b.updatedAt - a.updatedAt) });
       break;
+    }
     case "thread.deleted":
       set({
         threads: get().threads.filter((t) => t.id !== e.threadId),
@@ -384,8 +387,13 @@ export function chatDeleted(id: string) {
 }
 
 export async function markUnread(threadId: string) {
-  await api.post(`/api/threads/${threadId}/unread`);
   if (threadId === get().openThreadId) keptUnread = threadId;
+  try {
+    await api.post(`/api/threads/${threadId}/unread`);
+  } catch (e) {
+    if (keptUnread === threadId) keptUnread = null;
+    throw e;
+  }
 }
 
 export function enterThread(t: Thread) {
