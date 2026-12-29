@@ -110,7 +110,7 @@ function apply(e: ServerEvent) {
         screens: Object.fromEntries(e.screens.map((s) => [s.botId, s])),
         chromium: e.chromium,
         computers: Object.fromEntries(e.computers.map((s) => [s.botId, s])),
-        pins: e.pins,
+        pins: e.pins ?? [],
         loaded: true,
         devicesVersion: get().devicesVersion + 1,
         connectorsVersion: get().connectorsVersion + 1,
