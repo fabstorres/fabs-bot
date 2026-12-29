@@ -6,7 +6,7 @@ import { shownSurface, usingScreen } from "../../../shared/screens";
 import type { Bot, Thread } from "../../../shared/types";
 import { api, isImage } from "../api";
 import { toast } from "sonner";
-import { attachFiles, enterThread, goBack, isConnected, openModal, threadTitle, togglePanel, updateAttachments, useStore } from "../store";
+import { attachFiles, enterThread, goBack, isConnected, markRead, openModal, threadTitle, togglePanel, updateAttachments, useStore } from "../store";
 import { useNow } from "../hooks";
 import { canDictate, useDictation } from "./useDictation";
 import { accentStyle, useTheme } from "../theme";
@@ -354,6 +354,7 @@ function Composer({ thread, members, working, card, onClearCard }: { thread: Thr
     const answering = card && !files.length && mentionedBots(body, bots).every((b) => b.id === card.message.botId);
     const joining = answering || thread.kind !== "group" ? [] : mentionedBots(body, bots).filter((b) => !thread.memberIds.includes(b.id));
     for (const b of joining) await api.post(`/api/threads/${thread.id}/members`, { botId: b.id });
+    markRead(thread.id).catch(() => {});
     const sending = files;
     const message = { text: body, fileIds: sending.map((f) => f.fileId) };
     redraft("");

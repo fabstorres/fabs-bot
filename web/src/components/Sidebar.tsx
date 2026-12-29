@@ -6,6 +6,7 @@ import { api, formatTime } from "../api";
 import { useWide } from "../hooks";
 import {
   isDirectWith,
+  markRead,
   markUnread,
   openDirect,
   openLimits,
@@ -194,7 +195,7 @@ function RowMenu({ row, children }: { row: Row; children: ReactNode }) {
         {chat && (
           <>
             {unread.length > 0 ? (
-              <ContextMenuItem onSelect={() => run(Promise.all(unread.map((t) => api.post(`/api/threads/${t.id}/read`))))}>
+              <ContextMenuItem onSelect={() => run(Promise.all(unread.map((t) => markRead(t.id))))}>
                 <Bell /> Mark as read
               </ContextMenuItem>
             ) : (
