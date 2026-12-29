@@ -22,7 +22,7 @@ export function FilterMenu({ rows, filter, onPick, onClose }: { rows: Row[]; fil
       {FILTERS.map((flag) => (
         <Pressable
           key={flag}
-          accessibilityRole="menuitem"
+          accessibilityRole="button"
           accessibilityState={{ selected: flag === filter }}
           onPress={() => onPick(flag)}
           className="min-h-11 flex-row items-center gap-2 px-5 py-2 active:opacity-50"

@@ -136,7 +136,7 @@ export function BotList() {
         data={active ? rows.filter((row) => row.flag === active) : rows}
         keyExtractor={(row) => row.key}
         renderItem={({ item }) => <RowView row={item} selected={!!shown && holds(item, shown)} onPress={() => pick(item)} />}
-        ListHeaderComponent={active && <Text className="px-2 py-2 text-[15px] text-muted-foreground">{FLAG_LABEL[active]}</Text>}
+        ListHeaderComponent={active ? <Text className="px-2 py-2 text-[15px] text-muted-foreground">{FLAG_LABEL[active]}</Text> : undefined}
         ListEmptyComponent={<Empty search={search} filter={active} />}
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
