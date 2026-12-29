@@ -1,13 +1,14 @@
 import { type ReactNode, type RefObject, type UIEvent, useId, useRef, useState } from "react";
 import { ArrowUp, ChevronLeft, Ellipsis, LoaderCircle, Mic, Paperclip, Pencil, Square, Trash2, UserPlus, Webhook, X } from "lucide-react";
 import { mentionedBots } from "../../../shared/mentions";
-import { openQuestion } from "../../../shared/questions";
+import { askedTogether, isOpen, openQuestion } from "../../../shared/questions";
 import { shownSurface, usingScreen } from "../../../shared/screens";
 import type { Bot, Thread } from "../../../shared/types";
 import { api, isImage } from "../api";
 import { toast } from "sonner";
 import { attachFiles, enterThread, goBack, isConnected, openModal, threadTitle, togglePanel, updateAttachments, useStore } from "../store";
 import { useNow } from "../hooks";
+import { answerStep, questionToAnswer, useSteps } from "../questionSteps";
 import { canDictate, useDictation } from "./useDictation";
 import { accentStyle, useTheme } from "../theme";
 import { AvatarStack, BotAvatar, LiveAvatar } from "./BotAvatar";
@@ -53,11 +54,12 @@ export function Chat({ thread, side = false }: { thread: Thread; side?: boolean 
   const pickedCard: OpenQuestion = selectedCard
     ? (() => {
         const m = (messages ?? []).find((x) => x.id === selectedCard.messageId);
-        const p = m?.parts[selectedCard.index];
-        return m && p?.type === "question" && p.answered === undefined ? { message: m, index: selectedCard.index, part: p } : null;
+        return m && askedTogether(m.parts, selectedCard.index).some((q) => isOpen(q.part)) ? { message: m, index: selectedCard.index } : null;
       })()
     : null;
-  const activeCard = pickedCard ?? openQuestion(messages ?? []);
+  const openCard = pickedCard ?? openQuestion(messages ?? []);
+  const shownIndex = useSteps((all) => openCard && questionToAnswer(all, openCard.message, openCard.index));
+  const activeCard = openCard && shownIndex !== null ? { message: openCard.message, index: shownIndex } : null;
 
   return (
     <section
@@ -373,6 +375,7 @@ function Composer({ thread, members, working, card, onClearCard }: { thread: Thr
   const fileInput = useRef<HTMLInputElement>(null);
   const input = useRef<MentionInputHandle>(null);
   const dictation = useDictation(redraft);
+  const setId = card ? askedTogether(card.message.parts, card.index)[0]?.part.setId : undefined;
 
   function draft(next: string) {
     setText(next);
@@ -415,6 +418,7 @@ function Composer({ thread, members, working, card, onClearCard }: { thread: Thr
       updateAttachments(thread.id, (f) => [...sending, ...f]);
     };
     if (answering) {
+      if (setId) return answerStep(card.message, setId, card.index, { text: body }).catch(restore);
       onClearCard();
       await api.post(`/api/messages/${card.message.id}/answer`, { partIndex: card.index, text: body }).catch(restore);
     } else {
@@ -482,7 +486,7 @@ function Composer({ thread, members, working, card, onClearCard }: { thread: Thr
             onSubmit={send}
             bots={bots}
             ariaLabel="Message"
-            placeholder={card ? "Type your answer, or talk about something else" : `Message ${name}`}
+            placeholder={setId ? "Type your answer" : card ? "Type your answer, or talk about something else" : `Message ${name}`}
             onPasteFiles={attach}
           />
           {dictation.listening ? (

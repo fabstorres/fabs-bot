@@ -7,7 +7,7 @@ import { Clock, Computer, Download, Eye, EyeOff, Hourglass, KeyRound, Monitor, S
 import { clockTime } from "../../../shared/clock";
 import { formatSize } from "../../../shared/files";
 import { hideDeleted, type MdNode, splitMentions, textNodes } from "../../../shared/mentions";
-import { isCardAnswer } from "../../../shared/questions";
+import { askedTogether, isCardAnswer } from "../../../shared/questions";
 import { cleanDisplayText } from "../../../shared/visuals";
 import type { Bot, BotState, Message, MessagePart } from "../../../shared/types";
 import { workingLabel } from "../../../shared/working";
@@ -41,6 +41,7 @@ function groupParts(parts: MessagePart[], bots: Bot[], cleanMarkers: boolean) {
   let strippedVisual = false;
   parts.forEach((p, index) => {
     if (p.type === "tool" && !isEvent(p, bots)) return;
+    if (p.type === "question" && askedTogether(parts, index)[0]!.index !== index) return;
     if (p.type === "file" && isImage(p.name)) {
       const last = out[out.length - 1];
       if (last?.kind === "images") last.files.push(p);
