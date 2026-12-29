@@ -7,7 +7,7 @@ On desktop the panel button at the top left of the main pane header collapses th
 - `rail-toggle` collapses with `Collapse sidebar` and expands with `Expand sidebar`. It is one button (`#sidebar-toggle`) in the main pane header: the open thread, `New bot`, a full-pane bot screen, or the empty `Pick a bot` view, never a side chat. It doesn't move when toggled, so focus stays on it.
 - `rail-window-controls` keeps the desktop app's `Window controls` (`Minimize`, `Maximize` / `Restore`, `Close`) at the top left of the sidebar: full size when expanded, compact and side by side inside the 72px rail.
 - `rail-items` keeps every sidebar handle: `Bot <Name>` and `Thread: <title>` buttons with `aria-current="page"` on the open chat, the `Pinned` group with the `Team lead` group inside, and the `Needs you` / `Unread` dots on the icons.
-- `rail-preview` shows the hover card (`--role tooltip`) with a small avatar, the bold name, and the latest preview, live status, or `No messages yet`. The bottom buttons and the toggle show their label.
+- `rail-preview` shows the hover card (`--role tooltip`) with a small avatar, the bold name, and the latest preview, live status, or `No messages yet`. The bottom buttons and the toggle show their label. After a pin or a delete by keyboard, the icon that gets the focus shows no card, so it doesn't cover `Expand sidebar`.
 - `rail-persist` saves the choice in `localStorage.sidebarCollapsed` (`"1"` when collapsed, absent when expanded).
 - `rail-phone` ignores the saved choice under 768px: the full list, pinned tiles and search show and no toggle exists.
 

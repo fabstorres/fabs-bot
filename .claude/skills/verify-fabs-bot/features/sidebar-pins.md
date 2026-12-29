@@ -31,7 +31,7 @@ Preconditions: a launched instance with `seed` and one group (`$C api POST /api/
 - **Dialog and another browser.** With the `Delete` dialog open, `$C api PUT /api/pins/<id>` and `$C api DELETE /api/pins/<id>` leave it open. `$C api DELETE /api/bots/<id>` closes it with `“<name>” was deleted`.
 - **Deleted while offline.** Open a bot's chat, cut the page's connection (Playwright's `context.setOffline(true)`, then wait for `is offline`), delete the bot through the API, and turn it back on: `Pick a bot to chat with.` shows and its row is gone. The same goes for a group.
 - **Short window.** At 1000x400 with four pins, in the full sidebar and in the rail, `Settings` is inside the window and `Pinned` and `Chats` scroll.
-- **Reply during the request.** Delay `/unread` with Playwright's `page.route` while a bot is replying. The dot stays after the reply, and a click on the row removes it.
+- **Slow or failed request.** Hold `/unread` with Playwright's `page.route` before it is sent, while a bot is replying. The dot stays after the reply and after the request goes through. If you choose `Mark as read` or click the row before that, the dot stays gone. If the held request is aborted instead, a note shows and the open chat is read again.
 - **Older server.** Drop `pins` from the `hello` message with Playwright's `routeWebSocket`: the chats still show, without tiles.
 - **Phone.** At 430x932 the same tiles show above the list.
 
