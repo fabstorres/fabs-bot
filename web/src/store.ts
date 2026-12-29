@@ -124,6 +124,7 @@ function apply(e: ServerEvent) {
       break;
     case "thread":
       set({ threads: upsert(get().threads, e.thread).sort((a, b) => b.updatedAt - a.updatedAt) });
+      if (e.thread.id === get().openThreadId && !e.thread.memberIds.includes(get().screen?.botId ?? "")) closeScreen();
       break;
     case "thread.deleted":
       set({

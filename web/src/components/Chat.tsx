@@ -44,10 +44,10 @@ export function Chat({ thread, side = false }: { thread: Thread; side?: boolean 
   const members = thread.memberIds.map((id) => bots.find((b) => b.id === id)).filter((b): b is Bot => !!b);
 
   const working = !!messages?.some((m) => m.status === "streaming" || m.parts.some((p) => p.type === "limit" && p.auto && !p.ended));
-  const multi = members.length > 1 || thread.kind === "backchannel";
+  const multi = thread.kind !== "direct";
   const title = threadTitle(thread, bots);
   const tint = accent === "bot" && thread.kind === "direct" && members[0] ? accentStyle(members[0].color) : undefined;
-  const hasDesk = members.length > 0 && thread.kind !== "backchannel" && !side;
+  const hasDesk = (members.length > 0 || thread.kind === "group") && thread.kind !== "backchannel" && !side;
   const hasWindowControls = !!pcBridge?.windowControls;
   const [selectedCard, setSelectedCard] = useState<{ messageId: string; index: number } | null>(null);
   const pickedCard: OpenQuestion = selectedCard
@@ -147,13 +147,13 @@ function ThreadPill({ thread, members, title, side, hasDesk }: { thread: Thread;
   );
   if (!hasDesk) return <div className={className}>{content}</div>;
   return (
-    <DeskPill members={members} className={className}>
+    <DeskPill members={members} hint={thread.kind === "group" ? "Open the group's details, library and members" : "Open the bot's desk and routines"} className={className}>
       {content}
     </DeskPill>
   );
 }
 
-function DeskPill({ members, className, children }: { members: Bot[]; className: string; children: ReactNode }) {
+function DeskPill({ members, hint, className, children }: { members: Bot[]; hint: string; className: string; children: ReactNode }) {
   const panelOpen = useStore((s) => s.panelOpen);
   const screens = useStore((s) => s.screens);
   const computers = useStore((s) => s.computers);
@@ -169,7 +169,7 @@ function DeskPill({ members, className, children }: { members: Bot[]; className:
         "cursor-pointer transition-colors outline-none hover:bg-accent focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 active:bg-accent/80",
         panelOpen && "bg-accent",
       )}
-      title={busy ? `${busy.name} is using its ${busyOn}` : "Open the bot's desk and routines"}
+      title={busy ? `${busy.name} is using its ${busyOn}` : hint}
       id="open-desk"
       aria-label="Open desk"
       aria-pressed={panelOpen}

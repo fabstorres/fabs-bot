@@ -6,6 +6,7 @@ import { BotAvatar } from "./components/BotAvatar";
 import { BotEditor } from "./components/BotEditor";
 import { Chat } from "./components/Chat";
 import { DeskPanel } from "./components/DeskPanel";
+import { GroupPanel } from "./components/GroupPanel";
 import { NewBot } from "./components/NewBot";
 import { LimitsDialog } from "./components/Limits";
 import { FileViewer } from "./components/Panels";
@@ -77,7 +78,7 @@ export function App() {
         ) : thread ? (
           <>
             <Chat key={`chat-${thread.id}`} thread={thread} />
-            {panelOpen && <DeskPanel key={`desk-${thread.id}`} thread={thread} />}
+            {panelOpen && (thread.kind === "group" ? <GroupPanel key={`group-${thread.id}`} thread={thread} /> : <DeskPanel key={`desk-${thread.id}`} thread={thread} />)}
           </>
         ) : (
           <Empty />
