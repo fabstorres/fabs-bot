@@ -27,8 +27,9 @@ export function shownStep(set: Asked[], steps: Steps) {
 
 export function questionToAnswer(all: AllSteps, message: Message, index: number) {
   const set = askedTogether(message.parts, index);
-  const shown = set[shownStep(set, stepsOf(all, set[0]?.part.setId))];
-  return shown && isOpen(shown.part) ? shown.index : null;
+  const steps = stepsOf(all, set[0]?.part.setId);
+  const shown = set[shownStep(set, steps)];
+  return shown && isOpen(shown.part) && !steps.sending ? shown.index : null;
 }
 
 export async function answerStep(message: Message, setId: string, index: number, pick?: Choice) {
@@ -36,7 +37,14 @@ export async function answerStep(message: Message, setId: string, index: number,
   const picks = { ...stepsOf(useSteps.getState(), setId).picks, [index]: pick };
   const next = set[set.findIndex((q) => q.index === index) + 1];
   if (next) return change(setId, { picks, shown: next.index });
-  change(setId, { picks, sending: true });
+  change(setId, { picks });
   const answers = set.filter((q) => isOpen(q.part)).map((q) => ({ partIndex: q.index, ...(picks[q.index] ?? { skip: true }) }));
-  await api.post(`/api/messages/${message.id}/answer`, { answers }).finally(() => change(setId, { sending: false }));
+  await send(setId, `/api/messages/${message.id}/answer`, { answers });
+}
+
+export const closeSet = (message: Message, setId: string, index: number) => send(setId, `/api/messages/${message.id}/close`, { partIndex: index });
+
+async function send(setId: string, path: string, body: unknown) {
+  change(setId, { sending: true });
+  await api.post(path, body).finally(() => change(setId, { sending: false }));
 }

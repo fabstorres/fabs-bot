@@ -14,7 +14,7 @@ import type { Bot, Message, MessagePart, Thread } from "../shared/types";
 import { FILES_DIR, VERSION } from "./config";
 import * as db from "./db";
 import { getStatus, publish, setStatus } from "./bus";
-import { bringInBot, directThread, kickoff, messageBot, needsSecret, removedNote, turnsByToken, type TurnContext } from "./orchestrator";
+import { bringInBot, directThread, kickoff, messageBot, needsSecret, removedNote, turnsByToken, type TurnContext, WAITING_FOR_ANSWER } from "./orchestrator";
 import { reschedule } from "./scheduler";
 import { envKeyProblem, scrubBotSecrets } from "./secrets";
 import { approvalText, clip } from "./providers/spawn";
@@ -323,7 +323,7 @@ const tools: ToolDef[] = [
       const setId = crypto.randomUUID();
       for (const q of questions) ctx.addPart(together ? { ...q, setId } : q);
       publishThread(ctx.threadId);
-      setStatus(ctx.botId, { state: "blocked", text: "Waiting for your answer", threadId: ctx.threadId });
+      setStatus(ctx.botId, { state: "blocked", text: WAITING_FOR_ANSWER, threadId: ctx.threadId });
       if (together) return "Questions posted. End your turn now; all the answers will arrive together as a new message.";
       return "Question posted. End your turn now; the user's choice will arrive as a new message.";
     },

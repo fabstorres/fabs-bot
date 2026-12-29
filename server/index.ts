@@ -18,7 +18,7 @@ import { handleMcp, decideApproval } from "./mcp";
 import { ensureBotMemory, ensureSharedUserMemory } from "./memory";
 import { SignInError, access, configureClient, forget, signOut, startSignIn, usesConfiguredClient } from "./oauth";
 import { realPathWithin, within } from "./paths";
-import { answerCard, AUTO_CONTINUE, autoContinue, bringInBot, type CardAnswer, directThread, editMessageParts, greet, isPendingSecret, noteRename, postUserMessage, removeBot, replyToCard, resumeSavedTurns, settleStatusesIn, settleWait, stopStartingTurns, stopTurns, turnsEnded } from "./orchestrator";
+import { answerCard, AUTO_CONTINUE, autoContinue, bringInBot, type CardAnswer, closeSet, directThread, editMessageParts, greet, isPendingSecret, noteRename, postUserMessage, removeBot, replyToCard, resumeSavedTurns, settleStatusesIn, settleWait, stopStartingTurns, stopTurns, turnsEnded } from "./orchestrator";
 import { isProviderId, launchFor, providerInfo, providers, providerSettings, signOut as signOutProvider, startSignIn as startProviderSignIn, updateProvider } from "./providers";
 import { clearAskHooks } from "./providers/agy";
 import { scanClaudeInventory } from "./providers/claude";
@@ -473,6 +473,11 @@ route("DELETE", "/api/threads/:id/webhook", (_r, p) => {
 route("POST", "/api/messages/:id/answer", async (req, p) => {
   const { answers, ...one } = await body<CardAnswer & { answers?: CardAnswer[] }>(req);
   const problem = await answerCard(p.id!, Array.isArray(answers) && answers.length ? answers : [one]);
+  return problem ? bad(problem) : json({ ok: true });
+});
+route("POST", "/api/messages/:id/close", async (req, p) => {
+  const { partIndex } = await body<{ partIndex: number }>(req);
+  const problem = await closeSet(p.id!, partIndex);
   return problem ? bad(problem) : json({ ok: true });
 });
 route("POST", "/api/messages/:id/screen", async (req, p) => {

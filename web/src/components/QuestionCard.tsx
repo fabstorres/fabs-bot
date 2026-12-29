@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { X } from "lucide-react";
 import { flushSync } from "react-dom";
 import { hideDeleted, readable, splitMentions } from "../../../shared/mentions";
 import {
@@ -16,7 +17,7 @@ import {
 } from "../../../shared/questions";
 import type { Bot, Message } from "../../../shared/types";
 import { api } from "../api";
-import { answerStep, type Choice, pickAnswer, showStep, shownStep, stepsOf, useSteps } from "../questionSteps";
+import { answerStep, type Choice, closeSet, pickAnswer, showStep, shownStep, stepsOf, useSteps } from "../questionSteps";
 import { isConnected, openDirect, useStore } from "../store";
 import { MentionChip } from "./MentionChip";
 import { Button } from "@/components/ui/button";
@@ -77,7 +78,7 @@ function QuestionSteps({ setId, set, message, bots, onSelectOther }: { setId: st
   const goOn = (picked?: Choice) => move(() => void answerStep(message, setId, index, picked));
 
   return (
-    <div ref={card} tabIndex={-1} className={cn(CARD, "outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50")} role="group" aria-label={`Question: ${part.question}`}>
+    <div ref={card} tabIndex={-1} className={cn(CARD, "relative outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50")} role="group" aria-label={`Question: ${part.question}`}>
       <div className="grid grid-cols-1">
         {set.map((q, i) => (
           <div key={q.index} className={cn("col-start-1 row-start-1", i !== at && "invisible")}>
@@ -85,6 +86,7 @@ function QuestionSteps({ setId, set, message, bots, onSelectOther }: { setId: st
               part={q.part}
               pick={steps.picks[q.index]}
               disabled={disabled}
+              closable={open}
               bots={bots}
               onPick={(picked) => pickAnswer(setId, q.index, picked)}
               onSomethingElse={() => onSelectOther?.(message.id, q.index)}
@@ -118,6 +120,21 @@ function QuestionSteps({ setId, set, message, bots, onSelectOther }: { setId: st
           </Button>
         )}
       </div>
+      {open && (
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className="absolute top-2.5 right-2.5 rounded-full text-muted-foreground"
+          aria-label="Close questions"
+          disabled={disabled}
+          onClick={(e) => {
+            focusComposer(e.currentTarget);
+            void closeSet(message, setId, index);
+          }}
+        >
+          <X />
+        </Button>
+      )}
     </div>
   );
 }
@@ -126,6 +143,7 @@ function Question({
   part,
   pick = {},
   disabled,
+  closable,
   bots,
   onPick,
   onSomethingElse,
@@ -133,6 +151,7 @@ function Question({
   part: QuestionPart;
   pick?: Choice;
   disabled: boolean;
+  closable?: boolean;
   bots: Bot[];
   onPick(pick: Choice): void;
   onSomethingElse(): void;
@@ -153,7 +172,7 @@ function Question({
 
   return (
     <>
-      <div className={cn("font-semibold", !open && "text-muted-foreground")}>{part.question}</div>
+      <div className={cn("font-semibold wrap-anywhere", !open && "text-muted-foreground", closable && "pr-8")}>{part.question}</div>
       {part.multi && <div className="text-sm text-muted-foreground">Choose all that apply</div>}
       {!open && <Answer part={part} bots={bots} />}
       {open && (

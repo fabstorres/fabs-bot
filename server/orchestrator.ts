@@ -423,6 +423,8 @@ export function editMessageParts(messageId: string, edit: (parts: MessagePart[])
   publish({ type: "message", message: db.updateMessage(m.id, m.parts) });
 }
 
+export const WAITING_FOR_ANSWER = "Waiting for your answer";
+
 const closeQuestions = (parts: MessagePart[]) => {
   for (const p of parts) {
     if (p.type === "question" && p.answered === undefined) p.answered = -1;
@@ -1123,7 +1125,7 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions, s
     else if (gone) settle(botId);
     else if (wantsSecret?.type === "secret") setStatus(botId, { state: "blocked", text: needsSecret(wantsSecret.name), threadId });
     else if (handedOver?.type === "screen") setStatus(botId, { state: "blocked", text: `Needs you on its ${handedOver.surface === "computer" ? "computer" : "screen"}`, threadId });
-    else if (asked) setStatus(botId, { state: "blocked", text: "Waiting for your answer", threadId });
+    else if (asked) setStatus(botId, { state: "blocked", text: WAITING_FOR_ANSWER, threadId });
     else if (connecting?.type === "connector") setStatus(botId, { state: "blocked", text: `Waiting for you to connect ${connecting.name}`, threadId });
     else settle(botId);
   }
@@ -1284,6 +1286,30 @@ export async function answerCard(messageId: string, given: CardAnswer[]): Promis
   const saved = askedTogether(db.getMessage(m.id)?.parts ?? [], first);
   if (!saved.some((q) => isOpen(q.part))) await replyToCard(m, answersText(saved), [{ type: "answer", messageId: m.id }]);
   return null;
+}
+
+export async function closeSet(messageId: string, partIndex: number): Promise<string | null> {
+  const m = db.getMessage(messageId);
+  const set = askedTogether(m?.parts ?? [], partIndex);
+  if (!m || set.length < 2) return "can't close that";
+  const open = set.filter((q) => isOpen(q.part));
+  if (!open.length) return null;
+  if (open.length < set.length) return answerCard(m.id, open.map((q) => ({ partIndex: q.index, skip: true })));
+  editMessageParts(m.id, (parts) => closeQuestions(askedTogether(parts, partIndex).map((q) => q.part)));
+  const thread = db.getThread(m.threadId);
+  if (thread) publish({ type: "thread", thread });
+  if (m.botId) stopWaiting(m.threadId, m.botId);
+  return null;
+}
+
+function stopWaiting(threadId: string, botId: string) {
+  const status = getStatus(botId);
+  if (status.threadId !== threadId || status.text !== WAITING_FOR_ANSWER) return;
+  const asking = db.listMessages(threadId).some((m) => m.botId === botId && m.parts.some((p) => p.type === "question" && isOpen(p) && !p.greeting));
+  if (asking) return;
+  const running = [...live.keys()].find((k) => k.endsWith(`:${botId}`));
+  if (running) setStatus(botId, { state: "thinking", text: "Thinking…", threadId: running.slice(0, running.indexOf(":")) });
+  else rest(botId);
 }
 
 async function groupRound(threadId: string, afterSeq: number, botIds: string[], first?: Saved) {
