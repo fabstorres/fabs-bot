@@ -1,6 +1,6 @@
 import type { PointerEvent } from "react";
 
-const HOLDERS = "button, [role=menuitem], [role=option], [data-slot=table-row], li:has(> .bot-avatar), .avatar-stack";
+const HOLDERS = ":is(button, [role=menuitem], [role=option], [data-slot=table-row], .avatar-stack):has(.bot-avatar), li:has(> .bot-avatar)";
 const FACES = ".bot-avatar:not(.bot-asleep) > svg";
 const DEGREES_PER_RADIAN = 24;
 
