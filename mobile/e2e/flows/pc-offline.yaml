@@ -8,11 +8,11 @@ appId: codes.fabs.bot.mobile
 - runFlow: { file: shoot.yaml, env: { NAME: 10-offline } }
 - tapOn: PC and settings, not connected
 - assertVisible: Can't reach this PC
-- assertVisible: App version.*
 - assertVisible: Couldn't load the usage limits.*
 - assertVisible: Disconnect this iPhone
 - runFlow: { file: shoot.yaml, env: { NAME: 10-settings-offline } }
-- tapOn: Back
+- scrollUntilVisible: { element: App version.*, timeout: 20000 }
+- tapOn: Close
 - runScript: { file: control.js, env: { ACTION: /server-start } }
 - extendedWaitUntil:
     notVisible: Can't reach .*

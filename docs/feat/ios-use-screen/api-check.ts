@@ -105,7 +105,9 @@ const native: Record<string, object> = {
         return { remove: () => app.listeners.delete(listener) };
       },
     },
+    Keyboard: {},
     Platform: { Version: "26.2" },
+    Settings: { get: () => null, set: () => null },
     Share: {},
   },
 };

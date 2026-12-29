@@ -56,6 +56,7 @@ export interface Thread {
   updatedAt: number;
   preview: string;
   unread: number;
+  firstUnreadId?: string;
   /** An unanswered question or approval is waiting on the user. */
   needsYou: boolean;
 }

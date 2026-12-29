@@ -9,7 +9,7 @@ import { connected, notConnected, pullDown, showLoaded, type Loaded } from "./lo
 export type Entry = { name: string; dir: boolean; size: number; path: string };
 type Folder = { path: string; entries: Entry[] };
 type Contents = { files: Loaded<Folder>; opening: boolean; routines: Loaded<Routine[]>; switching: Record<string, boolean | undefined>; refreshing: boolean };
-type Visit = { load(): Promise<void>; clear(): void };
+type Visit = { botId: string; load(): Promise<void>; loadRoutines(): Promise<void>; clear(): void };
 export type Desk = ReturnType<typeof createDesk>;
 
 const NOTHING: Contents = { files: {}, opening: false, routines: {}, switching: {}, refreshing: false };
@@ -83,7 +83,7 @@ export function createDesk(botId: string) {
     useContents,
 
     show() {
-      const visit = { load, clear: () => set(NOTHING) };
+      const visit = { botId, load, loadRoutines, clear: () => set(NOTHING) };
       shown = visit;
       if (connected()) void load();
       return () => {
@@ -129,7 +129,7 @@ export function createDesk(botId: string) {
         if (here()) failed((e as Error).message);
       }
       setSwitching();
-      if (here()) await loadRoutines();
+      if (shown?.botId === botId) await shown.loadRoutines();
     },
 
     async runRoutine({ id, name }: Routine) {

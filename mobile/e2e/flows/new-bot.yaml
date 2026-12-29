@@ -21,8 +21,7 @@ appId: codes.fabs.bot.mobile
     timeout: 15000
 - runScript: { file: control.js, env: { ACTION: "/check-new-bot?name=Engineer&shape=hex&color=%231478FF&role=Builds%20and%20fixes%20code%20in%20your%20repos" } }
 - runFlow: { file: shoot.yaml, env: { NAME: 38-new-bot-chat } }
-- tapOn: Back
-- assertVisible: Search
+- runFlow: open-list.yaml
 - tapOn: New bot
 - tapOn: Make your own
 - assertVisible: { text: Start chat, enabled: false }
@@ -50,7 +49,7 @@ appId: codes.fabs.bot.mobile
     visible: What should I own for you\?
     timeout: 15000
 - runScript: { file: control.js, env: { ACTION: "/check-new-bot?name=Garden%20Helper&shape=flower&color=%23FF2E93&role=" } }
-- tapOn: Back
+- runFlow: open-list.yaml
 - assertVisible: Garden Helper, .*
 - runScript: { file: control.js, env: { ACTION: "/delete-bot?name=Engineer" } }
 - runScript: { file: control.js, env: { ACTION: "/delete-bot?name=Garden%20Helper" } }

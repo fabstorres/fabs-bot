@@ -1,6 +1,6 @@
 appId: codes.fabs.bot.mobile
 ---
-- tapOn: Back
+- runFlow: open-list.yaml
 - runScript: { file: control.js, env: { ACTION: /long-chat } }
 - extendedWaitUntil:
     visible: Long Chat, Paging, .*Reply 70

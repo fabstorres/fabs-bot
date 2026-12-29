@@ -1,6 +1,6 @@
 appId: codes.fabs.bot.mobile
 ---
-- tapOn: Back
+- runFlow: open-list.yaml
 - runScript: { file: control.js, env: { ACTION: "/say?bot=Weekend%20Trip%20and%20Restaurant%20Planner%20for%20the%20Whole%20Family&text=Find%20us%20a%20flight%20%5Brelay%5D" } }
 - extendedWaitUntil:
     visible: Inbox Triage, Email, Needs you, .*

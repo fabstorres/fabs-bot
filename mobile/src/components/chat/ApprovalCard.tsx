@@ -27,7 +27,7 @@ export function ApprovalCard({ part, threadId }: { part: Extract<MessagePart, { 
   };
 
   return (
-    <View className="w-full max-w-[340px] rounded-3xl border border-border bg-card p-4 shadow-sm shadow-black/5">
+    <View className="w-full max-w-[340px] rounded-3xl border border-border bg-background p-4 shadow-sm shadow-black/5">
       <View className="flex-row items-center gap-2">
         <ShieldQuestionMark size={16} color={colors["muted-foreground"]} />
         <Text className="text-[13px] text-muted-foreground">Approval</Text>

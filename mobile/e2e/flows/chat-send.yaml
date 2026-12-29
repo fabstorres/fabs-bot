@@ -21,8 +21,7 @@ appId: codes.fabs.bot.mobile
 - tapOn: Message
 - inputText: Half-written note
 - hideKeyboard
-- tapOn: Back
-- assertVisible: Search
+- runFlow: open-list.yaml
 - tapOn: { id: bot-Meal Prep }
 - assertVisible: Half-written note
 - tapOn: Message

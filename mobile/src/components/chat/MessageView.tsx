@@ -4,8 +4,7 @@ import { Image, Pressable, Text as RNText, View } from "react-native";
 import { clockTime } from "../../../../shared/clock";
 import { formatSize } from "../../../../shared/files";
 import { surfaceName } from "../../../../shared/screens";
-import type { Bot, BotState, Message, MessagePart } from "../../../../shared/types";
-import { workingLabel } from "../../../../shared/working";
+import type { Bot, Message, MessagePart } from "../../../../shared/types";
 import { fileSource } from "@/api";
 import { openScreen, openThread, settleLimit, skipHandOver, useReady } from "@/chat";
 import { BotShape } from "@/components/BotShape";
@@ -27,14 +26,14 @@ type LimitPart = Extract<MessagePart, { type: "limit" }>;
 type ScreenPart = Extract<MessagePart, { type: "screen" }>;
 type PcPart = Extract<MessagePart, { type: "html" | "connector" | "secret" | "webhook" | "webhook-setup" }>;
 
-const ACTIVE: BotState[] = ["thinking", "working", "waiting", "blocked"];
+const SAME: (keyof Item)[] = ["message", "time", "author", "gap", "joinsAbove", "joinsBelow"];
 const SETTLED = { done: "Handed back", skipped: "Skipped", closed: "Closed" } as const;
 
 function InfoCard({ icon: Icon, title, detail, wrapTitle, children }: { icon: LucideIcon; title: string; detail: string; wrapTitle?: boolean; children?: ReactNode }) {
   const { colors } = useTheme();
   const largeText = useAccessibilityText();
   return (
-    <View className={cn("max-w-full gap-3 rounded-2xl border border-border bg-card p-3", largeText ? "w-full" : "w-72")}>
+    <View className={cn("max-w-full gap-3 rounded-2xl border border-border bg-background p-3", largeText ? "w-full" : "w-72")}>
       <View className="flex-row items-center gap-3">
         <View className="size-10 items-center justify-center rounded-xl bg-secondary">
           <Icon size={20} color={colors["muted-foreground"]} />
@@ -104,7 +103,7 @@ function ScreenCard({ part, index, message }: { part: ScreenPart; index: number;
   const [problem, setProblem] = useState<string | null>(null);
   const surface = part.surface ?? "browser";
   const pending = !part.outcome && !!bot;
-  const open = () => openScreen({ pathname: "/desk/[id]", params: { id: message.threadId, takeOver: part.botId, surface, messageId: message.id, partIndex: index } });
+  const open = () => openScreen({ pathname: "/bot/[id]/computer", params: { id: part.botId, chat: message.threadId, surface, messageId: message.id, partIndex: index } });
   const skip = async () => {
     setBusy(true);
     setProblem(null);
@@ -154,14 +153,9 @@ const badgeOf = (name: string) => {
   return ext === "md" ? "M↓" : ext.slice(0, 4).toUpperCase() || "FILE";
 };
 
-function FileChip({ fileId, name, size }: { fileId: string; name: string; size: number }) {
+export function FileBox({ name, detail }: { name: string; detail?: string }) {
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`File ${name}, ${formatSize(size)}`}
-      onPress={() => void shareFile(fileId, name)}
-      className="w-64 max-w-full flex-row items-center gap-3 rounded-2xl border border-border bg-card p-3 active:bg-accent"
-    >
+    <View className="w-64 max-w-full flex-row items-center gap-3 rounded-2xl border border-border bg-background p-3 group-active:bg-accent">
       <View className="size-10 items-center justify-center rounded-xl bg-secondary">
         <RNText maxFontSizeMultiplier={1.2} className="text-[10px] font-bold text-muted-foreground">
           {badgeOf(name)}
@@ -171,8 +165,16 @@ function FileChip({ fileId, name, size }: { fileId: string; name: string; size: 
         <Text numberOfLines={2} className="text-[15px] font-medium">
           {name}
         </Text>
-        <Text className="text-[13px] text-muted-foreground">{formatSize(size)}</Text>
+        {detail && <Text className="text-[13px] text-muted-foreground">{detail}</Text>}
       </View>
+    </View>
+  );
+}
+
+function FileChip({ fileId, name, size }: { fileId: string; name: string; size: number }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={`File ${name}, ${formatSize(size)}`} onPress={() => void shareFile(fileId, name)} className="group max-w-full">
+      <FileBox name={name} detail={formatSize(size)} />
     </Pressable>
   );
 }
@@ -244,33 +246,29 @@ function ToolLine({ tool, from }: { tool: ToolPart; from?: Bot }) {
   );
 }
 
-function WorkingLine({ message, bot }: { message: Message; bot?: Bot }) {
-  const status = useStore((s) => (bot ? s.statuses[bot.id] : undefined));
-  const own = status && status.threadId === message.threadId && ACTIVE.includes(status.state) ? status.text : "";
-  const tool = message.parts.findLast((p): p is ToolPart => p.type === "tool");
+export function Bubble({ text, mine, error, joinsAbove, joinsBelow }: { text: string; mine: boolean; error?: boolean; joinsAbove?: boolean; joinsBelow?: boolean }) {
   return (
-    <View accessibilityRole="progressbar" className="flex-row items-center gap-2 py-1 pl-1">
-      {bot && <BotShape shape={bot.shape} color={bot.color} size={22} state="working" />}
-      <Text numberOfLines={1} className="shrink text-sm text-muted-foreground">
-        {own || (tool ? workingLabel(tool.name) : "Thinking…")}
-      </Text>
-    </View>
-  );
-}
-
-export function Bubble({ text, mine, error }: { text: string; mine: boolean; error?: boolean }) {
-  return (
-    <View className={cn("max-w-[85%] rounded-3xl px-4 py-2.5", mine ? "bg-primary" : "bg-secondary", error && "bg-red-100 dark:bg-red-500/20")}>
+    <View
+      className={cn(
+        "max-w-[88%] rounded-[20px] px-3.5 py-2",
+        mine ? "bg-bubble" : "bg-secondary",
+        joinsAbove && (mine ? "rounded-tr-md" : "rounded-tl-md"),
+        joinsBelow && (mine ? "rounded-br-md" : "rounded-bl-md"),
+        error && "bg-red-100 dark:bg-red-500/20",
+      )}
+    >
       <Markdown source={text} tone={mine ? "user" : "bot"} />
     </View>
   );
 }
 
-function PartView({ part, index, message, bot, error, onSomethingElse }: { part: MessagePart; index: number; message: Message; bot?: Bot; error: boolean; onSomethingElse(messageId: string, partIndex: number): void }) {
+type PartProps = { part: MessagePart; index: number; message: Message; bot?: Bot; error: boolean; joinsAbove: boolean; joinsBelow: boolean; onSomethingElse(messageId: string, partIndex: number): void };
+
+function PartView({ part, index, message, bot, error, joinsAbove, joinsBelow, onSomethingElse }: PartProps) {
   const mine = message.author === "user";
   switch (part.type) {
     case "text":
-      return <Bubble text={part.text} mine={mine} error={error} />;
+      return <Bubble text={part.text} mine={mine} error={error} joinsAbove={joinsAbove} joinsBelow={joinsBelow} />;
     case "file":
       return <FileChip fileId={part.fileId} name={part.name} size={part.size} />;
     case "tool":
@@ -294,7 +292,7 @@ function PartView({ part, index, message, bot, error, onSomethingElse }: { part:
   }
 }
 
-function MessageBody({ item, onSomethingElse }: { item: Item; onSomethingElse(messageId: string, partIndex: number): void }) {
+function MessageBody({ item, multi, onSomethingElse }: { item: Item; multi: boolean; onSomethingElse(messageId: string, partIndex: number): void }) {
   const m = item.message;
   const bot = useStore((s) => s.bots.find((b) => b.id === m.botId));
   const bots = useStore((s) => s.bots);
@@ -307,18 +305,23 @@ function MessageBody({ item, onSomethingElse }: { item: Item; onSomethingElse(me
   const mine = m.author === "user";
   const { groups, strippedVisual, skipped } = groupParts(m.parts, bots, !mine);
   return (
-    <View className={cn("gap-1.5", mine ? "items-end" : "items-start")}>
-      {item.author && (
-        <View className="ml-1 flex-row items-center gap-1.5">
-          {bot && <BotShape shape={bot.shape} color={bot.color} size={18} />}
-          <Text className="text-[13px] font-semibold">{bot?.name ?? "A former bot"}</Text>
-        </View>
-      )}
+    <View className={cn("gap-2", mine ? "items-end" : "items-start", multi && !mine && "pl-7")}>
+      {item.author && <Text className="ml-3.5 text-[13px] text-muted-foreground">{bot?.name ?? "A former bot"}</Text>}
       {groups.map((g, i) =>
         g.kind === "pictures" ? (
           <Pictures key={i} files={g.files} />
         ) : (
-          <PartView key={i} part={g.part} index={g.index} message={m} bot={bot} error={m.status === "error" && i === groups.length - 1} onSomethingElse={onSomethingElse} />
+          <PartView
+            key={i}
+            part={g.part}
+            index={g.index}
+            message={m}
+            bot={bot}
+            error={m.status === "error" && i === groups.length - 1}
+            joinsAbove={i > 0 || item.joinsAbove}
+            joinsBelow={i < groups.length - 1 || item.joinsBelow}
+            onSomethingElse={onSomethingElse}
+          />
         ),
       )}
       {!mine && m.status !== "streaming" && groups.length === 0 && !skipped && (
@@ -326,21 +329,38 @@ function MessageBody({ item, onSomethingElse }: { item: Item; onSomethingElse(me
           <Text className="text-sm text-muted-foreground">{strippedVisual ? "This visual isn't available here." : "No reply"}</Text>
         </View>
       )}
-      {m.status === "streaming" && <WorkingLine message={m} bot={bot} />}
+      {multi && !mine && bot && !item.joinsBelow && (
+        <View accessibilityElementsHidden className="absolute bottom-0 left-0">
+          <BotShape shape={bot.shape} color={bot.color} size={22} />
+        </View>
+      )}
     </View>
   );
 }
 
+function NewLine() {
+  return (
+    <View accessible accessibilityLabel="New messages" className="flex-row items-center gap-3 pt-2 pb-3">
+      <View className="h-px flex-1 bg-blue-500/50" />
+      <Text className="text-[13px] font-semibold text-blue-600 dark:text-blue-400">NEW</Text>
+      <View className="h-px flex-1 bg-blue-500/50" />
+    </View>
+  );
+}
+
+type MessageProps = { item: Item; multi: boolean; isNew: boolean; onSomethingElse(messageId: string, partIndex: number): void };
+
 export const MessageView = memo(
-  function MessageView({ item, onSomethingElse }: { item: Item; onSomethingElse(messageId: string, partIndex: number): void }) {
+  function MessageView({ item, multi, isNew, onSomethingElse }: MessageProps) {
     return (
-      <View className={cn("px-4 pt-1.5", item.gap && "pt-3")}>
-        {item.time && <Text className="pt-2 pb-3 text-center text-xs text-muted-foreground">{item.time}</Text>}
+      <View className={cn("px-4 pt-2", item.gap && "pt-3")}>
+        {isNew && <NewLine />}
+        {item.time && <Text className="pt-2 pb-3 text-center text-[13px] text-muted-foreground">{item.time}</Text>}
         <Boundary>
-          <MessageBody item={item} onSomethingElse={onSomethingElse} />
+          <MessageBody item={item} multi={multi} onSomethingElse={onSomethingElse} />
         </Boundary>
       </View>
     );
   },
-  (a, b) => a.item.message === b.item.message && a.item.time === b.item.time && a.item.author === b.item.author && a.item.gap === b.item.gap && a.onSomethingElse === b.onSomethingElse,
+  (a, b) => SAME.every((key) => a.item[key] === b.item[key]) && a.multi === b.multi && a.isNew === b.isNew && a.onSomethingElse === b.onSomethingElse,
 );
