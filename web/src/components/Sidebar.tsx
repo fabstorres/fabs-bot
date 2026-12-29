@@ -1,22 +1,42 @@
-import type { ComponentProps, ReactNode } from "react";
-import { Gauge, PanelLeft, Plug, Plus, Search, Settings, Star } from "lucide-react";
+import { useState, type ComponentProps, type ReactNode } from "react";
+import { Bell, BellDot, Copy, Gauge, PanelLeft, Pin, PinOff, Plug, Plus, Search, Settings, Star, Trash2 } from "lucide-react";
+import { toast } from "sonner";
 import type { Bot, Thread } from "../../../shared/types";
-import { formatTime } from "../api";
+import { api, formatTime } from "../api";
 import { useWide } from "../hooks";
-import { openDirect, openLimits, openNestedThread, openSettings, openSettingsSection, openThread, startCreating, threadTitle, toggleSidebar, useStore } from "../store";
+import {
+  focusChat,
+  isDirectWith,
+  markUnread,
+  openDirect,
+  openLimits,
+  openNestedThread,
+  openSettings,
+  openSettingsSection,
+  openThread,
+  setPinned,
+  startCreating,
+  threadTitle,
+  toggleSidebar,
+  useStore,
+} from "../store";
 import { AvatarStack, BotAvatar, LiveAvatar } from "./BotAvatar";
+import { copyToClipboard } from "./CodeBlock";
+import { DeleteBot, DeleteThread } from "./DeleteDialogs";
 import { PcMenu } from "./PcMenu";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { WindowControls } from "./WindowControls";
 import { cn } from "@/lib/utils";
 
 type Row = { kind: "bot"; bot: Bot; threads: Thread[]; pending?: Thread; at: number } | { kind: "group"; thread: Thread; at: number };
-type BotRowData = Extract<Row, { kind: "bot" }>;
 type Flag = "needs" | "unread" | null;
 
-const isDirectWith = (t: Thread, botId: string) => t.kind === "direct" && t.memberIds.length === 1 && t.memberIds[0] === botId;
+const rowId = (r: Row) => (r.kind === "bot" ? r.bot.id : r.thread.id);
+const isLead = (r: Row) => r.kind === "bot" && r.bot.isTeamLead;
+const leadGroup = (bot: Bot) => (bot.isTeamLead ? { role: "group", "aria-label": "Team lead" } : {});
 
 /**
  * One row per bot (its direct chats rolled up) plus one per group chat, most recent first.
@@ -47,13 +67,15 @@ export function Sidebar() {
   const bots = useStore((s) => s.bots);
   const creating = useStore((s) => s.creating);
   const search = useStore((s) => s.search);
+  const pins = useStore((s) => s.pins);
   const collapsed = useStore((s) => s.sidebarCollapsed);
   const wide = useWide();
   const rail = collapsed && wide;
   const rows = useRows(rail ? "" : search);
-  const lead = search && !rail ? undefined : rows.find((r): r is BotRowData => r.kind === "bot" && r.bot.isTeamLead);
+  const pinned = search && !rail ? [] : [...rows.filter(isLead), ...pins.flatMap((id) => rows.find((r) => rowId(r) === id && !isLead(r)) ?? [])];
+  const rest = rows.filter((r) => !pinned.includes(r));
 
-  if (rail) return <Rail rows={rows} lead={lead} />;
+  if (rail) return <Rail pinned={pinned} rest={rest} />;
 
   return (
     <aside aria-label="Bots" className="flex h-full w-full flex-col bg-sidebar md:w-80 md:border-r md:border-sidebar-border">
@@ -79,8 +101,19 @@ export function Sidebar() {
           />
         </label>
       )}
-      {lead && <LeadSpot bot={lead.bot} threads={lead.threads} pending={lead.pending} />}
-      {bots.length > 0 && !search && <Favorites bots={bots.filter((b) => !b.isTeamLead).slice(0, 3)} />}
+      {pinned.length > 0 && (
+        <div
+          role="group"
+          aria-label="Pinned"
+          className={cn("grid max-h-1/2 flex-none gap-1 overflow-y-auto px-2 pb-2", pinned.length === 1 ? "grid-cols-1" : pinned.length === 2 ? "grid-cols-[6rem_6rem] justify-center" : "grid-cols-3")}
+        >
+          {pinned.map((r) => (
+            <RowMenu key={rowId(r)} row={r}>
+              {r.kind === "bot" ? <BotTile bot={r.bot} threads={r.threads} pending={r.pending} alone={pinned.length === 1} /> : <GroupTile thread={r.thread} />}
+            </RowMenu>
+          ))}
+        </div>
+      )}
 
       <nav aria-label="Chats" className="flex-1 overflow-y-auto px-2 pb-2">
         {bots.length === 0 && (
@@ -98,13 +131,11 @@ export function Sidebar() {
             <span className="font-medium">New Bot</span>
           </div>
         )}
-        {rows.map((r) =>
-          r === lead ? null : r.kind === "bot" ? (
-            <BotRow key={r.bot.id} bot={r.bot} threads={r.threads} pending={r.pending} />
-          ) : (
-            <GroupRow key={r.thread.id} thread={r.thread} />
-          ),
-        )}
+        {rest.map((r) => (
+          <RowMenu key={rowId(r)} row={r}>
+            {r.kind === "bot" ? <BotRow bot={r.bot} threads={r.threads} pending={r.pending} /> : <GroupRow thread={r.thread} />}
+          </RowMenu>
+        ))}
         {search && rows.length === 0 && <p className="mt-10 text-center text-sm text-muted-foreground">Nothing matches "{search}".</p>}
       </nav>
       <footer className="flex items-center gap-1 px-3 pt-2 pb-[max(12px,env(safe-area-inset-bottom))]">
@@ -136,49 +167,137 @@ export function SidebarToggle() {
   );
 }
 
-/** Phone only: the first few bots as big tappable faces, like the Grok Bot home. */
-function Favorites({ bots }: { bots: Bot[] }) {
+function RowMenu({ row, children }: { row: Row; children: ReactNode }) {
+  const id = rowId(row);
+  const pinned = useStore((s) => s.pins.includes(id));
+  const [deleting, setDeleting] = useState(false);
+  const threads = row.kind === "bot" ? row.threads : [row.thread];
+  const unread = threads.filter((t) => t.unread > 0);
+  const latest = threads[0];
+  const run = (action: Promise<unknown>) => void action.catch((e: Error) => toast.error("Couldn't update this chat", { description: e.message }));
+  const closing = { onClose: () => setDeleting(false), onClosed: () => focusChat(id) };
+
+  async function copyId(threadId: string) {
+    if (await copyToClipboard(threadId)) toast.success("Conversation ID copied");
+    else toast.error("Couldn't copy the conversation ID");
+  }
+
   return (
-    <div className="flex justify-around px-4 pt-2 pb-4 md:hidden">
-      {bots.map((b) => (
-        <button key={b.id} className="flex w-24 flex-col items-center gap-1.5" onClick={() => void openDirect(b.id)} aria-label={`Open ${b.name}`}>
-          <LiveAvatar bot={b} size={68} />
-          <span className="w-full truncate text-center text-[13px] text-muted-foreground">{b.name}</span>
-        </button>
-      ))}
+    <ContextMenu>
+      <ContextMenuTrigger id={`chat-${id}`} className="contents select-none">
+        {children}
+      </ContextMenuTrigger>
+      <ContextMenuContent className="w-56" aria-label="Chat menu">
+        {!isLead(row) && (
+          <ContextMenuItem onSelect={() => run(setPinned(id, !pinned))}>
+            {pinned ? <PinOff /> : <Pin />} {pinned ? "Unpin" : "Pin"}
+          </ContextMenuItem>
+        )}
+        {latest && (
+          <>
+            {unread.length > 0 ? (
+              <ContextMenuItem onSelect={() => run(Promise.all(unread.map((t) => api.post(`/api/threads/${t.id}/read`))))}>
+                <Bell /> Mark as read
+              </ContextMenuItem>
+            ) : (
+              <ContextMenuItem onSelect={() => run(markUnread(latest.id))}>
+                <BellDot /> Mark as unread
+              </ContextMenuItem>
+            )}
+            <ContextMenuSeparator />
+            <ContextMenuItem onSelect={() => run(copyId(latest.id))}>
+              <Copy /> Copy conversation ID
+            </ContextMenuItem>
+          </>
+        )}
+        {(latest || !isLead(row)) && <ContextMenuSeparator />}
+        <ContextMenuItem variant="destructive" onSelect={() => setDeleting(true)}>
+          <Trash2 /> Delete
+        </ContextMenuItem>
+      </ContextMenuContent>
+      {deleting && (row.kind === "bot" ? <DeleteBot bot={row.bot} {...closing} /> : <DeleteThread thread={row.thread} {...closing} />)}
+    </ContextMenu>
+  );
+}
+
+function PinnedTile({
+  label,
+  active,
+  onClick,
+  avatar,
+  title,
+  note,
+  flag,
+  threadId,
+}: {
+  label: string;
+  active: boolean;
+  onClick(): void;
+  avatar: ReactNode;
+  title: string;
+  note?: ReactNode;
+  flag: Flag;
+  threadId?: string;
+}) {
+  return (
+    <button
+      aria-label={label}
+      aria-current={active ? "page" : undefined}
+      data-thread-id={threadId}
+      onClick={onClick}
+      className={cn("flex w-full min-w-0 flex-col items-center gap-1.5 rounded-2xl px-1 pt-3 pb-2 transition-colors hover:bg-sidebar-accent/60", active && "bg-sidebar-accent hover:bg-sidebar-accent")}
+    >
+      <span className="relative flex">
+        {avatar}
+        {flag && <FlagDot flag={flag} className={cn("absolute top-0 right-0 ring-2", active ? "ring-sidebar-accent" : "ring-sidebar")} />}
+      </span>
+      <span className="max-w-full truncate text-[13px] font-medium">{title}</span>
+      {note && <span className="max-w-full truncate text-sm text-muted-foreground">{note}</span>}
+    </button>
+  );
+}
+
+function BotTile({ bot, threads, pending, alone }: { bot: Bot; threads: Thread[]; pending?: Thread; alone: boolean }) {
+  const { active, flag, note, open } = useBotRow(bot, threads, pending);
+  return (
+    <div {...leadGroup(bot)}>
+      <PinnedTile
+        label={`Bot ${bot.name}`}
+        active={active}
+        onClick={open}
+        avatar={
+          <>
+            <LiveAvatar bot={bot} size={60} />
+            {bot.isTeamLead && (
+              <span
+                className={cn("absolute -right-1 -bottom-1 grid size-6 place-items-center rounded-full bg-amber-500 ring-2", active ? "ring-sidebar-accent" : "ring-sidebar")}
+                title="Team lead"
+              >
+                <Star className="size-3.5 fill-white text-white" />
+              </span>
+            )}
+          </>
+        }
+        title={bot.name}
+        note={alone && note}
+        flag={flag}
+      />
     </div>
   );
 }
 
-function LeadSpot({ bot, threads, pending }: { bot: Bot; threads: Thread[]; pending?: Thread }) {
-  const { active, flag, note, open } = useBotRow(bot, threads, pending);
+function GroupTile({ thread }: { thread: Thread }) {
+  const { members, title, active, flag } = useGroupRow(thread);
   return (
-    <div role="group" aria-label="Team lead" className="px-2 pb-2">
-      <button
-        aria-label={`Bot ${bot.name}`}
-        aria-current={active ? "page" : undefined}
-        onClick={open}
-        className={cn(
-          "flex w-full flex-col items-center gap-1.5 rounded-2xl px-3 pt-3 pb-2.5 transition-colors hover:bg-sidebar-accent/60",
-          active && "bg-sidebar-accent hover:bg-sidebar-accent",
-        )}
-      >
-        <span className="relative">
-          <LiveAvatar bot={bot} size={64} />
-          <span
-            className={cn("absolute -right-1 -bottom-1 grid size-6 place-items-center rounded-full bg-amber-500 ring-2", active ? "ring-sidebar-accent" : "ring-sidebar")}
-            title="Team lead"
-          >
-            <Star className="size-3.5 fill-white text-white" />
-          </span>
-        </span>
-        <span className="flex max-w-full items-center gap-1.5">
-          <span className="truncate font-semibold">{bot.name}</span>
-          {flag && <FlagDot flag={flag} />}
-        </span>
-        {note && <span className="max-w-full truncate text-sm text-muted-foreground">{note}</span>}
-      </button>
-    </div>
+    <PinnedTile
+      label={`Thread: ${title}`}
+      threadId={thread.id}
+      active={active}
+      onClick={() => openThread(thread.id)}
+      avatar={<AvatarStack bots={members} size={60} />}
+      title={title}
+      flag={flag}
+    />
   );
 }
 
@@ -282,45 +401,57 @@ function BotRow({ bot, threads, pending }: { bot: Bot; threads: Thread[]; pendin
   );
 }
 
-function GroupRow({ thread }: { thread: Thread }) {
+function useGroupRow(thread: Thread) {
   const bots = useStore((s) => s.bots);
   const openId = useStore((s) => s.openThreadId);
-  const members = thread.memberIds.map((id) => bots.find((b) => b.id === id)).filter((b): b is Bot => !!b);
+  const flag: Flag = thread.needsYou ? "needs" : thread.unread > 0 ? "unread" : null;
+  return {
+    members: thread.memberIds.map((id) => bots.find((b) => b.id === id)).filter((b): b is Bot => !!b),
+    title: threadTitle(thread, bots),
+    active: openId === thread.id,
+    flag,
+  };
+}
+
+function GroupRow({ thread }: { thread: Thread }) {
+  const { members, title, active, flag } = useGroupRow(thread);
   return (
     <RowShell
-      label={`Thread: ${threadTitle(thread, bots)}`}
+      label={`Thread: ${title}`}
       threadId={thread.id}
-      active={openId === thread.id}
+      active={active}
       onClick={() => openThread(thread.id)}
       avatar={<AvatarStack bots={members} size={44} />}
-      title={threadTitle(thread, bots)}
+      title={title}
       time={formatTime(thread.updatedAt)}
       preview={thread.preview}
-      flag={thread.needsYou ? "needs" : thread.unread > 0 ? "unread" : null}
+      flag={flag}
     />
   );
 }
 
-function Rail({ rows, lead }: { rows: Row[]; lead?: BotRowData }) {
+function Rail({ pinned, rest }: { pinned: Row[]; rest: Row[] }) {
+  const icon = (r: Row) => (
+    <RowMenu key={rowId(r)} row={r}>
+      {r.kind === "bot" ? <BotRailItem bot={r.bot} threads={r.threads} pending={r.pending} /> : <GroupRailItem thread={r.thread} />}
+    </RowMenu>
+  );
   return (
     <TooltipProvider delayDuration={150}>
       <aside aria-label="Bots" className="flex h-full w-[72px] flex-col items-center border-r border-sidebar-border bg-sidebar">
         <header className="window-drag flex w-full justify-center pt-3 pb-2 [[data-title-bar=darwin]_&]:pt-12">
           <WindowControls compact />
         </header>
-        {lead && (
-          <div role="group" aria-label="Team lead" className="border-b border-sidebar-border pb-2">
-            <BotRailItem bot={lead.bot} threads={lead.threads} pending={lead.pending} lead />
-          </div>
+        {pinned.length > 0 && (
+          <>
+            <div role="group" aria-label="Pinned" className="flex max-h-1/2 w-full flex-none flex-col items-center gap-1 overflow-y-auto pb-2">
+              {pinned.map(icon)}
+            </div>
+            <div className="h-px w-14 flex-none bg-sidebar-border" />
+          </>
         )}
         <nav aria-label="Chats" className="flex w-full flex-1 flex-col items-center gap-1 overflow-y-auto py-2">
-          {rows.map((r) =>
-            r === lead ? null : r.kind === "bot" ? (
-              <BotRailItem key={r.bot.id} bot={r.bot} threads={r.threads} pending={r.pending} />
-            ) : (
-              <GroupRailItem key={r.thread.id} thread={r.thread} />
-            ),
-          )}
+          {rest.map(icon)}
         </nav>
         <footer className="flex flex-col items-center gap-1 pt-2 pb-[max(12px,env(safe-area-inset-bottom))]">
           <RailButton label="New bot" onClick={startCreating}>
@@ -380,7 +511,7 @@ function RailItem({
 }) {
   return (
     <Tooltip>
-      <TooltipTrigger asChild>
+      <TooltipTrigger asChild onFocus={(e) => !e.currentTarget.matches(":focus-visible") && e.preventDefault()}>
         <button
           aria-label={label}
           aria-current={active ? "page" : undefined}
@@ -401,53 +532,52 @@ function RailItem({
           {icon}
           <span className="truncate">{title}</span>
         </span>
-        <span className="truncate text-muted-foreground">{preview}</span>
+        <span className="line-clamp-2 text-muted-foreground">{preview}</span>
       </TooltipContent>
     </Tooltip>
   );
 }
 
-function BotRailItem({ bot, threads, pending, lead = false }: { bot: Bot; threads: Thread[]; pending?: Thread; lead?: boolean }) {
+function BotRailItem({ bot, threads, pending }: { bot: Bot; threads: Thread[]; pending?: Thread }) {
   const { active, flag, note, open } = useBotRow(bot, threads, pending);
-  const avatar = lead ? (
-    <span className="relative">
-      <LiveAvatar bot={bot} size={40} />
-      <span className={cn("absolute -right-1 -bottom-1 grid size-4 place-items-center rounded-full bg-amber-500 ring-2", active ? "ring-sidebar-accent" : "ring-sidebar")}>
-        <Star className="size-2.5 fill-white text-white" />
-      </span>
-    </span>
-  ) : (
-    <LiveAvatar bot={bot} size={40} />
-  );
   return (
-    <RailItem
-      label={`Bot ${bot.name}`}
-      active={active}
-      onClick={open}
-      avatar={avatar}
-      icon={<BotAvatar shape={bot.shape} color={bot.color} size={16} />}
-      title={bot.name}
-      preview={note ?? (threads[0]?.preview || "No messages yet")}
-      flag={flag}
-    />
+    <div {...leadGroup(bot)}>
+      <RailItem
+        label={`Bot ${bot.name}`}
+        active={active}
+        onClick={open}
+        avatar={
+          <span className="relative">
+            <LiveAvatar bot={bot} size={40} />
+            {bot.isTeamLead && (
+              <span className={cn("absolute -right-1 -bottom-1 grid size-4 place-items-center rounded-full bg-amber-500 ring-2", active ? "ring-sidebar-accent" : "ring-sidebar")}>
+                <Star className="size-2.5 fill-white text-white" />
+              </span>
+            )}
+          </span>
+        }
+        icon={<BotAvatar shape={bot.shape} color={bot.color} size={16} />}
+        title={bot.name}
+        preview={note ?? (threads[0]?.preview || "No messages yet")}
+        flag={flag}
+      />
+    </div>
   );
 }
 
 function GroupRailItem({ thread }: { thread: Thread }) {
-  const bots = useStore((s) => s.bots);
-  const openId = useStore((s) => s.openThreadId);
-  const members = thread.memberIds.map((id) => bots.find((b) => b.id === id)).filter((b): b is Bot => !!b);
+  const { members, title, active, flag } = useGroupRow(thread);
   return (
     <RailItem
-      label={`Thread: ${threadTitle(thread, bots)}`}
+      label={`Thread: ${title}`}
       threadId={thread.id}
-      active={openId === thread.id}
+      active={active}
       onClick={() => openThread(thread.id)}
       avatar={<AvatarStack bots={members} size={40} />}
       icon={<AvatarStack bots={members} size={16} />}
-      title={threadTitle(thread, bots)}
+      title={title}
       preview={thread.preview || "No messages yet"}
-      flag={thread.needsYou ? "needs" : thread.unread > 0 ? "unread" : null}
+      flag={flag}
     />
   );
 }

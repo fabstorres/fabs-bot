@@ -42,6 +42,7 @@ interface State {
   /** The control focus returns to once the modal closes. */
   modalOpener: HTMLElement | null;
   search: string;
+  pins: string[];
   devicesVersion: number;
   connectorsVersion: number;
   providersVersion: number;
@@ -74,6 +75,7 @@ export const useStore = create<State>(() => ({
   modal: null,
   modalOpener: null,
   search: "",
+  pins: [],
   devicesVersion: 0,
   connectorsVersion: 0,
   providersVersion: 0,
@@ -104,6 +106,7 @@ function apply(e: ServerEvent) {
         screens: Object.fromEntries(e.screens.map((s) => [s.botId, s])),
         chromium: e.chromium,
         computers: Object.fromEntries(e.computers.map((s) => [s.botId, s])),
+        pins: e.pins,
         loaded: true,
         devicesVersion: get().devicesVersion + 1,
         connectorsVersion: get().connectorsVersion + 1,
@@ -116,13 +119,19 @@ function apply(e: ServerEvent) {
     case "bot":
       set({ bots: upsert(get().bots, e.bot) });
       break;
-    case "bot.deleted":
-      set({ bots: get().bots.filter((b) => b.id !== e.botId) });
+    case "bot.deleted": {
+      const open = get().threads.find((t) => t.id === get().openThreadId);
+      set({
+        bots: get().bots.filter((b) => b.id !== e.botId),
+        openThreadId: open && isDirectWith(open, e.botId) ? null : get().openThreadId,
+      });
       break;
+    }
     case "status":
       set({ statuses: { ...get().statuses, [e.status.botId]: e.status } });
       break;
     case "thread":
+      if (e.thread.id === keptUnread && !e.thread.unread) keptUnread = null;
       set({ threads: upsert(get().threads, e.thread).sort((a, b) => b.updatedAt - a.updatedAt) });
       break;
     case "thread.deleted":
@@ -143,7 +152,7 @@ function apply(e: ServerEvent) {
           [e.message.threadId]: upsert(list, e.message).sort((a, b) => a.seq - b.seq),
         },
       });
-      if (e.message.threadId === get().openThreadId && e.message.status !== "streaming" && document.hasFocus()) {
+      if (e.message.threadId === get().openThreadId && e.message.threadId !== keptUnread && e.message.status !== "streaming" && document.hasFocus()) {
         void api.post(`/api/threads/${e.message.threadId}/read`).catch(() => {});
       }
       break;
@@ -159,6 +168,9 @@ function apply(e: ServerEvent) {
       break;
     case "link.end":
       set({ links: get().links.filter((l) => l.id !== e.linkId) });
+      break;
+    case "pins":
+      set({ pins: e.ids });
       break;
     case "devices":
       set({ devicesVersion: get().devicesVersion + 1 });
@@ -187,6 +199,7 @@ const HEARTBEAT_SLACK_MS = 5_000;
 
 let socket: WebSocket | null = null;
 const deletedIds = new Set<string>();
+let keptUnread: string | null = null;
 let latest = 0;
 let failures = 0;
 let openedAt = 0;
@@ -320,7 +333,7 @@ const wide = () => wideQuery().matches;
 /** On desktop, start in the latest chat instead of an empty pane. */
 function land(threads: Thread[]) {
   if (get().creating || !wide()) return;
-  const latest = threads.find((t) => t.kind !== "backchannel");
+  const latest = threads.find((t) => t.kind === "group" || (t.kind === "direct" && t.memberIds.length > 0));
   if (!latest) return;
   history.replaceState({ view: { thread: latest.id } }, "");
   show({ thread: latest.id });
@@ -350,6 +363,19 @@ export function goBack() {
 
 export async function openDirect(botId: string) {
   enterThread(await api.post<Thread>(`/api/bots/${botId}/direct`));
+}
+
+export const focusChat = (id: string) => document.getElementById(`chat-${id}`)?.querySelector("button")?.focus();
+
+export async function setPinned(id: string, pinned: boolean) {
+  const pins = await (pinned ? api.put<string[]>(`/api/pins/${id}`, {}) : api.del<string[]>(`/api/pins/${id}`));
+  flushSync(() => set({ pins }));
+  focusChat(id);
+}
+
+export async function markUnread(threadId: string) {
+  await api.post(`/api/threads/${threadId}/unread`);
+  if (threadId === get().openThreadId) keptUnread = threadId;
 }
 
 export function enterThread(t: Thread) {
@@ -424,6 +450,8 @@ export async function attachFiles(threadId: string, files: File[]) {
 export function botById(id: string | null | undefined): Bot | undefined {
   return id ? get().bots.find((b) => b.id === id) : undefined;
 }
+
+export const isDirectWith = (t: Thread, botId: string) => t.kind === "direct" && t.memberIds.length === 1 && t.memberIds[0] === botId;
 
 export function threadTitle(t: Thread, bots: Bot[]) {
   if (t.title) return t.title;
