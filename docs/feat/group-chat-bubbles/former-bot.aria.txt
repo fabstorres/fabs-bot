@@ -1,0 +1,19 @@
+- region "Thread with Two of us":
+  - button "Collapse sidebar" [expanded]
+  - button "Open desk": Two of us
+  - button "More"
+  - log "Conversation":
+    - time: Today 3:34 AM
+    - paragraph: Who writes to the supplier?
+    - text: A former bot
+    - paragraph: I can do it.
+    - text: Maple
+    - paragraph: Then I'll update the list.
+    - text: A former bot
+    - paragraph: Sent. I'll tell you when they answer.
+    - button "File launch-copy.md": M↓ launch-copy.md 43 B
+  - button "Attach"
+  - textbox "Message":
+    - paragraph
+  - button "Dictate"
+  - button "Send" [disabled]
