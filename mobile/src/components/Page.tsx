@@ -9,13 +9,15 @@ import { useTheme } from "@/theme";
 
 export const goBack = () => (router.canGoBack() ? router.back() : router.replace("/"));
 
-type Props = { title?: string; icon?: LucideIcon; label?: string; action?: ReactNode; refreshing?: boolean; onRefresh?(): void; children: ReactNode };
+const SHEET_TOP = 16;
 
-export function Page({ title, icon = ChevronLeft, label = "Back", action, refreshing = false, onRefresh, children }: Props) {
+type Props = { title?: string; sheet?: boolean; icon?: LucideIcon; label?: string; action?: ReactNode; refreshing?: boolean; onRefresh?(): void; children: ReactNode };
+
+export function Page({ title, sheet, icon = ChevronLeft, label = "Back", action, refreshing = false, onRefresh, children }: Props) {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   return (
-    <View className="flex-1 bg-sheet" style={{ paddingTop: insets.top }}>
+    <View className="flex-1 bg-sheet" style={{ paddingTop: sheet ? SHEET_TOP : insets.top }}>
       <View className="min-h-14 flex-row items-center gap-3 px-4 pb-1.5">
         <RoundButton icon={icon} label={label} onPress={goBack} />
         <Text role="heading" numberOfLines={1} maxFontSizeMultiplier={1.6} className="flex-1 text-center text-[17px] font-semibold">
