@@ -14,21 +14,25 @@ import { useStore } from "@/store";
 export const MAX_PHOTOS = 6;
 const MAX_FILE_MB = 100;
 
+const roomIn = (threadId: string) => MAX_PHOTOS - draftOf(useChat.getState(), threadId).photos.length;
+
 function add(threadId: string, same: () => boolean, copies: string[], photos: Photo[], leftOut: string) {
-  const added = same() ? photos : [];
+  const added = same() ? photos.slice(0, roomIn(threadId)) : [];
   for (const uri of copies) if (!added.some((p) => p.uri === uri)) deleteCopy(uri);
-  if (same()) addPhotos(threadId, added, leftOut);
+  if (!same()) return;
+  const reasons = [leftOut, added.length < photos.length && `You can send ${MAX_PHOTOS} photos and files at a time.`].filter(Boolean);
+  addPhotos(threadId, added, reasons.length ? `Not everything was added. ${reasons.join(" ")}` : "");
 }
 
 function toPhotos(threadId: string, same: () => boolean, assets: ImagePicker.ImagePickerAsset[]) {
   const photos = readPhotos(assets);
-  add(threadId, same, assets.map((a) => a.uri), photos, photos.length < assets.length ? "A photo was left out because bots can't read its format. Try another one." : "");
+  add(threadId, same, assets.map((a) => a.uri), photos, photos.length < assets.length ? "Bots can't read that photo's format. Try another one." : "");
 }
 
-async function choosePhotos(threadId: string, same: () => boolean, room: number) {
+async function choosePhotos(threadId: string, same: () => boolean) {
   try {
-    const result = await pickPhotos(room);
-    if (!result.canceled) toPhotos(threadId, same, result.assets.slice(0, room));
+    const result = await pickPhotos(roomIn(threadId));
+    if (!result.canceled) toPhotos(threadId, same, result.assets);
   } catch {
     if (same()) notice(threadId, "Couldn't open your photos. Try again.");
   }
@@ -46,19 +50,18 @@ async function takePhoto(threadId: string, same: () => boolean) {
   }
 }
 
-async function chooseFiles(threadId: string, same: () => boolean, room: number) {
+async function chooseFiles(threadId: string, same: () => boolean) {
   try {
     const files = await pickFiles();
     if (!files.length) return;
     const small = files.filter((f) => f.size <= MAX_FILE_MB * 1024 * 1024);
-    const reasons = [small.length < files.length && `Files over ${MAX_FILE_MB} MB can't be sent.`, small.length > room && `You can send ${MAX_PHOTOS} photos and files at a time.`].filter(Boolean);
-    add(threadId, same, files.map((f) => f.photo.uri), small.slice(0, room).map((f) => f.photo), reasons.length ? `Not everything was added. ${reasons.join(" ")}` : "");
+    add(threadId, same, files.map((f) => f.photo.uri), small.map((f) => f.photo), small.length < files.length ? `Files over ${MAX_FILE_MB} MB can't be sent.` : "");
   } catch {
     if (same()) notice(threadId, "Couldn't open your files. Try again.");
   }
 }
 
-type Choose = (threadId: string, same: () => boolean, room: number) => Promise<void>;
+type Choose = (threadId: string, same: () => boolean) => Promise<void>;
 
 const OPTIONS: { label: string; icon: LucideIcon; circle: string; choose: Choose }[] = [
   { label: "Choose photo", icon: ImageIcon, circle: "bg-green-600", choose: choosePhotos },
@@ -67,11 +70,10 @@ const OPTIONS: { label: string; icon: LucideIcon; circle: string; choose: Choose
 ];
 
 export function PlusMenu({ threadId, bottom, onClose }: { threadId: string; bottom: number; onClose(): void }) {
-  const room = useChat((s) => MAX_PHOTOS - draftOf(s, threadId).photos.length);
   const pick = (choose: Choose) => {
     onClose();
     const paired = currentPairing();
-    void choose(threadId, () => paired() && useStore.getState().threads.some((t) => t.id === threadId), room);
+    void choose(threadId, () => paired() && useStore.getState().threads.some((t) => t.id === threadId));
   };
   return (
     <View accessibilityViewIsModal onAccessibilityEscape={onClose} className="absolute inset-0">
