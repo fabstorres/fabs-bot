@@ -12,7 +12,7 @@ import { cleanDisplayText } from "../../../shared/visuals";
 import type { Bot, BotState, Message, MessagePart } from "../../../shared/types";
 import { workingLabel } from "../../../shared/working";
 import { api, formatTimeLine, isImage } from "../api";
-import { useNow } from "../hooks";
+import { useToday } from "../hooks";
 import { messageRuns } from "../messageRuns";
 import { isConnected, openDirect, openModal, openNestedThread, openScreen, useStore } from "../store";
 import { nameColor, useTheme } from "../theme";
@@ -82,12 +82,13 @@ export function MessageList({
   multi: boolean;
   onSelectOther?: (messageId: string, index: number) => void;
 }) {
+  const today = useToday();
   return messageRuns(messages.filter((m) => !isCardAnswer(m))).flatMap(({ timeLine, messages: run }) => {
     const first = run[0]!;
     const working = run.some((m) => m.status === "streaming");
     const avatarOn = multi && !working ? run.findLast((m) => hasBubble(m, bots)) : undefined;
     return [
-      timeLine && <TimeLine key={`time-${first.id}`} at={first.createdAt} />,
+      timeLine && <TimeLine key={`time-${first.id}`} at={first.createdAt} today={today} />,
       ...run.map((m) => (
         <MessageView
           key={m.id}
@@ -104,20 +105,19 @@ export function MessageList({
   });
 }
 
-function TimeLine({ at }: { at: number }) {
-  const now = useNow(60_000);
+function TimeLine({ at, today }: { at: number; today: number }) {
   return (
     <time dateTime={new Date(at).toISOString()} className="self-center pt-4 pb-1 text-xs text-muted-foreground first:pt-0">
-      {formatTimeLine(at, now)}
+      {formatTimeLine(at, today)}
     </time>
   );
 }
 
-function BotName({ bot, className }: { bot: Bot; className?: string }) {
+function BotName({ bot, className }: { bot?: Bot; className?: string }) {
   const dark = useTheme((s) => s.dark);
   return (
-    <span className={cn("text-[13px] font-medium", className)} style={{ color: nameColor(bot.color, dark) }}>
-      {bot.name}
+    <span className={cn("text-[13px] font-medium wrap-anywhere text-muted-foreground", className)} style={{ color: bot && nameColor(bot.color, dark) }}>
+      {bot?.name ?? "A former bot"}
     </span>
   );
 }
@@ -165,7 +165,7 @@ function MessageView({
       data-author={mine ? "user" : (bot?.name ?? "bot")}
       data-status={m.status}
     >
-      {showName && bot && <BotName bot={bot} className={cn("pl-11", hasWide && "mx-auto w-full max-w-3xl")} />}
+      {showName && !mine && <BotName bot={bot} className={cn("pl-11", hasWide && "mx-auto w-full max-w-3xl")} />}
       {groups.map((g, i) => {
         const key = g.kind === "part" && g.part.type === "html" ? `html-${g.part.fileId}` : i;
         const isWide = g.kind === "part" && g.part.type === "html" && g.part.wide;
