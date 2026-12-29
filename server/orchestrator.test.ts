@@ -256,10 +256,10 @@ test("a card reply in a group reaches only the card's bot, even while the team l
   }
 });
 
-function askSet(name: string) {
+function askSet(name: string, teammate?: Bot) {
   const asker = bot(name);
   replies.set(name, ["Got it."]);
-  const thread = db.createThread("direct", [asker.id], "");
+  const thread = teammate ? db.createThread("group", [asker.id, teammate.id], "") : db.createThread("direct", [asker.id], "");
   const setId = crypto.randomUUID();
   const card = db.addMessage({
     threadId: thread.id,
@@ -333,6 +333,26 @@ test("closing a set tells the bot nothing, stops it waiting, and leaves a late a
   expect(isBusy(thread.id, card.botId!)).toBe(false);
   expect(db.getThread(thread.id)?.needsYou).toBe(false);
   expect(getStatus(card.botId!)).toMatchObject({ state: "idle", text: "", threadId: null });
+});
+
+test("a closed set is mentioned once, with the next message meant for the bot that asked", async () => {
+  const { thread, card, answers, idle } = askSet("Closer", design);
+  replies.set("Design", ["Hi."]);
+  await closeSet(card.id, 0);
+  const send = async (text: string) => {
+    await postUserMessage(thread.id, [{ type: "text", text }]);
+    await idle();
+  };
+  await send(`${mentionOf(design)} hello`);
+  expect(answers()).toHaveLength(1);
+  expect(db.listMessages(thread.id).filter((m) => m.botId === card.botId)).toHaveLength(1);
+  await send(`${mentionOf({ id: card.botId! })} what's next?`);
+  await send(`${mentionOf({ id: card.botId! })} thanks`);
+  expect(answers().slice(1)).toEqual([
+    [{ type: "text", text: `${mentionOf({ id: card.botId! })} I closed the card with your questions without answering them. Leave them for now.` }, { type: "answer", messageId: card.id }],
+    [{ type: "text", text: `${mentionOf({ id: card.botId! })} what's next?` }],
+    [{ type: "text", text: `${mentionOf({ id: card.botId! })} thanks` }],
+  ]);
 });
 
 test("closing one of two open sets keeps the bot waiting for the other", async () => {

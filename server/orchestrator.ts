@@ -424,6 +424,7 @@ export function editMessageParts(messageId: string, edit: (parts: MessagePart[])
 }
 
 export const WAITING_FOR_ANSWER = "Waiting for your answer";
+const CLOSED_QUESTIONS = "I closed the card with your questions without answering them. Leave them for now.";
 
 const closeQuestions = (parts: MessagePart[]) => {
   for (const p of parts) {
@@ -1179,7 +1180,7 @@ export function plain(md: string): string {
     .replace(/^\s*[-+]\s+/gm, "");
 }
 
-export function textOf(m: Message): string {
+export function textOf(m: Pick<Message, "parts">): string {
   return m.parts
     .filter((p): p is Extract<MessagePart, { type: "text" }> => p.type === "text")
     .map((p) => p.text)
@@ -1226,27 +1227,36 @@ function halfAnswered(parts: MessagePart[]): Asked[][] {
 
 const toCardBot = (thread: Thread, card: Message, text: string) => (thread.kind === "direct" || !card.botId ? text : `${mentionOf({ id: card.botId })} ${text}`);
 
+const isUntold = (p: MessagePart) => p.type === "question" && !!p.untold;
+
 /** The user posts in a thread; decide who answers. */
 export async function postUserMessage(threadId: string, parts: MessagePart[], cardBotId?: string, id?: string) {
   const sent = id ? db.getMessage(id) : null;
   if (sent) return sent.threadId === threadId ? sent : null;
   const thread = db.getThread(threadId);
   if (!thread) throw new Error("thread not found");
+  const tellBot = (card: Message, text: string) => {
+    const told: MessagePart[] = [{ type: "text", text: toCardBot(thread, card, text) }, { type: "answer", messageId: card.id }];
+    publish({ type: "message", message: db.addMessage({ threadId, author: "user", parts: told }) });
+  };
   for (const open of db.listMessages(threadId).filter((m) => m.parts.some(isOpenCard) && (!cardBotId || m.botId === cardBotId))) {
     editMessageParts(open.id, closeQuestions);
-    for (const set of halfAnswered(open.parts)) {
-      const kept: MessagePart[] = [{ type: "text", text: toCardBot(thread, open, answersText(set)) }, { type: "answer", messageId: open.id }];
-      publish({ type: "message", message: db.addMessage({ threadId, author: "user", parts: kept }) });
-    }
+    for (const set of halfAnswered(open.parts)) tellBot(open, answersText(set));
+  }
+  const text = textOf({ parts });
+  const named = cardBotId ? [cardBotId] : mentioned(text, thread, null);
+  const targets = named.length ? named : thread.memberIds;
+  for (const closed of db.listMessages(threadId).filter((m) => m.parts.some(isUntold) && targets.includes(m.botId ?? ""))) {
+    editMessageParts(closed.id, (card) => {
+      for (const p of card) if (p.type === "question") delete p.untold;
+    });
+    tellBot(closed, CLOSED_QUESTIONS);
   }
   const m = db.addMessage({ id, threadId, author: "user", parts });
   publish({ type: "message", message: m });
-  const text = textOf(m);
   const t = db.updateThread(threadId, { preview: clip(readable(text, db.listBots()) || "📎 file", 140), unread: 0 });
   if (t) publish({ type: "thread", thread: t });
 
-  const named = cardBotId ? [cardBotId] : mentioned(text, thread, null);
-  const targets = named.length ? named : thread.memberIds;
   if (thread.kind === "group" && !named.length) {
     void groupRound(threadId, m.seq, targets);
   } else {
@@ -1295,7 +1305,9 @@ export async function closeSet(messageId: string, partIndex: number): Promise<st
   const open = set.filter((q) => isOpen(q.part));
   if (!open.length) return null;
   if (open.length < set.length) return answerCard(m.id, open.map((q) => ({ partIndex: q.index, skip: true })));
-  editMessageParts(m.id, (parts) => closeQuestions(askedTogether(parts, partIndex).map((q) => q.part)));
+  editMessageParts(m.id, (parts) => {
+    for (const q of askedTogether(parts, partIndex)) Object.assign(q.part, { answered: -1, untold: true });
+  });
   const thread = db.getThread(m.threadId);
   if (thread) publish({ type: "thread", thread });
   if (m.botId) stopWaiting(m.threadId, m.botId);
