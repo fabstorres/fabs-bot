@@ -84,7 +84,7 @@ export function Sidebar() {
         <Button id="open-limits" variant="ghost" size="icon" className="ml-auto rounded-full" onClick={openLimits} aria-label="Limits" title="Limits">
           <Gauge className="size-5" />
         </Button>
-        <Button variant="ghost" size="icon" className="rounded-full" onClick={startCreating} aria-label="New bot" title="New bot">
+        <Button id="new-bot" variant="ghost" size="icon" className="rounded-full" onClick={startCreating} aria-label="New bot" title="New bot">
           <Plus className="size-5" />
         </Button>
       </header>
@@ -453,7 +453,7 @@ function Rail({ pinned, rest }: { pinned: Row[]; rest: Row[] }) {
           </nav>
         </div>
         <footer className="flex flex-col items-center gap-1 pt-2 pb-[max(12px,env(safe-area-inset-bottom))]">
-          <RailButton label="New bot" onClick={startCreating}>
+          <RailButton id="new-bot" label="New bot" onClick={startCreating}>
             <Plus className="size-5" />
           </RailButton>
           <RailButton label="Plugins" onClick={() => openSettingsSection("plugins")}>

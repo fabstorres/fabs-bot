@@ -95,7 +95,7 @@ function upsert<T extends { id: string }>(list: T[], item: T): T[] {
   return next;
 }
 
-function apply(e: ServerEvent) {
+export function apply(e: ServerEvent) {
   switch (e.type) {
     case "hello": {
       const { loaded, openThreadId, modal } = get();
@@ -179,9 +179,9 @@ function apply(e: ServerEvent) {
       set({ links: get().links.filter((l) => l.id !== e.linkId) });
       break;
     case "pins": {
-      const focused = document.activeElement?.closest<HTMLElement>("[data-chat]")?.dataset.chat;
+      const focused = chatOf(document.activeElement);
       flushSync(() => set({ pins: e.ids }));
-      if (focused && document.activeElement === document.body) focusChat(focused);
+      if (focused) focusChat(focused);
       break;
     }
     case "devices":
@@ -377,9 +377,17 @@ export async function openDirect(botId: string) {
   enterThread(await api.post<Thread>(`/api/bots/${botId}/direct`));
 }
 
-export const focusChat = (id: string) => document.querySelector<HTMLElement>(`[data-chat="${id}"] button`)?.focus();
+const chatOf = (element: Element | null) => element?.closest<HTMLElement>("[data-chat]")?.dataset.chat;
+const chatButtons = () => [...document.querySelectorAll<HTMLElement>("[data-chat] button")];
+export const chatPlace = (id: string) => chatButtons().findIndex((button) => chatOf(button) === id);
 
-export function chatDeleted(id: string) {
+export function focusChat(id: string, place = 0) {
+  if (document.activeElement !== document.body) return;
+  const chats = chatButtons();
+  (chats[chatPlace(id)] ?? chats[place] ?? chats.at(-1) ?? document.getElementById("new-bot"))?.focus();
+}
+
+function chatDeleted(id: string) {
   const { modal } = get();
   if (modal?.kind !== "delete" || modal.id !== id) return;
   set({ modal: null });
