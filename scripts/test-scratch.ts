@@ -1,8 +1,10 @@
-import { afterAll } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const scratch = mkdtempSync(join(tmpdir(), "fabs-tests-"));
 process.env.TMPDIR = scratch;
-afterAll(() => rmSync(scratch, { recursive: true, force: true }));
+
+const deleteWhenDone = 'while kill -0 "$0" 2>/dev/null; do sleep 1; done; rm -rf "$1"';
+spawn("sh", ["-c", deleteWhenDone, String(process.pid), scratch], { detached: true, stdio: "ignore" }).unref();
