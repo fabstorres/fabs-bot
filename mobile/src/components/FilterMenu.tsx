@@ -29,8 +29,8 @@ export function FilterMenu({ rows, filter, onPick, onClose }: { rows: Row[]; fil
         >
           <View className="w-4">{flag === filter && <Check size={16} strokeWidth={2.5} color={colors.foreground} />}</View>
           <View className="min-w-0 flex-1">
-            <Text className="text-[17px]">{flag ? FLAG_LABEL[flag] : "All chats"}</Text>
-            {flag && <Text className="text-[13px] text-muted-foreground">{countOf(rows, flag)}</Text>}
+            <Text maxFontSizeMultiplier={2} className="text-[17px]">{flag ? FLAG_LABEL[flag] : "All chats"}</Text>
+            {flag && <Text maxFontSizeMultiplier={2} className="text-[13px] text-muted-foreground">{countOf(rows, flag)}</Text>}
           </View>
         </Pressable>
       ))}
