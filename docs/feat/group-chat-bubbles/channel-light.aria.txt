@@ -1,0 +1,20 @@
+- region "Thread with Maple, Onyx":
+  - button "Collapse sidebar" [expanded]
+  - button "Back"
+  - text: Maple, Onyx
+  - button "More"
+  - log "Conversation":
+    - paragraph: Private channel between Maple and Onyx. You can read along or step in.
+    - time: Today 3:34 AM
+    - text: Maple
+    - paragraph: Can you confirm the supplier?
+    - text: Onyx
+    - paragraph: Yes, both suppliers can deliver.
+    - paragraph: I'll ask which one to write to first.
+    - text: Maple
+    - paragraph: Thanks. I'll add it to the list.
+  - button "Attach"
+  - textbox "Message":
+    - paragraph
+  - button "Dictate"
+  - button "Send" [disabled]

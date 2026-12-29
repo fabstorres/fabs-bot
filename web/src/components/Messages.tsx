@@ -11,8 +11,11 @@ import { chosenOptions, customAnswerIndex, isCardAnswer, isSomethingElse, letter
 import { cleanDisplayText } from "../../../shared/visuals";
 import type { Bot, BotState, Message, MessagePart } from "../../../shared/types";
 import { workingLabel } from "../../../shared/working";
-import { api, formatTime, isImage } from "../api";
+import { api, formatTimeLine, isImage } from "../api";
+import { useToday } from "../hooks";
+import { messageRuns } from "../messageRuns";
 import { isConnected, openDirect, openModal, openNestedThread, openScreen, useStore } from "../store";
+import { nameColor, useTheme } from "../theme";
 import { BotAvatar } from "./BotAvatar";
 import { CodeBlock } from "./CodeBlock";
 import { ConnectorCard } from "./ConnectApp";
@@ -34,9 +37,11 @@ const routineName = (p: ToolPart) => (/schedule_routine$/.test(p.name) && p.stat
 
 const isEvent = (p: ToolPart, bots: Bot[]) => !!routineName(p) || !!exchangeTarget(p, bots);
 
+type PartGroup = { kind: "images"; files: FilePart[] } | { kind: "part"; part: MessagePart; index: number };
+
 /** Consecutive images form a grid; teammate exchanges and routine notices stand on their own and other tool calls stay out of the chat. */
 function groupParts(parts: MessagePart[], bots: Bot[], cleanMarkers: boolean) {
-  const out: ({ kind: "images"; files: FilePart[] } | { kind: "part"; part: MessagePart; index: number })[] = [];
+  const out: PartGroup[] = [];
   let strippedVisual = false;
   parts.forEach((p, index) => {
     if (p.type === "tool" && !isEvent(p, bots)) return;
@@ -59,6 +64,13 @@ function groupParts(parts: MessagePart[], bots: Bot[], cleanMarkers: boolean) {
   return { groups: out, strippedVisual };
 }
 
+const isBubble = (g: PartGroup) => g.kind === "part" && g.part.type === "text";
+
+function hasBubble(m: Message, bots: Bot[]) {
+  const { groups } = groupParts(m.parts, bots, true);
+  return groups.length === 0 || groups.some(isBubble);
+}
+
 export function MessageList({
   messages,
   bots,
@@ -70,29 +82,60 @@ export function MessageList({
   multi: boolean;
   onSelectOther?: (messageId: string, index: number) => void;
 }) {
-  const shown = messages.filter((m) => !isCardAnswer(m));
+  const today = useToday();
+  return messageRuns(messages.filter((m) => !isCardAnswer(m))).flatMap(({ timeLine, messages: run }) => {
+    const first = run[0]!;
+    const working = run.some((m) => m.status === "streaming");
+    const avatarOn = multi && !working ? run.findLast((m) => hasBubble(m, bots)) : undefined;
+    return [
+      timeLine && <TimeLine key={`time-${first.id}`} at={first.createdAt} today={today} />,
+      ...run.map((m) => (
+        <MessageView
+          key={m.id}
+          m={m}
+          bots={bots}
+          multi={multi}
+          showName={multi && m === first}
+          showAvatar={m === avatarOn}
+          gap={!timeLine && m === first}
+          onSelectOther={onSelectOther}
+        />
+      )),
+    ];
+  });
+}
+
+function TimeLine({ at, today }: { at: number; today: number }) {
   return (
-    <>
-      {shown.map((m, i) => {
-        const prev = shown[i - 1];
-        const showAuthor = m.author === "bot" && (multi || prev?.author !== "bot" || prev.botId !== m.botId);
-        const gap = prev && (prev.author !== m.author || prev.botId !== m.botId);
-        return <MessageView key={m.id} m={m} bots={bots} showAuthor={showAuthor && multi} gap={!!gap} onSelectOther={onSelectOther} />;
-      })}
-    </>
+    <time dateTime={new Date(at).toISOString()} className="self-center pt-4 pb-1 text-xs text-muted-foreground first:pt-0">
+      {formatTimeLine(at, today)}
+    </time>
+  );
+}
+
+function BotName({ bot, className }: { bot?: Bot; className?: string }) {
+  const dark = useTheme((s) => s.dark);
+  return (
+    <span className={cn("text-[13px] font-medium wrap-anywhere text-muted-foreground", className)} style={{ color: bot && nameColor(bot.color, dark) }}>
+      {bot?.name ?? "A former bot"}
+    </span>
   );
 }
 
 function MessageView({
   m,
   bots,
-  showAuthor,
+  multi,
+  showName,
+  showAvatar,
   gap,
   onSelectOther,
 }: {
   m: Message;
   bots: Bot[];
-  showAuthor: boolean;
+  multi: boolean;
+  showName: boolean;
+  showAvatar: boolean;
   gap: boolean;
   onSelectOther?: (messageId: string, index: number) => void;
 }) {
@@ -108,6 +151,9 @@ function MessageView({
   const { groups, strippedVisual } = groupParts(m.parts, bots, !mine);
   const empty = groups.length === 0;
   const hasWide = groups.some((g) => g.kind === "part" && g.part.type === "html" && g.part.wide);
+  const lastBubble = groups.findLastIndex(isBubble);
+  const avatar = showAvatar && bot && <BotAvatar shape={bot.shape} color={bot.color} size={22} className="absolute bottom-0 left-1" />;
+  const bubbleRow = multi && !mine && "relative pl-8";
   return (
     <div
       className={cn(
@@ -119,13 +165,7 @@ function MessageView({
       data-author={mine ? "user" : (bot?.name ?? "bot")}
       data-status={m.status}
     >
-      {showAuthor && bot && (
-        <div className={cn("flex items-center gap-1.5 text-[13px] font-semibold", hasWide ? "mx-auto w-full max-w-3xl pl-1" : "ml-1")}>
-          <BotAvatar shape={bot.shape} color={bot.color} size={20} />
-          <span>{bot.name}</span>
-          <time className="font-normal text-muted-foreground">{formatTime(m.createdAt)}</time>
-        </div>
-      )}
+      {showName && !mine && <BotName bot={bot} className={cn("pl-11", hasWide && "mx-auto w-full max-w-3xl")} />}
       {groups.map((g, i) => {
         const key = g.kind === "part" && g.part.type === "html" ? `html-${g.part.fileId}` : i;
         const isWide = g.kind === "part" && g.part.type === "html" && g.part.wide;
@@ -135,13 +175,20 @@ function MessageView({
           ) : (
             <Part part={g.part} index={g.index} message={m} bot={bot} bots={bots} error={m.status === "error" && i === groups.length - 1} onSelectOther={onSelectOther} />
           );
-        if (!hasWide) return <div key={key} className={cn("flex w-full flex-col", mine ? "items-end" : "items-start")}>{node}</div>;
         if (isWide) return <div key={key} className="mx-auto w-full max-w-5xl">{node}</div>;
-        return <div key={key} className={cn("mx-auto flex w-full max-w-3xl flex-col", mine ? "items-end" : "items-start")}>{node}</div>;
+        return (
+          <div key={key} className={cn("flex w-full flex-col", hasWide && "mx-auto max-w-3xl", mine ? "items-end" : "items-start", isBubble(g) && bubbleRow)}>
+            {i === lastBubble && avatar}
+            {node}
+          </div>
+        );
       })}
       {!mine && m.status !== "streaming" && empty && (
-        <div className={cn("rounded-2xl border bg-background px-4 py-3 text-sm text-muted-foreground", hasWide && "mx-auto w-full max-w-3xl")} role="status">
-          {strippedVisual ? "This visual isn't available." : "No reply"}
+        <div className={cn(bubbleRow)}>
+          {avatar}
+          <div className="rounded-2xl border bg-background px-4 py-3 text-sm text-muted-foreground" role="status">
+            {strippedVisual ? "This visual isn't available." : "No reply"}
+          </div>
         </div>
       )}
       {m.status === "streaming" && <WorkingStatus message={m} bot={bot} className={cn(hasWide && "mx-auto w-full max-w-3xl")} />}

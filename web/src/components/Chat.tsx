@@ -44,7 +44,7 @@ export function Chat({ thread, side = false }: { thread: Thread; side?: boolean 
   const members = thread.memberIds.map((id) => bots.find((b) => b.id === id)).filter((b): b is Bot => !!b);
 
   const working = !!messages?.some((m) => m.status === "streaming" || m.parts.some((p) => p.type === "limit" && p.auto && !p.ended));
-  const multi = members.length > 1 || thread.kind === "backchannel";
+  const multi = thread.kind !== "direct";
   const title = threadTitle(thread, bots);
   const tint = accent === "bot" && thread.kind === "direct" && members[0] ? accentStyle(members[0].color) : undefined;
   const hasDesk = members.length > 0 && thread.kind !== "backchannel" && !side;
