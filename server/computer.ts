@@ -632,7 +632,7 @@ export function releaseComputer(botId: string) {
   update(botId, { controller: "bot" });
 }
 
-export async function handBackComputer(botId: string) {
+async function handBackComputer(botId: string) {
   const c = computers.get(botId);
   const owner = c?.controller;
   if (!c || !owner) return;

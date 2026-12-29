@@ -83,6 +83,7 @@ test.skipIf(!screen.findChromium())(
     old.say({ type: "take" });
     old.say({ type: "mouse", action: "down", x: 600, y: 600 });
     old.say({ type: "key", action: "down", key: "Shift" });
+    await Bun.sleep(500);
     const controllers: string[] = [];
     const stop = subscribe((e) => e.type === "screen" && e.screen.botId === botId && controllers.push(e.screen.controller));
     for (const { say } of [tablet, pc, fresh]) say({ type: "take" });
@@ -114,6 +115,22 @@ test.skipIf(!screen.findChromium())(
     await expect(screen.readPage(botId, false)).rejects.toMatchObject({ code: "user_has_control" });
     await until(() => user.heard.length === 2);
     expect((await screen.readPage(botId, false)).title).toBe("typed:abcd");
+    await screen.closeScreen(botId);
+  },
+  60_000,
+);
+
+test.skipIf(!screen.findChromium())(
+  "text a device queued isn't typed anymore once it has lost control",
+  async () => {
+    const botId = crypto.randomUUID();
+    await screen.openPage(botId, `file://${keys}`);
+    const removed = listener(botId, "phone");
+    removed.say({ type: "take" });
+    for (const text of ["a", "b", "c", "d"]) removed.say({ type: "text", text });
+    screen.unwatchScreen(removed.v);
+    await Bun.sleep(1_200);
+    expect((await screen.readPage(botId, false)).title).not.toContain("b");
     await screen.closeScreen(botId);
   },
   60_000,

@@ -46,7 +46,7 @@ type Stream = {
   chooser: Chooser | null;
   send(message: object): void;
   take(): void;
-  release(): void;
+  release(): Promise<boolean>;
   choose(id: number, fileIds: string[]): void;
 };
 
@@ -54,6 +54,7 @@ export function useScreenStream(botId: string, surface: ScreenSurface, takeOnOpe
   const canvas = useRef<HTMLCanvasElement>(null);
   const socket = useRef<WebSocket | null>(null);
   const wantsControl = useRef(takeOnOpen);
+  const released = useRef<((confirmed: boolean) => void) | null>(null);
   const lastFrameAt = useRef(0);
   const [hasFrame, setHasFrame] = useState(false);
   const [pointer, setPointer] = useState<Stream["pointer"]>(null);
@@ -65,6 +66,11 @@ export function useScreenStream(botId: string, surface: ScreenSurface, takeOnOpe
     let stopped = false;
     let retry: ReturnType<typeof setTimeout> | undefined;
     let blanks = 0;
+    const endRelease = (confirmed: boolean) => {
+      setHandingBack(false);
+      released.current?.(confirmed);
+      released.current = null;
+    };
     const connect = () => {
       const path = surface === "computer" ? "/computer" : "/screen";
       const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}${path}?bot=${encodeURIComponent(botId)}`);
@@ -76,12 +82,13 @@ export function useScreenStream(botId: string, surface: ScreenSurface, takeOnOpe
           if (e.type === "blank") {
             blanks++;
             setHasFrame(false);
+            endRelease(false);
           }
           if (e.type === "pointer") setPointer({ x: e.x, y: e.y, at: Date.now() });
-          if (e.type === "control") {
+          if (e.type === "control" && !(e.mine && released.current)) {
             wantsControl.current = e.mine;
             setMine(e.mine);
-            setHandingBack(false);
+            endRelease(true);
             if (!e.mine) setChooser(null);
           }
           if (e.type === "chooser") {
@@ -104,7 +111,7 @@ export function useScreenStream(botId: string, surface: ScreenSurface, takeOnOpe
         if (ws.readyState === WebSocket.OPEN) ws.send(ACK);
       };
       ws.onclose = () => {
-        setHandingBack(false);
+        endRelease(false);
         if (!stopped) retry = setTimeout(connect, RECONNECT_MS);
       };
     };
@@ -136,9 +143,13 @@ export function useScreenStream(botId: string, surface: ScreenSurface, takeOnOpe
     release() {
       wantsControl.current = false;
       setMine(false);
-      setHandingBack(socket.current?.readyState === WebSocket.OPEN);
       setChooser(null);
+      if (socket.current?.readyState !== WebSocket.OPEN) return Promise.resolve(false);
+      setHandingBack(true);
       send({ type: "release" });
+      return new Promise<boolean>((resolve) => {
+        released.current = resolve;
+      });
     },
     choose(id: number, fileIds: string[]) {
       setChooser((open) => (open?.id === id ? null : open));
@@ -229,8 +240,8 @@ export function ScreenThumb({ bot, surface }: { bot: Bot; surface: ScreenSurface
   );
 }
 
-export const settleHandOver = (messageId: string, index: number, outcome: "done" | "skipped") =>
-  api.post(`/api/messages/${messageId}/screen`, { partIndex: index, outcome });
+export const settleHandOver = (messageId: string, index: number, outcome: "done" | "skipped", released = false) =>
+  api.post(`/api/messages/${messageId}/screen`, { partIndex: index, outcome, released });
 
 function StatusChip({ bot, state, stream, now, className }: { bot: Bot; state: ScreenState; stream: Stream; now: number; className?: string }) {
   const using = usingScreen(state, now);
@@ -421,10 +432,12 @@ export function ScreenView({ bot, surface, thread, onBack }: { bot: Bot; surface
     stream.take();
     keys.current?.focus({ preventScroll: true });
   };
-  const handBack = () => {
-    stream.release();
+  const handBack = async () => {
     const card = pendingHandOver(messages, bot.id, surface);
-    if (card) void settleHandOver(card.messageId, card.index, "done");
+    const confirmed = await stream.release();
+    if (!card) return;
+    if (confirmed) await settleHandOver(card.messageId, card.index, "done", true).catch(() => {});
+    else toast.error(`Couldn't tell ${bot.name} you're done. Use "I'm done" on the card in the chat.`);
   };
 
   return (

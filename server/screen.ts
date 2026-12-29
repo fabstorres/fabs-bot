@@ -565,7 +565,7 @@ export function releaseScreen(botId: string) {
   update(botId, { controller: "bot" });
 }
 
-export async function handBackScreen(botId: string) {
+async function handBackScreen(botId: string) {
   const s = screens.get(botId);
   const owner = s?.controller;
   if (!s || !owner) return;
@@ -675,7 +675,7 @@ export function viewerMessage(v: Viewer, raw: string) {
   }
   if (s.controller !== v) return;
   s.usedAt = Date.now();
-  s.input = s.input.then(() => (m.type === "choose" ? chooseFor(s, v, m) : drive(s, m))).catch(() => {});
+  s.input = s.input.then(() => s.controller === v && (m.type === "choose" ? chooseFor(s, v, m) : drive(s, m))).catch(() => {});
 }
 
 setInterval(() => {
