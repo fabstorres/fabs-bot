@@ -7,6 +7,7 @@ const DEGREES_PER_RADIAN = 24;
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const turns = new WeakMap<Element, Animation>();
 let looking: Element[] = [];
+let pointer = { x: 0, y: 0 };
 
 function facesAt(target: Element) {
   const holder = target.closest(HOLDERS);
@@ -24,7 +25,7 @@ function turn(face: Element, to: Keyframe, timing: KeyframeAnimationOptions) {
   turns.set(face, face.animate([from, to], timing));
 }
 
-function lookAt(face: Element, x: number, y: number) {
+function lookAt(face: Element, { x, y }: typeof pointer) {
   const { left, top, width, height } = face.parentElement!.getBoundingClientRect();
   const to = { "--bot-yaw": degrees(x - left - width / 2, width), "--bot-pitch": degrees(top + height / 2 - y, height) };
   turn(face, to, { duration: 180, easing: "ease-out", fill: "forwards" });
@@ -35,9 +36,14 @@ function watch(faces: Element[]) {
   looking = faces;
 }
 
-function onPointerMove(e: PointerEvent) {
-  watch(e.pointerType === "mouse" && !reducedMotion.matches ? facesAt(e.target as Element) : []);
-  for (const face of looking) lookAt(face, e.clientX, e.clientY);
+function aim() {
+  for (const face of looking) lookAt(face, pointer);
 }
 
-export const lookAtPointer = { onPointerMove, onPointerOver: onPointerMove, onPointerLeave: () => watch([]) };
+function onPointerMove(e: PointerEvent) {
+  watch(e.pointerType === "mouse" && !reducedMotion.matches ? facesAt(e.target as Element) : []);
+  pointer = { x: e.clientX, y: e.clientY };
+  aim();
+}
+
+export const lookAtPointer = { onPointerMove, onPointerOver: onPointerMove, onPointerLeave: () => watch([]), onScrollCapture: aim };
