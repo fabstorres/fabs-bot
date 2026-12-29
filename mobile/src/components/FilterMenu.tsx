@@ -5,18 +5,15 @@ import { FLAG_LABEL } from "@/components/FlagDot";
 import { Menu } from "@/components/Menu";
 import { Text } from "@/components/ui/text";
 import type { Flag, Row } from "@/rows";
+import { useStore } from "@/store";
 import { useTheme } from "@/theme";
 
 const FILTERS: Flag[] = [null, "unread", "needs"];
 
-function countOf(rows: Row[], flag: Flag) {
-  const count = rows.filter((row) => row.flag === flag).length;
-  return count ? `${count} ${count === 1 ? "chat" : "chats"}` : "No chats";
-}
-
 export function FilterMenu({ rows, filter, onPick, onClose }: { rows: Row[]; filter: Flag; onPick(filter: Flag): void; onClose(): void }) {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
+  const loaded = useStore((s) => s.loaded);
   return (
     <Menu place={{ top: insets.top, left: 22, right: 50, transformOrigin: "top right" }} onClose={onClose}>
       {FILTERS.map((flag) => (
@@ -30,7 +27,7 @@ export function FilterMenu({ rows, filter, onPick, onClose }: { rows: Row[]; fil
           <View className="w-4">{flag === filter && <Check size={16} strokeWidth={2.5} color={colors.foreground} />}</View>
           <View className="min-w-0 flex-1">
             <Text maxFontSizeMultiplier={2} className="text-[17px]">{flag ? FLAG_LABEL[flag] : "All chats"}</Text>
-            {flag && <Text maxFontSizeMultiplier={2} className="text-[13px] text-muted-foreground">{countOf(rows, flag)}</Text>}
+            {flag && loaded && <Text maxFontSizeMultiplier={2} className="text-[13px] text-muted-foreground">{rows.filter((row) => row.flag === flag).length || "None"}</Text>}
           </View>
         </Pressable>
       ))}
