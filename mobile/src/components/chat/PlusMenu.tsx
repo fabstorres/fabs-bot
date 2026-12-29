@@ -1,7 +1,7 @@
 import * as ImagePicker from "expo-image-picker";
 import { Camera, Folder, Image as ImageIcon, type LucideIcon } from "lucide-react-native";
 import { Pressable, View } from "react-native";
-import Animated, { ZoomIn, ZoomOut } from "react-native-reanimated";
+import Animated, { ReduceMotion, ZoomIn, ZoomOut } from "react-native-reanimated";
 import { addPhotos, draftOf, notice, useChat, type Photo } from "@/chat";
 import { Glass } from "@/components/Glass";
 import { Text } from "@/components/ui/text";
@@ -15,6 +15,8 @@ import { useStore } from "@/store";
 
 export const MAX_PHOTOS = 6;
 const MAX_FILE_MB = 100;
+const OPEN = ZoomIn.duration(180).reduceMotion(ReduceMotion.Never);
+const CLOSE = ZoomOut.duration(120).reduceMotion(ReduceMotion.Never);
 
 const roomIn = (threadId: string) => MAX_PHOTOS - draftOf(useChat.getState(), threadId).photos.length;
 
@@ -43,7 +45,7 @@ async function choosePhotos(threadId: string, same: () => boolean) {
 async function takePhoto(threadId: string, same: () => boolean) {
   try {
     const permission = await ImagePicker.requestCameraPermissionsAsync();
-    if (!same()) return;
+    if (!same() || roomIn(threadId) <= 0) return;
     if (!permission.granted) return notice(threadId, "The camera is off for Fabs Bot. Turn it on in Settings to take photos.");
     const result = await ImagePicker.launchCameraAsync(PICKER);
     if (!result.canceled) toPhotos(threadId, same, result.assets);
@@ -73,7 +75,7 @@ const OPTIONS: { label: string; icon: LucideIcon; circle: string; choose: Choose
 
 export function PlusMenu({ threadId, bottom, onClose }: { threadId: string; bottom: number; onClose(): void }) {
   useListMoved(onClose);
-  const still = useReduceMotion();
+  const animated = useReduceMotion() === false;
   const pick = (choose: Choose) => {
     onClose();
     const paired = currentPairing();
@@ -83,7 +85,7 @@ export function PlusMenu({ threadId, bottom, onClose }: { threadId: string; bott
   return (
     <View accessibilityViewIsModal onAccessibilityEscape={onClose} className="absolute inset-0">
       <Pressable accessibilityRole="button" accessibilityLabel="Close menu" onPressIn={onClose} onPress={onClose} className="absolute inset-0" />
-      <Animated.View entering={still ? undefined : ZoomIn.duration(180)} exiting={still ? undefined : ZoomOut.duration(120)} className="absolute left-5" style={{ bottom, transformOrigin: "bottom left" }}>
+      <Animated.View entering={animated ? OPEN : undefined} exiting={animated ? CLOSE : undefined} className="absolute left-5" style={{ bottom, transformOrigin: "bottom left" }}>
         <Glass accessibilityRole="menu" className="min-w-[275px] rounded-[32px] py-2">
           {OPTIONS.map(({ label, icon: Icon, circle, choose }) => (
             <Pressable key={label} accessibilityRole="button" onPress={() => pick(choose)} className="min-h-[52px] flex-row items-center gap-3.5 px-4 active:opacity-50">
