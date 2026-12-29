@@ -826,7 +826,7 @@ const websocket = {
   open(ws: ServerWebSocket<WsData>) {
     sockets.add(ws);
     if (ws.data.screenBotId) {
-      ws.data.viewer = { botId: ws.data.screenBotId, send: (data) => void ws.send(data), ready: true, pending: null };
+      ws.data.viewer = { botId: ws.data.screenBotId, deviceId: ws.data.deviceId, send: (data) => void ws.send(data), ready: true, pending: null };
       if (ws.data.surface === "computer") watchComputer(ws.data.viewer);
       else watchScreen(ws.data.viewer);
       return;

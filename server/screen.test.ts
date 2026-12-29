@@ -12,7 +12,13 @@ const screen = await import("./screen");
 
 const page = join(scratch, "page.html");
 writeFileSync(page, `<title>Launch</title><button onclick="document.title='clicked'">Go</button>`);
-const viewer = (botId: string): Viewer => ({ botId, ready: true, pending: null, send() {} });
+const viewer = (botId: string, deviceId: string | null = null): Viewer => ({ botId, deviceId, ready: true, pending: null, send() {} });
+const listener = (botId: string, deviceId: string | null = null) => {
+  const heard: boolean[] = [];
+  const v: Viewer = { ...viewer(botId, deviceId), send: (d) => typeof d === "string" && d.includes('"control"') && heard.push(JSON.parse(d).mine) };
+  screen.watchScreen(v);
+  return { v, heard, say: (message: object) => screen.viewerMessage(v, JSON.stringify(message)) };
+};
 const refOf = (tree: string, name: string) => tree.match(new RegExp(`"${name}" \\[ref=(e\\d+)\\]`))![1]!;
 
 test("a host with a port is an address, not a URL scheme", () => {
@@ -48,6 +54,83 @@ test.skipIf(!screen.findChromium())(
     const ref = refOf((await screen.readPage(botId, false)).tree, "Go");
     await screen.openPage(botId, `file://${page}?again`);
     await expect(screen.click(botId, { ref })).rejects.toMatchObject({ code: "stale_ref" });
+    await screen.closeScreen(botId);
+  },
+  60_000,
+);
+
+const keys = join(scratch, "keys.html");
+writeFileSync(
+  keys,
+  `<title>Keys</title><textarea autofocus></textarea>
+  <script>
+    onkeyup = (e) => (document.title += " up:" + e.key);
+    onmouseup = () => (document.title += " up:mouse");
+    oninput = (e) => {
+      for (const end = Date.now() + 200; Date.now() < end; );
+      document.title = "typed:" + e.target.value;
+    };
+  </script>`,
+);
+
+test.skipIf(!screen.findChromium())(
+  "a paired device's new connection takes control from its old one, which lets go of what it held and can close late, while other devices and the PC stay refused",
+  async () => {
+    const { subscribe } = await import("./bus");
+    const botId = crypto.randomUUID();
+    await screen.openPage(botId, `file://${keys}`);
+    const [old, fresh, tablet, pc] = [listener(botId, "phone"), listener(botId, "phone"), listener(botId, "tablet"), listener(botId)];
+    old.say({ type: "take" });
+    old.say({ type: "mouse", action: "down", x: 600, y: 600 });
+    old.say({ type: "key", action: "down", key: "Shift" });
+    await Bun.sleep(500);
+    const controllers: string[] = [];
+    const stop = subscribe((e) => e.type === "screen" && e.screen.botId === botId && controllers.push(e.screen.controller));
+    for (const { say } of [tablet, pc, fresh]) say({ type: "take" });
+    expect([old, tablet, pc, fresh].map(({ heard }) => heard)).toEqual([[true, false], [false], [false], [true]]);
+    screen.unwatchScreen(old.v);
+    expect(new Set(controllers)).toEqual(new Set(["user"]));
+    stop();
+    fresh.say({ type: "release" });
+    await until(() => fresh.heard.length === 2);
+    expect((await screen.readPage(botId, false)).title).toBe("Keys up:mouse up:Shift");
+    pc.say({ type: "take" });
+    listener(botId).say({ type: "take" });
+    expect(pc.heard).toEqual([false, true]);
+    await screen.closeScreen(botId);
+  },
+  60_000,
+);
+
+test.skipIf(!screen.findChromium())(
+  "handing back waits for the text a slow page is still taking in",
+  async () => {
+    const botId = crypto.randomUUID();
+    await screen.openPage(botId, `file://${keys}`);
+    const user = listener(botId);
+    user.say({ type: "take" });
+    for (const text of ["a", "b", "c", "d"]) user.say({ type: "text", text });
+    user.say({ type: "release" });
+    await Bun.sleep(100);
+    await expect(screen.readPage(botId, false)).rejects.toMatchObject({ code: "user_has_control" });
+    await until(() => user.heard.length === 2);
+    expect((await screen.readPage(botId, false)).title).toBe("typed:abcd");
+    await screen.closeScreen(botId);
+  },
+  60_000,
+);
+
+test.skipIf(!screen.findChromium())(
+  "text a device queued isn't typed anymore once it has lost control",
+  async () => {
+    const botId = crypto.randomUUID();
+    await screen.openPage(botId, `file://${keys}`);
+    const removed = listener(botId, "phone");
+    removed.say({ type: "take" });
+    for (const text of ["a", "b", "c", "d"]) removed.say({ type: "text", text });
+    screen.unwatchScreen(removed.v);
+    await Bun.sleep(1_200);
+    expect((await screen.readPage(botId, false)).title).not.toContain("b");
     await screen.closeScreen(botId);
   },
   60_000,
@@ -97,6 +180,7 @@ test.skipIf(!screen.findChromium())(
     await until(() => sent.some((m) => m.includes('"chooser":null')));
     expect(sent.some((m) => m.includes("That file picker is gone"))).toBe(true);
     screen.viewerMessage(controller, JSON.stringify({ type: "release" }));
+    await until(() => screen.screenState(botId).controller === "bot");
     const page = await screen.readPage(botId, false);
     expect(page.title).toBe("cover:cv.pdf");
     expect(page.picker).toBe(false);
