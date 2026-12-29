@@ -3,7 +3,7 @@ import { Switch, View } from "react-native";
 import { clockTime, type HourCycle } from "../../../../shared/clock";
 import { scheduleLabel } from "../../../../shared/routines";
 import type { Bot, Routine } from "../../../../shared/types";
-import { Group, LoadNote, Note, Section } from "@/components/settings/Section";
+import { Group, LoadNote, Note } from "@/components/settings/Section";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
 import type { Desk } from "@/desk";
@@ -48,7 +48,7 @@ function RoutineRow({ routine, desk }: { routine: Routine; desk: Desk }) {
           accessibilityLabel={run === "started" ? `${routine.name} started` : `Run ${routine.name} now`}
           disabled={!!run || !connected}
           onPress={() => void runNow()}
-          className="min-h-11 rounded-full px-4"
+          className="min-h-11 rounded-full bg-foreground/10 px-4"
         >
           <Text>{run === "started" ? "Started" : "Run now"}</Text>
         </Button>
@@ -68,7 +68,7 @@ function RoutineRow({ routine, desk }: { routine: Routine; desk: Desk }) {
 export function RoutinesSection({ bot, desk }: { bot: Bot; desk: Desk }) {
   const routines = desk.useContents((s) => s.routines);
   return (
-    <Section title="Routines">
+    <View className="gap-2">
       {routines.data?.length ? (
         <Group>
           {routines.data.map((r) => (
@@ -78,6 +78,6 @@ export function RoutinesSection({ bot, desk }: { bot: Bot; desk: Desk }) {
       ) : null}
       {routines.data?.length === 0 && <Note>None yet. Ask {bot.name} to do something on a schedule.</Note>}
       <LoadNote loaded={routines} what="the routines" />
-    </Section>
+    </View>
   );
 }

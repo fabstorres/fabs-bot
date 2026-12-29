@@ -1,12 +1,13 @@
 import type { ReactNode, RefObject } from "react";
 import { Pressable, type TextInputInstance, View } from "react-native";
-import { type blankBot, COLORS, SHAPES } from "../../../../shared/templates";
+import { COLORS, SHAPES } from "../../../../shared/templates";
+import type { Bot } from "../../../../shared/types";
 import { BotShape, shownColor } from "@/components/BotShape";
 import { Input } from "@/components/ui/input";
 import { useTheme } from "@/theme";
 import { cn } from "@/lib/utils";
 
-type BotDraft = typeof blankBot;
+export type BotLook = Pick<Bot, "name" | "shape" | "color">;
 
 const COLOR_NAMES: Record<string, string> = {
   "#FF5A00": "Orange",
@@ -41,32 +42,32 @@ function Choice({ label, selected, disabled, onPress, className, children }: Cho
   );
 }
 
-type Props = { draft: BotDraft; input: RefObject<TextInputInstance | null>; disabled: boolean; onChange(draft: BotDraft): void; onSubmit(): void };
+type Props = { look: BotLook; input: RefObject<TextInputInstance | null>; disabled: boolean; onChange(change: Partial<BotLook>): void; onSubmit(): void };
 
-export function BotForm({ draft, input, disabled, onChange, onSubmit }: Props) {
+export function BotForm({ look, input, disabled, onChange, onSubmit }: Props) {
   const { dark } = useTheme();
   return (
     <View className="items-center gap-5 px-6">
-      <BotShape shape={draft.shape} color={draft.color} size={128} />
+      <BotShape shape={look.shape} color={look.color} size={128} />
       <View className="max-w-[300px] flex-row flex-wrap justify-center gap-1.5">
         {COLORS.map((color) => (
-          <Choice key={color} label={`${COLOR_NAMES[color] ?? color} color`} selected={draft.color === color} disabled={disabled} onPress={() => onChange({ ...draft, color })} className="rounded-full">
+          <Choice key={color} label={`${COLOR_NAMES[color] ?? color} color`} selected={look.color === color} disabled={disabled} onPress={() => onChange({ color })} className="rounded-full">
             <View className="size-8 rounded-full" style={{ backgroundColor: shownColor(color, dark) }} />
           </Choice>
         ))}
       </View>
       <View className="max-w-[260px] flex-row flex-wrap justify-center gap-1.5">
         {SHAPES.map((shape) => (
-          <Choice key={shape} label={`${capitalized(shape)} shape`} selected={draft.shape === shape} disabled={disabled} onPress={() => onChange({ ...draft, shape })} className="rounded-xl">
-            <BotShape shape={shape} color={draft.color} size={32} />
+          <Choice key={shape} label={`${capitalized(shape)} shape`} selected={look.shape === shape} disabled={disabled} onPress={() => onChange({ shape })} className="rounded-xl">
+            <BotShape shape={shape} color={look.color} size={32} />
           </Choice>
         ))}
       </View>
       <Input
         ref={input}
-        value={draft.name}
+        value={look.name}
         editable={!disabled}
-        onChangeText={(name) => onChange({ ...draft, name })}
+        onChangeText={(name) => onChange({ name })}
         onSubmitEditing={onSubmit}
         placeholder="Name"
         accessibilityLabel="Name"

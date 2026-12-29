@@ -1,6 +1,7 @@
 const TOKENS = [
   "background",
   "foreground",
+  "sheet",
   "card",
   "primary",
   "primary-foreground",

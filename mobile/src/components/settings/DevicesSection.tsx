@@ -49,7 +49,7 @@ function DeviceRow({ device, sharesName }: { device: Device; sharesName: boolean
       {device.current ? (
         <Text className="text-sm text-muted-foreground">This iPhone</Text>
       ) : (
-        <Button variant="secondary" accessibilityLabel={`Remove ${name}`} disabled={removing || !connected} onPress={confirm} className="min-h-11 self-start rounded-full px-4">
+        <Button variant="secondary" accessibilityLabel={`Remove ${name}`} disabled={removing || !connected} onPress={confirm} className="min-h-11 self-start rounded-full bg-foreground/10 px-4">
           <Text>Remove</Text>
         </Button>
       )}

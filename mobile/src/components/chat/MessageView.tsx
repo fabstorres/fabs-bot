@@ -33,7 +33,7 @@ function InfoCard({ icon: Icon, title, detail, wrapTitle, children }: { icon: Lu
   const { colors } = useTheme();
   const largeText = useAccessibilityText();
   return (
-    <View className={cn("max-w-full gap-3 rounded-2xl border border-border bg-card p-3", largeText ? "w-full" : "w-72")}>
+    <View className={cn("max-w-full gap-3 rounded-2xl border border-border bg-background p-3", largeText ? "w-full" : "w-72")}>
       <View className="flex-row items-center gap-3">
         <View className="size-10 items-center justify-center rounded-xl bg-secondary">
           <Icon size={20} color={colors["muted-foreground"]} />
@@ -103,7 +103,7 @@ function ScreenCard({ part, index, message }: { part: ScreenPart; index: number;
   const [problem, setProblem] = useState<string | null>(null);
   const surface = part.surface ?? "browser";
   const pending = !part.outcome && !!bot;
-  const open = () => openScreen({ pathname: "/desk/[id]", params: { id: message.threadId, takeOver: part.botId, surface, messageId: message.id, partIndex: index } });
+  const open = () => openScreen({ pathname: "/bot/[id]/computer", params: { id: part.botId, chat: message.threadId, surface, messageId: message.id, partIndex: index } });
   const skip = async () => {
     setBusy(true);
     setProblem(null);
@@ -159,7 +159,7 @@ function FileChip({ fileId, name, size }: { fileId: string; name: string; size: 
       accessibilityRole="button"
       accessibilityLabel={`File ${name}, ${formatSize(size)}`}
       onPress={() => void shareFile(fileId, name)}
-      className="w-64 max-w-full flex-row items-center gap-3 rounded-2xl border border-border bg-card p-3 active:bg-accent"
+      className="w-64 max-w-full flex-row items-center gap-3 rounded-2xl border border-border bg-background p-3 active:bg-accent"
     >
       <View className="size-10 items-center justify-center rounded-xl bg-secondary">
         <RNText maxFontSizeMultiplier={1.2} className="text-[10px] font-bold text-muted-foreground">

@@ -92,7 +92,7 @@ export default function NewBot() {
         keyboardShouldPersistTaps="handled"
       >
         {own ? (
-          <BotForm draft={draft} input={input} disabled={busy} onChange={setDraft} onSubmit={() => void start()} />
+          <BotForm look={draft} input={input} disabled={busy} onChange={(change) => setDraft({ ...draft, ...change })} onSubmit={() => void start()} />
         ) : (
           <>
             <Text role="heading" className="px-6 text-center text-2xl font-semibold tracking-tight">
