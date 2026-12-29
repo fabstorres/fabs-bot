@@ -18,10 +18,10 @@ import { isConnected, openDirect, openModal, openNestedThread, openScreen, useSt
 import { nameColor, useTheme } from "../theme";
 import { BotAvatar } from "./BotAvatar";
 import { CodeBlock } from "./CodeBlock";
+import { BubbleMenu, MessageActions } from "./MessageActions";
 import { ConnectorCard } from "./ConnectApp";
 import { ScreenThumb, settleHandOver } from "./Screen";
 import { MentionChip } from "./MentionChip";
-import { BubbleMenu, MessageActions } from "./MessageActions";
 import { VisualCard } from "./Visual";
 import { WebhookDelivery, WebhookSetupCard } from "./Webhook";
 import { Button } from "@/components/ui/button";
