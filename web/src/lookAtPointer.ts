@@ -46,4 +46,11 @@ function onPointerMove(e: PointerEvent) {
   aim();
 }
 
+function stopTurning() {
+  for (const face of document.querySelectorAll(FACES)) turns.get(face)?.cancel();
+  looking = [];
+}
+
+reducedMotion.addEventListener("change", stopTurning);
+
 export const lookAtPointer = { onPointerMove, onPointerOver: onPointerMove, onPointerLeave: () => watch([]), onScrollCapture: aim };
