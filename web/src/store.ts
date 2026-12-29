@@ -307,6 +307,7 @@ export function connect() {
 
 export const isConnected = (s: State) => s.connection === "connected";
 export const showOffline = (s: State) => s.connection === "offline" || (s.connection === "reconnecting" && s.graceElapsed);
+export const hasChats = (s: State) => s.bots.length > 0 || s.threads.some((t) => t.kind === "group");
 export const offlineTitle = (s: State) => `${s.hostname ?? "Fabs Bot"} is ${s.connection === "offline" ? "offline" : "reconnecting"}`;
 
 export function offlineReason(s: State) {
