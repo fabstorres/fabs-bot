@@ -112,7 +112,7 @@ function LiveTile({ bot, surface, chat, card, takeOver, onClose }: TileProps) {
         </Text>
       )}
       {canEnlarge && (
-        <Button variant="secondary" disabled={state.controller === "user" || releasing} onPress={takeControl} className="mt-2 min-h-11 self-center rounded-full bg-foreground/10 px-5">
+        <Button variant="secondary" disabled={releasing} onPress={takeControl} className="mt-2 min-h-11 self-center rounded-full bg-foreground/10 px-5">
           <Text className="text-[17px]">Take control</Text>
         </Button>
       )}
