@@ -1,7 +1,7 @@
 import type { LucideIcon } from "lucide-react-native";
 import type { ReactNode } from "react";
 import { Pressable } from "react-native";
-import { cn } from "@/lib/utils";
+import { Glass } from "@/components/Glass";
 import { useTheme } from "@/theme";
 
 export function RoundButton({ icon: Icon, label, onPress, disabled, children }: { icon: LucideIcon; label: string; onPress(): void; disabled?: boolean; children?: ReactNode }) {
@@ -14,10 +14,12 @@ export function RoundButton({ icon: Icon, label, onPress, disabled, children }: 
       disabled={disabled}
       onPress={onPress}
       hitSlop={6}
-      className={cn("size-11 items-center justify-center rounded-full border border-border bg-background active:bg-accent", disabled && "opacity-40")}
+      className="group"
     >
-      <Icon size={20} color={colors.foreground} strokeWidth={2} />
-      {children}
+      <Glass interactive className="size-11 items-center justify-center rounded-full">
+        <Icon size={20} color={colors[disabled ? "ring" : "foreground"]} strokeWidth={2} />
+        {children}
+      </Glass>
     </Pressable>
   );
 }

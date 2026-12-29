@@ -4,6 +4,8 @@ const TOKENS = [
   "card",
   "primary",
   "primary-foreground",
+  "bubble",
+  "bubble-foreground",
   "secondary",
   "secondary-foreground",
   "muted",

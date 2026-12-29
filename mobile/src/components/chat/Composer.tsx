@@ -5,7 +5,7 @@ import { ActionSheetIOS, ActivityIndicator, Image, Pressable, ScrollView, TextIn
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Thread } from "../../../../shared/types";
 import { addPhotos, draftOf, isSending, loadNewest, notice, removePhoto, setText, stop, useChat, useReady, windowOf, type Card, type Photo } from "@/chat";
-import { RoundButton } from "@/components/RoundButton";
+import { Glass } from "@/components/Glass";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
 import { currentPairing, reconnect } from "@/connection";
@@ -15,6 +15,8 @@ import { useStore } from "@/store";
 import { useTheme } from "@/theme";
 
 const MAX_PHOTOS = 6;
+
+export const bottomGap = (inset: number) => Math.max(inset, 12);
 
 function toPhotos(threadId: string, assets: ImagePicker.ImagePickerAsset[]) {
   const photos = readPhotos(assets);
@@ -130,23 +132,38 @@ export function Composer({ thread, name, card, working, input, onSend }: { threa
   };
 
   return (
-    <View className="gap-2 bg-background px-3 pt-2" style={{ paddingBottom: insets.bottom + 8 }}>
-      {offlineShown ? <OfflineNote showing={showing} /> : refreshFailed && <RefreshNote threadId={thread.id} showing={showing} />}
-      {problem && (
-        <Text role="alert" className="px-2 text-sm text-failing">
-          {problem}
-        </Text>
-      )}
-      {draft.photos.length > 0 && (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} className="grow-0" contentContainerClassName="gap-3 px-1 pt-2">
-          {draft.photos.map((photo) => (
-            <Thumbnail key={photo.key} threadId={thread.id} photo={photo} />
-          ))}
+    <View className="shrink gap-2 px-5" style={{ paddingBottom: bottomGap(insets.bottom) }}>
+      {(offlineShown || refreshFailed || problem) && (
+        <ScrollView keyboardShouldPersistTaps="handled" className="grow-0" contentContainerClassName="gap-2">
+          {offlineShown ? <OfflineNote showing={showing} /> : refreshFailed && <RefreshNote threadId={thread.id} showing={showing} />}
+          {problem && (
+            <View className="rounded-2xl bg-secondary px-4 py-2">
+              <Text role="alert" className="text-sm text-failing">
+                {problem}
+              </Text>
+            </View>
+          )}
         </ScrollView>
       )}
-      <View className="flex-row items-end gap-2">
-        <RoundButton icon={Plus} label="Add photos" onPress={pick} disabled={room <= 0} />
-        <View className="min-h-11 flex-1 flex-row items-end rounded-[22px] border border-border bg-secondary pr-1.5 pl-4">
+      <Glass className="rounded-[25px]">
+        {draft.photos.length > 0 && (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mx-3 mt-1 grow-0" contentContainerClassName="gap-3 pt-2 pr-2">
+            {draft.photos.map((photo) => (
+              <Thumbnail key={photo.key} threadId={thread.id} photo={photo} />
+            ))}
+          </ScrollView>
+        )}
+        <View className="min-h-[49px] flex-row items-end">
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Add photos"
+            accessibilityState={{ disabled: room <= 0 }}
+            disabled={room <= 0}
+            onPress={pick}
+            className="h-[49px] w-12 items-center justify-center pl-1 active:opacity-50"
+          >
+            <Plus size={24} strokeWidth={1.75} color={colors[room > 0 ? "foreground" : "ring"]} />
+          </Pressable>
           <TextInput
             key={fontScale}
             ref={input}
@@ -156,13 +173,13 @@ export function Composer({ thread, name, card, working, input, onSend }: { threa
             placeholder={card ? "Type your answer" : `Ask ${name}`}
             placeholderTextColor={colors["muted-foreground"]}
             accessibilityLabel="Message"
-            className="max-h-36 flex-1 py-[11px] text-[1rem] text-foreground"
+            className="max-h-36 flex-1 py-[13px] text-[17px] text-foreground"
           />
-          <View className="mb-1.5 ml-1 size-8 items-center justify-center">
+          <View className="m-2 size-[33px] items-center justify-center">
             {sending || catchingUp ? (
               <ActivityIndicator accessibilityLabel={sending ? "Sending" : "Catching up"} />
             ) : ready ? (
-              <Pressable accessibilityRole="button" accessibilityLabel="Send" hitSlop={6} onPress={onSend} className="size-8 items-center justify-center rounded-full bg-primary active:opacity-80">
+              <Pressable accessibilityRole="button" accessibilityLabel="Send" hitSlop={8} onPress={onSend} className="size-full items-center justify-center rounded-full bg-primary active:opacity-80">
                 <ArrowUp size={18} strokeWidth={2.6} color={colors["primary-foreground"]} />
               </Pressable>
             ) : working ? (
@@ -171,16 +188,16 @@ export function Composer({ thread, name, card, working, input, onSend }: { threa
                 accessibilityLabel="Stop"
                 accessibilityState={{ disabled: !current }}
                 disabled={!current}
-                hitSlop={6}
+                hitSlop={8}
                 onPress={() => void stop(thread.id)}
-                className={cn("size-8 items-center justify-center rounded-full bg-primary active:opacity-80", !current && "opacity-40")}
+                className={cn("size-full items-center justify-center rounded-full bg-primary active:opacity-80", !current && "opacity-40")}
               >
                 <Square size={12} fill={colors["primary-foreground"]} color={colors["primary-foreground"]} />
               </Pressable>
             ) : null}
           </View>
         </View>
-      </View>
+      </Glass>
     </View>
   );
 }

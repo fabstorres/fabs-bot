@@ -10,6 +10,8 @@ const light = {
   card: "#ffffff",
   primary: "#111111",
   "primary-foreground": "#ffffff",
+  bubble: "#111111",
+  "bubble-foreground": "#ffffff",
   secondary: "#f1f1f1",
   "secondary-foreground": "#111111",
   muted: "#f3f3f3",
@@ -29,11 +31,13 @@ const light = {
 export type Palette = typeof light;
 
 const dark: Palette = {
-  background: "#131313",
+  background: "#161616",
   foreground: "#ececec",
-  card: "#131313",
+  card: "#161616",
   primary: "#f0f0f0",
-  "primary-foreground": "#131313",
+  "primary-foreground": "#161616",
+  bubble: "#5c5c5c",
+  "bubble-foreground": "#ffffff",
   secondary: "#222222",
   "secondary-foreground": "#ececec",
   muted: "#262626",

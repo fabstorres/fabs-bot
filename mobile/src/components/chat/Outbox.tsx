@@ -24,7 +24,7 @@ function OutgoingView({ threadId, out }: { threadId: string; out: Outgoing }) {
   const count = out.photos.length;
   const what = [count ? `${count} ${count === 1 ? "photo" : "photos"}` : "", out.text].filter(Boolean).join(", ");
   return (
-    <View className="items-end gap-1.5 px-4 pt-1.5">
+    <View className="items-end gap-1.5 px-4 pt-2">
       <View accessible accessibilityLabel={out.problem ? `Not sent: ${what}. ${out.problem}` : `Sending: ${what}`} className="items-end gap-1.5">
         <View className={cn("items-end gap-1.5", !out.problem && "opacity-50")}>
           {count > 0 && <Photos photos={out.photos} />}

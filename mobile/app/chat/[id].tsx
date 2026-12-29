@@ -8,9 +8,11 @@ import type { Bot, Thread } from "../../../shared/types";
 import { draftOf, loadNewest, loadOlder, outboxOf, pickCard, send, takenOf, useChat, useOpenChat, windowOf } from "@/chat";
 import { ShapeCluster } from "@/components/BotShape";
 import { ChatHeader, HEADER_HEIGHT } from "@/components/chat/ChatHeader";
-import { Composer } from "@/components/chat/Composer";
+import { bottomGap, Composer } from "@/components/chat/Composer";
 import { MessageView } from "@/components/chat/MessageView";
 import { Outbox } from "@/components/chat/Outbox";
+import { WorkingLine } from "@/components/chat/WorkingLine";
+import { Fade } from "@/components/Fade";
 import { RoundButton } from "@/components/RoundButton";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
@@ -20,6 +22,7 @@ import { useStore } from "@/store";
 import { buildItems, draftCard, type Item } from "@/thread";
 
 const AWAY_PX = 320;
+const KEYBOARD_GAP = 16;
 
 function Hello({ members, title }: { members: Bot[]; title: string }) {
   const solo = members.length === 1 ? members[0] : undefined;
@@ -78,6 +81,7 @@ function Conversation({ thread }: { thread: Thread }) {
   const outbox = useChat((s) => outboxOf(s, thread.id));
   const taken = useChat(useShallow((s) => takenOf(s, thread.id)));
   const [away, setAway] = useState(false);
+  const [composerHeight, setComposerHeight] = useState(0);
   const list = useRef<FlatList<Item>>(null);
   const input = useRef<TextInputInstance>(null);
   const following = useRef(true);
@@ -87,7 +91,7 @@ function Conversation({ thread }: { thread: Thread }) {
   const multi = thread.kind !== "direct";
   const title = threadTitle(thread, bots);
   const name = members.length === 1 ? members[0]!.name : thread.kind === "backchannel" ? "both bots" : "the group";
-  const items = useMemo(() => buildItems(chat.messages, multi, hourCycle), [chat.messages, multi, hourCycle]);
+  const items = useMemo(() => buildItems(chat.messages, bots, multi, hourCycle), [chat.messages, bots, multi, hourCycle]);
   const card = draftCard(chat.messages, draft, taken);
   const working = chat.messages.some((m) => m.status === "streaming" || m.parts.some((p) => p.type === "limit" && p.auto && !p.ended));
 
@@ -114,8 +118,10 @@ function Conversation({ thread }: { thread: Thread }) {
     toNewest();
   };
 
+  const covered = { paddingTop: insets.top + HEADER_HEIGHT, paddingBottom: composerHeight };
+
   const body = !chat.loaded ? (
-    <View className="flex-1 items-center justify-center gap-3" style={{ paddingTop: insets.top + HEADER_HEIGHT }}>
+    <View className="flex-1 items-center justify-center gap-3" style={covered}>
       {offlineShown ? null : loadFailed ? (
         <>
           <Text className="text-center text-muted-foreground">Couldn't load this chat.</Text>
@@ -127,8 +133,8 @@ function Conversation({ thread }: { thread: Thread }) {
         <ActivityIndicator />
       )}
     </View>
-  ) : items.length === 0 && chat.start && !outbox.length ? (
-    <View className="flex-1" style={{ paddingTop: insets.top + HEADER_HEIGHT }}>
+  ) : chat.messages.length === 0 && chat.start && !outbox.length ? (
+    <View className="flex-1" style={covered}>
       <Hello members={members} title={title} />
     </View>
   ) : (
@@ -140,10 +146,15 @@ function Conversation({ thread }: { thread: Thread }) {
       renderItem={({ item }) => <MessageView item={item} onSomethingElse={onSomethingElse} />}
       onEndReached={() => void loadOlder(thread.id)}
       onEndReachedThreshold={0.6}
-      ListHeaderComponent={<Outbox threadId={thread.id} />}
+      ListHeaderComponent={
+        <>
+          <Outbox threadId={thread.id} />
+          <WorkingLine threadId={thread.id} members={members} />
+        </>
+      }
       ListFooterComponent={<Top thread={thread} members={members} />}
       maintainVisibleContentPosition={{ minIndexForVisible: 0, autoscrollToTopThreshold: 40 }}
-      contentContainerStyle={{ paddingTop: 8, paddingBottom: insets.top + HEADER_HEIGHT + 8 }}
+      contentContainerStyle={{ paddingTop: covered.paddingBottom + 8, paddingBottom: covered.paddingTop + 8 }}
       keyboardDismissMode="interactive"
       keyboardShouldPersistTaps="handled"
       onContentSizeChange={() => following.current && toNewest()}
@@ -166,17 +177,22 @@ function Conversation({ thread }: { thread: Thread }) {
   );
 
   return (
-    <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={-insets.bottom} className="flex-1 bg-background">
+    <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={KEYBOARD_GAP - bottomGap(insets.bottom)} className="flex-1 bg-background">
       <View className="flex-1">
         {body}
+        <Fade edge="bottom" height={composerHeight + 16} />
         {away && (
-          <View className="absolute right-4 bottom-3">
+          <View className="absolute self-center" style={{ bottom: composerHeight + 12 }}>
             <RoundButton icon={ArrowDown} label="Newest messages" onPress={toNewest} />
           </View>
         )}
+        <View pointerEvents="box-none" className="absolute inset-x-0 bottom-0 justify-end" style={{ top: covered.paddingTop }}>
+          <View pointerEvents="box-none" className="max-h-full" onLayout={(e) => setComposerHeight(e.nativeEvent.layout.height)}>
+            <Composer thread={thread} name={name} card={card} working={working} input={input} onSend={onSend} />
+          </View>
+        </View>
         <ChatHeader threadId={thread.id} title={title} members={members} desk={thread.kind !== "backchannel" && members.length > 0} />
       </View>
-      <Composer thread={thread} name={name} card={card} working={working} input={input} onSend={onSend} />
     </KeyboardAvoidingView>
   );
 }
