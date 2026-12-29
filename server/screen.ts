@@ -675,7 +675,11 @@ export function viewerMessage(v: Viewer, raw: string) {
   }
   if (s.controller !== v) return;
   s.usedAt = Date.now();
-  s.input = s.input.then(() => s.controller === v && (m.type === "choose" ? chooseFor(s, v, m) : drive(s, m))).catch(() => {});
+  s.input = s.input
+    .then(() => {
+      if (s.controller === v) return m.type === "choose" ? chooseFor(s, v, m) : drive(s, m);
+    })
+    .catch(() => {});
 }
 
 setInterval(() => {
