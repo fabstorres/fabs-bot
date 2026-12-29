@@ -5,6 +5,7 @@ import type { Bot, Thread } from "../../../shared/types";
 import { api, formatTime } from "../api";
 import { useWide } from "../hooks";
 import {
+  focusChat,
   hasChats,
   isDirectWith,
   markRead,
@@ -188,7 +189,7 @@ function RowMenu({ row, children }: { row: Row; children: ReactNode }) {
       <ContextMenuTrigger data-chat={id} className="contents select-none">
         {children}
       </ContextMenuTrigger>
-      <ContextMenuContent data-chat={id} className="w-56" aria-label="Chat menu">
+      <ContextMenuContent data-chat={id} className="w-56" aria-label="Chat menu" onCloseAutoFocus={() => focusChat(id)}>
         {!isLead(row) && (
           <ContextMenuItem onSelect={() => run(pinned ? api.del(`/api/pins/${id}`) : api.put(`/api/pins/${id}`, {}))}>
             {pinned ? <PinOff /> : <Pin />} {pinned ? "Unpin" : "Pin"}
