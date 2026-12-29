@@ -4,24 +4,27 @@
     - button "Open desk" [pressed]: Autumn sale Banners and landing page
     - button "More"
     - log "Conversation":
+      - time: Today 9:18 AM
       - paragraph:
         - button "@Design": Design
         - text: Write banner-copy.md with three short banner lines for an autumn sale of a made-up plant shop, and share it with share_file. Then call show_html once with a small, simple bar chart titled "Plants sold by week" with made-up numbers for four weeks. Then reply in one short sentence.
       - text: Design
-      - time: 9:09 AM
-      - button "File banner-copy.md": M↓ banner-copy.md 220 B
+      - button "File banner-copy.md": M↓ banner-copy.md 181 B
       - 'group "Visual: Plants sold by week"':
         - text: Plants sold by week
         - button "Open Plants sold by week": Open
         - iframe
-      - paragraph: Banner copy is shared as banner-copy.md, and the "Plants sold by week" chart is shown inline.
+      - paragraph: "Done: banner-copy.md is shared, and the \"Plants sold by week\" chart is shown inline."
       - paragraph:
         - button "@Chief": Chief
         - text: Write launch-checklist.md with five short steps for the autumn sale and share it with share_file. Reply in one short sentence.
       - text: Chief
-      - time: 9:09 AM
-      - button "File launch-checklist.md": M↓ launch-checklist.md 288 B
-      - paragraph: Shared launch-checklist.md, a five-step autumn sale checklist.
+      - button "File launch-checklist.md": M↓ launch-checklist.md 328 B
+      - paragraph:
+        - button "@Careful": Careful
+        - text: ", launch-checklist.md with five steps is written and shared."
+      - text: Careful
+      - paragraph: Thanks, Chief. I have the launch-checklist.md link and haven't changed anything on my side.
     - button "Attach"
     - textbox "Message":
       - paragraph
