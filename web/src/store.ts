@@ -33,6 +33,7 @@ interface State {
   screen: { botId: string; take: boolean; openedAt: number; surface?: ScreenSurface } | null;
   messages: Record<string, Message[]>;
   openThreadId: string | null;
+  unreadFrom?: string;
   creating: boolean;
   settings: SettingsView | null;
   limitsOpen: boolean;
@@ -92,7 +93,26 @@ function upsert<T extends { id: string }>(list: T[], item: T): T[] {
   return next;
 }
 
-function apply(e: ServerEvent) {
+const markRead = (threadId: string) => void api.post(`/api/threads/${threadId}/read`).catch(() => {});
+
+function firstUnseen(threadId: string) {
+  const first = get().threads.find((t) => t.id === threadId)?.firstUnreadId;
+  if (!first || !seen.has(first)) return first;
+  const messages = get().messages[threadId] ?? [];
+  const after = messages.slice(messages.findIndex((m) => m.id === first) + 1);
+  return after.find((m) => m.author !== "user" && m.status !== "streaming" && !seen.has(m.id))?.id;
+}
+
+const lineIn = (threadId: string) => firstUnseen(threadId) ?? (threadId === get().openThreadId ? get().unreadFrom : undefined);
+
+function catchUp() {
+  const thread = get().threads.find((t) => t.id === get().openThreadId);
+  if (!thread?.firstUnreadId || !document.hasFocus()) return;
+  set({ unreadFrom: lineIn(thread.id) });
+  markRead(thread.id);
+}
+
+export function apply(e: ServerEvent) {
   switch (e.type) {
     case "hello": {
       const firstLoad = !get().loaded;
@@ -109,7 +129,7 @@ function apply(e: ServerEvent) {
         connectorsVersion: get().connectorsVersion + 1,
         providersVersion: get().providersVersion + 1,
       });
-      if (get().openThreadId) void loadMessages(get().openThreadId!);
+      if (get().openThreadId) void loadMessages(get().openThreadId!).then(catchUp);
       else if (firstLoad) land(e.threads);
       break;
     }
@@ -124,6 +144,7 @@ function apply(e: ServerEvent) {
       break;
     case "thread":
       set({ threads: upsert(get().threads, e.thread).sort((a, b) => b.updatedAt - a.updatedAt) });
+      if (e.thread.id === get().openThreadId) catchUp();
       break;
     case "thread.deleted":
       set({
@@ -135,6 +156,7 @@ function apply(e: ServerEvent) {
       if (get().openThreadId === e.fromThreadId) openNestedThread(e.threadId);
       break;
     case "message": {
+      if (e.message.threadId === get().openThreadId && e.message.status !== "streaming" && document.hasFocus()) seen.add(e.message.id);
       const list = get().messages[e.message.threadId];
       if (!list) break;
       set({
@@ -143,9 +165,6 @@ function apply(e: ServerEvent) {
           [e.message.threadId]: upsert(list, e.message).sort((a, b) => a.seq - b.seq),
         },
       });
-      if (e.message.threadId === get().openThreadId && e.message.status !== "streaming" && document.hasFocus()) {
-        void api.post(`/api/threads/${e.message.threadId}/read`).catch(() => {});
-      }
       break;
     }
     case "message.deleted": {
@@ -187,6 +206,7 @@ const HEARTBEAT_SLACK_MS = 5_000;
 
 let socket: WebSocket | null = null;
 const deletedIds = new Set<string>();
+const seen = new Set<string>();
 let latest = 0;
 let failures = 0;
 let openedAt = 0;
@@ -280,6 +300,7 @@ export function reconnect() {
 export function connect() {
   window.addEventListener("online", reconnect);
   window.addEventListener("offline", reconnect);
+  window.addEventListener("focus", catchUp);
   document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && reconnect());
   void open();
 }
@@ -301,10 +322,10 @@ export async function loadMessages(threadId: string) {
 }
 
 function show(view: View) {
-  set({ openThreadId: view.thread ?? null, creating: !!view.creating, settings: null, limitsOpen: false, screen: null });
+  set({ unreadFrom: view.thread && lineIn(view.thread), openThreadId: view.thread ?? null, creating: !!view.creating, settings: null, limitsOpen: false, screen: null });
   if (view.thread) {
     void loadMessages(view.thread);
-    void api.post(`/api/threads/${view.thread}/read`).catch(() => {});
+    markRead(view.thread);
   }
 }
 

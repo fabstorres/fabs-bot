@@ -1,5 +1,10 @@
-import { expect, test } from "bun:test";
-import { retryDelay } from "./store";
+import { afterEach, expect, spyOn, test } from "bun:test";
+import type { Message, Thread } from "../../shared/types";
+import { apply, retryDelay, useStore } from "./store";
+
+afterEach(() => {
+  Reflect.deleteProperty(globalThis, "document");
+});
 
 test("the first retry waits 1–2 s and no retry waits past the 5 min cap", () => {
   expect(retryDelay(0, 0)).toBe(1_000);
@@ -8,4 +13,20 @@ test("the first retry waits 1–2 s and no retry waits past the 5 min cap", () =
   expect(retryDelay(8, 0)).toBe(150_000);
   expect(retryDelay(8, 1)).toBe(300_000);
   expect(retryDelay(40, 1)).toBe(300_000);
+});
+
+test("after a lost connection the unread line skips a reply that was seen, even if the PC never heard it was read", async () => {
+  const reply = (id: string, seq: number) => ({ id, threadId: "t", seq, author: "bot", parts: [], status: "done" }) as unknown as Message;
+  const [seen, missed] = [reply("seen", 1), reply("missed", 2)];
+  Object.assign(globalThis, { document: { hasFocus: () => true } });
+  const fetched = spyOn(globalThis, "fetch").mockImplementation((async (path: string) => {
+    if (path.endsWith("/read")) throw new Error("offline");
+    return Response.json([seen, missed]);
+  }) as unknown as typeof fetch);
+  useStore.setState({ loaded: true, openThreadId: "t", messages: { t: [] } });
+  apply({ type: "message", message: seen });
+  apply({ type: "hello", bots: [], statuses: [], threads: [{ id: "t", unread: 2, firstUnreadId: "seen" } as Thread], links: [], screens: [], chromium: true, computers: [] });
+  await Bun.sleep(0);
+  expect(useStore.getState().unreadFrom).toBe("missed");
+  fetched.mockRestore();
 });
