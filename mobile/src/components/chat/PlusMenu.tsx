@@ -10,6 +10,7 @@ import { deleteCopy } from "@/files";
 import { useListMoved } from "@/home";
 import { cn } from "@/lib/utils";
 import { PICKER, pickFiles, pickPhotos, readPhotos } from "@/photos";
+import { useReduceMotion } from "@/reduce-motion";
 import { useStore } from "@/store";
 
 export const MAX_PHOTOS = 6;
@@ -72,18 +73,20 @@ const OPTIONS: { label: string; icon: LucideIcon; circle: string; choose: Choose
 
 export function PlusMenu({ threadId, bottom, onClose }: { threadId: string; bottom: number; onClose(): void }) {
   useListMoved(onClose);
+  const still = useReduceMotion();
   const pick = (choose: Choose) => {
     onClose();
     const paired = currentPairing();
-    void choose(threadId, () => paired() && useStore.getState().threads.some((t) => t.id === threadId));
+    const same = () => paired() && useStore.getState().threads.some((t) => t.id === threadId);
+    if (same() && roomIn(threadId) > 0) void choose(threadId, same);
   };
   return (
     <View accessibilityViewIsModal onAccessibilityEscape={onClose} className="absolute inset-0">
       <Pressable accessibilityRole="button" accessibilityLabel="Close menu" onPressIn={onClose} onPress={onClose} className="absolute inset-0" />
-      <Animated.View entering={ZoomIn.duration(180)} exiting={ZoomOut.duration(120)} className="absolute left-5" style={{ bottom, transformOrigin: "bottom left" }}>
+      <Animated.View entering={still ? undefined : ZoomIn.duration(180)} exiting={still ? undefined : ZoomOut.duration(120)} className="absolute left-5" style={{ bottom, transformOrigin: "bottom left" }}>
         <Glass accessibilityRole="menu" className="min-w-[275px] rounded-[32px] py-2">
           {OPTIONS.map(({ label, icon: Icon, circle, choose }) => (
-            <Pressable key={label} accessibilityRole="menuitem" onPress={() => pick(choose)} className="min-h-[52px] flex-row items-center gap-3.5 px-4 active:opacity-50">
+            <Pressable key={label} accessibilityRole="button" onPress={() => pick(choose)} className="min-h-[52px] flex-row items-center gap-3.5 px-4 active:opacity-50">
               <View className={cn("size-[34px] items-center justify-center rounded-full", circle)}>
                 <Icon size={18} strokeWidth={2.25} color="#ffffff" />
               </View>
