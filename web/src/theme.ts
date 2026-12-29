@@ -41,13 +41,34 @@ export function setAccent(accent: Accent) {
   useTheme.setState({ accent });
 }
 
+const isHex = (color: string) => /^#[0-9a-f]{6}$/i.test(color);
+
+const toRgb = (color: string) => [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
+
 const linear = (channel: number) => (channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4);
 
-export function accentStyle(color: string): CSSProperties | undefined {
-  if (!/^#[0-9a-f]{6}$/i.test(color)) return;
-  const rgb = [1, 3, 5].map((i) => Math.round(parseInt(color.slice(i, i + 2), 16) * 0.8));
+function luminanceOf(rgb: number[]) {
   const [r, g, b] = rgb.map((channel) => linear(channel / 255));
-  const luminance = 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+}
+
+export function nameColor(color: string, dark: boolean) {
+  if (!isHex(color)) return;
+  const background = luminanceOf(dark ? [19, 19, 19] : [255, 255, 255]);
+  const contrast = (rgb: number[]) => {
+    const luminance = luminanceOf(rgb);
+    return (Math.max(luminance, background) + 0.05) / (Math.min(luminance, background) + 0.05);
+  };
+  const readable = dark ? 255 : 0;
+  let rgb = toRgb(color);
+  while (contrast(rgb) < 4.5) rgb = rgb.map((channel) => Math.round(channel + (readable - channel) * 0.1));
+  return `rgb(${rgb.join(" ")})`;
+}
+
+export function accentStyle(color: string): CSSProperties | undefined {
+  if (!isHex(color)) return;
+  const rgb = toRgb(color).map((channel) => Math.round(channel * 0.8));
+  const luminance = luminanceOf(rgb);
   const nearBlack = luminance < 0.01;
   if (nearBlack) return;
   const whiteContrast = 1.05 / (luminance + 0.05);

@@ -22,7 +22,7 @@ const forgotten: (() => void)[] = [];
 const listeners: ((event: ServerEvent) => void)[] = [];
 
 mock.module("react-native", () => ({ default: {}, AccessibilityInfo: {}, Alert: { alert: (title: string, text: string) => alerts.push(`${title}: ${text}`) }, AppState: { currentState: "active", addEventListener: () => {} } }));
-mock.module("./files", () => ({ default: {}, clearFiles: () => {}, shareDeskFile: (_bot: string, _file: unknown, wanted: () => boolean) => new Promise((finish) => downloads.push({ wanted, finish })) }));
+mock.module("./files", () => ({ default: {}, clearFiles: () => {}, deleteCopy: () => {}, shareDeskFile: (_bot: string, _file: unknown, wanted: () => boolean) => new Promise((finish) => downloads.push({ wanted, finish })) }));
 mock.module("./api", () => ({
   default: {},
   ApiError,
@@ -253,7 +253,10 @@ test("a file on its way survives a short reconnect, but not opening another fold
   expect(contents().files.data!.path).toBe("notes");
 });
 
-test.each(["another bot's desk", "the same desk again"])("late answers of an earlier visit do nothing on %s, but still end the switch", async (where) => {
+test.each([
+  ["another bot's desk", []],
+  ["the same desk again", ["/api/routines"]],
+])("late answers of an earlier visit show nothing on %s, but still end the switch", async (where, reads) => {
   const { desk, leave, contents } = await openDesk();
   const working = [desk.openFile(contents().files.data!.entries[0]!), desk.switchRoutine(routine(true), false), desk.runRoutine(routine(true))];
   leave();
@@ -264,9 +267,11 @@ test.each(["another bot's desk", "the same desk again"])("late answers of an ear
   downloads[0]!.finish("gone");
   callTo("/api/routines/r1").reject(new ApiError(0, "Can't reach your PC."));
   callTo("/api/routines/r1/run").reject(new ApiError(404, "This routine was deleted."));
+  await settled();
+  expect(calls.slice(asked).map((c) => c.path)).toEqual(reads);
+  calls.slice(asked).forEach((c) => c.resolve([routine(true)]));
   await Promise.all(working);
   expect(alerts).toEqual([]);
-  expect(calls).toHaveLength(asked);
   expect(contents().switching.r1).toBeUndefined();
 });
 
@@ -285,7 +290,7 @@ test("a file tapped while a folder opens is ignored, and files open again after 
   }
 });
 
-test("a switch answered after coming back doesn't undo what the new list says", async () => {
+test("a switch answered after coming back leaves the new list alone until it's read again", async () => {
   const { desk, leave, contents } = await openDesk();
   const switching = desk.switchRoutine(routine(true), false);
   leave();
@@ -293,7 +298,10 @@ test("a switch answered after coming back doesn't undo what the new list says", 
   callTo("/api/routines").resolve([routine(true)]);
   await settled();
   callTo("/api/routines/r1").resolve(routine(false));
-  await switching;
+  await settled();
   expect(contents().routines.data).toEqual([routine(true)]);
+  callTo("/api/routines").resolve([routine(false)]);
+  await switching;
+  expect(contents().routines.data).toEqual([routine(false)]);
   expect(contents().switching.r1).toBeUndefined();
 });

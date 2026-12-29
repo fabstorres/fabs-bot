@@ -12,11 +12,12 @@ appId: codes.fabs.bot.mobile
 - extendedWaitUntil:
     visible: You have control on another device.
     timeout: 15000
-- assertVisible: { text: Take control, enabled: false }
+- tapOn: Take control
+- assertVisible: You have control on another device.
 - runFlow: { file: shoot.yaml, env: { NAME: 52-control-elsewhere } }
 - runScript: { file: control.js, env: { ACTION: /pc-hand-back } }
 - extendedWaitUntil:
-    visible: { text: Take control, enabled: true }
+    notVisible: You have control on another device.
     timeout: 10000
 - tapOn: Take control
 - extendedWaitUntil:
@@ -88,5 +89,4 @@ appId: codes.fabs.bot.mobile
     visible: Skipped
     timeout: 15000
 - runFlow: { file: shoot.yaml, env: { NAME: 57-hand-over-settled } }
-- tapOn: Back
-- assertVisible: Search
+- runFlow: open-list.yaml

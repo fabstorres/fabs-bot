@@ -1,4 +1,3 @@
-import Constants from "expo-constants";
 import { Monitor } from "lucide-react-native";
 import { Alert, Pressable, View } from "react-native";
 import { Group, Note, Section } from "@/components/settings/Section";
@@ -7,12 +6,6 @@ import { currentPairing, disconnect } from "@/connection";
 import { busyCount, useStore } from "@/store";
 import { useTheme } from "@/theme";
 import { cn } from "@/lib/utils";
-
-function appVersion() {
-  const app = Constants.expoConfig;
-  const build = app?.ios?.buildNumber;
-  return build ? `${app?.version} (${build})` : app?.version;
-}
 
 function VersionRow({ label, version }: { label: string; version: string }) {
   return (
@@ -73,8 +66,7 @@ export function PcSection() {
           </View>
         </View>
         {version && <VersionRow label="Fabs Bot version" version={version} />}
-        <VersionRow label="App version" version={appVersion() ?? "Unknown"} />
-        <Pressable accessibilityRole="button" onPress={confirm} className="px-4 py-3 active:bg-accent">
+        <Pressable accessibilityRole="button" onPress={confirm} className="px-4 py-3 active:bg-foreground/5">
           <Text className="text-base text-destructive">Disconnect this iPhone</Text>
         </Pressable>
       </Group>

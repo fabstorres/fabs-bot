@@ -60,9 +60,9 @@ function Stage({ live, typing, label, children }: { live: LiveScreen; typing: Ty
   );
 }
 
-type Props = { bot: Bot; surface: ScreenSurface; threadId: string; card?: Card; name: string; words?: string; old: boolean; live: LiveScreen; onClose(): void; children: ReactNode };
+type Props = { bot: Bot; surface: ScreenSurface; chat?: string; card?: Card; name: string; words?: string; old: boolean; live: LiveScreen; onClose(): void; children: ReactNode };
 
-export function Enlarged({ bot, surface, threadId, card, name, words, old, live, onClose, children }: Props) {
+export function Enlarged({ bot, surface, chat, card, name, words, old, live, onClose, children }: Props) {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const relayout = useRelayoutOnTextSize();
@@ -78,7 +78,7 @@ export function Enlarged({ bot, surface, threadId, card, name, words, old, live,
     setKeyboard(null);
     live.take();
   };
-  const handBack = () => void finishHandOver(threadId, bot.id, surface, live.release, card);
+  const handBack = () => void (chat ? finishHandOver(chat, bot.id, surface, live.release, card) : live.release());
 
   return (
     <Modal visible animationType="fade" presentationStyle="overFullScreen" backdropColor={colors.background} onRequestClose={onClose}>
@@ -92,7 +92,7 @@ export function Enlarged({ bot, surface, threadId, card, name, words, old, live,
         <View className="min-h-14 flex-row items-center gap-3 px-4 py-1.5">
           <RoundButton icon={X} label="Close" onPress={onClose} />
           <Text role="status" numberOfLines={2} maxFontSizeMultiplier={1.6} className="flex-1 text-sm font-medium">
-            {mine ? `You're in control. ${bot.name} is waiting.` : elsewhere ? "You have control on another device." : (unreachable ?? name)}
+            {mine ? `You're in control. ${bot.name} is waiting.` : releasing ? "Handing back…" : elsewhere ? "You have control on another device." : (unreachable ?? name)}
           </Text>
         </View>
         <Stage live={live} typing={typing} label={[name, words].filter(Boolean).join(", ")}>
@@ -110,7 +110,7 @@ export function Enlarged({ bot, surface, threadId, card, name, words, old, live,
               </Button>
             </>
           ) : (
-            <Button size="lg" disabled={state.status === "closed" || !connected || elsewhere || releasing} onPress={take} className="flex-1 rounded-full">
+            <Button size="lg" disabled={state.status === "closed" || !connected || releasing} onPress={take} className="flex-1 rounded-full">
               <Text maxFontSizeMultiplier={2}>Take control</Text>
             </Button>
           )}

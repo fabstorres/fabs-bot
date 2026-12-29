@@ -5,7 +5,7 @@ import { cleanDisplayText } from "../../shared/visuals";
 import { isPicture } from "./api";
 import type { Card, Draft } from "./chat";
 
-export type Item = { message: Message; time: string | null; author: boolean; gap: boolean };
+export type Item = { message: Message; time: string | null; author: boolean; gap: boolean; joinsAbove: boolean; joinsBelow: boolean };
 
 type ToolPart = Extract<MessagePart, { type: "tool" }>;
 export type FilePart = Extract<MessagePart, { type: "file" }>;
@@ -27,14 +27,20 @@ export function timeLabel(ts: number, hourCycle: HourCycle, now = new Date()) {
   return `${d.toLocaleDateString([], { month: "short", day: "numeric", year })}, ${time}`;
 }
 
-export function buildItems(messages: Message[], multi: boolean, hourCycle: HourCycle): Item[] {
-  const shown = messages.filter((m) => !isCardAnswer(m));
+const isEmptyReply = (m: Message, bots: Bot[]) => m.status === "streaming" && groupParts(m.parts, bots, true).groups.length === 0;
+
+const sameAuthor = (a: Message, b: Message) => a.author === b.author && a.botId === b.botId;
+
+const joins = (a: Message | undefined, b: Message | undefined) => !!a && !!b && sameAuthor(a, b) && b.createdAt - a.createdAt <= TIME_GAP_MS;
+
+export function buildItems(messages: Message[], bots: Bot[], multi: boolean, hourCycle: HourCycle): Item[] {
+  const shown = messages.filter((m) => !isCardAnswer(m) && !isEmptyReply(m, bots));
   return shown
     .map((m, i) => {
       const prev = shown[i - 1];
       const time = !prev || m.createdAt - prev.createdAt > TIME_GAP_MS ? timeLabel(m.createdAt, hourCycle) : null;
-      const changed = !prev || prev.author !== m.author || prev.botId !== m.botId;
-      return { message: m, time, author: multi && m.author === "bot" && (changed || !!time), gap: !!prev && changed };
+      const changed = !prev || !sameAuthor(prev, m);
+      return { message: m, time, author: multi && m.author === "bot" && (changed || !!time), gap: !!prev && changed, joinsAbove: joins(prev, m), joinsBelow: joins(m, shown[i + 1]) };
     })
     .reverse();
 }

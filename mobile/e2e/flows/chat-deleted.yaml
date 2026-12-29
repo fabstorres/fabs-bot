@@ -1,6 +1,6 @@
 appId: codes.fabs.bot.mobile
 ---
-- tapOn: Back
+- runFlow: open-list.yaml
 - tapOn: { id: bot-Weekend Trip and Restaurant Planner for the Whole Family }
 - extendedWaitUntil:
     visible: Find us a flight \[relay\]
@@ -16,4 +16,4 @@ appId: codes.fabs.bot.mobile
     visible: Plans trips
     timeout: 10000
 - runFlow: { file: shoot.yaml, env: { NAME: 34-empty-chat } }
-- tapOn: Back
+- runFlow: open-list.yaml

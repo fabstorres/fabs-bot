@@ -1,0 +1,42 @@
+- region "Thread with Coffee launch":
+  - button "Back"
+  - button "Open desk": Coffee launch
+  - button "More"
+  - log "Conversation":
+    - time: Today 3:13 AM
+    - paragraph: Can you three get the coffee launch ready for Friday?
+    - text: Maple
+    - paragraph: Yes. I split it into copy, numbers and a checklist.
+    - paragraph: Juno takes the copy and Onyx checks the budget. I'll keep the list.
+    - text: Juno
+    - paragraph: Here is a first draft of the launch copy. It leads with the taste, then the price.
+    - button "File launch-copy.md": M↓ launch-copy.md 43 B
+    - text: Onyx
+    - paragraph: The budget holds at 1,200 mugs. Above that we need a second supplier.
+    - time: Today 3:35 AM
+    - text: Maple
+    - button "Exchange with Onyx": Messaged Onyx
+    - paragraph: Good. I added the supplier check to the list.
+    - text: Onyx
+    - paragraph: I can write to one supplier today.
+    - 'group "Question: Which supplier should I ask first?"':
+      - text: Which supplier should I ask first?
+      - list "Your answer":
+        - listitem: A Hillside Mugs
+    - text: Juno
+    - paragraph: I made the headline shorter.
+    - paragraph:
+      - strong: Brew better coffee at home.
+      - text: It fits on the poster in one line now.
+    - time: Today 4:13 AM
+    - paragraph:
+      - button "@Juno": Juno
+      - text: write one short sentence that you are checking the poster text. Then run sleep 7 in the shell. Then write one short sentence that the poster text is ready.
+    - text: Juno
+    - paragraph: I'm checking the poster text now.
+    - paragraph: The poster text is ready.
+  - button "Attach"
+  - textbox "Message":
+    - paragraph
+  - button "Dictate"
+  - button "Send" [disabled]

@@ -1,7 +1,9 @@
 import { beforeEach, expect, mock, test } from "bun:test";
 import * as React from "react";
+import { create } from "zustand";
 import { blankBot } from "../../shared/templates";
 import type { Bot, Message, MessagePart, ServerEvent, Thread } from "../../shared/types";
+import type { HomeState } from "./home";
 
 type Call = { path: string; body?: unknown; resolve(value: unknown): void; reject(error: unknown): void };
 
@@ -20,6 +22,7 @@ const forgotten: (() => void)[] = [];
 const listeners: ((event: ServerEvent) => void)[] = [];
 const navigate = mock((_: string | { params: { id: string } }) => {});
 let alerts: string[] = [];
+let copiesDeleted: string[] = [];
 let leaveChat: () => void = () => {};
 
 mock.module("react", () => ({ ...React, default: React, useCallback: <T>(f: T) => f }));
@@ -27,7 +30,9 @@ mock.module("react-native", () => ({ AccessibilityInfo: {}, Alert: { alert: (_: 
 mock.module("expo-router", () => ({ router: { navigate }, useFocusEffect: (effect: () => () => void) => (leaveChat = effect()) }));
 mock.module("expo-file-system", () => ({ File: class { bytes = async () => new Uint8Array(1); } }));
 mock.module("expo", () => ({ uuid: { v4: () => crypto.randomUUID() } }));
-mock.module("./files", () => ({ clearFiles: () => {}, shareDeskFile: () => {} }));
+const home = create<HomeState>(() => ({ threadId: null, listOpen: false, dragging: false }));
+mock.module("./home", () => ({ showChat: () => {}, useHome: home }));
+mock.module("./files", () => ({ clearFiles: () => {}, shareDeskFile: () => {}, deleteCopy: (uri: string) => copiesDeleted.push(uri) }));
 mock.module("./api", () => ({
   ApiError,
   UNREACHABLE: "Can't reach your PC.",
@@ -94,9 +99,9 @@ const question = (id: string, threadId: string, seq: number, answered?: number) 
 const typedAnswer = (id: string, threadId: string, seq: number, text: string) =>
   message(id, threadId, seq, [{ type: "question", question: "When?", options: ["Friday", "Something else"], answered: -1, customAnswer: text }]);
 
-async function open(threadId: string, messages: Message[], unread = 0) {
+async function open(threadId: string, messages: Message[], unread = 0, atHome = false) {
   useStore.setState({ connection: "connected", threads: [...useStore.getState().threads, thread(threadId, unread)] });
-  chat.useOpenChat(threadId);
+  chat.useOpenChat(threadId, atHome);
   callTo(`/api/threads/${threadId}/messages?limit=50`).resolve(messages);
   await settled();
 }
@@ -104,6 +109,7 @@ async function open(threadId: string, messages: Message[], unread = 0) {
 beforeEach(() => {
   calls = [];
   alerts = [];
+  copiesDeleted = [];
   navigate.mockClear();
 });
 
@@ -312,7 +318,7 @@ test("a chat deleted on the PC uploads no more of its photos, and loses its outb
 
 test("a chat is only marked read once its messages loaded", async () => {
   useStore.setState({ connection: "connected", threads: [...useStore.getState().threads, thread("t4", 1)] });
-  chat.useOpenChat("t4");
+  chat.useOpenChat("t4", false);
   callTo("/api/threads/t4/messages?limit=50").reject(new ApiError(0, "Can't reach your PC."));
   await settled();
   expect(calls.some((c) => c.path === "/api/threads/t4/read")).toBe(false);
@@ -320,6 +326,73 @@ test("a chat is only marked read once its messages loaded", async () => {
   callTo("/api/threads/t4/messages?limit=50").resolve([]);
   await settled();
   expect(calls.some((c) => c.path === "/api/threads/t4/read")).toBe(true);
+});
+
+test("a reply that arrives under the list or while it's dragged stays unread until that chat shows again", async () => {
+  const read = () => calls.some((c) => c.path === "/api/threads/t40/read");
+  home.setState({ threadId: "t40" });
+  await open("t40", [], 0, true);
+  home.setState({ dragging: true });
+  useStore.setState({ threads: [thread("t40", 1), thread("t41")] });
+  emit({ type: "thread", thread: thread("t40", 1) });
+  home.setState({ threadId: "t41" });
+  home.setState({ dragging: false });
+  void chat.loadNewest("t40");
+  callTo("/api/threads/t40/messages?limit=50").resolve([]);
+  await settled();
+  expect(read()).toBe(false);
+  home.setState({ threadId: "t40", listOpen: true });
+  home.setState({ listOpen: false });
+  expect(read()).toBe(true);
+});
+
+test("the new line marks what the PC says came first while the chat was out of sight, and live replies don't move it", async () => {
+  const newFrom = () => chat.useChat.getState().newFrom.t30;
+  const unread = (firstUnreadId: string) => {
+    useStore.setState({ threads: [{ ...thread("t30", 1), firstUnreadId }] });
+    emit({ type: "thread", thread: thread("t30", 1) });
+  };
+  home.setState({ threadId: "t30", listOpen: false });
+  await open("t30", [message("a", "t30", 1, text("One")), message("b", "t30", 2, text("Two"))], 0, true);
+  emit({ type: "message", message: message("live", "t30", 3, text("Three")) });
+  unread("live");
+  expect(newFrom()).toBe(undefined);
+  useStore.setState({ threads: [thread("t30", 0)] });
+  home.setState({ listOpen: true });
+  emit({ type: "message", message: message("a", "t30", 1, text("One, done")) });
+  home.setState({ listOpen: false });
+  unread("a");
+  expect(newFrom()).toBe("a");
+  emit({ type: "message", message: message("later", "t30", 4, text("Four")) });
+  unread("later");
+  expect(newFrom()).toBe("a");
+});
+
+test("after a lost connection the new line skips the replies that were already seen, even if the PC never heard they were read", async () => {
+  await open("t31", [], 0);
+  const seen = message("seen", "t31", 1, text("One"));
+  emit({ type: "message", message: seen });
+  useStore.setState({ threads: [{ ...thread("t31", 2), firstUnreadId: "seen" }] });
+  calls = [];
+  hello();
+  callTo("/api/threads/t31/messages?limit=50").resolve([seen, message("missed", "t31", 2, text("Two"))]);
+  await settled();
+  expect(chat.useChat.getState().newFrom.t31).toBe("missed");
+});
+
+test("the copy of a photo survives the move from the draft to sending and goes once the PC has it", async () => {
+  await open("t50", []);
+  chat.addPhotos("t50", [photo("kept"), photo("removed")]);
+  chat.removePhoto("t50", "removed");
+  expect(copiesDeleted).toEqual(["file:///removed.png"]);
+  chat.send("t50");
+  await settled();
+  callTo("/api/upload").resolve([{ fileId: "f1" }]);
+  await settled();
+  expect(copiesDeleted).toEqual(["file:///removed.png"]);
+  callTo("/api/threads/t50/messages").resolve({});
+  await settled();
+  expect(copiesDeleted).toEqual(["file:///removed.png", "file:///kept.png"]);
 });
 
 test("a page asked for before a reconnect is dropped, so it neither marks the chat read nor hides the retry", async () => {

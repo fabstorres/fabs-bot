@@ -19,6 +19,18 @@ const filePath = (fileId: string) => `/files/${encodeURIComponent(fileId)}`;
 
 export const fileUrl = (origin: string, fileId: string) => `${origin}${filePath(fileId)}`;
 
+export async function keep(picked: File) {
+  const folder = new Directory(filesFolder(), uuid.v4());
+  folder.create({ intermediates: true, idempotent: true });
+  await picked.move(folder);
+}
+
+export function deleteCopy(uri: string) {
+  try {
+    new File(uri).delete();
+  } catch {}
+}
+
 export function clearFiles() {
   try {
     const folder = filesFolder();

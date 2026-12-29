@@ -43,10 +43,11 @@ type Stream = {
   lastFrameAt: RefObject<number>;
   pointer: { x: number; y: number; at: number } | null;
   mine: boolean;
+  handingBack: boolean;
   chooser: Chooser | null;
   send(message: object): void;
   take(): void;
-  release(): void;
+  release(): Promise<boolean>;
   choose(id: number, fileIds: string[]): void;
 };
 
@@ -54,16 +55,23 @@ export function useScreenStream(botId: string, surface: ScreenSurface, takeOnOpe
   const canvas = useRef<HTMLCanvasElement>(null);
   const socket = useRef<WebSocket | null>(null);
   const wantsControl = useRef(takeOnOpen);
+  const released = useRef<((confirmed: boolean) => void) | null>(null);
   const lastFrameAt = useRef(0);
   const [hasFrame, setHasFrame] = useState(false);
   const [pointer, setPointer] = useState<Stream["pointer"]>(null);
   const [mine, setMine] = useState(false);
+  const [handingBack, setHandingBack] = useState(false);
   const [chooser, setChooser] = useState<Chooser | null>(null);
 
   useEffect(() => {
     let stopped = false;
     let retry: ReturnType<typeof setTimeout> | undefined;
     let blanks = 0;
+    const endRelease = (confirmed: boolean) => {
+      setHandingBack(false);
+      released.current?.(confirmed);
+      released.current = null;
+    };
     const connect = () => {
       const path = surface === "computer" ? "/computer" : "/screen";
       const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}${path}?bot=${encodeURIComponent(botId)}`);
@@ -75,11 +83,13 @@ export function useScreenStream(botId: string, surface: ScreenSurface, takeOnOpe
           if (e.type === "blank") {
             blanks++;
             setHasFrame(false);
+            endRelease(false);
           }
           if (e.type === "pointer") setPointer({ x: e.x, y: e.y, at: Date.now() });
-          if (e.type === "control") {
+          if (e.type === "control" && !(e.mine && released.current)) {
             wantsControl.current = e.mine;
             setMine(e.mine);
+            endRelease(true);
             if (!e.mine) setChooser(null);
           }
           if (e.type === "chooser") {
@@ -102,6 +112,7 @@ export function useScreenStream(botId: string, surface: ScreenSurface, takeOnOpe
         if (ws.readyState === WebSocket.OPEN) ws.send(ACK);
       };
       ws.onclose = () => {
+        endRelease(false);
         if (!stopped) retry = setTimeout(connect, RECONNECT_MS);
       };
     };
@@ -123,6 +134,7 @@ export function useScreenStream(botId: string, surface: ScreenSurface, takeOnOpe
     lastFrameAt,
     pointer,
     mine,
+    handingBack,
     chooser,
     send,
     take() {
@@ -133,7 +145,12 @@ export function useScreenStream(botId: string, surface: ScreenSurface, takeOnOpe
       wantsControl.current = false;
       setMine(false);
       setChooser(null);
+      if (socket.current?.readyState !== WebSocket.OPEN) return Promise.resolve(false);
+      setHandingBack(true);
       send({ type: "release" });
+      return new Promise<boolean>((resolve) => {
+        released.current = resolve;
+      });
     },
     choose(id: number, fileIds: string[]) {
       setChooser((open) => (open?.id === id ? null : open));
@@ -224,13 +241,14 @@ export function ScreenThumb({ bot, surface }: { bot: Bot; surface: ScreenSurface
   );
 }
 
-export const settleHandOver = (messageId: string, index: number, outcome: "done" | "skipped") =>
-  api.post(`/api/messages/${messageId}/screen`, { partIndex: index, outcome });
+export const settleHandOver = (messageId: string, index: number, outcome: "done" | "skipped", released = false) =>
+  api.post(`/api/messages/${messageId}/screen`, { partIndex: index, outcome, released });
 
-function StatusChip({ bot, state, controlling, now, className }: { bot: Bot; state: ScreenState; controlling: boolean; now: number; className?: string }) {
+function StatusChip({ bot, state, stream, now, className }: { bot: Bot; state: ScreenState; stream: Stream; now: number; className?: string }) {
   const using = usingScreen(state, now);
+  const user = stream.mine ? "You" : stream.handingBack ? "Handing back…" : "You, on another device";
   const text =
-    state.controller === "user" ? (controlling ? "You" : "You, on another device") : using ? `${bot.name} is using it` : state.status === "closed" ? "Nothing open" : "Idle";
+    state.controller === "user" ? user : using ? `${bot.name} is using it` : state.status === "closed" ? "Nothing open" : "Idle";
   return (
     <span className={cn("flex max-w-full flex-none items-center gap-1.5 rounded-full border px-2.5 py-1 text-[13px] whitespace-nowrap", className)} role="status">
       {state.status !== "closed" && (
@@ -415,10 +433,12 @@ export function ScreenView({ bot, surface, thread, onBack }: { bot: Bot; surface
     stream.take();
     keys.current?.focus({ preventScroll: true });
   };
-  const handBack = () => {
-    stream.release();
+  const handBack = async () => {
     const card = pendingHandOver(messages, bot.id, surface);
-    if (card) void settleHandOver(card.messageId, card.index, "done");
+    const confirmed = await stream.release();
+    if (!card) return;
+    if (confirmed) await settleHandOver(card.messageId, card.index, "done", true).catch(() => {});
+    else toast.error(`Couldn't tell ${bot.name} you're done. Use "I'm done" on the card in the chat.`);
   };
 
   return (
@@ -448,7 +468,7 @@ export function ScreenView({ bot, surface, thread, onBack }: { bot: Bot; surface
             )}
           </span>
         )}
-        <StatusChip bot={bot} state={state} controlling={controlling} now={now} className="hidden max-w-40 md:@[36rem]:flex" />
+        <StatusChip bot={bot} state={state} stream={stream} now={now} className="hidden max-w-40 md:@[36rem]:flex" />
         {controlling ? (
           <Button className="hidden max-w-56 min-w-0 shrink rounded-full md:@[36rem]:inline-flex" onClick={handBack}>
             <span className="truncate">Hand back to {bot.name}</span>
@@ -498,7 +518,7 @@ export function ScreenView({ bot, surface, thread, onBack }: { bot: Bot; surface
       {controlling && surface === "browser" && stream.chooser && <FilePicker key={stream.chooser.id} bot={bot} chooser={stream.chooser} onChoose={stream.choose} />}
 
       <footer className="flex flex-none flex-col gap-3 p-4 md:@[36rem]:hidden">
-        <StatusChip bot={bot} state={state} controlling={controlling} now={now} className="self-start bg-muted" />
+        <StatusChip bot={bot} state={state} stream={stream} now={now} className="self-start bg-muted" />
         {controlling ? (
           <div className="flex gap-2">
             <Button variant="outline" size="icon-lg" className="flex-none rounded-full md:hidden" onClick={() => keys.current?.focus()} aria-label="Show keyboard">

@@ -195,6 +195,15 @@ test("when every group bot passes, no partial pass is shown and the user sees no
   expect(db.getThread(group.id)?.unread).toBe(1);
 });
 
+test("the first unread message is the earliest one, also when a later one finished first, and reading forgets it", () => {
+  const thread = db.createThread("group", []);
+  const [first, second] = ["One", "Two"].map((text) => db.addMessage({ threadId: thread.id, author: "bot", parts: [{ type: "text", text }] }));
+  expect(db.addUnread(second!, "Two")).toMatchObject({ unread: 1, firstUnreadId: second!.id });
+  expect(db.addUnread(first!, "One")).toMatchObject({ unread: 2, firstUnreadId: first!.id });
+  expect(db.addUnread(second!, "Two")!.firstUnreadId).toBe(first!.id);
+  expect(db.updateThread(thread.id, { unread: 0 })!.firstUnreadId).toBe(undefined);
+});
+
 test("a bot handed the floor in a no-mention turn can't pass", async () => {
   const engineer = bot("Engineer");
   replies.set("Engineer", ["Fixed. @Design over to you."]).set("Design", ["[pass]"]);

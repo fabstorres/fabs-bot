@@ -22,7 +22,7 @@ export function AppearanceSection() {
             accessibilityRole="button"
             accessibilityState={{ selected: value === chosen }}
             onPress={() => chooseTheme(value)}
-            className="flex-row items-center gap-3 px-4 py-3 active:bg-accent"
+            className="flex-row items-center gap-3 px-4 py-3 active:bg-foreground/5"
           >
             <Text className="flex-1 text-base">{label}</Text>
             {value === chosen && <Check size={20} color={colors.foreground} />}

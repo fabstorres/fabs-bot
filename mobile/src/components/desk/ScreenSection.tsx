@@ -6,7 +6,8 @@ import { ago, displayUrl, screenStatus, shownSurface, surfaceName } from "../../
 import type { Bot, ScreenSurface } from "../../../../shared/types";
 import type { Card } from "@/chat";
 import { BotShape } from "@/components/BotShape";
-import { Note, Section, useUnreachable } from "@/components/settings/Section";
+import { Note, useUnreachable } from "@/components/settings/Section";
+import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
 import { createLiveScreen, type Frame, type LivePicture, type LiveScreen, useScreenState } from "@/live-screen";
 import { useNow } from "@/now";
@@ -60,19 +61,26 @@ function Picture({ bot, look, frame, live }: { bot: Bot; look: Look; frame: Fram
   );
 }
 
-type TileProps = { bot: Bot; surface: ScreenSurface; threadId: string; card?: Card; takeOver: boolean; onClose(): void };
+type TileProps = { bot: Bot; surface: ScreenSurface; chat?: string; card?: Card; takeOver: boolean; onClose(): void };
 
-function LiveTile({ bot, surface, threadId, card, takeOver, onClose }: TileProps) {
+function LiveTile({ bot, surface, chat, card, takeOver, onClose }: TileProps) {
   const [live] = useState(() => createLiveScreen(bot.id, surface, takeOver));
   useFocusEffect(live.watch);
   const picture = live.usePicture();
   const { frame } = picture;
   const [enlarged, setEnlarged] = useState<{ tile: Frame | null } | null>(takeOver ? { tile: null } : null);
-  const status = screenStatus(useScreenState(bot.id, surface), useNow(5_000));
+  const { mine, releasing } = live.useControl();
+  const state = useScreenState(bot.id, surface);
+  const elsewhere = state.controller === "user" && !mine && !releasing;
+  const status = screenStatus(state, useNow(5_000));
   const look = useLook(bot, surface, picture);
   const unreachable = useUnreachable();
   const name = `${bot.name}'s ${surfaceName(surface)}`;
   const canEnlarge = look.picture === "live";
+  const takeControl = () => {
+    live.take();
+    setEnlarged({ tile: frame });
+  };
   const close = () => {
     void live.release();
     setEnlarged(null);
@@ -85,7 +93,7 @@ function LiveTile({ bot, surface, threadId, card, takeOver, onClose }: TileProps
         accessibilityLabel={canEnlarge ? `Show ${name} bigger` : [name, look.words].filter(Boolean).join(", ")}
         disabled={!canEnlarge}
         onPress={() => setEnlarged({ tile: frame })}
-        className="w-full overflow-hidden rounded-2xl border border-border bg-muted"
+        className="w-full overflow-hidden rounded-[20px] bg-card"
         style={{ aspectRatio: RATIO }}
       >
         <Picture bot={bot} look={look} frame={enlarged ? enlarged.tile : frame} live={live} />
@@ -103,8 +111,14 @@ function LiveTile({ bot, surface, threadId, card, takeOver, onClose }: TileProps
           )}
         </Text>
       )}
+      {canEnlarge && (
+        <Button variant="secondary" disabled={releasing} onPress={takeControl} className="mt-2 min-h-11 self-center rounded-full bg-foreground/10 px-5">
+          <Text className="text-[17px]">Take control</Text>
+        </Button>
+      )}
+      {canEnlarge && elsewhere && <Text className="px-4 text-center text-[13px] text-muted-foreground">You have control on another device.</Text>}
       {enlarged && (
-        <Enlarged bot={bot} surface={surface} threadId={threadId} card={card} name={name} words={look.words} old={look.picture === "old"} live={live} onClose={close}>
+        <Enlarged bot={bot} surface={surface} chat={chat} card={card} name={name} words={look.words} old={look.picture === "old"} live={live} onClose={close}>
           <Picture bot={bot} look={look} frame={frame} live={live} />
         </Enlarged>
       )}
@@ -112,12 +126,12 @@ function LiveTile({ bot, surface, threadId, card, takeOver, onClose }: TileProps
   );
 }
 
-export function ScreenSection({ bot, threadId, handOver, takeOver, onClose }: { bot: Bot; threadId: string; handOver?: HandOver; takeOver: boolean; onClose(): void }) {
+export function ScreenSection({ bot, chat, handOver, takeOver, onClose }: { bot: Bot; chat?: string; handOver?: HandOver; takeOver: boolean; onClose(): void }) {
   const shown = useStore((s) => shownSurface(s.computers, bot.id));
   const surface = takeOver && handOver ? handOver.surface : shown;
   return (
-    <Section title="Screen">
-      <LiveTile key={surface} bot={bot} surface={surface} threadId={threadId} card={handOver?.surface === surface ? handOver.card : undefined} takeOver={takeOver} onClose={onClose} />
-    </Section>
+    <View className="gap-2">
+      <LiveTile key={surface} bot={bot} surface={surface} chat={chat} card={handOver?.surface === surface ? handOver.card : undefined} takeOver={takeOver} onClose={onClose} />
+    </View>
   );
 }

@@ -2,7 +2,7 @@ appId: codes.fabs.bot.mobile
 ---
 - tapOn: { id: bot-Meal Prep }
 - extendedWaitUntil:
-    visible: Meal Prep, Working on it
+    visible: .*Working on it
     timeout: 15000
 - assertVisible: Plan Sunday \[work\]
 - assertVisible: Stop

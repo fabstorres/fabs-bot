@@ -1,31 +1,40 @@
 import * as ImagePicker from "expo-image-picker";
-import { ArrowUp, Plus, RefreshCw, Square, WifiOff, X } from "lucide-react-native";
+import { ArrowUp, File as FileIcon, Plus, RefreshCw, Square, WifiOff, X } from "lucide-react-native";
 import type { RefObject } from "react";
 import { ActionSheetIOS, ActivityIndicator, Image, Pressable, ScrollView, TextInput, type TextInputInstance, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Thread } from "../../../../shared/types";
 import { addPhotos, draftOf, isSending, loadNewest, notice, removePhoto, setText, stop, useChat, useReady, windowOf, type Card, type Photo } from "@/chat";
-import { RoundButton } from "@/components/RoundButton";
+import { Glass } from "@/components/Glass";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
 import { currentPairing, reconnect } from "@/connection";
+import { deleteCopy } from "@/files";
 import { cn } from "@/lib/utils";
-import { PICKER, pickPhotos, readPhotos } from "@/photos";
+import { isPhoto, PICKER, pickFiles, pickPhotos, readPhotos } from "@/photos";
 import { useStore } from "@/store";
 import { useTheme } from "@/theme";
 
 const MAX_PHOTOS = 6;
+const MAX_FILE_MB = 100;
 
-function toPhotos(threadId: string, assets: ImagePicker.ImagePickerAsset[]) {
+export const bottomGap = (inset: number) => Math.max(inset, 12);
+
+function add(threadId: string, same: () => boolean, copies: string[], photos: Photo[], leftOut: string) {
+  const added = same() ? photos : [];
+  for (const uri of copies) if (!added.some((p) => p.uri === uri)) deleteCopy(uri);
+  if (same()) addPhotos(threadId, added, leftOut);
+}
+
+function toPhotos(threadId: string, same: () => boolean, assets: ImagePicker.ImagePickerAsset[]) {
   const photos = readPhotos(assets);
-  addPhotos(threadId, photos);
-  if (photos.length < assets.length) notice(threadId, "A photo was left out because bots can't read its format. Try another one.");
+  add(threadId, same, assets.map((a) => a.uri), photos, photos.length < assets.length ? "A photo was left out because bots can't read its format. Try another one." : "");
 }
 
 async function choosePhotos(threadId: string, room: number, same: () => boolean) {
   try {
     const result = await pickPhotos(room);
-    if (same() && !result.canceled) toPhotos(threadId, result.assets.slice(0, room));
+    if (!result.canceled) toPhotos(threadId, same, result.assets.slice(0, room));
   } catch {
     if (same()) notice(threadId, "Couldn't open your photos. Try again.");
   }
@@ -37,9 +46,21 @@ async function takePhoto(threadId: string, same: () => boolean) {
     if (!same()) return;
     if (!permission.granted) return notice(threadId, "The camera is off for Fabs Bot. Turn it on in Settings to take photos.");
     const result = await ImagePicker.launchCameraAsync(PICKER);
-    if (same() && !result.canceled) toPhotos(threadId, result.assets);
+    if (!result.canceled) toPhotos(threadId, same, result.assets);
   } catch {
     if (same()) notice(threadId, "Couldn't take a photo. Try again.");
+  }
+}
+
+async function chooseFiles(threadId: string, room: number, same: () => boolean) {
+  try {
+    const files = await pickFiles();
+    if (!files.length) return;
+    const small = files.filter((f) => f.size <= MAX_FILE_MB * 1024 * 1024);
+    const reasons = [small.length < files.length && `Files over ${MAX_FILE_MB} MB can't be sent.`, small.length > room && `You can send ${MAX_PHOTOS} photos and files at a time.`].filter(Boolean);
+    add(threadId, same, files.map((f) => f.photo.uri), small.slice(0, room).map((f) => f.photo), reasons.length ? `Not everything was added. ${reasons.join(" ")}` : "");
+  } catch {
+    if (same()) notice(threadId, "Couldn't open your files. Try again.");
   }
 }
 
@@ -81,7 +102,16 @@ function Thumbnail({ threadId, photo }: { threadId: string; photo: Photo }) {
   const { colors } = useTheme();
   return (
     <View className="size-16">
-      <Image source={{ uri: photo.uri }} accessible accessibilityLabel={photo.name} className="size-16 rounded-xl border border-border bg-muted" />
+      {isPhoto(photo) ? (
+        <Image source={{ uri: photo.uri }} accessible accessibilityLabel={photo.name} className="size-16 rounded-xl border border-border bg-muted" />
+      ) : (
+        <View accessible accessibilityLabel={photo.name} className="size-16 items-center justify-center gap-1 rounded-xl border border-border bg-muted px-1">
+          <FileIcon size={20} color={colors["muted-foreground"]} />
+          <Text numberOfLines={1} ellipsizeMode="middle" maxFontSizeMultiplier={1.2} className="text-[11px] text-muted-foreground">
+            {photo.name}
+          </Text>
+        </View>
+      )}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`Remove ${photo.name}`}
@@ -121,48 +151,65 @@ export function Composer({ thread, name, card, working, input, onSend }: { threa
 
   const pick = () => {
     if (room <= 0) return;
-    const same = currentPairing();
-    ActionSheetIOS.showActionSheetWithOptions({ options: ["Take Photo", "Choose from Library", "Cancel"], cancelButtonIndex: 2 }, (choice) => {
+    const paired = currentPairing();
+    const same = () => paired() && useStore.getState().threads.some((t) => t.id === thread.id);
+    ActionSheetIOS.showActionSheetWithOptions({ options: ["Take Photo", "Choose from Library", "Choose File", "Cancel"], cancelButtonIndex: 3 }, (choice) => {
       if (!same()) return;
       if (choice === 0) void takePhoto(thread.id, same);
       if (choice === 1) void choosePhotos(thread.id, room, same);
+      if (choice === 2) void chooseFiles(thread.id, room, same);
     });
   };
 
   return (
-    <View className="gap-2 bg-background px-3 pt-2" style={{ paddingBottom: insets.bottom + 8 }}>
-      {offlineShown ? <OfflineNote showing={showing} /> : refreshFailed && <RefreshNote threadId={thread.id} showing={showing} />}
-      {problem && (
-        <Text role="alert" className="px-2 text-sm text-failing">
-          {problem}
-        </Text>
-      )}
-      {draft.photos.length > 0 && (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} className="grow-0" contentContainerClassName="gap-3 px-1 pt-2">
-          {draft.photos.map((photo) => (
-            <Thumbnail key={photo.key} threadId={thread.id} photo={photo} />
-          ))}
+    <View className="shrink gap-2 px-5" style={{ paddingBottom: bottomGap(insets.bottom) }}>
+      {(offlineShown || refreshFailed || problem) && (
+        <ScrollView keyboardShouldPersistTaps="handled" className="grow-0" contentContainerClassName="gap-2">
+          {offlineShown ? <OfflineNote showing={showing} /> : refreshFailed && <RefreshNote threadId={thread.id} showing={showing} />}
+          {problem && (
+            <View className="rounded-2xl bg-secondary px-4 py-2">
+              <Text role="alert" className="text-sm text-failing">
+                {problem}
+              </Text>
+            </View>
+          )}
         </ScrollView>
       )}
-      <View className="flex-row items-end gap-2">
-        <RoundButton icon={Plus} label="Add photos" onPress={pick} disabled={room <= 0} />
-        <View className="min-h-11 flex-1 flex-row items-end rounded-[22px] border border-border bg-secondary pr-1.5 pl-4">
+      <Glass className="rounded-[25px]">
+        {draft.photos.length > 0 && (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mx-3 mt-1 grow-0" contentContainerClassName="gap-3 pt-2 pr-2">
+            {draft.photos.map((photo) => (
+              <Thumbnail key={photo.key} threadId={thread.id} photo={photo} />
+            ))}
+          </ScrollView>
+        )}
+        <View className="min-h-[49px] flex-row items-end">
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Add photos or files"
+            accessibilityState={{ disabled: room <= 0 }}
+            disabled={room <= 0}
+            onPress={pick}
+            className="h-[49px] w-12 items-center justify-center pl-1 active:opacity-50"
+          >
+            <Plus size={24} strokeWidth={1.75} color={colors[room > 0 ? "foreground" : "ring"]} />
+          </Pressable>
           <TextInput
             key={fontScale}
             ref={input}
             multiline
             value={draft.text}
             onChangeText={(text) => setText(thread.id, text)}
-            placeholder={card ? "Type your answer" : `Ask ${name}`}
+            placeholder={card && !draft.photos.length ? "Type your answer" : `Ask ${name}`}
             placeholderTextColor={colors["muted-foreground"]}
             accessibilityLabel="Message"
-            className="max-h-36 flex-1 py-[11px] text-[1rem] text-foreground"
+            className="max-h-36 flex-1 py-[13px] text-[17px] text-foreground"
           />
-          <View className="mb-1.5 ml-1 size-8 items-center justify-center">
+          <View className="m-2 size-[33px] items-center justify-center">
             {sending || catchingUp ? (
               <ActivityIndicator accessibilityLabel={sending ? "Sending" : "Catching up"} />
             ) : ready ? (
-              <Pressable accessibilityRole="button" accessibilityLabel="Send" hitSlop={6} onPress={onSend} className="size-8 items-center justify-center rounded-full bg-primary active:opacity-80">
+              <Pressable accessibilityRole="button" accessibilityLabel="Send" hitSlop={8} onPress={onSend} className="size-full items-center justify-center rounded-full bg-primary active:opacity-80">
                 <ArrowUp size={18} strokeWidth={2.6} color={colors["primary-foreground"]} />
               </Pressable>
             ) : working ? (
@@ -171,16 +218,16 @@ export function Composer({ thread, name, card, working, input, onSend }: { threa
                 accessibilityLabel="Stop"
                 accessibilityState={{ disabled: !current }}
                 disabled={!current}
-                hitSlop={6}
+                hitSlop={8}
                 onPress={() => void stop(thread.id)}
-                className={cn("size-8 items-center justify-center rounded-full bg-primary active:opacity-80", !current && "opacity-40")}
+                className={cn("size-full items-center justify-center rounded-full bg-primary active:opacity-80", !current && "opacity-40")}
               >
                 <Square size={12} fill={colors["primary-foreground"]} color={colors["primary-foreground"]} />
               </Pressable>
             ) : null}
           </View>
         </View>
-      </View>
+      </Glass>
     </View>
   );
 }

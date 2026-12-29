@@ -4,7 +4,6 @@ appId: codes.fabs.bot.mobile
 - tapOn: PC and settings, connected
 - assertVisible: Connected, all quiet
 - assertVisible: Fabs Bot version.*
-- assertVisible: App version.*
 - assertVisible: Disconnect this iPhone
 - extendedWaitUntil:
     visible: Session.*58% left.*
@@ -14,6 +13,8 @@ appId: codes.fabs.bot.mobile
     element: Providers and plugins are set up.*
 - assertVisible: Antigravity CLI isn't signed in.*
 - assertVisible: This iPhone
+- scrollUntilVisible:
+    element: App version.*
 - runFlow: { file: shoot.yaml, env: { NAME: 09-settings-devices } }
 - tapOn: Remove Firefox on Linux
 - tapOn: Remove
@@ -30,11 +31,12 @@ appId: codes.fabs.bot.mobile
 - tapOn: Dark
 - assertVisible: { text: Dark, selected: true }
 - runScript: { file: control.js, env: { ACTION: /fixed-theme } }
-- tapOn: Back
+- tapOn: Close
 - tapOn: Search
 - runFlow: { file: shoot.yaml, env: { NAME: 09-dark-keyboard } }
 - stopApp
 - launchApp
+- runFlow: open-list.yaml
 - extendedWaitUntil:
     visible: Design Studio.*
     timeout: 30000
@@ -42,5 +44,5 @@ appId: codes.fabs.bot.mobile
 - assertVisible: { text: Dark, selected: true }
 - tapOn: System
 - assertVisible: { text: System, selected: true }
-- tapOn: Back
+- tapOn: Close
 - assertVisible: Search

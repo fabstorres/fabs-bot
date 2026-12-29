@@ -387,7 +387,7 @@ const tools: ToolDef[] = [
       if (t.id === ctx.threadId) return reject("already_direct", "You're already talking to the user here; just reply.");
       const m = db.addMessage({ threadId: t.id, author: "bot", botId: ctx.botId, fromBotId: ctx.botId, parts: [{ type: "text", text: linkHandles(cleaned, db.listBots()) }] });
       publish({ type: "message", message: m });
-      const updated = db.updateThread(t.id, { preview: clip(cleaned, 140), unread: t.unread + 1 });
+      const updated = db.addUnread(m, clip(cleaned, 140));
       if (updated) publish({ type: "thread", thread: updated });
       return "Sent.";
     },

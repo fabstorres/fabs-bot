@@ -105,7 +105,9 @@ const native: Record<string, object> = {
         return { remove: () => app.listeners.delete(listener) };
       },
     },
+    Keyboard: {},
     Platform: { Version: "26.2" },
+    Settings: { get: () => null, set: () => null },
     Share: {},
   },
 };
@@ -136,19 +138,29 @@ const page = Bun.serve({
 });
 
 const pipes = new Set<Pipe>();
+const phones = new Map<Pipe, Pipe>();
+const hanging = new Set<Pipe>();
 const wire = createServer((phone) => {
   const pc = createConnection(port, "127.0.0.1");
+  phones.set(phone, pc);
   for (const [from, to] of [[phone, pc], [pc, phone]] as const) {
     pipes.add(from);
     from.pipe(to);
     from.on("error", () => null);
     from.on("close", () => {
       pipes.delete(from);
-      to.destroy();
+      phones.delete(from);
+      if (!hanging.has(to)) to.destroy();
     });
   }
 }).listen(wirePort, "127.0.0.1");
 const cutWire = () => pipes.forEach((pipe) => pipe.destroy());
+const switchNetwork = () =>
+  phones.forEach((pc, phone) => {
+    hanging.add(pc);
+    phone.unpipe(pc);
+    phone.destroy();
+  });
 
 let server: Subprocess | null = null;
 
@@ -396,6 +408,28 @@ async function dropAndHandBack() {
   await until("the screen's picture", () => live.usePicture.getState().live);
   await Bun.sleep(300);
   check(!mine() && onPc.get(bot.id) === "bot", "coming back doesn't take it either");
+
+  console.log("\n# Switching networks while in control");
+  live.take();
+  await until("control", mine);
+  switchNetwork();
+  await until("the app to notice", () => useStore.getState().connection !== "connected");
+  await connected();
+  await until("the screen's picture", () => live.usePicture.getState().live);
+  const { url } = await pc<PairingLink>("/api/pairing-links", "POST");
+  const { token } = await pc<{ token: string }>("/pair", "POST", { code: new URL(url).searchParams.get("code") });
+  const tablet = new Socket(`ws://${loopback}/screen?bot=${bot.id}`, { headers: { Authorization: `Bearer ${token}` } });
+  const told: string[] = [];
+  tablet.onmessage = ({ data }) => typeof data === "string" && told.push(data);
+  tablet.onopen = () => tablet.send('{"type":"take"}');
+  check((await comes(() => told.includes('{"type":"control","mine":false}'))) && !mine() && onPc.get(bot.id) === "user", "while the phone's old connection hangs on the PC, a second device is refused, and the app takes nothing by itself", told);
+  tablet.close();
+  live.take();
+  const back = await comes(mine);
+  hanging.forEach((pipe) => pipe.destroy());
+  await Bun.sleep(300);
+  check(back && mine() && onPc.get(bot.id) === "user", "asking again gets control back over the new connection, and keeps it when the old one closes");
+  await live.release();
 
   console.log("\n# Handing back");
   const card = await askForHandOver(thread);

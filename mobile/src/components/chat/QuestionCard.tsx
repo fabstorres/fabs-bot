@@ -49,7 +49,7 @@ export function QuestionCard({ part, index, message, onSomethingElse }: { part: 
   const disabled = taken || !ready;
 
   return (
-    <View className="w-full max-w-[340px] rounded-3xl border border-border bg-card p-4">
+    <View className="w-full max-w-[340px] rounded-3xl border border-border bg-background p-4">
       <Text selectable className={cn("text-base font-medium", answered && "font-normal text-muted-foreground")}>
         {part.question}
       </Text>

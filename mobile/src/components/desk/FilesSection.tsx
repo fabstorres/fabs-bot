@@ -2,7 +2,7 @@ import { ChevronLeft, ChevronRight, File, Folder, type LucideIcon } from "lucide
 import { useState } from "react";
 import { ActivityIndicator, Pressable, View } from "react-native";
 import { formatSize } from "../../../../shared/files";
-import { Group, LoadNote, Note, Section } from "@/components/settings/Section";
+import { Group, LoadNote, Note } from "@/components/settings/Section";
 import { Text } from "@/components/ui/text";
 import type { Desk, Entry } from "@/desk";
 import { useStore } from "@/store";
@@ -33,7 +33,7 @@ function Row({ icon: Icon, title, detail, label, opens, waits, onPress }: RowPro
       accessibilityState={{ disabled, busy }}
       disabled={disabled}
       onPress={() => void press()}
-      className={cn("min-h-12 flex-row items-center gap-3 px-4 py-2.5 active:bg-accent", dimmed && "opacity-50")}
+      className={cn("min-h-12 flex-row items-center gap-3 px-4 py-2.5 active:bg-foreground/5", dimmed && "opacity-50")}
     >
       <Icon size={20} color={colors["muted-foreground"]} />
       <View className="min-w-0 flex-1">
@@ -58,7 +58,7 @@ function EntryRow({ entry, desk }: { entry: Entry; desk: Desk }) {
 function FolderList({ entries, path, desk }: { entries: Entry[]; path: string; desk: Desk }) {
   const [all, setAll] = useState(false);
   const names = path.split("/");
-  const parent = names.at(-2) ?? "the desk";
+  const parent = names.at(-2) ?? "all files";
   const hidden = all ? 0 : Math.max(0, entries.length - FIRST);
   return (
     <Group>
@@ -67,7 +67,7 @@ function FolderList({ entries, path, desk }: { entries: Entry[]; path: string; d
         <EntryRow key={`entry-${e.path}`} entry={e} desk={desk} />
       ))}
       {hidden > 0 && (
-        <Pressable key="more" accessibilityRole="button" onPress={() => setAll(true)} className="min-h-12 justify-center px-4 py-2.5 active:bg-accent">
+        <Pressable key="more" accessibilityRole="button" onPress={() => setAll(true)} className="min-h-12 justify-center px-4 py-2.5 active:bg-foreground/5">
           <Text className="text-base font-medium">Show {hidden} more</Text>
         </Pressable>
       )}
@@ -80,10 +80,15 @@ export function FilesSection({ desk }: { desk: Desk }) {
   const entries = files.data?.entries;
   const path = files.data?.path ?? "";
   return (
-    <Section title={path ? `Files in ${path.split("/").at(-1)}` : "Files"}>
+    <View className="gap-2">
+      {path ? (
+        <Text role="heading" className="px-4 text-[15px] text-muted-foreground">
+          {path.split("/").at(-1)}
+        </Text>
+      ) : null}
       {entries && (path || entries.length > 0) ? <FolderList key={path} entries={entries} path={path} desk={desk} /> : null}
       {entries?.length === 0 && <Note>{path ? "This folder is empty." : "Nothing here yet. Files the bot makes show up here."}</Note>}
       <LoadNote loaded={files} what="the files" />
-    </Section>
+    </View>
   );
 }

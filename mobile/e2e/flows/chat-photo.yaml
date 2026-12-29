@@ -1,7 +1,7 @@
 appId: codes.fabs.bot.mobile
 ---
 - runScript: { file: control.js, env: { ACTION: /add-photo } }
-- tapOn: Add photos
+- tapOn: Add photos or files
 - tapOn:
     text: Choose from Library
     optional: true

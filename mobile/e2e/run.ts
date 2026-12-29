@@ -371,6 +371,7 @@ const actions: Record<string, (q: URLSearchParams) => Promise<unknown>> = {
     const right = made.every((b) => b.shape === q.get("shape") && b.color === q.get("color") && b.role === q.get("role"));
     record(made.length === 1 && right, `the PC has one ${q.get("name")}, with the shape, color and role picked on the iPhone`);
   },
+  "check-look": async (q) => record((await botByName(q.get("name")!)).color === q.get("color"), `${q.get("name")} has the color picked on the iPhone`),
   "delete-bot": async (q) => api("DELETE", `/api/bots/${(await botByName(q.get("name")!)).id}`),
   "delete-chat": async (q) => api("DELETE", `/api/threads/${(await directOf(q.get("bot")!)).id}`),
   "wait-reply": (q) => settled(`${q.get("bot")} answered "${q.get("text")}"`, () => replied(q.get("bot")!, q.get("text")!)),

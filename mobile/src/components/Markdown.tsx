@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 const marked = new Marked({ gfm: true, breaks: true });
 const MENTION = /<@([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})>/g;
 const MONO = { fontFamily: "Menlo" };
+const BODY = "text-[17px] leading-6";
 const OPENABLE = /^(https?:|mailto:|tel:)/i;
 
 type Tone = "bot" | "user";
@@ -70,7 +71,7 @@ function Inline({ tokens, tone, bots }: { tokens: Token[]; tone: Tone; bots: Bot
             );
           case "codespan":
             return (
-              <Text key={i} style={MONO} className={tone === "user" ? "bg-primary-foreground/15" : "bg-background"}>
+              <Text key={i} style={MONO} className={tone === "user" ? "bg-bubble-foreground/15" : "bg-background"}>
                 {` ${(t as Tokens.Codespan).text} `}
               </Text>
             );
@@ -143,19 +144,19 @@ function block(t: Token, tone: Tone, bots: Bot[], text: string): ReactNode {
     case "paragraph":
     case "text":
       return (
-        <Text selectable className={cn("text-base", text)}>
+        <Text selectable className={cn(BODY, text)}>
           {"tokens" in t && t.tokens ? <Inline tokens={t.tokens} tone={tone} bots={bots} /> : (t as Tokens.Text).text}
         </Text>
       );
     case "heading":
       return (
-        <Text selectable role="heading" className={cn("font-semibold", (t as Tokens.Heading).depth <= 2 ? "text-lg" : "text-base", text)}>
+        <Text selectable role="heading" className={cn("font-semibold", (t as Tokens.Heading).depth <= 2 ? "text-xl" : BODY, text)}>
           <Inline tokens={(t as Tokens.Heading).tokens} tone={tone} bots={bots} />
         </Text>
       );
     case "code":
       return (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} className={cn("-mx-1 grow-0 rounded-xl", tone === "user" ? "bg-primary-foreground/10" : "bg-background")}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} className={cn("-mx-1 grow-0 rounded-xl", tone === "user" ? "bg-bubble-foreground/10" : "bg-background")}>
           <Text selectable style={MONO} className={cn("p-3 text-[13px]", text)}>
             {(t as Tokens.Code).text}
           </Text>
@@ -174,8 +175,8 @@ function block(t: Token, tone: Tone, bots: Bot[], text: string): ReactNode {
         <View className="gap-1">
           {list.items.map((item, i) => (
             <View key={i} className="flex-row gap-2">
-              <Text className={cn("min-w-4 text-base opacity-60", text)}>{item.task ? (item.checked ? "☑" : "☐") : list.ordered ? `${first + i}.` : "•"}</Text>
-              <View className="min-w-0 flex-1 gap-1">
+              <Text className={cn("min-w-4 opacity-60", BODY, text)}>{item.task ? (item.checked ? "☑" : "☐") : list.ordered ? `${first + i}.` : "•"}</Text>
+              <View className="min-w-0 shrink gap-1">
                 <Blocks tokens={item.tokens} tone={tone} bots={bots} text={text} />
               </View>
             </View>
@@ -189,7 +190,7 @@ function block(t: Token, tone: Tone, bots: Bot[], text: string): ReactNode {
       return <View className="my-1 h-px bg-border" />;
     default:
       return "raw" in t && t.raw.trim() ? (
-        <Text selectable className={cn("text-base", text)}>
+        <Text selectable className={cn(BODY, text)}>
           {t.raw.trim()}
         </Text>
       ) : null;
@@ -199,7 +200,7 @@ function block(t: Token, tone: Tone, bots: Bot[], text: string): ReactNode {
 export function Markdown({ source, tone }: { source: string; tone: Tone }) {
   const bots = useStore((s) => s.bots);
   const tokens = useMemo(() => marked.lexer(source), [source]);
-  const text = tone === "user" ? "text-primary-foreground" : "text-foreground";
+  const text = tone === "user" ? "text-bubble-foreground" : "text-foreground";
   return (
     <View className="gap-2">
       <Blocks tokens={tokens} tone={tone} bots={bots} text={text} />
