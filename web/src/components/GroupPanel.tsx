@@ -197,8 +197,8 @@ function Members({ thread, members, list }: { thread: Thread; members: Bot[]; li
             {members.length > 1 && (
               <Button
                 variant="ghost"
-                size="xs"
-                className="rounded-full bg-destructive/10 px-2.5 text-destructive opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-destructive/20 hover:text-destructive dark:hover:bg-destructive/20 [@media(hover:none)]:opacity-100"
+                size="sm"
+                className="h-7 rounded-full bg-destructive/10 text-destructive opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-destructive/20 hover:text-destructive dark:hover:bg-destructive/20 [@media(hover:none)]:opacity-100"
                 aria-label={`Remove ${bot.name}`}
                 onClick={(e) => {
                   if (e.detail > 1) return;
