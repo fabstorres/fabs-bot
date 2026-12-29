@@ -289,7 +289,7 @@ function PartView({ part, index, message, bot, error, joinsAbove, joinsBelow, on
   }
 }
 
-function MessageBody({ item, onSomethingElse }: { item: Item; onSomethingElse(messageId: string, partIndex: number): void }) {
+function MessageBody({ item, multi, onSomethingElse }: { item: Item; multi: boolean; onSomethingElse(messageId: string, partIndex: number): void }) {
   const m = item.message;
   const bot = useStore((s) => s.bots.find((b) => b.id === m.botId));
   const bots = useStore((s) => s.bots);
@@ -302,13 +302,8 @@ function MessageBody({ item, onSomethingElse }: { item: Item; onSomethingElse(me
   const mine = m.author === "user";
   const { groups, strippedVisual, skipped } = groupParts(m.parts, bots, !mine);
   return (
-    <View className={cn("gap-2", mine ? "items-end" : "items-start")}>
-      {item.author && (
-        <View className="ml-1 flex-row items-center gap-1.5">
-          {bot && <BotShape shape={bot.shape} color={bot.color} size={18} />}
-          <Text className="text-[13px] font-semibold">{bot?.name ?? "A former bot"}</Text>
-        </View>
-      )}
+    <View className={cn("gap-2", mine ? "items-end" : "items-start", multi && !mine && "pl-7")}>
+      {item.author && <Text className="ml-3.5 text-[13px] text-muted-foreground">{bot?.name ?? "A former bot"}</Text>}
       {groups.map((g, i) =>
         g.kind === "pictures" ? (
           <Pictures key={i} files={g.files} />
@@ -331,20 +326,38 @@ function MessageBody({ item, onSomethingElse }: { item: Item; onSomethingElse(me
           <Text className="text-sm text-muted-foreground">{strippedVisual ? "This visual isn't available here." : "No reply"}</Text>
         </View>
       )}
+      {multi && !mine && bot && !item.joinsBelow && (
+        <View accessibilityElementsHidden className="absolute bottom-0 left-0">
+          <BotShape shape={bot.shape} color={bot.color} size={22} />
+        </View>
+      )}
     </View>
   );
 }
 
+function NewLine() {
+  return (
+    <View accessible accessibilityLabel="New messages" className="flex-row items-center gap-3 pt-2 pb-3">
+      <View className="h-px flex-1 bg-blue-500/50" />
+      <Text className="text-[13px] font-semibold text-blue-600 dark:text-blue-400">NEW</Text>
+      <View className="h-px flex-1 bg-blue-500/50" />
+    </View>
+  );
+}
+
+type MessageProps = { item: Item; multi: boolean; isNew: boolean; onSomethingElse(messageId: string, partIndex: number): void };
+
 export const MessageView = memo(
-  function MessageView({ item, onSomethingElse }: { item: Item; onSomethingElse(messageId: string, partIndex: number): void }) {
+  function MessageView({ item, multi, isNew, onSomethingElse }: MessageProps) {
     return (
       <View className={cn("px-4 pt-2", item.gap && "pt-3")}>
+        {isNew && <NewLine />}
         {item.time && <Text className="pt-2 pb-3 text-center text-[13px] text-muted-foreground">{item.time}</Text>}
         <Boundary>
-          <MessageBody item={item} onSomethingElse={onSomethingElse} />
+          <MessageBody item={item} multi={multi} onSomethingElse={onSomethingElse} />
         </Boundary>
       </View>
     );
   },
-  (a, b) => SAME.every((key) => a.item[key] === b.item[key]) && a.onSomethingElse === b.onSomethingElse,
+  (a, b) => SAME.every((key) => a.item[key] === b.item[key]) && a.multi === b.multi && a.isNew === b.isNew && a.onSomethingElse === b.onSomethingElse,
 );
