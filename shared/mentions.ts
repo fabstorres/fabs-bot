@@ -90,7 +90,7 @@ export function* textNodes(node: MdNode): Generator<{ node: MdNode; parent: MdNo
   }
 }
 
-const parse = (markdown: string): MdNode => unified().use(remarkParse).use(remarkGfm).parse(markdown);
+export const parse = (markdown: string): MdNode => unified().use(remarkParse).use(remarkGfm).parse(markdown);
 
 const botsIn = <B>(pieces: Piece<B>[]) => pieces.flatMap((p) => (typeof p === "string" ? [] : [p.bot]));
 

@@ -1,0 +1,110 @@
+import { memo, type ReactNode, useRef } from "react";
+import { Copy, Ellipsis, Hash, Volume2, VolumeOff } from "lucide-react";
+import { toast } from "sonner";
+import type { Message } from "../../../shared/types";
+import { formatTimeLine } from "../api";
+import { useToday } from "../hooks";
+import { readAloud, stopReading, useCanReadAloud, useReading } from "../readAloud";
+import { spokenLines } from "../spokenText";
+import { copyToClipboard } from "./CodeBlock";
+import { Button } from "@/components/ui/button";
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
+
+const touch = window.matchMedia("(pointer: coarse)");
+
+async function copy(what: string, text: string) {
+  if (await copyToClipboard(text)) toast.success(`${what} copied`);
+  else toast.error(`Couldn't copy the ${what.toLowerCase()}`);
+}
+
+export const MessageActions = memo(function MessageActions({ message, text, mine }: { message: Message; text: string; mine: boolean }) {
+  const clicked = useRef<HTMLElement | null>(null);
+
+  function returnFocus(e: Event) {
+    if (!clicked.current) return;
+    e.preventDefault();
+    clicked.current.focus({ focusVisible: false });
+  }
+
+  return (
+    <TooltipProvider delayDuration={300}>
+      <div
+        role="group"
+        aria-label="Message actions"
+        className={cn(
+          "message-actions pointer-events-none z-10 flex opacity-0 transition-opacity group-hover/message:pointer-events-auto group-hover/message:opacity-100 group-has-focus-visible/message:opacity-100 has-[[aria-expanded=true]]:opacity-100",
+          mine ? "[position-area:left_span-top]" : "[position-area:right_span-top]",
+        )}
+      >
+        <DropdownMenu>
+          <Tooltip>
+            <TooltipTrigger asChild onFocus={(e) => !e.currentTarget.matches(":focus-visible") && e.preventDefault()}>
+              <DropdownMenuTrigger asChild onPointerDown={(e) => (clicked.current = e.currentTarget)} onKeyDown={() => (clicked.current = null)}>
+                <Button variant="ghost" size="icon-xs" className="rounded-full text-muted-foreground aria-expanded:bg-accent" aria-label="More">
+                  <Ellipsis className="size-4" />
+                </Button>
+              </DropdownMenuTrigger>
+            </TooltipTrigger>
+            <TooltipContent>
+              <SentTime at={message.createdAt} />
+            </TooltipContent>
+          </Tooltip>
+          <DropdownMenuContent align={mine ? "end" : "start"} className="w-48" onCloseAutoFocus={returnFocus}>
+            <MenuItems message={message} text={text} Item={DropdownMenuItem} />
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+    </TooltipProvider>
+  );
+});
+
+export function BubbleMenu({ message, text, children }: { message: Message; text: string; children: ReactNode }) {
+  if (!touch.matches) return children;
+  return (
+    <ContextMenu>
+      <ContextMenuTrigger asChild disabled={message.status === "streaming"}>
+        {children}
+      </ContextMenuTrigger>
+      <ContextMenuContent className="w-48" aria-label="More">
+        <MenuItems message={message} text={text} Item={ContextMenuItem} />
+      </ContextMenuContent>
+    </ContextMenu>
+  );
+}
+
+function MenuItems({ message, text, Item }: { message: Message; text: string; Item: typeof DropdownMenuItem | typeof ContextMenuItem }) {
+  const canRead = useCanReadAloud();
+  const reading = useReading((s) => s.messageId === message.id);
+  const lines = spokenLines(text);
+  return (
+    <>
+      {text && (
+        <Item onSelect={() => void copy("Message", text)}>
+          <Copy /> Copy
+        </Item>
+      )}
+      <Item onSelect={() => void copy("Message ID", message.id)}>
+        <Hash /> Copy message ID
+      </Item>
+      {reading ? (
+        <Item onSelect={stopReading}>
+          <VolumeOff /> Stop reading
+        </Item>
+      ) : (
+        canRead &&
+        lines.length > 0 && (
+          <Item onSelect={() => readAloud(message.id, lines)}>
+            <Volume2 /> Read aloud
+          </Item>
+        )
+      )}
+    </>
+  );
+}
+
+function SentTime({ at }: { at: number }) {
+  return <time dateTime={new Date(at).toISOString()}>{formatTimeLine(at, useToday())}</time>;
+}

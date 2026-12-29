@@ -32,7 +32,7 @@ export function extractCodeText(children: ReactNode): string {
   return collectText(children).replace(/\r?\n$/, "");
 }
 
-async function copyToClipboard(text: string): Promise<boolean> {
+export async function copyToClipboard(text: string): Promise<boolean> {
   try {
     if (navigator.clipboard?.writeText) {
       await navigator.clipboard.writeText(text);
@@ -46,7 +46,7 @@ async function copyToClipboard(text: string): Promise<boolean> {
   area.setAttribute("readonly", "");
   area.style.position = "fixed";
   area.style.opacity = "0";
-  document.body.appendChild(area);
+  (document.activeElement?.closest("[role=menu]") ?? document.body).append(area);
   try {
     area.select();
     return document.execCommand("copy");
