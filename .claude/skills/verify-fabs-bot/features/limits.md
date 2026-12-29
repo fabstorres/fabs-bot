@@ -1,6 +1,6 @@
 # Limits
 
-The gauge at the top of the sidebar, next to New bot, opens Limits, one dialog that shows how much usage is left on this PC's Claude Code, Codex and Antigravity CLI logins at a glance. It has no nav and no sections: a header (`Limits`, a `Checked …` note, `Refresh`, `Close limits`) over one scrolling page with a Claude Code section, then Codex, then Antigravity CLI. All three are checked in parallel when it opens. It is the size of Settings on desktop and full screen at 430px. Each check reads the CLI's own usage report without starting a chat or a model turn.
+The gauge at the bottom of the sidebar, next to Settings, opens Limits, one dialog that shows how much usage is left on this PC's Claude Code, Codex and Antigravity CLI logins at a glance. It has no nav and no sections: a header (`Limits`, a `Checked …` note, `Refresh`, `Close limits`) over one scrolling page with a Claude Code section, then Codex, then Antigravity CLI. All three are checked in parallel when it opens. It is the size of Settings on desktop and full screen at 430px. Each check reads the CLI's own usage report without starting a chat or a model turn.
 
 ## Sub-features
 
@@ -15,7 +15,8 @@ The gauge at the top of the sidebar, next to New bot, opens Limits, one dialog t
 
 ## How to get to it (user POV)
 
-- Sidebar `Limits` (the gauge, top, next to `+`), on desktop or phone.
+- Sidebar `Limits` (the gauge, bottom, next to the gear), on desktop or phone.
+- `Limits` in the search palette (`Ctrl+K`).
 
 ## Driving it with control-fabs
 

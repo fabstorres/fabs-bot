@@ -15,7 +15,8 @@ The gear at the bottom of the sidebar opens Settings in a shadcn dialog over the
 
 ## How to get to it (user POV)
 
-- Sidebar `Settings` (the gear, top, next to `+`), on desktop or phone.
+- Sidebar `Settings` (the gear, bottom), on desktop or phone.
+- A section by name, or by what's inside it, in the search palette (`Ctrl+K`).
 
 ## Driving it with control-fabs
 
