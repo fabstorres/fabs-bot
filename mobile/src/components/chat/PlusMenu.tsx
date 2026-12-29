@@ -1,0 +1,95 @@
+import * as ImagePicker from "expo-image-picker";
+import { Camera, Folder, Image as ImageIcon, type LucideIcon } from "lucide-react-native";
+import { Pressable, View } from "react-native";
+import Animated, { ZoomIn, ZoomOut } from "react-native-reanimated";
+import { addPhotos, draftOf, notice, useChat, type Photo } from "@/chat";
+import { Glass } from "@/components/Glass";
+import { Text } from "@/components/ui/text";
+import { currentPairing } from "@/connection";
+import { deleteCopy } from "@/files";
+import { cn } from "@/lib/utils";
+import { PICKER, pickFiles, pickPhotos, readPhotos } from "@/photos";
+import { useStore } from "@/store";
+
+export const MAX_PHOTOS = 6;
+const MAX_FILE_MB = 100;
+
+function add(threadId: string, same: () => boolean, copies: string[], photos: Photo[], leftOut: string) {
+  const added = same() ? photos : [];
+  for (const uri of copies) if (!added.some((p) => p.uri === uri)) deleteCopy(uri);
+  if (same()) addPhotos(threadId, added, leftOut);
+}
+
+function toPhotos(threadId: string, same: () => boolean, assets: ImagePicker.ImagePickerAsset[]) {
+  const photos = readPhotos(assets);
+  add(threadId, same, assets.map((a) => a.uri), photos, photos.length < assets.length ? "A photo was left out because bots can't read its format. Try another one." : "");
+}
+
+async function choosePhotos(threadId: string, same: () => boolean, room: number) {
+  try {
+    const result = await pickPhotos(room);
+    if (!result.canceled) toPhotos(threadId, same, result.assets.slice(0, room));
+  } catch {
+    if (same()) notice(threadId, "Couldn't open your photos. Try again.");
+  }
+}
+
+async function takePhoto(threadId: string, same: () => boolean) {
+  try {
+    const permission = await ImagePicker.requestCameraPermissionsAsync();
+    if (!same()) return;
+    if (!permission.granted) return notice(threadId, "The camera is off for Fabs Bot. Turn it on in Settings to take photos.");
+    const result = await ImagePicker.launchCameraAsync(PICKER);
+    if (!result.canceled) toPhotos(threadId, same, result.assets);
+  } catch {
+    if (same()) notice(threadId, "Couldn't take a photo. Try again.");
+  }
+}
+
+async function chooseFiles(threadId: string, same: () => boolean, room: number) {
+  try {
+    const files = await pickFiles();
+    if (!files.length) return;
+    const small = files.filter((f) => f.size <= MAX_FILE_MB * 1024 * 1024);
+    const reasons = [small.length < files.length && `Files over ${MAX_FILE_MB} MB can't be sent.`, small.length > room && `You can send ${MAX_PHOTOS} photos and files at a time.`].filter(Boolean);
+    add(threadId, same, files.map((f) => f.photo.uri), small.slice(0, room).map((f) => f.photo), reasons.length ? `Not everything was added. ${reasons.join(" ")}` : "");
+  } catch {
+    if (same()) notice(threadId, "Couldn't open your files. Try again.");
+  }
+}
+
+type Choose = (threadId: string, same: () => boolean, room: number) => Promise<void>;
+
+const OPTIONS: { label: string; icon: LucideIcon; circle: string; choose: Choose }[] = [
+  { label: "Choose photo", icon: ImageIcon, circle: "bg-green-600", choose: choosePhotos },
+  { label: "Take photo", icon: Camera, circle: "bg-neutral-500", choose: takePhoto },
+  { label: "Choose file", icon: Folder, circle: "bg-blue-500", choose: chooseFiles },
+];
+
+export function PlusMenu({ threadId, bottom, onClose }: { threadId: string; bottom: number; onClose(): void }) {
+  const room = useChat((s) => MAX_PHOTOS - draftOf(s, threadId).photos.length);
+  const pick = (choose: Choose) => {
+    onClose();
+    const paired = currentPairing();
+    void choose(threadId, () => paired() && useStore.getState().threads.some((t) => t.id === threadId), room);
+  };
+  return (
+    <View accessibilityViewIsModal onAccessibilityEscape={onClose} className="absolute inset-0">
+      <Pressable accessibilityRole="button" accessibilityLabel="Close menu" onPressIn={onClose} onPress={onClose} className="absolute inset-0" />
+      <Animated.View entering={ZoomIn.duration(180)} exiting={ZoomOut.duration(120)} className="absolute left-5" style={{ bottom, transformOrigin: "bottom left" }}>
+        <Glass accessibilityRole="menu" className="min-w-[275px] rounded-[32px] py-2">
+          {OPTIONS.map(({ label, icon: Icon, circle, choose }) => (
+            <Pressable key={label} accessibilityRole="menuitem" onPress={() => pick(choose)} className="min-h-[52px] flex-row items-center gap-3.5 px-4 active:opacity-50">
+              <View className={cn("size-[34px] items-center justify-center rounded-full", circle)}>
+                <Icon size={18} strokeWidth={2.25} color="#ffffff" />
+              </View>
+              <Text maxFontSizeMultiplier={2} className="text-[17px]">
+                {label}
+              </Text>
+            </Pressable>
+          ))}
+        </Glass>
+      </Animated.View>
+    </View>
+  );
+}
