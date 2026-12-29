@@ -152,8 +152,8 @@ function MessageView({
   const empty = groups.length === 0;
   const hasWide = groups.some((g) => g.kind === "part" && g.part.type === "html" && g.part.wide);
   const lastBubble = groups.findLastIndex(isBubble);
-  const avatar = showAvatar && bot && <BotAvatar shape={bot.shape} color={bot.color} size={22} className="absolute bottom-0 left-1" />;
-  const bubbleRow = multi && !mine && "relative pl-8";
+  const avatar = showAvatar && bot && <BotAvatar shape={bot.shape} color={bot.color} size={28} className="absolute bottom-0 left-1" />;
+  const bubbleRow = multi && !mine && "relative pl-9.5";
   return (
     <div
       className={cn(
@@ -165,7 +165,7 @@ function MessageView({
       data-author={mine ? "user" : (bot?.name ?? "bot")}
       data-status={m.status}
     >
-      {showName && !mine && <BotName bot={bot} className={cn("pl-11", hasWide && "mx-auto w-full max-w-3xl")} />}
+      {showName && !mine && <BotName bot={bot} className={cn("pl-12.5", hasWide && "mx-auto w-full max-w-3xl")} />}
       {groups.map((g, i) => {
         const key = g.kind === "part" && g.part.type === "html" ? `html-${g.part.fileId}` : i;
         const isWide = g.kind === "part" && g.part.type === "html" && g.part.wide;
@@ -345,7 +345,7 @@ function WorkingStatus({ message, bot, className }: { message: Message; bot?: Bo
   const text = ownStatus || (tool && workingLabel(tool.name));
   return (
     <div className={cn("flex items-center gap-2 py-1 pl-1 text-sm", className)} role="status">
-      {bot && <BotAvatar shape={bot.shape} color={bot.color} size={22} state={text ? "working" : "thinking"} />}
+      {bot && <BotAvatar shape={bot.shape} color={bot.color} size={28} state={text ? "working" : "thinking"} />}
       <span className={text || !bot ? "shimmer truncate" : "sr-only"}>{text || "Thinking…"}</span>
     </div>
   );
