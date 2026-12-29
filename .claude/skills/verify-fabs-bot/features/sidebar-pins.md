@@ -6,12 +6,13 @@ Any bot or group chat can be pinned from a right-click on its row. Pinned chats 
 
 - `pins-area` shows pinned chats as tiles that leave the list below. The open chat's tile is highlighted, and `Needs you` / `Unread` dots stay on the tile. While searching, everything is a row again.
 - `pins-lead` keeps the team lead first with its star. Its menu has no `Unpin`. Its status line shows only while it is the only tile.
-- `pins-sync` keeps the order across reloads and shows a change at once in other open browsers. Deleting a pinned chat closes the gap.
-- `pins-rail` puts the pinned icons on top of the rail, above a thin line.
+- `pins-sync` keeps the order across reloads and shows a change at once in other open browsers. Deleting a pinned chat closes the gap. The keyboard focus follows a chat that moves.
+- `pins-rail` puts the pinned icons on top of the rail, above a thin line. In a short window the pins and the list each scroll, and the buttons at the bottom stay in view, as in the full sidebar.
 - `menu-open` opens the menu with a right-click, a long-press or Shift+F10 on a row, a tile or a rail icon.
 - `menu-unread` marks a chat as unread, the open one too. The dot stays through new replies until the chat is opened again or the user writes in it. An unread chat offers `Mark as read`.
 - `menu-copy` copies the conversation ID, also on a plain HTTP address.
-- `menu-delete` asks first. For a group it is the same dialog as `More` → `Delete thread`. For a bot it says what is lost and what stays. If that chat was open, the main pane shows `Pick a bot to chat with.`; any other open chat stays.
+- `menu-delete` asks first. For a group it is the same dialog as `More` → `Delete thread`. For a bot it says what is lost and what stays. If that chat was open, the main pane shows `Pick a bot to chat with.`; any other open chat stays. A note says `“<name>” was deleted`. The dialog stays open while another browser pins or unpins the chat. If someone else deletes the chat first, the dialog closes with the same note.
+- `deleted-offline` closes the chat of a bot or group that was deleted while this browser was disconnected, as soon as it is back.
 
 ## How to get to it (user POV)
 
@@ -27,6 +28,9 @@ Preconditions: a launched instance with `seed` and one group (`$C api POST /api/
 - **Unpin.** The tile's menu reads `Unpin`; the chat goes back to its place in the list.
 - **Mark as unread.** On the open chat, choose `Mark as unread`: its row shows `Unread` and `$C threads` reads `unread=1`. A reply that arrives keeps the dot. Click the row: the dot goes.
 - **Delete a pinned bot.** Open its chat, choose `Delete`, then `$C browser click --role button --name "Delete" --exact`. The tile goes, the others move up, and `Pick a bot to chat with.` shows. After `$C browser open /`, no unnamed chat opens.
+- **Dialog and another browser.** With the `Delete` dialog open, `$C api PUT /api/pins/<id>` and `$C api DELETE /api/pins/<id>` leave it open. `$C api DELETE /api/bots/<id>` closes it with `“<name>” was deleted`.
+- **Deleted while offline.** Open a bot's chat, cut the page's connection (Playwright's `context.setOffline(true)`, then wait for `is offline`), delete the bot through the API, and turn it back on: `Pick a bot to chat with.` shows and its row is gone. The same goes for a group.
+- **Short window.** At 1000x400 with four pins, in the full sidebar and in the rail, `Settings` is inside the window and `Pinned` and `Chats` scroll.
 - **Phone.** At 430x932 the same tiles show above the list.
 
 ## Gotchas
