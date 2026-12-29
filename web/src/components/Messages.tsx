@@ -289,18 +289,17 @@ function RoutineEvent({ tool, name }: { tool: ToolPart; name: string }) {
   );
 }
 
-const ACTIVE: BotState[] = ["thinking", "working", "waiting", "blocked"];
+const ACTIVE: BotState[] = ["working", "waiting", "blocked"];
 
-/** What a bot is up to while it replies, in plain words: its own status line, else the tool it's running. */
 function WorkingStatus({ message, bot, className }: { message: Message; bot?: Bot; className?: string }) {
   const status = useStore((s) => (bot ? s.statuses[bot.id] : undefined));
   const ownStatus = status && status.threadId === message.threadId && ACTIVE.includes(status.state) ? status.text : "";
   const tool = message.parts.findLast((p) => p.type === "tool");
-  const text = ownStatus || (tool ? workingLabel(tool.name) : "Thinking…");
+  const text = ownStatus || (tool && workingLabel(tool.name));
   return (
     <div className={cn("flex items-center gap-2 py-1 pl-1 text-sm", className)} role="status">
-      {bot && <BotAvatar shape={bot.shape} color={bot.color} size={22} state="working" />}
-      <span className="shimmer truncate">{text}</span>
+      {bot && <BotAvatar shape={bot.shape} color={bot.color} size={22} state={text ? "working" : "thinking"} />}
+      <span className={text || !bot ? "shimmer truncate" : "sr-only"}>{text || "Thinking…"}</span>
     </div>
   );
 }

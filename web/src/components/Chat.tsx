@@ -5,6 +5,7 @@ import { openQuestion } from "../../../shared/questions";
 import { shownSurface, usingScreen } from "../../../shared/screens";
 import type { Bot, Thread } from "../../../shared/types";
 import { api, isImage } from "../api";
+import { botPaint } from "../botColor";
 import { toast } from "sonner";
 import { attachFiles, enterThread, goBack, isConnected, openModal, threadTitle, togglePanel, updateAttachments, useStore } from "../store";
 import { useNow } from "../hooks";
@@ -176,7 +177,7 @@ function DeskPill({ members, className, children }: { members: Bot[]; className:
       onClick={togglePanel}
     >
       {children}
-      {busy && <span className="size-2 flex-none rounded-full" style={{ background: busy.color }} role="img" aria-label={`${busy.name} is using its ${busyOn}`} />}
+      {busy && <span className="size-2 flex-none rounded-full" style={{ background: botPaint(busy.color) }} role="img" aria-label={`${busy.name} is using its ${busyOn}`} />}
     </button>
   );
 }

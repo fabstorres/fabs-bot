@@ -14,6 +14,7 @@ import { toast } from "sonner";
 import { ago, closedScreen, displayUrl, pendingHandOver, screenStatus, shownSurface, surfaceName, usingScreen } from "../../../shared/screens";
 import type { Bot, ScreenState, ScreenSurface, Thread } from "../../../shared/types";
 import { api } from "../api";
+import { botPaint } from "../botColor";
 import { useNow } from "../hooks";
 import { closeScreen, isConnected, useStore } from "../store";
 import { BotAvatar, LiveAvatar } from "./BotAvatar";
@@ -157,7 +158,7 @@ function ScreenFrame({ bot, surface, state, stream, dim = false }: { bot: Bot; s
             </span>
           ) : !open ? (
             <span className="flex flex-col items-center gap-2">
-              <BotAvatar shape={bot.shape} color={bot.color} size={36} state="waiting" />
+              <BotAvatar shape={bot.shape} color={bot.color} size={44} asleep />
               Nothing open
             </span>
           ) : (
@@ -235,7 +236,7 @@ function StatusChip({ bot, state, controlling, now, className }: { bot: Bot; sta
       {state.status !== "closed" && (
         <span
           className={cn("size-2 shrink-0 rounded-full", state.controller === "user" ? "bg-foreground" : !using && "bg-muted-foreground/50", using && "animate-pulse")}
-          style={using ? { background: bot.color } : undefined}
+          style={using ? { background: botPaint(bot.color) } : undefined}
         />
       )}
       <span className="truncate">{text}</span>
@@ -476,8 +477,8 @@ export function ScreenView({ bot, surface, thread, onBack }: { bot: Bot; surface
               style={{
                 left: `${(stream.pointer.x / (stream.canvas.current?.width || 1280)) * 100}%`,
                 top: `${(stream.pointer.y / (stream.canvas.current?.height || 800)) * 100}%`,
-                background: `color-mix(in srgb, ${bot.color} 35%, transparent)`,
-                boxShadow: `0 0 0 2px ${bot.color}`,
+                background: `color-mix(in srgb, ${botPaint(bot.color)} 35%, transparent)`,
+                boxShadow: `0 0 0 2px ${botPaint(bot.color)}, 0 0 0 3px rgb(0 0 0 / 0.3)`,
               }}
             />
           )}

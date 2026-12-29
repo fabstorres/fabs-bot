@@ -4,7 +4,7 @@ Every bot has its own screen: a headless Chromium on the PC that runs Fabs Bot, 
 
 ## Sub-features
 
-- `screen-tile` shows the bot's live page in the desk with an Open pill and the `<Bot>'s screen` caption; `Nothing open` with a sleepy avatar when closed.
+- `screen-tile` shows the bot's live page in the desk with an Open pill and the `<Bot>'s screen` caption; `Nothing open` under a small dimmed bot with closed eyes and a drifting `z z` when closed.
 - `screen-dot` puts a dot in the bot's color on the header pill (`Open desk`) while the bot used its screen in the last 20 s.
 - `screen-expand` opens the screen beside a narrow chat column with the address, a status chip (`<Bot> is using it` / `Idle` / `You`), `Take control` and `Close screen`; `Back to desk` returns to the tile. When the main pane is under 640px (a 768px window with the sidebar open) the side chat hides and the screen takes the whole pane; collapsing the sidebar brings the chat back. Below 36rem of screen width the status chip and `Take control` / `Hand back to <Bot>` sit in a footer; from 36rem they move into the header, so exactly one status chip shows at any width. A long bot name truncates in the header title, the `<Bot> is using it` chip and `Hand back to <Bot>` (header and footer) at every width, so `Close screen` and `Take control` stay clickable; short states (`Idle`, `You`, `Nothing open`) never truncate, and the address hides when the title needs the room. The chip only reads `<Bot> is using it` for 20 s after a screen action, so open the expanded view right after the bot's turn to check it.
 - `screen-control` lets the user click, scroll and type on the page; the bot's screen tools are refused while the user has control, and leaving the view hands control back.
