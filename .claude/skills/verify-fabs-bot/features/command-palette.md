@@ -6,7 +6,7 @@
 
 - `palette-open` opens from the keys, the Search button at the top of the sidebar, and the same button on the rail. The button's tooltip shows the shortcut.
 - `palette-chats` lists bots and groups in the sidebar's order: the team lead, the pins, then the rest. Typing matches the name, the label, the description and the last message. When the match isn't in the name, the text that matched shows below it. Picking a chat does the same as clicking its row.
-- `palette-actions` holds `New bot`, `Mark as unread` (only with a chat open, with its name below), `Keyboard shortcuts`, `Connect apps` (Settings, Plugins), `Limits`, and `Collapse sidebar` / `Expand sidebar` (not on the phone layout).
+- `palette-actions` holds `New bot`, `Mark as unread` (only with a chat open, with its name below; it marks that chat, also when the bot has a newer one), `Keyboard shortcuts`, `Connect apps` (Settings, Plugins), `Limits`, and `Collapse sidebar` / `Expand sidebar` (not on the phone layout).
 - `palette-settings` holds one row per Settings section and matches the same words as the search in Settings (`tailscale` finds This PC).
 - `palette-order` puts name matches first, so `limits` picks the action and not a chat that mentions limits.
 - `palette-numbers` opens the first nine chats and actions with `Ctrl+1` to `Ctrl+9`. The numbers follow the results while typing. In the desktop app they also work with the palette closed. In a browser they then switch tabs, as usual. The hints are hidden on touch screens.
@@ -29,6 +29,7 @@ Preconditions: a launched instance with `seed`, a team lead, one pin and one gro
 - **Other matches.** A bot's label, a word from its description and a word from its last message each find it.
 - **Settings.** Fill `tailscale`: only `This PC` shows. Don't open that section for a picture.
 - **Actions.** Run each one. `Mark as unread` puts `--role img --name "Unread"` on the open chat's row. `New bot` puts focus on `Name`.
+- **No chats.** Delete every bot and group: the palette has no `Chats` group and starts at `New bot`.
 - **Number keys.** With the palette open, `$C browser press --key Control+2` opens the second row. With it closed in a browser, nothing in the app changes.
 - **Desktop app.** In `$C desktop start`, `$C browser press --key Control+2` opens the second row with the palette closed.
 - **No result.** Fill `zzz`: `Nothing matches "zzz".` Enter does nothing.
