@@ -37,7 +37,7 @@ import { cn } from "@/lib/utils";
 
 type OpenQuestion = ReturnType<typeof openQuestion>;
 
-export function Chat({ thread, side = false }: { thread: Thread; side?: boolean }) {
+export function useChat(thread: Thread) {
   const bots = useStore((s) => s.bots);
   const messages = useStore((s) => s.messages[thread.id]);
   const accent = useTheme((s) => s.accent);
@@ -47,8 +47,6 @@ export function Chat({ thread, side = false }: { thread: Thread; side?: boolean 
   const multi = thread.kind !== "direct";
   const title = threadTitle(thread, bots);
   const tint = accent === "bot" && thread.kind === "direct" && members[0] ? accentStyle(members[0].color) : undefined;
-  const hasDesk = members.length > 0 && thread.kind !== "backchannel" && !side;
-  const hasWindowControls = !!pcBridge?.windowControls;
   const [selectedCard, setSelectedCard] = useState<{ messageId: string; index: number } | null>(null);
   const pickedCard: OpenQuestion = selectedCard
     ? (() => {
@@ -58,6 +56,15 @@ export function Chat({ thread, side = false }: { thread: Thread; side?: boolean 
       })()
     : null;
   const activeCard = pickedCard ?? openQuestion(messages ?? []);
+
+  return { bots, messages, members, working, multi, title, tint, activeCard, setSelectedCard };
+}
+
+export function Chat({ thread, side = false }: { thread: Thread; side?: boolean }) {
+  const { bots, messages, members, working, multi, title, tint, activeCard, setSelectedCard } = useChat(thread);
+  const underPage = useStore((s) => !!s.page);
+  const hasDesk = members.length > 0 && thread.kind !== "backchannel" && !side;
+  const hasWindowControls = !!pcBridge?.windowControls;
 
   return (
     <section
@@ -115,7 +122,7 @@ export function Chat({ thread, side = false }: { thread: Thread; side?: boolean 
         </div>
       </div>
 
-      <Composer thread={thread} members={members} working={working} card={activeCard} onClearCard={() => setSelectedCard(null)} />
+      {!underPage && <Composer thread={thread} members={members} working={working} card={activeCard} onClearCard={() => setSelectedCard(null)} />}
     </section>
   );
 }
@@ -363,7 +370,21 @@ function RenameThread({ thread, trigger, onClose }: { thread: Thread; trigger: R
   );
 }
 
-function Composer({ thread, members, working, card, onClearCard }: { thread: Thread; members: Bot[]; working: boolean; card: OpenQuestion; onClearCard(): void }) {
+export function Composer({
+  thread,
+  members,
+  working,
+  card,
+  onClearCard,
+  className,
+}: {
+  thread: Thread;
+  members: Bot[];
+  working: boolean;
+  card: OpenQuestion;
+  onClearCard(): void;
+  className?: string;
+}) {
   const bots = useStore((s) => s.bots);
   const online = useStore(isConnected);
   const draftKey = `draft:${thread.id}`;
@@ -426,7 +447,7 @@ function Composer({ thread, members, working, card, onClearCard }: { thread: Thr
   const ready = !!text.trim() || files.length > 0;
   return (
     <footer
-      className="flex-none px-3 pb-[max(12px,env(safe-area-inset-bottom))] md:px-5 md:pb-5"
+      className={cn("flex-none px-3 pb-[max(12px,env(safe-area-inset-bottom))] md:px-5 md:pb-5", className)}
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => (e.preventDefault(), attach(e.dataTransfer.files))}
     >
@@ -478,7 +499,7 @@ function Composer({ thread, members, working, card, onClearCard }: { thread: Thr
               dictation.abort();
               draft(next);
             }}
-            autoFocus={window.matchMedia("(pointer: fine)").matches}
+            autoFocus={window.matchMedia("(pointer: fine)").matches && !useStore.getState().pageOpener}
             onSubmit={send}
             bots={bots}
             ariaLabel="Message"

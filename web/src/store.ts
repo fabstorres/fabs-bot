@@ -3,13 +3,15 @@ import { create } from "zustand";
 import type { Bot, BotStatus, HostInfo, Link, Message, ScreenState, ScreenSurface, ServerEvent, Thread } from "../../shared/types";
 import { api, Unpaired } from "./api";
 
-export type Modal = { kind: "bot"; botId: string } | { kind: "file"; url: string; name: string } | { kind: "visual"; fileId: string; title: string } | null;
+export type Modal = { kind: "bot"; botId: string } | { kind: "file"; url: string; name: string } | null;
 
 export type SettingsSection = "providers" | "plugins" | "pc" | "appearance";
 
 type SettingsView = { section?: SettingsSection };
 
-type View = { thread?: string; creating?: boolean };
+export type Page = { fileId: string; title: string };
+
+type View = { thread?: string; creating?: boolean; page?: Page };
 
 export type Attachment = { fileId: string; name: string; size: number };
 
@@ -34,6 +36,8 @@ interface State {
   messages: Record<string, Message[]>;
   openThreadId: string | null;
   creating: boolean;
+  page: Page | null;
+  pageOpener: HTMLElement | null;
   settings: SettingsView | null;
   limitsOpen: boolean;
   panelOpen: boolean;
@@ -67,6 +71,8 @@ export const useStore = create<State>(() => ({
   messages: {},
   openThreadId: null,
   creating: false,
+  page: null,
+  pageOpener: null,
   settings: null,
   limitsOpen: false,
   panelOpen: false,
@@ -301,7 +307,7 @@ export async function loadMessages(threadId: string) {
 }
 
 function show(view: View) {
-  set({ openThreadId: view.thread ?? null, creating: !!view.creating, settings: null, limitsOpen: false, screen: null });
+  set({ openThreadId: view.thread ?? null, creating: !!view.creating, page: view.page ?? null, pageOpener: null, settings: null, limitsOpen: false, screen: null });
   if (view.thread) {
     void loadMessages(view.thread);
     void api.post(`/api/threads/${view.thread}/read`).catch(() => {});
@@ -341,7 +347,19 @@ export function openSettingsSection(section?: SettingsSection) {
   const target = section ? "settings-section-title" : previous ? `settings-nav-${previous}` : "settings-title";
   if (target) document.getElementById(target)?.focus();
 }
-export const restoreView = () => show(history.state?.view ?? {});
+
+let leavingPage = false;
+
+export function restoreView() {
+  leavingPage = false;
+  const view = (history.state as { view?: View } | null)?.view ?? {};
+  const { page, pageOpener, openThreadId } = get();
+  const closesPage = page && !view.page && view.thread === openThreadId;
+  if (!closesPage) return show(view);
+  flushSync(() => set({ page: null, settings: null, limitsOpen: false }));
+  pageOpener?.focus({ preventScroll: true });
+  set({ pageOpener: null });
+}
 
 export function goBack() {
   if (history.state?.view) history.back();
@@ -367,6 +385,24 @@ function focusedOpener() {
 
 export const openModal = (modal: Modal) => set({ modal, modalOpener: focusedOpener() });
 export const closeModal = () => set({ modal: null });
+
+export function openPage(page: Page) {
+  const view: View = { thread: get().openThreadId ?? undefined, page };
+  if (get().page) {
+    history.replaceState({ view }, "");
+    set({ page });
+  } else {
+    history.pushState({ view }, "");
+    set({ page, pageOpener: focusedOpener() });
+  }
+}
+
+export function closePage() {
+  if (leavingPage) return;
+  leavingPage = true;
+  history.back();
+}
+
 export const togglePanel = () => set({ panelOpen: !get().panelOpen });
 export const closePanel = () => set({ panelOpen: false });
 

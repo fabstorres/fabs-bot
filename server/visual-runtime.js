@@ -122,7 +122,15 @@
   window.addEventListener("message", (ev) => {
     if (ev.source !== window.parent || !ev.data || typeof ev.data !== "object") return;
     if (ev.data.type === "fabs-visual-theme") applyTheme(ev.data.theme);
+    if (ev.data.type === "fabs-visual-room") leaveRoom(Number(ev.data.height) || 0);
   });
+
+  const room = document.createElement("style");
+  function leaveRoom(height) {
+    room.textContent = height ? `body::after { content: ""; display: block; flex: none; height: ${height}px; }` : "";
+    document.head.append(room);
+    schedule();
+  }
 
   function blockNavigation(e) {
     const link = e.target && e.target.closest ? e.target.closest("a[href], area[href]") : null;

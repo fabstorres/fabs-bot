@@ -21,6 +21,7 @@ import { CodeBlock } from "./CodeBlock";
 import { ConnectorCard } from "./ConnectApp";
 import { ScreenThumb, settleHandOver } from "./Screen";
 import { MentionChip } from "./MentionChip";
+import { PageCard } from "./PageCard";
 import { VisualCard } from "./Visual";
 import { WebhookDelivery, WebhookSetupCard } from "./Webhook";
 import { Button } from "@/components/ui/button";
@@ -276,7 +277,7 @@ function Part({
     case "file":
       return <FileChip fileId={part.fileId} name={part.name} size={part.size} />;
     case "html":
-      return <VisualCard fileId={part.fileId} title={part.title} wide={part.wide} />;
+      return part.page ? <PageCard fileId={part.fileId} title={part.title} /> : <VisualCard fileId={part.fileId} title={part.title} wide={part.wide} />;
     case "question":
       return <QuestionCard part={part} index={index} message={message} bots={bots} onSelectOther={onSelectOther} />;
     case "approval":
@@ -339,7 +340,7 @@ function RoutineEvent({ tool, name }: { tool: ToolPart; name: string }) {
 const ACTIVE: BotState[] = ["thinking", "working", "waiting", "blocked"];
 
 /** What a bot is up to while it replies, in plain words: its own status line, else the tool it's running. */
-function WorkingStatus({ message, bot, className }: { message: Message; bot?: Bot; className?: string }) {
+export function WorkingStatus({ message, bot, className }: { message: Message; bot?: Bot; className?: string }) {
   const status = useStore((s) => (bot ? s.statuses[bot.id] : undefined));
   const ownStatus = status && status.threadId === message.threadId && ACTIVE.includes(status.state) ? status.text : "";
   const tool = message.parts.findLast((p) => p.type === "tool");

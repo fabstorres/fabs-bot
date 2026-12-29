@@ -8,11 +8,11 @@ import { Chat } from "./components/Chat";
 import { DeskPanel } from "./components/DeskPanel";
 import { NewBot } from "./components/NewBot";
 import { LimitsDialog } from "./components/Limits";
+import { PageViewer } from "./components/PageViewer";
 import { FileViewer } from "./components/Panels";
 import { ScreenView } from "./components/Screen";
 import { SettingsDialog } from "./components/Settings";
 import { Sidebar, SidebarToggle } from "./components/Sidebar";
-import { VisualModal } from "./components/Visual";
 import { WindowControls } from "./components/WindowControls";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -27,6 +27,7 @@ export function App() {
   const creating = useStore((s) => s.creating) || noBots;
   const panelOpen = useStore((s) => s.panelOpen);
   const thread = useStore((s) => s.threads.find((t) => t.id === s.openThreadId));
+  const page = useStore((s) => s.page);
   const screen = useStore((s) => s.screen);
   const screenSurface = useStore((s) => (s.screen ? (s.screen.surface ?? shownSurface(s.computers, s.screen.botId)) : "browser"));
   const screenBot = useStore((s) => (s.screen && thread?.memberIds.includes(s.screen.botId) ? s.bots.find((b) => b.id === s.screen!.botId) : undefined));
@@ -67,27 +68,29 @@ export function App() {
         <Sidebar />
       </div>
       <main className={cn("@container relative h-full min-w-0 flex-1 md:flex", showMain ? "flex" : "hidden")}>
-        {creating ? (
-          <NewBot />
-        ) : thread && screenBot ? (
-          <>
-            <ScreenView key={`screen-${screenBot.id}-${screen?.openedAt}-${screenSurface}`} bot={screenBot} surface={screenSurface} thread={thread} onBack={backToDesk} />
-            <Chat key={`chat-${thread.id}`} thread={thread} side />
-          </>
-        ) : thread ? (
-          <>
-            <Chat key={`chat-${thread.id}`} thread={thread} />
-            {panelOpen && <DeskPanel key={`desk-${thread.id}`} thread={thread} />}
-          </>
-        ) : (
-          <Empty />
-        )}
+        <div className="contents" inert={!!(thread && page)}>
+          {creating ? (
+            <NewBot />
+          ) : thread && screenBot ? (
+            <>
+              <ScreenView key={`screen-${screenBot.id}-${screen?.openedAt}-${screenSurface}`} bot={screenBot} surface={screenSurface} thread={thread} onBack={backToDesk} />
+              <Chat key={`chat-${thread.id}`} thread={thread} side />
+            </>
+          ) : thread ? (
+            <>
+              <Chat key={`chat-${thread.id}`} thread={thread} />
+              {panelOpen && <DeskPanel key={`desk-${thread.id}`} thread={thread} />}
+            </>
+          ) : (
+            <Empty />
+          )}
+        </div>
+        {thread && page && <PageViewer thread={thread} page={page} />}
       </main>
       {settings && <SettingsDialog section={settings.section} />}
       {limitsOpen && <LimitsDialog />}
       {modal?.kind === "bot" && <BotEditor botId={modal.botId} />}
       {modal?.kind === "file" && <FileViewer url={modal.url} name={modal.name} />}
-      {modal?.kind === "visual" && <VisualModal fileId={modal.fileId} title={modal.title} />}
     </div>
   );
 }
