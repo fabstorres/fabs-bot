@@ -42,12 +42,12 @@ function Choice({ label, selected, disabled, onPress, className, children }: Cho
   );
 }
 
-type Props = { look: BotLook; input: RefObject<TextInputInstance | null>; disabled: boolean; onChange(change: Partial<BotLook>): void; onSubmit(): void };
+type LookProps = { look: BotLook; disabled: boolean; onChange(change: Partial<BotLook>): void };
 
-export function BotForm({ look, input, disabled, onChange, onSubmit }: Props) {
+export function LookPicker({ look, disabled, onChange }: LookProps) {
   const { dark } = useTheme();
   return (
-    <View className="items-center gap-5 px-6">
+    <View className="items-center gap-5">
       <BotShape shape={look.shape} color={look.color} size={128} />
       <View className="max-w-[300px] flex-row flex-wrap justify-center gap-1.5">
         {COLORS.map((color) => (
@@ -63,6 +63,14 @@ export function BotForm({ look, input, disabled, onChange, onSubmit }: Props) {
           </Choice>
         ))}
       </View>
+    </View>
+  );
+}
+
+export function BotForm({ look, input, disabled, onChange, onSubmit }: LookProps & { input: RefObject<TextInputInstance | null>; onSubmit(): void }) {
+  return (
+    <View className="gap-5 px-6">
+      <LookPicker look={look} disabled={disabled} onChange={onChange} />
       <Input
         ref={input}
         value={look.name}

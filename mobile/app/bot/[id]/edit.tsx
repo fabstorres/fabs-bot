@@ -1,65 +1,64 @@
-import { useLocalSearchParams, useNavigation } from "expo-router";
-import { useRef, useState } from "react";
-import { Alert, type TextInputInstance } from "react-native";
+import { useLocalSearchParams } from "expo-router";
+import { Pencil } from "lucide-react-native";
+import { useState } from "react";
+import { Pressable, View } from "react-native";
 import type { Bot } from "../../../../shared/types";
-import { api } from "@/api";
-import { BotForm, type BotLook } from "@/components/new-bot/BotForm";
-import { Gone, goBack, Page } from "@/components/Page";
-import { Button } from "@/components/ui/button";
-import { Text } from "@/components/ui/text";
+import { openScreen } from "@/chat";
+import { BotShape } from "@/components/BotShape";
+import { EditPage } from "@/components/EditPage";
+import { Gone } from "@/components/Page";
+import { Group, LinkRow, Section } from "@/components/settings/Section";
+import { Input } from "@/components/ui/input";
 import { useStore } from "@/store";
+import { useTheme } from "@/theme";
 
 function Edit({ bot }: { bot: Bot }) {
-  const navigation = useNavigation();
-  const connected = useStore((s) => s.connection === "connected");
-  const input = useRef<TextInputInstance>(null);
+  const { colors } = useTheme();
   const [typed, setTyped] = useState<{ text: string; from: string }>();
-  const [changes, setChanges] = useState<Partial<BotLook>>({});
-  const [saving, setSaving] = useState(false);
-  const look = { name: typed?.text ?? bot.name, shape: changes.shape ?? bot.shape, color: changes.color ?? bot.color };
-  const name = look.name.trim();
-  const ready = connected && !saving && !!name;
+  const name = typed?.text.trim();
+  const openAvatar = () => openScreen({ pathname: "/bot/[id]/avatar", params: { id: bot.id } });
 
   const type = (text: string) => {
     const from = typed?.from ?? bot.name;
     setTyped(text === from ? undefined : { text, from });
   };
 
-  const change = (next: Partial<BotLook>) => {
-    if (next.name !== undefined) return type(next.name);
-    const all = { ...changes, ...next };
-    if (all.shape === bot.shape) delete all.shape;
-    if (all.color === bot.color) delete all.color;
-    setChanges(all);
-  };
-
-  const save = async () => {
-    if (!ready) return;
-    setSaving(true);
-    try {
-      await api<Bot>(`/api/bots/${bot.id}`, { method: "PUT", body: typed && name !== typed.from ? { ...changes, name } : changes });
-      if (navigation.isFocused()) goBack();
-    } catch (e) {
-      if (navigation.isFocused()) Alert.alert(`Couldn't save ${bot.name}`, (e as Error).message);
-      setSaving(false);
-    }
-  };
-
   return (
-    <Page
-      title="Edit bot"
-      action={
-        <Button disabled={!ready} onPress={() => void save()} className="min-h-11 rounded-full px-5">
-          <Text className="text-[17px]">Done</Text>
-        </Button>
-      }
-    >
-      <BotForm look={look} input={input} disabled={saving} onChange={change} onSubmit={() => void save()} />
-    </Page>
+    <EditPage title="Edit bot" bot={bot} changes={typed && name !== typed.from ? { name } : {}}>
+      {(saving, save) => (
+        <>
+          <Pressable accessibilityRole="button" accessibilityLabel="Change avatar" disabled={saving} onPress={openAvatar} className="self-center active:opacity-80">
+            <BotShape shape={bot.shape} color={bot.color} size={88} />
+            <View className="absolute -right-3 -bottom-3 size-10 items-center justify-center rounded-full border border-border bg-sheet">
+              <Pencil size={18} color={colors.foreground} />
+            </View>
+          </Pressable>
+          <Section title="Name">
+            <Input
+              value={typed?.text ?? bot.name}
+              editable={!saving}
+              onChangeText={type}
+              onSubmitEditing={save}
+              placeholder="Name"
+              accessibilityLabel="Name"
+              testID="bot-name"
+              autoCorrect={false}
+              returnKeyType="done"
+              className="h-auto min-h-[52px] rounded-[20px] border-0 bg-card px-4 py-3 text-[17px] shadow-none dark:bg-card"
+            />
+          </Section>
+          <Section title="Appearance">
+            <Group>
+              <LinkRow label="Avatar" onPress={openAvatar} />
+            </Group>
+          </Section>
+        </>
+      )}
+    </EditPage>
   );
 }
 
-export default function EditPage() {
+export default function EditBotPage() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const bot = useStore((s) => s.bots.find((b) => b.id === id));
   return bot ? <Edit bot={bot} /> : <Gone what="bot" />;
