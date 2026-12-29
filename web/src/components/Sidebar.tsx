@@ -63,6 +63,7 @@ function useRows(filter: string): Row[] {
 
 export function Sidebar() {
   const bots = useStore((s) => s.bots);
+  const hasChats = useStore((s) => s.bots.length > 0 || s.threads.some((t) => t.kind === "group"));
   const creating = useStore((s) => s.creating);
   const search = useStore((s) => s.search);
   const pins = useStore((s) => s.pins);
@@ -87,7 +88,7 @@ export function Sidebar() {
           <Plus className="size-5" />
         </Button>
       </header>
-      {bots.length > 0 && (
+      {hasChats && (
         <label className="mx-3 mb-2 flex items-center gap-2 rounded-xl bg-black/5 px-3 py-2 text-muted-foreground transition-[color,box-shadow] focus-within:bg-black/7 focus-within:ring-[3px] focus-within:ring-ring/50 dark:bg-input/40 dark:inset-ring dark:inset-ring-input dark:focus-within:bg-input/60">
           <Search className="size-4" />
           <input
@@ -116,14 +117,12 @@ export function Sidebar() {
 
         <nav aria-label="Chats" className="flex-1 overflow-y-auto px-2 pb-2">
           {bots.length === 0 && (
-            <>
-              <div className="flex items-center gap-3 rounded-2xl bg-sidebar-accent px-3 py-3">
-                <BotAvatar shape="blob" color="#1478FF" size={44} />
-                <span className="font-medium">Create your first Bot</span>
-              </div>
-              <p className="mt-24 text-center text-muted-foreground">No chats yet</p>
-            </>
+            <div className="flex items-center gap-3 rounded-2xl bg-sidebar-accent px-3 py-3">
+              <BotAvatar shape="blob" color="#1478FF" size={44} />
+              <span className="font-medium">Create your first Bot</span>
+            </div>
           )}
+          {!hasChats && <p className="mt-24 text-center text-muted-foreground">No chats yet</p>}
           {creating && bots.length > 0 && (
             <div className="flex items-center gap-3 rounded-2xl bg-sidebar-accent px-3 py-3">
               <BotAvatar shape="blob" color="#CFCFCA" size={44} />
@@ -135,7 +134,7 @@ export function Sidebar() {
               {r.kind === "bot" ? <BotRow bot={r.bot} threads={r.threads} pending={r.pending} /> : <GroupRow thread={r.thread} />}
             </RowMenu>
           ))}
-          {search && rows.length === 0 && <p className="mt-10 text-center text-sm text-muted-foreground">Nothing matches "{search}".</p>}
+          {hasChats && search && rows.length === 0 && <p className="mt-10 text-center text-sm text-muted-foreground">Nothing matches "{search}".</p>}
         </nav>
       </div>
       <footer className="flex items-center gap-1 px-3 pt-2 pb-[max(12px,env(safe-area-inset-bottom))]">
