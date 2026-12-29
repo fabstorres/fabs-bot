@@ -4,7 +4,7 @@ import { create } from "zustand";
 import type { Bot, BotStatus, HostInfo, Link, Message, ScreenState, ScreenSurface, ServerEvent, Thread } from "../../shared/types";
 import { api, Unpaired } from "./api";
 
-export type Modal = { kind: "bot"; botId: string } | { kind: "file"; url: string; name: string } | { kind: "visual"; fileId: string; title: string } | { kind: "delete"; id: string; name: string } | null;
+export type Modal = { kind: "bot"; botId: string } | { kind: "file"; url: string; name: string } | { kind: "visual"; fileId: string; title: string } | { kind: "delete"; id: string; name: string } | { kind: "palette" } | { kind: "shortcuts" } | null;
 
 export type SettingsSection = "providers" | "plugins" | "pc" | "appearance";
 
@@ -42,7 +42,6 @@ interface State {
   modal: Modal;
   /** The control focus returns to once the modal closes. */
   modalOpener: HTMLElement | null;
-  search: string;
   pins: string[];
   devicesVersion: number;
   connectorsVersion: number;
@@ -75,7 +74,6 @@ export const useStore = create<State>(() => ({
   sidebarCollapsed: savedSidebarCollapsed(),
   modal: null,
   modalOpener: null,
-  search: "",
   pins: [],
   devicesVersion: 0,
   connectorsVersion: 0,
