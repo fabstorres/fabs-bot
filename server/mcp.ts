@@ -8,7 +8,7 @@ import { Cron } from "croner";
 import { matchApp } from "../shared/connectors";
 import { botsNamed, handleOf, linkHandles, mentionedBots, readable } from "../shared/mentions";
 import { CONNECTOR_PRESETS } from "../shared/templates";
-import { isSomethingElse, SOMETHING_ELSE } from "../shared/questions";
+import { isSomethingElse, type QuestionPart, SOMETHING_ELSE } from "../shared/questions";
 import { stripVisualMarkers } from "../shared/visuals";
 import type { Bot, Message, MessagePart, Thread } from "../shared/types";
 import { FILES_DIR, VERSION } from "./config";
@@ -82,6 +82,26 @@ function requiredText(args: any, key: string): string {
   const value = args?.[key];
   if (typeof value !== "string" || !value.trim()) return reject(`no_${key}`, `Pass ${key} as non-empty text.`);
   return value;
+}
+
+const MAX_QUESTIONS = 5;
+const QUESTION = {
+  question: str("The question, one sentence"),
+  options: { type: "array", items: { type: "string" }, description: "2–6 short options" },
+  multi: { type: "boolean", description: "Let the user choose all options that apply" },
+  allowOther: { type: "boolean", description: `Add a "${SOMETHING_ELSE}" choice so the user can type their own answer` },
+};
+
+function questionPart(args: { options?: unknown; multi?: unknown; allowOther?: unknown }, botId: string): QuestionPart {
+  const question = scrubBotSecrets(botId, requiredText(args, "question"));
+  const rawOptions: unknown[] = Array.isArray(args.options) ? args.options : [];
+  const options = rawOptions
+    .filter((o): o is string => typeof o === "string" && !!o.trim())
+    .slice(0, 6)
+    .map((o: string) => scrubBotSecrets(botId, o));
+  if (options.length < 2) return reject("too_few_options", "Give at least two options.");
+  if (args.allowOther === true && !options.some(isSomethingElse)) options.push(SOMETHING_ELSE);
+  return { type: "question", question, options, ...(args.multi === true && { multi: true }) };
 }
 
 function botFile(botId: string, path: string) {
@@ -283,29 +303,28 @@ const tools: ToolDef[] = [
   {
     name: "ask_user",
     description:
-      "Ask the user a short multiple-choice question (2–6 options). They tap an option on their phone; their answer arrives as your next message. With multi, they pick every option that applies and you get all of them. With allowOther, they can type their own answer instead. End your turn after calling this.",
+      "Ask the user a short multiple-choice question (2–6 options). They tap an option on their phone; their answer arrives as your next message. With multi, they pick every option that applies and you get all of them. With allowOther, they can type their own answer instead. To ask 2–5 things at once, pass questions instead of question and options: the user goes through them in one card and all the answers arrive together. End your turn after calling this.",
     inputSchema: {
       type: "object",
       properties: {
-        question: str("The question, one sentence"),
-        options: { type: "array", items: { type: "string" }, description: "2–6 short options" },
-        multi: { type: "boolean", description: "Let the user choose all options that apply" },
-        allowOther: { type: "boolean", description: `Add a "${SOMETHING_ELSE}" choice so the user can type their own answer` },
+        ...QUESTION,
+        questions: {
+          type: "array",
+          items: { type: "object", properties: QUESTION, required: ["question", "options"] },
+          description: `2–${MAX_QUESTIONS} questions to ask together, each with its own options. Leave out question and options when you use this`,
+        },
       },
-      required: ["question", "options"],
     },
     run(args, ctx) {
-      const question = scrubBotSecrets(ctx.botId, requiredText(args, "question"));
-      const rawOptions: unknown[] = Array.isArray(args.options) ? args.options : [];
-      const options = rawOptions
-        .filter((o): o is string => typeof o === "string" && !!o.trim())
-        .slice(0, 6)
-        .map((o: string) => scrubBotSecrets(ctx.botId, o));
-      if (options.length < 2) return reject("too_few_options", "Give at least two options.");
-      if (args.allowOther === true && !options.some(isSomethingElse)) options.push(SOMETHING_ELSE);
-      ctx.addPart({ type: "question", question, options, ...(args.multi === true && { multi: true }) });
+      const asked: Parameters<typeof questionPart>[0][] = Array.isArray(args.questions) && args.questions.length ? args.questions : [args];
+      if (asked.length > MAX_QUESTIONS) return reject("too_many_questions", `Ask at most ${MAX_QUESTIONS} questions at once.`);
+      const questions = asked.map((q) => questionPart(q, ctx.botId));
+      const together = questions.length > 1;
+      const setId = crypto.randomUUID();
+      for (const q of questions) ctx.addPart(together ? { ...q, setId } : q);
       publishThread(ctx.threadId);
       setStatus(ctx.botId, { state: "blocked", text: "Waiting for your answer", threadId: ctx.threadId });
+      if (together) return "Questions posted. End your turn now; all the answers will arrive together as a new message.";
       return "Question posted. End your turn now; the user's choice will arrive as a new message.";
     },
   },

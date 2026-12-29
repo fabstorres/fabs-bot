@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { cardAnswer, chosenOptions, customAnswerIndex, isSameAnswer, type QuestionPart } from "./questions";
+import { askedTogether, cardAnswer, chosenOptions, customAnswerIndex, isSameAnswer, type QuestionPart } from "./questions";
 
 const multi: QuestionPart = { type: "question", question: "Topics?", options: ["Tech", "Sports", "Science"], multi: true };
 const single: QuestionPart = { type: "question", question: "Fruit?", options: ["Mango", "Banana", "Something else"] };
@@ -33,4 +33,17 @@ test("an answer sent again matches the saved one in any order and spacing, and a
   const typed = { ...single, answered: -1, customAnswer: "Kiwi" };
   expect(isSameAnswer(typed, { text: " Kiwi " })).toBe(true);
   expect(isSameAnswer(typed, { option: 0 })).toBe(false);
+});
+
+test("a skip sent again matches only a question that was really skipped", () => {
+  expect(cardAnswer(single, { skip: true })).toEqual({ fields: { answered: -1 }, text: "Skipped" });
+  expect(isSameAnswer({ ...single, answered: -1 }, { skip: true })).toBe(true);
+  expect(isSameAnswer({ ...single, answered: -1, customAnswer: "Kiwi" }, { skip: true })).toBe(false);
+  expect(isSameAnswer({ ...multi, answered: -1, answeredOptions: [0] }, { skip: true })).toBe(false);
+});
+
+test("only questions with the same set id go together, wherever they sit in the message", () => {
+  const parts = [{ ...single, setId: "a" }, { type: "text" as const, text: "And" }, multi, { ...single, setId: "b" }, { ...multi, setId: "a" }, single];
+  const together = (index: number) => askedTogether(parts, index).map((q) => q.index);
+  expect([0, 1, 2, 3, 4, 5].map(together)).toEqual([[0, 4], [], [2], [3], [0, 4], [5]]);
 });

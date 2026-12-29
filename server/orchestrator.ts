@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { hostname, userInfo } from "node:os";
 import { at, clockTime } from "../shared/clock";
 import { handleOf, linkHandles, mentionedBots, mentionOf, readable } from "../shared/mentions";
-import { SOMETHING_ELSE } from "../shared/questions";
+import { type AnswerInput, answersText, type Asked, askedTogether, cardAnswer, isOpen, isSameAnswer, SOMETHING_ELSE } from "../shared/questions";
 import { scanVisualMarkers, stripVisualMarkers, VISUAL_LOAD_ERROR, type VisualSegment } from "../shared/visuals";
 import type { Bot, Message, MessagePart, Thread, TurnUsage, TurnUsageRecord } from "../shared/types";
 import { workingLabel } from "../shared/working";
@@ -539,7 +539,7 @@ export function systemPrompt(bot: Bot, thread: Thread): string {
       desktop ? `4. Your desktop (computer_*) only for native desktop apps or dialogs outside a web page.` : "",
       `\nThe "fabsbot" MCP server (mcp__fabsbot__*) is the ONLY way to reach teammates, the user's phone, and schedules; never use other agent-messaging, cron, or notification tools for this. Loaded tools:`,
       `- set_status: one short line (under 8 words) saying what you are doing right now.`,
-      `- ask_user: post a short multiple-choice question when you need a decision, then end your turn.`,
+      `- ask_user: post a short multiple-choice question, or 2 to 5 at once, when you need a decision, then end your turn.`,
       `- share_file: attach a file you produced so the user can open it from their phone.`,
       `- message_bot: delegate to or consult a teammate and get their reply back.`,
       `- tool_search: load the schema of any tool below. Then run it with tool_call({ name, arguments }).`,
@@ -1190,7 +1190,7 @@ export function lastPartSummary(parts: MessagePart[], bots: Pick<Bot, "name">[] 
     const p = parts[i]!;
     if (p.type === "file") return `📎 ${p.name}`;
     if (p.type === "html") return p.title || "Visual";
-    if (p.type === "question") return p.question;
+    if (p.type === "question") return askedTogether(parts, i)[0]!.part.question;
     if (p.type === "approval") return "Waiting for your approval";
     if (p.type === "connector") return `Connect ${p.name}`;
     if (p.type === "secret") return needsSecret(p.name);
@@ -1214,6 +1214,16 @@ function meantFor(m: Message, thread: Thread, botId: string) {
   return !named.length || named.includes(botId);
 }
 
+function halfAnswered(parts: MessagePart[]): Asked[][] {
+  return parts.flatMap((_, i) => {
+    const set = askedTogether(parts, i);
+    const open = set.filter((q) => isOpen(q.part)).length;
+    return set[0]?.index === i && open > 0 && open < set.length ? [set] : [];
+  });
+}
+
+const toCardBot = (thread: Thread, card: Message, text: string) => (thread.kind === "direct" || !card.botId ? text : `${mentionOf({ id: card.botId })} ${text}`);
+
 /** The user posts in a thread; decide who answers. */
 export async function postUserMessage(threadId: string, parts: MessagePart[], cardBotId?: string, id?: string) {
   const sent = id ? db.getMessage(id) : null;
@@ -1222,6 +1232,10 @@ export async function postUserMessage(threadId: string, parts: MessagePart[], ca
   if (!thread) throw new Error("thread not found");
   for (const open of db.listMessages(threadId).filter((m) => m.parts.some(isOpenCard) && (!cardBotId || m.botId === cardBotId))) {
     editMessageParts(open.id, closeQuestions);
+    for (const set of halfAnswered(open.parts)) {
+      const kept: MessagePart[] = [{ type: "text", text: toCardBot(thread, open, answersText(set)) }, { type: "answer", messageId: open.id }];
+      publish({ type: "message", message: db.addMessage({ threadId, author: "user", parts: kept }) });
+    }
   }
   const m = db.addMessage({ id, threadId, author: "user", parts });
   publish({ type: "message", message: m });
@@ -1246,8 +1260,30 @@ export async function replyToCard(card: Message, text: string, extra: MessagePar
   const thread = db.getThread(card.threadId);
   if (!thread) return;
   if (!card.botId || !thread.memberIds.includes(card.botId)) return publish({ type: "thread", thread });
-  const to = thread.kind === "direct" ? "" : `${mentionOf({ id: card.botId })} `;
-  await postUserMessage(thread.id, [{ type: "text", text: to + text }, ...extra], card.botId);
+  await postUserMessage(thread.id, [{ type: "text", text: toCardBot(thread, card, text) }, ...extra], card.botId);
+}
+
+export type CardAnswer = AnswerInput & { partIndex: number };
+
+export async function answerCard(messageId: string, given: CardAnswer[]): Promise<string | null> {
+  const m = db.getMessage(messageId);
+  const first = given[0]!.partIndex;
+  const set = askedTogether(m?.parts ?? [], first);
+  const asked = given.flatMap((input) => set.filter((q) => q.index === input.partIndex).map((q) => ({ ...q, input })));
+  if (!m || asked.length < given.length) return "can't answer that";
+  const open = asked.filter((q) => isOpen(q.part));
+  if (!open.length) return asked.every((q) => isSameAnswer(q.part, q.input)) ? null : "can't answer that";
+  const settled = open.map((q) => ({ index: q.index, answer: cardAnswer(q.part, q.input) }));
+  if (settled.some((q) => !q.answer)) return "Pick an option or type an answer.";
+  editMessageParts(m.id, (parts) => {
+    for (const { index, answer } of settled) {
+      const live = parts[index];
+      if (live?.type === "question") Object.assign(live, answer?.fields);
+    }
+  });
+  const saved = askedTogether(db.getMessage(m.id)?.parts ?? [], first);
+  if (!saved.some((q) => isOpen(q.part))) await replyToCard(m, answersText(saved), [{ type: "answer", messageId: m.id }]);
+  return null;
 }
 
 async function groupRound(threadId: string, afterSeq: number, botIds: string[], first?: Saved) {

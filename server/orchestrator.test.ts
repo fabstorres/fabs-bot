@@ -12,7 +12,7 @@ process.env.FABS_DATA_DIR = join(scratch, "data");
 process.env.FABS_WORK_ROOT = join(scratch, "work");
 const db = await import("./db");
 const { MAX_HOPS } = await import("./config");
-const { compactFreshHistory, harnessPrefix, isBusy, kickoff, lastPartSummary, messageBot, postUserMessage, removeBot, replyToCard, runTurn, setBatchWindow, stopTurns, systemPrompt } = await import("./orchestrator");
+const { answerCard, compactFreshHistory, harnessPrefix, isBusy, kickoff, lastPartSummary, messageBot, postUserMessage, removeBot, replyToCard, runTurn, setBatchWindow, stopTurns, systemPrompt } = await import("./orchestrator");
 const { providers } = await import("./providers");
 const { getStatus, subscribe } = await import("./bus");
 
@@ -254,6 +254,73 @@ test("a card reply in a group reaches only the card's bot, even while the team l
   } finally {
     providers.claude.run = run;
   }
+});
+
+function askSet(name: string) {
+  const asker = bot(name);
+  replies.set(name, ["Got it."]);
+  const thread = db.createThread("direct", [asker.id], "");
+  const setId = crypto.randomUUID();
+  const card = db.addMessage({
+    threadId: thread.id,
+    author: "bot",
+    botId: asker.id,
+    parts: [
+      { type: "question", question: "Tone?", options: ["Calm", "Bold"], setId },
+      { type: "question", question: "Topics?", options: ["Tech", "Food"], multi: true, setId },
+      { type: "question", question: "Length?", options: ["Short", "Long"], setId },
+    ],
+  });
+  const answers = () => db.listMessages(thread.id).filter((m) => m.author === "user").map((m) => m.parts);
+  const idle = () => until(() => db.listMessages(thread.id).at(-1)?.author === "bot" && !isBusy(thread.id, asker.id));
+  return { thread, card, answers, idle };
+}
+
+test("a set answered one question at a time stays open until the last one, then reaches the bot once", async () => {
+  const { thread, card, answers, idle } = askSet("Stepper");
+  expect(await answerCard(card.id, [{ partIndex: 2, option: 1 }])).toBeNull();
+  expect(await answerCard(card.id, [{ partIndex: 0, option: 0 }])).toBeNull();
+  expect(answers()).toEqual([]);
+  expect(db.getThread(thread.id)?.needsYou).toBe(true);
+  expect(await answerCard(card.id, [{ partIndex: 1, text: "Cars" }])).toBeNull();
+  expect(answers()).toEqual([[{ type: "text", text: "1. Tone?\nA. Calm\n\n2. Topics?\nCars\n\n3. Length?\nB. Long" }, { type: "answer", messageId: card.id }]]);
+  expect(db.getThread(thread.id)?.needsYou).toBe(false);
+  await idle();
+});
+
+test("a set sent twice reaches the bot once, and a different late copy is turned away", async () => {
+  const { card, answers, idle } = askSet("Doubler");
+  const sent = [{ partIndex: 0, option: 1 }, { partIndex: 1, options: [1, 0] }, { partIndex: 2, skip: true }];
+  expect(await Promise.all([answerCard(card.id, sent), answerCard(card.id, sent)])).toEqual([null, null]);
+  expect(await answerCard(card.id, [{ partIndex: 0, option: 0 }, ...sent.slice(1)])).toBe("can't answer that");
+  expect(answers()).toHaveLength(1);
+  await idle();
+});
+
+test("a set sent after another device answered part of it keeps that answer and takes the rest", async () => {
+  const { card, answers, idle } = askSet("Sharer");
+  await answerCard(card.id, [{ partIndex: 0, option: 0 }]);
+  expect(await answerCard(card.id, [{ partIndex: 0, option: 1 }, { partIndex: 1, options: [] }, { partIndex: 2, option: 0 }])).toBe("Pick an option or type an answer.");
+  expect(await answerCard(card.id, [{ partIndex: 0, option: 1 }, { partIndex: 1, options: [0] }, { partIndex: 2, option: 0 }])).toBeNull();
+  expect(answers()[0]?.[0]).toEqual({ type: "text", text: "1. Tone?\nA. Calm\n\n2. Topics?\nA. Tech\n\n3. Length?\nA. Short" });
+  await idle();
+});
+
+test("writing about something else closes the whole set and still passes on what was already answered", async () => {
+  const { thread, card, answers, idle } = askSet("Changer");
+  await answerCard(card.id, [{ partIndex: 0, option: 1 }]);
+  await postUserMessage(thread.id, [{ type: "text", text: "Forget it, call me" }]);
+  expect(answers()).toEqual([
+    [{ type: "text", text: "1. Tone?\nB. Bold\n\n2. Topics?\nSkipped\n\n3. Length?\nSkipped" }, { type: "answer", messageId: card.id }],
+    [{ type: "text", text: "Forget it, call me" }],
+  ]);
+  expect(db.getThread(thread.id)?.needsYou).toBe(false);
+  await idle();
+
+  const untouched = askSet("Leaver");
+  await postUserMessage(untouched.thread.id, [{ type: "text", text: "Never mind" }]);
+  expect(untouched.answers()).toEqual([[{ type: "text", text: "Never mind" }]]);
+  await untouched.idle();
 });
 
 test("tagging a teammate in a 1:1 wakes the 1:1's bot and keeps the chat to itself", async () => {

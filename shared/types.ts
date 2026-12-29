@@ -74,6 +74,7 @@ export type MessagePart =
       multi?: boolean;
       answeredOptions?: number[];
       customAnswer?: string;
+      setId?: string;
       /** A new bot's opening question. It invites an answer but doesn't flag the thread as needing you. */
       greeting?: boolean;
     }
