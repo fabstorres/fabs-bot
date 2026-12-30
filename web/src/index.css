@@ -457,7 +457,7 @@
   --face-radius: 32px;
   --eye-angle: 17deg;
 }
-.bot-avatar:is([data-shape="triangle"], [data-shape="flower"], [data-shape="drop"]) {
+.bot-avatar:is([data-shape="triangle"], [data-shape="flower"], [data-shape="drop"], [data-shape="spark"], [data-shape="heart"]) {
   --face-radius: 23px;
   --eye-angle: 23deg;
 }
