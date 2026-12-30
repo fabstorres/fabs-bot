@@ -371,15 +371,12 @@ export function openSettingsSection(section?: SettingsSection) {
   if (target) document.getElementById(target)?.focus();
 }
 
-let leavingPage = false;
-
 function lostItsBot(threadId?: string) {
   const thread = get().threads.find((t) => t.id === threadId);
   return thread?.kind === "direct" && !thread.memberIds.some((id) => botById(id));
 }
 
 export function restoreView() {
-  leavingPage = false;
   const view = (history.state as { view?: View } | null)?.view ?? {};
   const { page, pageOpener, openThreadId } = get();
   const closesPage = page && !view.page && view.thread === openThreadId;
@@ -468,9 +465,10 @@ export function openPage(page: Page) {
 }
 
 export function closePage() {
-  if (leavingPage) return;
-  leavingPage = true;
-  history.back();
+  if (window.navigation?.canGoBack) return void window.navigation.back();
+  const view: View = { thread: get().openThreadId ?? undefined };
+  history.replaceState({ view }, "");
+  restoreView();
 }
 
 export const togglePanel = () => set({ panelOpen: !get().panelOpen });
