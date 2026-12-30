@@ -62,7 +62,7 @@ function useGroups(): Group[] {
       id: thread.id,
       label: threadTitle(thread, bots),
       icon: <AvatarStack bots={members} size={32} />,
-      about: `Group · ${members.map((b) => b.name).join(", ")}`,
+      about: ["Group", members.map((b) => b.name).join(", ")].filter(Boolean).join(" · "),
       details: [thread.preview],
       run: () => {
         uncoverChat();
