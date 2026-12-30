@@ -387,7 +387,12 @@ const wide = () => wideQuery().matches;
 
 /** On desktop, start in the latest chat instead of an empty pane. */
 function land(threads: Thread[]) {
-  if (get().creating || !wide()) return;
+  if (get().creating) return;
+  if (!wide()) {
+    const onTopOfChat = depth > 1 || here().view?.page;
+    if (onTopOfChat) write();
+    return;
+  }
   const latest = threads.find((t) => t.kind !== "backchannel");
   if (!latest) return;
   write({ thread: latest.id });
