@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { Ellipsis, LockKeyhole, ShieldCheck, SlidersHorizontal } from "lucide-react";
 import { toast } from "sonner";
-import { appKey, matchApp } from "../../../shared/connectors";
+import { appKey } from "../../../shared/connectors";
 import type { ConnectorPreset } from "../../../shared/templates";
 import type { Bot, Connector, ConnectorAccess, ConnectorCheck, ConnectorStatus, Message, MessagePart } from "../../../shared/types";
 import { api } from "../api";
 import { useLoad } from "../hooks";
 import { isConnected, openAppAccounts, openSettings, useStore } from "../store";
-import { AccountLabel, accountOf, closeAndFocus, type NewConnector } from "./AppAccounts";
+import { AccountLabel, accountOf, appName, closeAndFocus, type NewConnector } from "./AppAccounts";
 import { BotAvatar } from "./BotAvatar";
 import { ConnectorForm, SignInDialog, type SignInFlow } from "./Panels";
 import { PluginIcon, pluginLogo } from "./PluginIcon";
@@ -19,6 +19,8 @@ type CardProps = { part: ConnectorPart; index: number; message: Message };
 
 const NEEDS_SIGN_IN = new Set(["needed", "expired", "failed"]);
 const logoOf = (part: ConnectorPart) => pluginLogo(part.preset) ?? pluginLogo(part.name);
+const isAccountOf = (part: ConnectorPart, c: Connector) =>
+  c.name.toLowerCase() === part.name.toLowerCase() || (c.preset === part.preset && (c.preset !== "custom" || appName(c) === appName(part)));
 
 function accessCaption(bot: Bot | undefined, botName: string) {
   if (!bot) return "Disconnect at any time.";
@@ -43,29 +45,28 @@ export function ConnectorCard({ part, index, message }: CardProps) {
   const inChat = useStore((s) => !!s.threads.find((t) => t.id === message.threadId)?.memberIds.includes(part.botId));
   const retired = part.retired || !inChat;
   const [open, setOpen] = useState(false);
-  const [adding, setAdding] = useState<Connector | null>(null);
+  const [adding, setAdding] = useState(false);
   const checkLive = !!part.connected && !!part.connectorId;
   const status = useLoad<ConnectorStatus | null>(() => (checkLive ? api.get<ConnectorStatus>("/api/connectors/status") : Promise.resolve(null)), [checkLive, connectorsVersion]);
   const botName = bot?.name ?? "A former teammate";
-  const live = status.error ? undefined : status.data;
+  const live = status.data;
   const accessOf = (id?: string) => live?.access.find((a) => a.connectorId === id);
   const needsAuth = (id: string) => NEEDS_SIGN_IN.has(accessOf(id)?.auth ?? "") || accessOf(id)?.auth === "error";
   const pendingText = (id?: string) => unconfirmedText(accessOf(id), live?.checks.find((c) => c.connectorId === id && c.botId === part.botId)?.state);
   const own = live?.connectors.find((c) => c.id === part.connectorId);
-  const accounts = (live?.connectors ?? []).filter((c) => appKey(c) === (own ? appKey(own) : part.preset) && !!bot?.connectorIds.includes(c.id));
-  const working = accounts.filter((c) => !needsAuth(c.id) && !pendingText(c.id));
-  const current = own ?? working[0];
-  const id = current?.id ?? part.connectorId;
-  const attached = !retired && checkLive && !!bot?.connectorIds.includes(id!) && (!live || !!current) && !needsAuth(id!);
-  const unconfirmed = pendingText(id);
-  const name = current?.name ?? part.name;
+  const isAccount = (c: Connector) => (own ? appKey(c) === appKey(own) : isAccountOf(part, c));
+  const usable = (live?.connectors ?? []).filter((c) => isAccount(c) && !!bot?.connectorIds.includes(c.id) && !needsAuth(c.id));
+  const working = usable.filter((c) => !pendingText(c.id));
+  const ownOrFirst = (list: Connector[]) => list.find((c) => c.id === part.connectorId) ?? list[0];
+  const current = ownOrFirst(working) ?? ownOrFirst(usable);
+  const attached = !retired && checkLive && (live ? !!current : !!bot?.connectorIds.includes(part.connectorId!));
+  const unconfirmed = pendingText(current?.id);
+  const name = (current ?? own ?? part).name;
   const addId = `add-account-${message.id}-${index}`;
-  const stopAdding = () => closeAndFocus(() => setAdding(null), addId);
-  const canAdd = !!current && accountOf(current, accessOf(id)).possible;
-  if (retired && (open || adding)) {
-    setOpen(false);
-    setAdding(null);
-  }
+  const stopAdding = () => closeAndFocus(() => setAdding(false), addId);
+  const canAdd = !!current && accountOf(current, accessOf(current.id)).possible;
+  if (retired && open) setOpen(false);
+  if (!attached && adding) setAdding(false);
   return (
     <div className="flex w-full max-w-md flex-col gap-2">
       <div role="group" aria-label={`App: ${name}`} className="flex flex-wrap items-center justify-end gap-3 rounded-3xl border bg-background p-4">
@@ -103,7 +104,7 @@ export function ConnectorCard({ part, index, message }: CardProps) {
                 </Button>
               ) : (
                 canAdd && (
-                  <Button id={addId} size="sm" variant="ghost" className="rounded-full text-muted-foreground" aria-label={`Add account to ${name}`} disabled={!online} onClick={() => setAdding(current)}>
+                  <Button id={addId} size="sm" variant="ghost" className="rounded-full text-muted-foreground" aria-label={`Add account to ${name}`} disabled={!online} onClick={() => setAdding(true)}>
                     Add account
                   </Button>
                 )
@@ -114,7 +115,7 @@ export function ConnectorCard({ part, index, message }: CardProps) {
             </div>
           )
         )}
-        {adding && bot && <ConnectFlow part={part} index={index} message={message} bot={bot} from={adding} onClose={stopAdding} />}
+        {adding && attached && bot && <ConnectFlow part={part} index={index} message={message} bot={bot} from={current} onClose={stopAdding} />}
       </div>
       {!retired && <p className="px-4 text-xs text-muted-foreground">{accessCaption(bot, botName)}</p>}
       {open && bot && !retired && <ConnectFlow part={part} index={index} message={message} bot={bot} onClose={() => setOpen(false)} />}
@@ -188,13 +189,11 @@ function ConnectFlow({ part, index, message, bot, from, onClose }: CardProps & {
     setBusy(true);
     try {
       const { connectors } = await api.get<ConnectorStatus>("/api/connectors/status");
-      const found = matchApp(part.name, connectors, presets.data ?? []);
-      const existing = connectors.find((c) => c.id === part.connectorId) ?? (found && "connector" in found ? found.connector : undefined);
-      if (existing) return await proceed(existing);
-      if (found && "ambiguous" in found) {
-        setChoices(connectors.filter((c) => found.ambiguous.includes(c.name)));
-        setStep("choose");
-      } else setStep("form");
+      const own = connectors.find((c) => c.id === part.connectorId);
+      const accounts = own ? [own] : connectors.filter((c) => isAccountOf(part, c));
+      if (accounts.length === 1) return await proceed(accounts[0]!);
+      setChoices(accounts);
+      setStep(accounts.length > 1 ? "choose" : "form");
     } catch (e) {
       toast.error((e as Error).message);
     }

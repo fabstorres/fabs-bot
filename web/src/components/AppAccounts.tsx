@@ -16,9 +16,9 @@ const without = (headers: Record<string, string>, names: string[]) =>
   Object.fromEntries(Object.entries(headers).filter(([name]) => !names.some((n) => n.toLowerCase() === name.toLowerCase())));
 const taken = (name: string, connectors: Connector[]) => connectors.some((c) => c.name.toLowerCase() === name.toLowerCase());
 
-const presetOf = (app: Connector) => CONNECTOR_PRESETS.find((p) => p.preset === app.preset && p.preset !== "custom");
+const presetOf = (app: Pick<Connector, "preset">) => CONNECTOR_PRESETS.find((p) => p.preset === app.preset && p.preset !== "custom");
 
-const appName = (app: Connector) => presetOf(app)?.name ?? (app.name.replace(/\s*\([^()]*\)$/, "") || app.name);
+export const appName = (app: Pick<Connector, "preset" | "name">) => presetOf(app)?.name ?? (app.name.replace(/\s*\([^()]*\)$/, "") || app.name);
 const accountName = (app: Connector, label: string) => `${appName(app)} (${label.trim()})`;
 
 export function accountOf(app: Connector, access: ConnectorAccess | undefined, label = "") {
