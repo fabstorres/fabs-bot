@@ -1,9 +1,10 @@
 import { flushSync } from "react-dom";
+import { toast } from "sonner";
 import { create } from "zustand";
 import type { Bot, BotStatus, HostInfo, Link, Message, ScreenState, ScreenSurface, ServerEvent, Thread } from "../../shared/types";
 import { api, Unpaired } from "./api";
 
-export type Modal = { kind: "bot"; botId: string } | { kind: "file"; url: string; name: string } | { kind: "visual"; fileId: string; title: string } | null;
+export type Modal = { kind: "bot"; botId: string } | { kind: "file"; url: string; name: string } | { kind: "visual"; fileId: string; title: string } | { kind: "delete"; id: string; name: string } | null;
 
 export type SettingsSection = "providers" | "plugins" | "pc" | "appearance";
 
@@ -43,6 +44,7 @@ interface State {
   /** The control focus returns to once the modal closes. */
   modalOpener: HTMLElement | null;
   search: string;
+  pins: string[];
   devicesVersion: number;
   connectorsVersion: number;
   providersVersion: number;
@@ -75,6 +77,7 @@ export const useStore = create<State>(() => ({
   modal: null,
   modalOpener: null,
   search: "",
+  pins: [],
   devicesVersion: 0,
   connectorsVersion: 0,
   providersVersion: 0,
@@ -93,56 +96,49 @@ function upsert<T extends { id: string }>(list: T[], item: T): T[] {
   return next;
 }
 
-const markRead = (threadId: string) => void api.post(`/api/threads/${threadId}/read`).catch(() => {});
-
-function firstUnseen(threadId: string) {
-  const first = get().threads.find((t) => t.id === threadId)?.firstUnreadId;
-  if (!first || !seen.has(first)) return first;
-  const messages = get().messages[threadId] ?? [];
-  const after = messages.slice(messages.findIndex((m) => m.id === first) + 1);
-  return after.find((m) => m.author !== "user" && m.status !== "streaming" && !seen.has(m.id))?.id;
-}
-
-const lineIn = (threadId: string) => firstUnseen(threadId) ?? (threadId === get().openThreadId ? get().unreadFrom : undefined);
-
-function catchUp() {
-  const thread = get().threads.find((t) => t.id === get().openThreadId);
-  if (!thread?.firstUnreadId || !document.hasFocus()) return;
-  set({ unreadFrom: lineIn(thread.id) });
-  markRead(thread.id);
-}
-
 export function apply(e: ServerEvent) {
   switch (e.type) {
     case "hello": {
-      const firstLoad = !get().loaded;
+      const { loaded, openThreadId, modal } = get();
+      const threads = e.threads.filter((t) => t.kind !== "direct" || t.memberIds.length > 0);
+      dropReadMarks(threads);
       set({
         bots: e.bots,
         statuses: Object.fromEntries(e.statuses.map((s) => [s.botId, s])),
-        threads: e.threads,
+        threads,
+        openThreadId: threads.some((t) => t.id === openThreadId) ? openThreadId : null,
         links: e.links,
         screens: Object.fromEntries(e.screens.map((s) => [s.botId, s])),
         chromium: e.chromium,
         computers: Object.fromEntries(e.computers.map((s) => [s.botId, s])),
+        pins: e.pins ?? [],
         loaded: true,
         devicesVersion: get().devicesVersion + 1,
         connectorsVersion: get().connectorsVersion + 1,
         providersVersion: get().providersVersion + 1,
       });
+      if (modal?.kind === "delete" && ![...e.bots, ...threads].some((chat) => chat.id === modal.id)) chatDeleted(modal.id);
       if (get().openThreadId) void loadMessages(get().openThreadId!).then(catchUp);
-      else if (firstLoad) land(e.threads);
+      else if (!loaded) land(threads);
       break;
     }
     case "bot":
       set({ bots: upsert(get().bots, e.bot) });
       break;
-    case "bot.deleted":
-      set({ bots: get().bots.filter((b) => b.id !== e.botId) });
+    case "bot.deleted": {
+      const open = get().threads.find((t) => t.id === get().openThreadId);
+      set({
+        bots: get().bots.filter((b) => b.id !== e.botId),
+        openThreadId: open && isDirectWith(open, e.botId) ? null : get().openThreadId,
+      });
+      chatDeleted(e.botId);
       break;
+    }
     case "status":
       set({ statuses: { ...get().statuses, [e.status.botId]: e.status } });
       break;
     case "thread":
+      dropReadMarks([e.thread]);
       set({ threads: upsert(get().threads, e.thread).sort((a, b) => b.updatedAt - a.updatedAt) });
       if (e.thread.id === get().openThreadId) catchUp();
       break;
@@ -151,12 +147,13 @@ export function apply(e: ServerEvent) {
         threads: get().threads.filter((t) => t.id !== e.threadId),
         openThreadId: get().openThreadId === e.threadId ? null : get().openThreadId,
       });
+      chatDeleted(e.threadId);
       break;
     case "thread.open":
       if (get().openThreadId === e.fromThreadId) openNestedThread(e.threadId);
       break;
     case "message": {
-      if (e.message.threadId === get().openThreadId && e.message.status !== "streaming" && document.hasFocus()) seen.add(e.message.id);
+      if (isWatching(e.message.threadId) && e.message.status !== "streaming") seen.add(e.message.id);
       const list = get().messages[e.message.threadId];
       if (!list) break;
       set({
@@ -179,6 +176,12 @@ export function apply(e: ServerEvent) {
     case "link.end":
       set({ links: get().links.filter((l) => l.id !== e.linkId) });
       break;
+    case "pins": {
+      const focused = chatOf(document.activeElement);
+      flushSync(() => set({ pins: e.ids }));
+      if (focused) focusChat(focused);
+      break;
+    }
     case "devices":
       set({ devicesVersion: get().devicesVersion + 1 });
       break;
@@ -207,6 +210,7 @@ const HEARTBEAT_SLACK_MS = 5_000;
 let socket: WebSocket | null = null;
 const deletedIds = new Set<string>();
 const seen = new Set<string>();
+const keptUnread = new Map<string, Promise<unknown>>();
 let latest = 0;
 let failures = 0;
 let openedAt = 0;
@@ -307,6 +311,7 @@ export function connect() {
 
 export const isConnected = (s: State) => s.connection === "connected";
 export const showOffline = (s: State) => s.connection === "offline" || (s.connection === "reconnecting" && s.graceElapsed);
+export const hasChats = (s: State) => s.bots.length > 0 || s.threads.some((t) => t.kind === "group");
 export const offlineTitle = (s: State) => `${s.hostname ?? "Fabs Bot"} is ${s.connection === "offline" ? "offline" : "reconnecting"}`;
 
 export function offlineReason(s: State) {
@@ -322,10 +327,11 @@ export async function loadMessages(threadId: string) {
 }
 
 function show(view: View) {
-  set({ unreadFrom: view.thread && lineIn(view.thread), openThreadId: view.thread ?? null, creating: !!view.creating, settings: null, limitsOpen: false, screen: null });
+  const unreadFrom = view.thread && ((keptUnread.has(view.thread) && firstUnread(view.thread)) || lineIn(view.thread));
+  set({ unreadFrom, openThreadId: view.thread ?? null, creating: !!view.creating, settings: null, limitsOpen: false, screen: null });
   if (view.thread) {
     void loadMessages(view.thread);
-    markRead(view.thread);
+    markRead(view.thread).catch(() => {});
   }
 }
 
@@ -371,6 +377,67 @@ export function goBack() {
 
 export async function openDirect(botId: string) {
   enterThread(await api.post<Thread>(`/api/bots/${botId}/direct`));
+}
+
+const chatOf = (element: Element | null) => element?.closest<HTMLElement>("[data-chat]")?.dataset.chat;
+const chatButtons = () => [...document.querySelectorAll<HTMLElement>("[data-chat] button")];
+export const chatPlace = (id: string) => chatButtons().findIndex((button) => chatOf(button) === id);
+
+export function focusChat(id: string, place = 0) {
+  if (document.activeElement !== document.body) return;
+  const chats = chatButtons();
+  (chats[chatPlace(id)] ?? chats[place] ?? chats.at(-1) ?? document.getElementById("new-bot"))?.focus();
+}
+
+function chatDeleted(id: string) {
+  const { modal } = get();
+  if (modal?.kind !== "delete" || modal.id !== id) return;
+  set({ modal: null });
+  toast(`“${modal.name}” was deleted`);
+}
+
+const isWatching = (threadId: string) => threadId === get().openThreadId && document.hasFocus();
+
+const firstUnread = (threadId: string) => get().threads.find((t) => t.id === threadId)?.firstUnreadId;
+
+function firstUnseen(threadId: string) {
+  const first = firstUnread(threadId);
+  if (!first || !seen.has(first)) return first;
+  const messages = get().messages[threadId] ?? [];
+  const after = messages.slice(messages.findIndex((m) => m.id === first) + 1);
+  return after.find((m) => m.author !== "user" && m.status !== "streaming" && !seen.has(m.id))?.id;
+}
+
+const lineIn = (threadId: string) => firstUnseen(threadId) ?? (threadId === get().openThreadId ? get().unreadFrom : undefined);
+
+function catchUp() {
+  const { openThreadId } = get();
+  if (!openThreadId || !firstUnread(openThreadId) || !isWatching(openThreadId)) return;
+  set({ unreadFrom: lineIn(openThreadId) });
+  if (!keptUnread.has(openThreadId)) markRead(openThreadId).catch(() => {});
+}
+
+function dropReadMarks(threads: Thread[]) {
+  for (const t of threads) if (!t.unread && get().threads.find((old) => old.id === t.id)?.unread) keptUnread.delete(t.id);
+}
+
+export function markRead(threadId: string) {
+  keptUnread.delete(threadId);
+  return api.post(`/api/threads/${threadId}/read`);
+}
+
+export async function markUnread(threadId: string) {
+  const request = api.post(`/api/threads/${threadId}/unread`);
+  keptUnread.set(threadId, request);
+  try {
+    await request;
+  } catch (e) {
+    if (keptUnread.get(threadId) === request) keptUnread.delete(threadId);
+    throw e;
+  } finally {
+    const newReply = get().threads.find((t) => t.id === threadId)?.firstUnreadId;
+    if (!keptUnread.has(threadId) && (!newReply || isWatching(threadId))) markRead(threadId).catch(() => {});
+  }
 }
 
 export function enterThread(t: Thread) {
@@ -445,6 +512,8 @@ export async function attachFiles(threadId: string, files: File[]) {
 export function botById(id: string | null | undefined): Bot | undefined {
   return id ? get().bots.find((b) => b.id === id) : undefined;
 }
+
+export const isDirectWith = (t: Thread, botId: string) => t.kind === "direct" && t.memberIds.length === 1 && t.memberIds[0] === botId;
 
 export function threadTitle(t: Thread, bots: Bot[]) {
   if (t.title) return t.title;
