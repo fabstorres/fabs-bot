@@ -47,12 +47,14 @@ export function pressedEnter(e: KeyboardEvent): "send" | "held" | undefined {
   return e.repeat ? "held" : "send";
 }
 
+const isK = ({ key, code }: KeyboardEvent) => key.toLowerCase() === "k" || (code === "KeyK" && !/\p{Script=Latin}/u.test(key));
+
 export function pressedShortcut(e: KeyboardEvent): "search" | "shortcuts" | number | undefined {
   const mod = IS_MAC ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
   if (!mod || e.altKey) return;
   if (e.key === "/") return "shortcuts";
   if (e.shiftKey) return;
-  if (e.key.toLowerCase() === "k") return "search";
+  if (isK(e)) return "search";
   const digit = /^Digit([1-9])$/.exec(e.code);
   return digit ? Number(digit[1]) : undefined;
 }
