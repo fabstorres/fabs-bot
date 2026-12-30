@@ -369,7 +369,7 @@ export const openThread = (threadId: string) => go({ thread: threadId }, false);
 export const openNestedThread = (threadId: string) => go({ thread: threadId }, true);
 export const startCreating = () => go({ creating: true }, false);
 export const openSettings = (section?: SettingsSection) => set({ settings: { section: section ?? (wide() ? "providers" : undefined) }, modalOpener: focusedOpener() });
-export const openAppAccounts = (app: string) => set({ settings: { section: "plugins", app }, modalOpener: focusedOpener() });
+export const openAppAccounts = (app: string) => set({ settings: { section: "plugins", app }, modalOpener: get().settings ? get().modalOpener : focusedOpener() });
 export const closeSettings = () => set({ settings: null });
 export const openLimits = () => set({ limitsOpen: true, modalOpener: focusedOpener() });
 export const closeLimits = () => set({ limitsOpen: false });
