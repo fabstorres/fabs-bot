@@ -26,6 +26,10 @@ function closeDesk() {
   document.getElementById("open-desk")?.focus();
 }
 
+export function uncoverChat() {
+  if (onPhone() && useStore.getState().panelOpen) closeDesk();
+}
+
 function focusOnPhone(button: HTMLButtonElement | null) {
   if (onPhone()) button?.focus();
 }

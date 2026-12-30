@@ -6,6 +6,7 @@ import { pcBridge } from "../pcBridge";
 import { pressedEnter, pressedShortcut, withMod } from "../shortcuts";
 import { closeModal, focusOpener, isConnected, markUnread, openLimits, openModal, openSettings, openThread, startCreating, threadTitle, toggleSidebar, useStore } from "../store";
 import { AvatarStack, LiveAvatar } from "./BotAvatar";
+import { uncoverChat } from "./DeskPanel";
 import { SECTIONS } from "./Settings";
 import { openBot, updateChat, useRows } from "./Sidebar";
 import { Command, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
@@ -49,7 +50,10 @@ function useGroups(): Group[] {
         about: [bot.label, bot.role].filter(Boolean).join(" · "),
         details: [bot.label, bot.role, threads[0]?.preview ?? ""],
         disabled: !online && !pending,
-        run: () => openBot(bot, pending),
+        run: () => {
+          uncoverChat();
+          openBot(bot, pending);
+        },
       };
     }
     const { thread } = row;
@@ -60,7 +64,10 @@ function useGroups(): Group[] {
       icon: <AvatarStack bots={members} size={32} />,
       about: `Group · ${members.map((b) => b.name).join(", ")}`,
       details: [thread.preview],
-      run: () => openThread(thread.id),
+      run: () => {
+        uncoverChat();
+        openThread(thread.id);
+      },
     };
   });
   const sharesName = ({ label }: Entry) => chats.filter((c) => c.label.toLowerCase() === label.toLowerCase()).length > 1;
