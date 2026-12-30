@@ -378,6 +378,11 @@ function show(view: View) {
 }
 
 function go(view: View, stack: boolean) {
+  if (view.thread && get().page && view.thread === get().openThreadId) {
+    moves++;
+    markRead(view.thread).catch(() => {});
+    return closePage();
+  }
   write(view, stack || !here().view);
   show(view);
 }
