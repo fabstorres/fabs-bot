@@ -997,6 +997,7 @@ function ConnectorForm({
   const [env, setEnv] = useState(toRows(initial.env));
   const [headers, setHeaders] = useState(toRows(initial.headers));
   const [args, setArgs] = useState(initial.args.join(" "));
+  const [saving, setSaving] = useState(false);
   const moved = !!initial.id && !sameDestination(initial, c);
   const savedEnv = new Set(initial.id && !moved ? Object.keys(initial.env) : []);
   const savedHeaders = new Set(initial.id && !moved ? Object.keys(initial.headers).map((k) => k.toLowerCase()) : []);
@@ -1065,17 +1066,24 @@ function ConnectorForm({
           </Button>
           <Button
             className="rounded-full px-6"
-            disabled={!!duplicate}
+            disabled={!!duplicate || saving}
             onClick={async () => {
-              const saved = await api.post<Connector>("/api/connectors", {
-                ...c,
-                args: args.split(/\s+/).filter(Boolean),
-                env: fromRows(env),
-                headers: fromRows(headers),
-                ...(c.kind === "http" && { oauthClientId: clientId, ...(clientSecret && { oauthClientSecret: clientSecret }) }),
-              });
-              if (onSaved) onSaved(saved);
-              else onDone();
+              setSaving(true);
+              try {
+                const saved = await api.post<Connector>("/api/connectors", {
+                  ...c,
+                  args: args.split(/\s+/).filter(Boolean),
+                  env: fromRows(env),
+                  headers: fromRows(headers),
+                  ...(c.kind === "http" && { oauthClientId: clientId, ...(clientSecret && { oauthClientSecret: clientSecret }) }),
+                });
+                if (onSaved) onSaved(saved);
+                else onDone();
+              } catch (e) {
+                toast.error((e as Error).message);
+              } finally {
+                setSaving(false);
+              }
             }}
           >
             Save
