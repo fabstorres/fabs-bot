@@ -1,6 +1,7 @@
 import { useState, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { ChevronLeft, Pencil, Plus } from "lucide-react";
+import { nameTaken } from "../../../shared/connectors";
 import { CONNECTOR_PRESETS, type ConnectorPreset } from "../../../shared/templates";
 import type { Connector, ConnectorAccess } from "../../../shared/types";
 import { PluginIcon, pluginLogo } from "./PluginIcon";
@@ -14,7 +15,6 @@ const SIGNS_IN = new Set<ConnectorAccess["auth"]>(["signed-in", "needed", "expir
 const blank = (values: Record<string, string>) => Object.fromEntries(Object.keys(values).map((name) => [name, ""]));
 const without = (headers: Record<string, string>, names: string[]) =>
   Object.fromEntries(Object.entries(headers).filter(([name]) => !names.some((n) => n.toLowerCase() === name.toLowerCase())));
-const taken = (name: string, connectors: Connector[]) => connectors.some((c) => c.name.toLowerCase() === name.toLowerCase());
 
 const presetOf = (app: Pick<Connector, "preset">) => CONNECTOR_PRESETS.find((p) => p.preset === app.preset && p.preset !== "custom");
 
@@ -64,7 +64,7 @@ export function AccountLabel({
   onClose(): void;
 }) {
   const [label, setLabel] = useState("");
-  const used = !busy && !!label.trim() && taken(accountName(app, label), connectors);
+  const used = !busy && !!label.trim() && nameTaken(accountName(app, label), connectors);
   return (
     <form
       className="flex w-full flex-col gap-1.5"
@@ -191,9 +191,9 @@ export function AppPage({
   );
 }
 
-function Rename({ connector, others, onSave, onClose }: { connector: Connector; others: Connector[]; onSave(name: string): void; onClose(): void }) {
+export function Rename({ connector, others, onSave, onClose }: { connector: Connector; others: Connector[]; onSave(name: string): void; onClose(): void }) {
   const [name, setName] = useState(connector.name);
-  const used = taken(name.trim(), others);
+  const used = nameTaken(name, others);
   return (
     <form
       className="flex w-full flex-wrap items-center gap-2"

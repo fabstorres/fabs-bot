@@ -7,11 +7,11 @@ import { Check, Copy as CopyIcon, Ellipsis, ExternalLink, ListFilter, LoaderCirc
 import { toast } from "sonner";
 import type { Connector, ConnectorAccess, ConnectorCheck, ConnectorStatus, Device, HostInfo, PairingLink, ProviderInfo } from "../../../shared/types";
 import type { ConnectorPreset } from "../../../shared/templates";
-import { appKey, duplicateName, sameDestination } from "../../../shared/connectors";
+import { appKey, duplicateName, nameTaken, sameDestination } from "../../../shared/connectors";
 import { api, formatTime } from "../api";
 import { useGone, useLoad } from "../hooks";
 import { dropDraft, openAppAccounts, openSettingsSection, useStore } from "../store";
-import { AccountLabel, accountOf, AppPage, closeAndFocus, type NewConnector } from "./AppAccounts";
+import { AccountLabel, accountOf, AppPage, closeAndFocus, Rename, type NewConnector } from "./AppAccounts";
 import { BotAvatar } from "./BotAvatar";
 import { Modal } from "./Modal";
 import { AppsSection } from "./Apps";
@@ -286,13 +286,20 @@ export function useAccountFlow({ status, botId, onReady, onClose, onDialogClosed
   const accessOf = (id: string) => status?.access.find((a) => a.connectorId === id);
 
   const finish = async (c: Connector) => {
+    await onReady(c);
     unfinished.current = null;
-    onClose();
+    if (!gone.current) onClose();
+  };
+
+  const finishSignIn = async (c: Connector, name = c.name) => {
+    setBusy(true);
     try {
-      await onReady(c);
+      if (name !== c.name) await api.patch(`/api/connectors/${c.id}/draft`, { name });
+      await finish({ ...c, name });
     } catch (e) {
-      dropDraft(c.id);
-      toast.error((e as Error).message);
+      if (!gone.current) toast.error((e as Error).message);
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -305,9 +312,8 @@ export function useAccountFlow({ status, botId, onReady, onClose, onDialogClosed
       const fresh = await api.post<ConnectorStatus>(`/api/connectors/${c.id}/check`, { botId });
       if (gone.current) return;
       const access = fresh.access.find((a) => a.connectorId === c.id);
-      const isDraft = !fresh.connectors.some((x) => x.id === c.id);
       if (access && NEEDS_SIGN_IN.has(access.auth)) return void signIn.begin(c, access);
-      if (access?.auth === "error" || (isDraft && access?.problem)) throw new Error(access.problem || `Can't reach ${c.name}.`);
+      if (access?.auth === "error") throw new Error(access.problem || `Can't reach ${c.name}.`);
       await finish(c);
     } catch (e) {
       if (gone.current) return;
@@ -320,6 +326,8 @@ export function useAccountFlow({ status, botId, onReady, onClose, onDialogClosed
   };
 
   const connector = signIn.flow?.connector;
+  const saved = status?.connectors ?? [];
+  const clash = !!connector && !saved.some((c) => c.id === connector.id) && nameTaken(connector.name, saved);
   const dialog = form ? (
     <ConnectorForm
       initial={form}
@@ -335,10 +343,12 @@ export function useAccountFlow({ status, botId, onReady, onClose, onDialogClosed
     <SignInDialog
       flow={signIn.flow}
       access={accessOf(connector.id)}
+      busy={busy}
+      rename={clash && !busy && <Rename connector={connector} others={saved} onSave={(name) => finishSignIn(connector, name)} onClose={onClose} />}
       onRetry={() => signIn.begin(connector, accessOf(connector.id))}
       onClosed={onDialogClosed}
       onClose={() => {
-        if (accessOf(connector.id)?.auth === "signed-in") void finish(connector);
+        if (accessOf(connector.id)?.auth === "signed-in" && !clash && !busy) void finishSignIn(connector);
         else onClose();
       }}
     />
@@ -784,7 +794,23 @@ function CheckStatus({ check, usesPlugins }: { check: ConnectorCheck; usesPlugin
   }
 }
 
-function SignInDialog({ flow, access, onRetry, onClose, onClosed }: { flow: SignInFlow; access?: ConnectorAccess; onRetry(): void; onClose(): void; onClosed?(event: Event): void }) {
+function SignInDialog({
+  flow,
+  access,
+  busy,
+  rename,
+  onRetry,
+  onClose,
+  onClosed,
+}: {
+  flow: SignInFlow;
+  access?: ConnectorAccess;
+  busy?: boolean;
+  rename?: ReactNode;
+  onRetry(): void;
+  onClose(): void;
+  onClosed?(event: Event): void;
+}) {
   const [address, setAddress] = useState("");
   const [finishing, setFinishing] = useState(false);
   const [finishError, setFinishError] = useState("");
@@ -815,11 +841,13 @@ function SignInDialog({ flow, access, onRetry, onClose, onClosed }: { flow: Sign
             <p role="status" className="flex items-center gap-2 font-medium">
               <Check className="size-4 flex-none" aria-hidden /> Signed in to {name}.
             </p>
-            <div className="flex justify-end">
-              <Button className="rounded-full px-6" onClick={onClose}>
-                Done
-              </Button>
-            </div>
+            {rename || (
+              <div className="flex justify-end">
+                <Button className="rounded-full px-6" disabled={busy} onClick={onClose}>
+                  Done
+                </Button>
+              </div>
+            )}
           </>
         ) : (
           <>
