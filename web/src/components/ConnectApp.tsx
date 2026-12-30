@@ -29,6 +29,8 @@ function accessCaption(bot: Bot | undefined, botName: string) {
   return `${botName} can use connected apps without asking first. Disconnect at any time.`;
 }
 
+const UNSETTLED = new Set<ConnectorCheck["state"] | undefined>(["checking", "unchecked", undefined]);
+
 function unconfirmedText(access?: ConnectorAccess, check?: ConnectorCheck["state"]) {
   if (check === "ready") return "";
   if (!access || access.auth === "unknown") return "Checking…";
@@ -54,11 +56,13 @@ export function ConnectorCard({ part, index, message }: CardProps) {
     const auth = accessOf(id)?.auth;
     return !!auth && (NEEDS_SIGN_IN.has(auth) || auth === "error");
   };
-  const pendingText = (id?: string) => unconfirmedText(accessOf(id), live?.checks.find((c) => c.connectorId === id && c.botId === part.botId)?.state);
+  const checkOf = (id?: string) => live?.checks.find((c) => c.connectorId === id && c.botId === part.botId)?.state;
+  const pendingText = (id?: string) => unconfirmedText(accessOf(id), checkOf(id));
   const own = live?.connectors.find((c) => c.id === part.connectorId);
   const isAccount = (c: Connector) => (own ? appKey(c) === appKey(own) : isAccountOf(part, c));
   const usable = (live?.connectors ?? []).filter((c) => isAccount(c) && !!bot?.connectorIds.includes(c.id) && !needsAuth(c.id));
   const working = usable.filter((c) => !pendingText(c.id));
+  const confirmed = working.filter((c) => c.kind !== "http" || !UNSETTLED.has(checkOf(c.id))).length;
   const ownOrFirst = (list: Connector[]) => list.find((c) => c.id === part.connectorId) ?? list[0];
   const current = ownOrFirst(working) ?? ownOrFirst(usable);
   const attached = !retired && checkLive && (live ? !!current : !!bot?.connectorIds.includes(part.connectorId!));
@@ -85,7 +89,7 @@ export function ConnectorCard({ part, index, message }: CardProps) {
             ) : status.error ? (
               "Couldn't check"
             ) : (
-              unconfirmed || <span role="status">{working.length > 1 ? `Connected · ${working.length} accounts` : "Connected"}</span>
+              unconfirmed || <span role="status">{confirmed > 1 ? `Connected · ${confirmed} accounts` : "Connected"}</span>
             )}
           </div>
         </div>
