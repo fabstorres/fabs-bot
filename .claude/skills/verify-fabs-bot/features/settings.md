@@ -11,11 +11,12 @@ The gear at the bottom of the sidebar opens Settings in a shadcn dialog over the
 - `settings-phone` shows the section list at 430px, opens a section inside the dialog with `Back`, and returns to the list. Close returns to the bot list.
 - `settings-theme` switches the whole app between `System`, `Light`, and `Dark` at once, keeps the choice across reloads without a light flash, and with `System` follows the device setting live. Dark is near-black, with the sidebar a shade darker than the chat.
 - `settings-accent` picks the accent color from two swatches, `Neutral` (the default) and `Bot color`. Bot color paints your message bubbles and the `Send`/`Stop` button in each 1:1 chat with that bot's color, in light and dark. Text on it stays readable: white on deep colors, dark on light ones, and a near-black bot keeps the neutral bubble. Group chats stay neutral. The choice survives reloads.
-- `settings-focus` moves keyboard focus with each step: the section heading when a section opens from outside it, the `Settings` heading on the phone list, the section you came from when going back to the list, and the gear once Settings closes. Tab and Shift+Tab stay inside the dialog.
+- `settings-focus` moves keyboard focus with each step: the section heading when a section opens from outside it, the `Settings` heading on the phone list, the section you came from when going back to the list, and the control that opened Settings once it closes, or the gear when that control is gone. Tab and Shift+Tab stay inside the dialog.
 
 ## How to get to it (user POV)
 
-- Sidebar `Settings` (the gear, top, next to `+`), on desktop or phone.
+- Sidebar `Settings` (the gear, bottom), on desktop or phone.
+- A section by name, or by what's inside it, in the search palette (`Ctrl+K`).
 
 ## Driving it with control-fabs
 

@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import type { Bot, Thread } from "../../../shared/types";
 import { api, formatTime } from "../api";
 import { useWide } from "../hooks";
+import { withMod } from "../shortcuts";
 import {
   focusChat,
   hasChats,
@@ -15,7 +16,6 @@ import {
   openModal,
   openNestedThread,
   openSettings,
-  openSettingsSection,
   openThread,
   startCreating,
   threadTitle,
@@ -28,6 +28,7 @@ import { PcMenu } from "./PcMenu";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "@/components/ui/context-menu";
+import { Kbd } from "@/components/ui/kbd";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { WindowControls } from "./WindowControls";
 import { cn } from "@/lib/utils";
@@ -39,14 +40,14 @@ const rowId = (r: Row) => (r.kind === "bot" ? r.bot.id : r.thread.id);
 const isLead = (r: Row) => r.kind === "bot" && r.bot.isTeamLead;
 const leadGroup = (bot: Bot) => (bot.isTeamLead ? { role: "group", "aria-label": "Team lead" } : {});
 
-/**
- * One row per bot (its direct chats rolled up) plus one per group chat, most recent first.
- * Backchannels have no row, so a question waiting in one is surfaced on both bots' rows.
- */
-function useRows(filter: string): Row[] {
+export function updateChat(action: Promise<unknown>) {
+  void action.catch((e: Error) => toast.error("Couldn't update this chat", { description: e.message }));
+}
+
+export function useRows() {
   const bots = useStore((s) => s.bots);
   const threads = useStore((s) => s.threads);
-  const search = filter.trim().toLowerCase();
+  const pins = useStore((s) => s.pins);
   const rows: Row[] = [
     ...bots.map((bot) => {
       const mine = threads.filter((t) => isDirectWith(t, bot.id));
@@ -54,54 +55,30 @@ function useRows(filter: string): Row[] {
       return { kind: "bot" as const, bot, threads: mine, pending, at: Math.max(mine[0]?.updatedAt ?? bot.createdAt, pending?.updatedAt ?? 0) };
     }),
     ...threads.filter((t) => t.kind === "group").map((thread) => ({ kind: "group" as const, thread, at: thread.updatedAt })),
-  ];
-  return rows
-    .filter((r) => {
-      if (!search) return true;
-      const text = r.kind === "bot" ? `${r.bot.name} ${r.bot.label} ${r.bot.role} ${r.threads[0]?.preview ?? ""}` : `${threadTitle(r.thread, bots)} ${r.thread.preview}`;
-      return text.toLowerCase().includes(search);
-    })
-    .sort((a, b) => b.at - a.at);
+  ].sort((a, b) => b.at - a.at);
+  const pinned = [...rows.filter(isLead), ...pins.flatMap((id) => rows.find((r) => rowId(r) === id && !isLead(r)) ?? [])];
+  return { pinned, rest: rows.filter((r) => !pinned.includes(r)) };
 }
 
 export function Sidebar() {
   const anyChats = useStore(hasChats);
   const creating = useStore((s) => s.creating);
-  const search = useStore((s) => s.search);
-  const pins = useStore((s) => s.pins);
   const collapsed = useStore((s) => s.sidebarCollapsed);
   const wide = useWide();
-  const rail = collapsed && wide;
-  const rows = useRows(rail ? "" : search);
-  const pinned = search && !rail ? [] : [...rows.filter(isLead), ...pins.flatMap((id) => rows.find((r) => rowId(r) === id && !isLead(r)) ?? [])];
-  const rest = rows.filter((r) => !pinned.includes(r));
+  const { pinned, rest } = useRows();
 
-  if (rail) return <Rail pinned={pinned} rest={rest} />;
+  if (collapsed && wide) return <Rail pinned={pinned} rest={rest} />;
 
   return (
     <aside aria-label="Bots" className="flex h-full w-full flex-col bg-sidebar md:w-80 md:border-r md:border-sidebar-border">
       <header className="window-drag traffic-lights-space flex items-center gap-1 px-4 pt-4 pb-2">
         <WindowControls />
         <h1 className="flex-1 text-lg font-semibold tracking-tight md:sr-only [[data-title-bar]_&]:sr-only">Fabs Bot</h1>
-        <Button id="open-limits" variant="ghost" size="icon" className="ml-auto rounded-full" onClick={openLimits} aria-label="Limits" title="Limits">
-          <Gauge className="size-5" />
-        </Button>
+        <SearchButton side="bottom" className="ml-auto" />
         <Button id="new-bot" variant="ghost" size="icon" className="rounded-full" onClick={startCreating} aria-label="New bot" title="New bot">
           <Plus className="size-5" />
         </Button>
       </header>
-      {anyChats && (
-        <label className="mx-3 mb-2 flex items-center gap-2 rounded-xl bg-black/5 px-3 py-2 text-muted-foreground transition-[color,box-shadow] focus-within:bg-black/7 focus-within:ring-[3px] focus-within:ring-ring/50 dark:bg-input/40 dark:inset-ring dark:inset-ring-input dark:focus-within:bg-input/60">
-          <Search className="size-4" />
-          <input
-            value={search}
-            placeholder="Search"
-            aria-label="Search bots"
-            className="min-w-0 flex-1 bg-transparent text-[15px] text-foreground outline-none placeholder:text-muted-foreground"
-            onChange={(e) => useStore.setState({ search: e.target.value })}
-          />
-        </label>
-      )}
       <div className="flex min-h-0 flex-1 flex-col">
         {pinned.length > 0 && (
           <div
@@ -138,12 +115,14 @@ export function Sidebar() {
               {r.kind === "bot" ? <BotRow bot={r.bot} threads={r.threads} pending={r.pending} /> : <GroupRow thread={r.thread} />}
             </RowMenu>
           ))}
-          {anyChats && search && rows.length === 0 && <p className="mt-10 text-center text-sm text-muted-foreground">Nothing matches "{search}".</p>}
         </nav>
       </div>
       <footer className="flex items-center gap-1 px-3 pt-2 pb-[max(12px,env(safe-area-inset-bottom))]">
         <PcMenu />
-        <Button id="open-settings" variant="ghost" size="icon" className="ml-auto rounded-full" onClick={() => openSettings()} aria-label="Settings" title="Settings">
+        <Button id="open-limits" variant="ghost" size="icon" className="ml-auto rounded-full" onClick={openLimits} aria-label="Limits" title="Limits">
+          <Gauge className="size-5" />
+        </Button>
+        <Button id="open-settings" variant="ghost" size="icon" className="rounded-full" onClick={() => openSettings()} aria-label="Settings" title="Settings">
           <Settings className="size-5" />
         </Button>
       </footer>
@@ -177,7 +156,6 @@ function RowMenu({ row, children }: { row: Row; children: ReactNode }) {
   const threads = row.kind === "bot" ? row.threads : [row.thread];
   const unread = threads.filter((t) => t.unread > 0);
   const chat = useStore((s) => threads.find((t) => t.id === s.openThreadId)) ?? threads[0];
-  const run = (action: Promise<unknown>) => void action.catch((e: Error) => toast.error("Couldn't update this chat", { description: e.message }));
 
   async function copyId(threadId: string) {
     if (await copyToClipboard(threadId)) toast.success("Conversation ID copied");
@@ -191,23 +169,23 @@ function RowMenu({ row, children }: { row: Row; children: ReactNode }) {
       </ContextMenuTrigger>
       <ContextMenuContent data-chat={id} className="w-56" aria-label="Chat menu" onCloseAutoFocus={() => focusChat(id)}>
         {!isLead(row) && (
-          <ContextMenuItem onSelect={() => run(pinned ? api.del(`/api/pins/${id}`) : api.put(`/api/pins/${id}`, {}))}>
+          <ContextMenuItem onSelect={() => updateChat(pinned ? api.del(`/api/pins/${id}`) : api.put(`/api/pins/${id}`, {}))}>
             {pinned ? <PinOff /> : <Pin />} {pinned ? "Unpin" : "Pin"}
           </ContextMenuItem>
         )}
         {chat && (
           <>
             {unread.length > 0 ? (
-              <ContextMenuItem onSelect={() => run(Promise.all(unread.map((t) => markRead(t.id))))}>
+              <ContextMenuItem onSelect={() => updateChat(Promise.all(unread.map((t) => markRead(t.id))))}>
                 <Bell /> Mark as read
               </ContextMenuItem>
             ) : (
-              <ContextMenuItem onSelect={() => run(markUnread(chat.id))}>
+              <ContextMenuItem onSelect={() => updateChat(markUnread(chat.id))}>
                 <BellDot /> Mark as unread
               </ContextMenuItem>
             )}
             <ContextMenuSeparator />
-            <ContextMenuItem onSelect={() => run(copyId(chat.id))}>
+            <ContextMenuItem onSelect={() => updateChat(copyId(chat.id))}>
               <Copy /> Copy conversation ID
             </ContextMenuItem>
           </>
@@ -365,6 +343,12 @@ function RowShell({
   );
 }
 
+export async function openBot(bot: Bot, pending?: Thread) {
+  if (pending?.kind === "backchannel") openNestedThread(pending.id);
+  else if (pending) openThread(pending.id);
+  else await openDirect(bot.id).catch((e: Error) => toast.error(`Couldn't open ${bot.name}`, { description: e.message }));
+}
+
 function useBotRow(bot: Bot, threads: Thread[], pending?: Thread) {
   const status = useStore((s) => s.statuses[bot.id]);
   const current = useStore((s) => s.threads.find((t) => t.id === s.openThreadId));
@@ -376,12 +360,7 @@ function useBotRow(bot: Bot, threads: Thread[], pending?: Thread) {
     <span className="text-amber-600">Waiting for you in {threadTitle(pending, bots)}</span>
   ) : null;
   const flag: Flag = pending ? "needs" : threads.some((t) => t.unread > 0) ? "unread" : null;
-  const open = () => {
-    if (pending?.kind === "backchannel") openNestedThread(pending.id);
-    else if (pending) openThread(pending.id);
-    else void openDirect(bot.id);
-  };
-  return { active: !!current && isDirectWith(current, bot.id), flag, note, open };
+  return { active: !!current && isDirectWith(current, bot.id), flag, note, open: () => openBot(bot, pending) };
 }
 
 function BotRow({ bot, threads, pending }: { bot: Bot; threads: Thread[]; pending?: Thread }) {
@@ -460,7 +439,8 @@ function Rail({ pinned, rest }: { pinned: Row[]; rest: Row[] }) {
           <RailButton id="new-bot" label="New bot" onClick={startCreating}>
             <Plus className="size-5" />
           </RailButton>
-          <RailButton label="Plugins" onClick={() => openSettingsSection("plugins")}>
+          <SearchButton side="right" />
+          <RailButton label="Plugins" onClick={() => openSettings("plugins")}>
             <Plug className="size-5" />
           </RailButton>
           <RailButton id="open-limits" label="Limits" onClick={openLimits}>
@@ -472,6 +452,23 @@ function Rail({ pinned, rest }: { pinned: Row[]; rest: Row[] }) {
           </RailButton>
         </footer>
       </aside>
+    </TooltipProvider>
+  );
+}
+
+function SearchButton({ side, className }: { side: "bottom" | "right"; className?: string }) {
+  return (
+    <TooltipProvider delayDuration={150}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button variant="ghost" size="icon" className={cn("rounded-full", className)} onClick={() => openModal({ kind: "palette" })} aria-label="Search">
+            <Search className="size-5" />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent side={side} sideOffset={8}>
+          Search <Kbd className="ml-1">{withMod("K")}</Kbd>
+        </TooltipContent>
+      </Tooltip>
     </TooltipProvider>
   );
 }

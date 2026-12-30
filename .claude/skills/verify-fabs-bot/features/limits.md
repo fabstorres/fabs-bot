@@ -1,6 +1,6 @@
 # Limits
 
-The gauge at the top of the sidebar, next to New bot, opens Limits, one dialog that shows how much usage is left on this PC's Claude Code, Codex and Antigravity CLI logins at a glance. It has no nav and no sections: a header (`Limits`, a `Checked …` note, `Refresh`, `Close limits`) over one scrolling page with a Claude Code section, then Codex, then Antigravity CLI. All three are checked in parallel when it opens. It is the size of Settings on desktop and full screen at 430px. Each check reads the CLI's own usage report without starting a chat or a model turn.
+The gauge at the bottom of the sidebar, next to Settings, opens Limits, one dialog that shows how much usage is left on this PC's Claude Code, Codex and Antigravity CLI logins at a glance. It has no nav and no sections: a header (`Limits`, a `Checked …` note, `Refresh`, `Close limits`) over one scrolling page with a Claude Code section, then Codex, then Antigravity CLI. All three are checked in parallel when it opens. It is the size of Settings on desktop and full screen at 430px. Each check reads the CLI's own usage report without starting a chat or a model turn.
 
 ## Sub-features
 
@@ -11,11 +11,12 @@ The gauge at the top of the sidebar, next to New bot, opens Limits, one dialog t
 - `limits-extras` shows Codex reset credits on a small muted line with a reset icon right under the Weekly bar (`3 resets available · next expires in 9d`, the expiry has the exact time in a tooltip). Display only. Claude extra usage (`Extra usage · <n>% used`, only when enabled) and Codex credits (`Credits · …`) are small text under that provider's cards.
 - `limits-states` shows a compact muted card in the provider's section: `isn't installed` when the CLI's binary isn't found, a sign-in hint when the login reports no limits (for Antigravity: when agy isn't signed in), `Update agy` when agy is too old for `agy usage`, and the error text when the check fails with no earlier result. A failed refresh keeps the last result with a small `Couldn't refresh: …. Showing the last result.` line.
 - `limits-refresh` re-checks every provider with `Refresh` (the note reads `Checking…`, then `Checked just now`). The server keeps each result for 60 s and shares one check between concurrent requests. `?refresh=1` skips the 60 s cache.
-- `limits-focus` returns focus to `open-limits` after `Close limits` or Escape.
+- `limits-focus` returns focus to what opened Limits after `Close limits` or Escape: `open-limits`, or where you were when you picked it in the search.
 
 ## How to get to it (user POV)
 
-- Sidebar `Limits` (the gauge, top, next to `+`), on desktop or phone.
+- Sidebar `Limits` (the gauge, bottom, next to the gear), on desktop or phone.
+- `Limits` in the search palette (`Ctrl+K`).
 
 ## Driving it with control-fabs
 

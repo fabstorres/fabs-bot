@@ -10,6 +10,7 @@ import { EditorContent, type NodeViewProps, NodeViewWrapper, ReactNodeViewRender
 import type { SuggestionProps } from "@tiptap/suggestion";
 import { DELETED_BOT, handleOf, mentionOf, splitMarkdownMentions } from "../../../shared/mentions";
 import type { Bot } from "../../../shared/types";
+import { pressedEnter } from "../shortcuts";
 import { useStore } from "../store";
 import { BotAvatar } from "./BotAvatar";
 import { MentionChip } from "./MentionChip";
@@ -78,9 +79,9 @@ export function MentionInput({ ref, value, onChange, onSubmit, bots, placeholder
       else return false;
       return true;
     }
-    if (e.key !== "Enter" || e.shiftKey || e.isComposing) return false;
-    onSubmit(editor.getText({ blockSeparator: "\n" }));
-    return true;
+    const enter = pressedEnter(e);
+    if (enter === "send") onSubmit(editor.getText({ blockSeparator: "\n" }));
+    return !!enter;
   }
 
   const editor = useEditor({
