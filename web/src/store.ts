@@ -380,8 +380,9 @@ export function openSettingsSection(section?: SettingsSection) {
 export const restoreView = () => show(history.state?.view ?? {});
 
 export function goBack() {
-  if (history.state?.stacked) history.back();
-  else show({});
+  if (history.state?.stacked) return history.back();
+  history.replaceState(null, "");
+  show({});
 }
 
 export async function openDirect(botId: string) {
