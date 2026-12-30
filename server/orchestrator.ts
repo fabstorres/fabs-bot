@@ -286,15 +286,18 @@ export function removeFromGroup(threadId: string, botId: string) {
   return thread;
 }
 
+function showRunningTurn(botId: string, leftThreadId?: string) {
+  const running = [...live].filter(([k]) => k.endsWith(`:${botId}`) && !k.startsWith(`${leftThreadId}:`));
+  const asking = running.find(([, turn]) => turn.parts.some((p) => p.type === "approval" && !p.decision));
+  const [turnKey] = asking ?? running[0] ?? [];
+  const status = asking ? ({ state: "blocked", text: "Waiting for your approval" } as const) : ({ state: "thinking", text: "Thinking…" } as const);
+  if (turnKey) setStatus(botId, { ...status, threadId: turnKey.slice(0, turnKey.indexOf(":")) });
+  return !!turnKey;
+}
+
 export function settleStatusesIn(threadId: string, bots = db.listBots()) {
   for (const bot of bots) {
-    if (getStatus(bot.id).threadId !== threadId) continue;
-    const others = [...live].filter(([k]) => k.endsWith(`:${bot.id}`) && !k.startsWith(`${threadId}:`));
-    const asking = others.find(([, turn]) => turn.parts.some((p) => p.type === "approval" && !p.decision));
-    const [other] = asking ?? others[0] ?? [];
-    const status = asking ? ({ state: "blocked", text: "Waiting for your approval" } as const) : ({ state: "thinking", text: "Thinking…" } as const);
-    if (other) setStatus(bot.id, { ...status, threadId: other.slice(0, other.indexOf(":")) });
-    else settle(bot.id);
+    if (getStatus(bot.id).threadId === threadId && !showRunningTurn(bot.id, threadId)) settle(bot.id);
   }
 }
 
@@ -1376,9 +1379,7 @@ function stopWaiting(threadId: string, botId: string) {
   if (status.threadId !== threadId || status.text !== WAITING_FOR_ANSWER) return;
   const asking = db.listMessages(threadId).some((m) => m.botId === botId && m.parts.some((p) => p.type === "question" && isOpen(p) && !p.greeting));
   if (asking) return;
-  const running = [...live.keys()].find((k) => k.endsWith(`:${botId}`));
-  if (running) setStatus(botId, { state: "thinking", text: "Thinking…", threadId: running.slice(0, running.indexOf(":")) });
-  else rest(botId);
+  if (!showRunningTurn(botId)) rest(botId);
 }
 
 async function groupRound(threadId: string, afterSeq: number, botIds: string[], first?: Saved) {

@@ -13,7 +13,7 @@ process.env.FABS_DATA_DIR = join(scratch, "data");
 process.env.FABS_WORK_ROOT = join(scratch, "work");
 const db = await import("./db");
 const { MAX_HOPS } = await import("./config");
-const { answerCard, closeSet, compactFreshHistory, harnessPrefix, isBusy, kickoff, lastPartSummary, messageBot, postUserMessage, removeBot, replyToCard, runTurn, setBatchWindow, stopTurns, systemPrompt, WAITING_FOR_ANSWER } = await import("./orchestrator");
+const { answerCard, closeSet, compactFreshHistory, harnessPrefix, isBusy, kickoff, lastPartSummary, messageBot, postUserMessage, removeBot, replyToCard, runTurn, setBatchWindow, stopTurns, systemPrompt, turnsByToken, WAITING_FOR_ANSWER } = await import("./orchestrator");
 const { providers } = await import("./providers");
 const { getStatus, setStatus, subscribe } = await import("./bus");
 
@@ -365,6 +365,19 @@ test("a group message to another bot closes the card and stops the asker waiting
   await postUserMessage(thread.id, [{ type: "text", text: `${mentionOf(design)} hello` }]);
   expect(getStatus(card.botId!)).toMatchObject({ state: "idle", text: "" });
   await idle();
+});
+
+test("closing a set shows the approval its bot still waits for in another chat", async () => {
+  const { thread, card } = askSet("Juggler", design);
+  const elsewhere = db.createThread("direct", [card.botId!], "");
+  const running = () => [...turnsByToken.values()].find((turn) => turn.threadId === elsewhere.id);
+  await postUserMessage(elsewhere.id, [{ type: "text", text: "List the files" }]);
+  await until(() => !!running());
+  running()!.addPart({ type: "approval", requestId: "r1", tool: "Bash", summary: "ls" });
+  setStatus(card.botId!, { state: "blocked", text: WAITING_FOR_ANSWER, threadId: thread.id });
+  await closeSet(card.id, 0);
+  expect(getStatus(card.botId!)).toMatchObject({ state: "blocked", text: "Waiting for your approval", threadId: elsewhere.id });
+  await until(() => !isBusy(elsewhere.id, card.botId!));
 });
 
 test("closing one of two open sets keeps the bot waiting for the other", async () => {
