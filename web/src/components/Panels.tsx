@@ -269,9 +269,15 @@ function useSignIn() {
   return { flow, begin, end: () => setFlow(null) };
 }
 
-type AccountFlow = { status?: ConnectorStatus; botId?: string; onReady(c: Connector): Promise<unknown>; onClose(): void };
+type AccountFlow = {
+  status?: ConnectorStatus;
+  botId?: string;
+  onReady(c: Connector): Promise<unknown>;
+  onClose(): void;
+  onDialogClosed?(event: Event): void;
+};
 
-export function useAccountFlow({ status, botId, onReady, onClose }: AccountFlow) {
+export function useAccountFlow({ status, botId, onReady, onClose, onDialogClosed }: AccountFlow) {
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState<NewConnector | null>(null);
   const signIn = useSignIn();
@@ -319,6 +325,7 @@ export function useAccountFlow({ status, botId, onReady, onClose }: AccountFlow)
       initial={form}
       callbackUrl={status?.callbackUrl ?? ""}
       onDone={onClose}
+      onClosed={onDialogClosed}
       onSaved={(c) => {
         setForm(null);
         void proceed(c);
@@ -329,6 +336,7 @@ export function useAccountFlow({ status, botId, onReady, onClose }: AccountFlow)
       flow={signIn.flow}
       access={accessOf(connector.id)}
       onRetry={() => signIn.begin(connector, accessOf(connector.id))}
+      onClosed={onDialogClosed}
       onClose={() => {
         if (accessOf(connector.id)?.auth === "signed-in") void finish(connector);
         else onClose();
@@ -340,7 +348,15 @@ export function useAccountFlow({ status, botId, onReady, onClose }: AccountFlow)
 }
 
 export function AddAccount({ app, status, children, ...flowProps }: AccountFlow & { app: Connector; status: ConnectorStatus; children?: ReactNode }) {
-  const flow = useAccountFlow({ status, ...flowProps });
+  const labelRef = useRef<HTMLInputElement>(null);
+  const flow = useAccountFlow({
+    status,
+    ...flowProps,
+    onDialogClosed: (e) => {
+      e.preventDefault();
+      labelRef.current?.focus();
+    },
+  });
   const add = (label: string) => {
     const { account, typed } = accountOf(app, status.access.find((a) => a.connectorId === app.id), label);
     const draft = { ...account, draft: true };
@@ -349,7 +365,7 @@ export function AddAccount({ app, status, children, ...flowProps }: AccountFlow 
   };
   return (
     <>
-      <AccountLabel app={app} connectors={status.connectors} busy={flow.busy || !!flow.dialog} onConnect={add} onClose={flowProps.onClose}>
+      <AccountLabel inputRef={labelRef} app={app} connectors={status.connectors} busy={flow.busy || !!flow.dialog} onConnect={add} onClose={flowProps.onClose}>
         {children}
       </AccountLabel>
       {flow.dialog}
@@ -768,7 +784,7 @@ function CheckStatus({ check, usesPlugins }: { check: ConnectorCheck; usesPlugin
   }
 }
 
-function SignInDialog({ flow, access, onRetry, onClose }: { flow: SignInFlow; access?: ConnectorAccess; onRetry(): void; onClose(): void }) {
+function SignInDialog({ flow, access, onRetry, onClose, onClosed }: { flow: SignInFlow; access?: ConnectorAccess; onRetry(): void; onClose(): void; onClosed?(event: Event): void }) {
   const [address, setAddress] = useState("");
   const [finishing, setFinishing] = useState(false);
   const [finishError, setFinishError] = useState("");
@@ -789,7 +805,7 @@ function SignInDialog({ flow, access, onRetry, onClose }: { flow: SignInFlow; ac
   };
 
   return (
-    <Modal title={`Sign in to ${name}`} onClose={onClose}>
+    <Modal title={`Sign in to ${name}`} onClose={onClose} onCloseAutoFocus={onClosed}>
       <div className="flex flex-col gap-4">
         <p className="text-sm text-muted-foreground">
           Fabs Bot holds this sign-in on this PC and shares it with every bot that has {name} turned on, on any provider.
@@ -982,11 +998,13 @@ function ConnectorForm({
   callbackUrl,
   onDone,
   onSaved,
+  onClosed,
 }: {
   initial: NewConnector;
   access?: ConnectorAccess;
   callbackUrl: string;
   onDone(): void;
+  onClosed?(event: Event): void;
   onSaved?(c: Connector): void;
 }) {
   const [c, setC] = useState(initial);
@@ -1002,7 +1020,7 @@ function ConnectorForm({
   const leftBehind = moved && Object.keys(initial.kind === "http" ? initial.headers : initial.env).length > 0;
   const duplicate = c.kind === "http" ? duplicateName(rowNames(headers), true) : duplicateName(rowNames(env));
   return (
-    <Modal title={initial.id ? `Edit ${initial.name}` : `Add ${initial.name}`} onClose={onDone}>
+    <Modal title={initial.id ? `Edit ${initial.name}` : `Add ${initial.name}`} onClose={onDone} onCloseAutoFocus={onClosed}>
       <div className="flex flex-col gap-4">
         {initial.blurb && <p className="text-sm text-muted-foreground">{initial.blurb}</p>}
         <FormField label="Name">

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useState, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { ChevronLeft, Pencil, Plus } from "lucide-react";
 import { CONNECTOR_PRESETS, type ConnectorPreset } from "../../../shared/templates";
@@ -47,6 +47,7 @@ export function closeAndFocus(close: () => void, id: string) {
 }
 
 export function AccountLabel({
+  inputRef,
   app,
   connectors,
   busy,
@@ -54,6 +55,7 @@ export function AccountLabel({
   onConnect,
   onClose,
 }: {
+  inputRef: RefObject<HTMLInputElement | null>;
   app: Connector;
   connectors: Connector[];
   busy: boolean;
@@ -78,6 +80,7 @@ export function AccountLabel({
     >
       <div className="flex flex-wrap items-center justify-end gap-2">
         <Input
+          ref={inputRef}
           autoFocus
           aria-label="Account label"
           className="min-w-60 flex-1"
