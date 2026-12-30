@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ChevronLeft, ChevronRight, Monitor, Palette, Plug, Search, SquareTerminal, X, type LucideIcon } from "lucide-react";
-import { closeSettings, openSettingsSection, type SettingsSection } from "../store";
+import { closeSettings, focusOpener, openSettingsSection, type SettingsSection } from "../store";
 import { setAccent, setTheme, useTheme, type Accent, type Theme } from "../theme";
 import { COLORS } from "../../../shared/templates";
 import { PluginsSettings, ThisPcSettings } from "./Panels";
@@ -50,7 +50,7 @@ export function SettingsDialog({ section }: { section?: SettingsSection }) {
         }}
         onCloseAutoFocus={(e) => {
           e.preventDefault();
-          document.getElementById("open-settings")?.focus();
+          focusOpener("open-settings");
         }}
       >
         <DialogTitle className="sr-only">Settings</DialogTitle>

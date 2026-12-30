@@ -4,7 +4,7 @@ import { LIMITS_PROVIDERS, percentLeft, timeSpan } from "../../../shared/limits"
 import type { LimitsProviderId, ProviderLimits, UsageWindow } from "../../../shared/types";
 import { api } from "../api";
 import { useLoad, useNow } from "../hooks";
-import { closeLimits } from "../store";
+import { closeLimits, focusOpener } from "../store";
 import { ProviderIcon } from "./ProviderIcon";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -69,7 +69,7 @@ export function LimitsDialog() {
         }}
         onCloseAutoFocus={(e) => {
           e.preventDefault();
-          document.getElementById("open-limits")?.focus();
+          focusOpener("open-limits");
         }}
       >
         <header className="flex h-14 flex-none items-center gap-2 border-b pr-3 pl-4 md:pl-6">

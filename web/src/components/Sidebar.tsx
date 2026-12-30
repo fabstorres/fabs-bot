@@ -16,7 +16,6 @@ import {
   openModal,
   openNestedThread,
   openSettings,
-  openSettingsSection,
   openThread,
   startCreating,
   threadTitle,
@@ -441,7 +440,7 @@ function Rail({ pinned, rest }: { pinned: Row[]; rest: Row[] }) {
             <Plus className="size-5" />
           </RailButton>
           <SearchButton side="right" />
-          <RailButton label="Plugins" onClick={() => openSettingsSection("plugins")}>
+          <RailButton label="Plugins" onClick={() => openSettings("plugins")}>
             <Plug className="size-5" />
           </RailButton>
           <RailButton id="open-limits" label="Limits" onClick={openLimits}>

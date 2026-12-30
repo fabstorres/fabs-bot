@@ -353,9 +353,9 @@ export const openThread = (threadId: string) => go({ thread: threadId }, false);
 /** Stacks on top of the current chat, so Back returns to it. */
 export const openNestedThread = (threadId: string) => go({ thread: threadId }, true);
 export const startCreating = () => go({ creating: true }, false);
-export const openSettings = (section?: SettingsSection) => set({ settings: { section: section ?? (wide() ? "providers" : undefined) } });
+export const openSettings = (section?: SettingsSection) => set({ settings: { section: section ?? (wide() ? "providers" : undefined) }, modalOpener: focusedOpener() });
 export const closeSettings = () => set({ settings: null });
-export const openLimits = () => set({ limitsOpen: true });
+export const openLimits = () => set({ limitsOpen: true, modalOpener: focusedOpener() });
 export const closeLimits = () => set({ limitsOpen: false });
 export function openSettingsSection(section?: SettingsSection) {
   const previous = get().settings?.section;
@@ -434,11 +434,12 @@ function focusedOpener() {
 
 export const openModal = (modal: Modal) => set({ modal, modalOpener: focusedOpener() });
 
-export function focusOpener() {
+export function focusOpener(fallbackId = "") {
   const { modalOpener } = get();
   modalOpener?.focus();
   const chat = chatOf(modalOpener);
   if (chat) focusChat(chat);
+  if (document.activeElement === document.body) document.getElementById(fallbackId)?.focus();
 }
 
 export const closeModal = () => set({ modal: null });
