@@ -52,7 +52,7 @@ export function NewBot() {
           </Button>
         )}
         <BotAvatar shape={shape} color={color} size={28} />
-        <span className="text-[17px] font-semibold">{name.trim() || "New Bot"}</span>
+        <span className="truncate text-[17px] font-semibold">{name.trim() || "New Bot"}</span>
       </header>
 
       <div className="flex-1 overflow-y-auto px-5 pb-10">
