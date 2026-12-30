@@ -11,6 +11,9 @@ export function duplicateName(names: string[], caseless = false) {
   return null;
 }
 
+export const nameTaken = (name: string, connectors: Pick<Connector, "name">[]) =>
+  connectors.some((c) => c.name.trim().toLowerCase() === name.trim().toLowerCase());
+
 const originOf = (url: string) => {
   try {
     return new URL(url).origin;

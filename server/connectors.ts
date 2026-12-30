@@ -1,9 +1,10 @@
 import { mkdirSync } from "node:fs";
+import { nameTaken } from "../shared/connectors";
 import type { Bot, Connector, ConnectorAccess, ConnectorCheck, ConnectorStatus } from "../shared/types";
 import { publish } from "./bus";
 import { LOCAL_BASE } from "./config";
 import * as db from "./db";
-import { access, bearer, detect, finishSignIn, forget, hasStaticAuth, needsDetect, needsToken, onAuthChange, renew } from "./oauth";
+import { access, bearer, detect, finishSignIn, forget, hasStaticAuth, isAccepted, needsDetect, needsToken, onAuthChange, renew } from "./oauth";
 import { launchFor, providers } from "./providers";
 import { ServerStopping } from "./providers/spawn";
 import { nameKey, type CheckResult, type RunConnector } from "./providers/types";
@@ -23,8 +24,21 @@ export function holdDraft(c: Omit<Connector, "createdAt">): Connector {
   return draft;
 }
 
-export function keepDraft(c: Connector) {
-  if (drafts.delete(c.id)) db.saveConnector(c);
+export function keepDraft(c: Connector): string {
+  if (!drafts.has(c.id)) return "";
+  const { auth, problem } = access(c);
+  if (NO_TOKEN.has(auth)) return `Sign in to ${c.name} first.`;
+  if (auth !== "signed-in" && !isAccepted(c)) return problem || `${c.name} didn't answer the way it should, so it wasn't added. Try again.`;
+  if (nameTaken(c.name, db.listConnectors())) return `Another account is already called ${c.name}. Choose another label.`;
+  drafts.delete(c.id);
+  db.saveConnector(c);
+  return "";
+}
+
+export function renameDraft(id: string, name: string) {
+  const draft = drafts.get(id);
+  if (draft) drafts.set(id, { ...draft, name });
+  return !!draft;
 }
 
 export async function dropDraft(id: string) {

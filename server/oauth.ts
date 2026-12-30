@@ -28,6 +28,7 @@ type Entry = {
   signedInAt?: number;
   expired?: boolean;
   refused?: boolean;
+  accepted?: boolean;
   problem?: string;
   renewProblem?: string;
   signInProblem?: string;
@@ -194,9 +195,11 @@ async function inspect(c: Connector, e: Entry): Promise<void> {
   try {
     res = await probe(c);
   } catch {
+    e.accepted = false;
     e.problem = `Couldn't reach ${where}. Check the URL and that the server is running.`;
     return save();
   }
+  e.accepted = res.ok;
   e.refused = res.status === 401 && !hasStaticAuth(c);
   if (hasStaticAuth(c)) {
     e.required = false;
@@ -250,6 +253,8 @@ async function inspect(c: Connector, e: Entry): Promise<void> {
   e.problem = "";
   save();
 }
+
+export const isAccepted = (c: Connector) => c.kind !== "http" || (entries[c.id]?.url === c.url && entries[c.id]?.accepted === true);
 
 export function needsDetect(c: Connector) {
   const e = entries[c.id];

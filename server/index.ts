@@ -11,7 +11,7 @@ import { BOT_TEMPLATES, CONNECTOR_PRESETS } from "../shared/templates";
 import { DATA_DIR, FILES_DIR, LOCAL_BASE, PORT, SERVE_TARGET_PORT, SHARED_DIR, TAILSCALE_SERVE_PORT, VERSION, WEB_DIST, WORK_ROOT } from "./config";
 import * as db from "./db";
 import { authorized, deviceId, isLoopback, listDevices, localOwner, ownerOnly, newPairingCode, pairCookie, pairDevice, redeemPairingCode, removeDevice, sameOrigin } from "./auth";
-import { botSaved, checkConnector, connectorSaved, connectorStatus, dropDraft, findConnector, finishConnectorSignIn, holdDraft, keepDraft, keepSaved, withoutValues } from "./connectors";
+import { botSaved, checkConnector, connectorSaved, connectorStatus, dropDraft, findConnector, finishConnectorSignIn, holdDraft, keepDraft, keepSaved, renameDraft, withoutValues } from "./connectors";
 import { getLinks, getStatuses, publish, subscribe } from "./bus";
 import { closeAllComputers, computerState, computerViewerMessage, forgetComputer, listComputers, releaseComputer, unwatchComputer, watchComputer } from "./computer";
 import { linkPreview } from "./link-previews";
@@ -555,7 +555,8 @@ route("POST", "/api/messages/:id/connector", async (req, p) => {
     bot.connectorIds.includes(c.id) &&
     (another || (!!part.connected && part.connectorId === c.id && (part.signedInAt ?? null) === (current.signedInAt ?? null)));
   if (alreadyConnected) return bad("that app is already connected", 409);
-  keepDraft(c);
+  const refused = keepDraft(c);
+  if (refused) return bad(refused, 409);
   if (!bot.connectorIds.includes(c.id)) botSaved(bot, saveAndPublish({ ...bot, connectorIds: [...bot.connectorIds, c.id] }));
   editMessageParts(m.id, (parts) => {
     const live = parts[partIndex];
@@ -680,9 +681,15 @@ route("POST", "/api/connectors", async (req) => {
 route("POST", "/api/connectors/:id/draft", (_r, p) => {
   const c = findConnector(p.id!);
   if (!c) return bad("not found", 404);
-  keepDraft(c);
+  const refused = keepDraft(c);
+  if (refused) return bad(refused, 409);
   publish({ type: "connectors" });
   return json({ ok: true });
+});
+route("PATCH", "/api/connectors/:id/draft", async (req, p) => {
+  const name = String((await body(req)).name ?? "").trim();
+  if (!name) return bad("Give the account a name.");
+  return renameDraft(p.id!, name) ? json({ ok: true }) : bad("not found", 404);
 });
 route("DELETE", "/api/connectors/:id/draft", async (_r, p) => {
   await dropDraft(p.id!);
