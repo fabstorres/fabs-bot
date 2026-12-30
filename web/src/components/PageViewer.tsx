@@ -35,7 +35,7 @@ export function PageViewer({ thread, page }: { thread: Thread; page: Page }) {
   const newer = newerVersion(messages ?? [], fileId);
 
   useWindowEvent("keydown", (e) => {
-    if (e.key === "Escape" && !e.defaultPrevented && !e.isComposing) closePage();
+    if (e.key === "Escape" && !e.repeat && !e.defaultPrevented && !e.isComposing) closePage();
   });
 
   return (
