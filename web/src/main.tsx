@@ -4,6 +4,7 @@ import "@fontsource-variable/figtree";
 import "@fontsource-variable/jetbrains-mono";
 import "./index.css";
 import { App } from "./App";
+import { lookAtPointer } from "./lookAtPointer";
 import { pcBridge } from "./pcBridge";
 import { connect } from "./store";
 import { Toaster } from "@/components/ui/sonner";
@@ -15,7 +16,9 @@ const toastOffset = titleBar ? { top: 64 } : undefined;
 connect();
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <App />
+    <div className="contents" {...lookAtPointer}>
+      <App />
+    </div>
     <Toaster position="top-right" offset={toastOffset} mobileOffset={toastOffset} />
   </StrictMode>,
 );

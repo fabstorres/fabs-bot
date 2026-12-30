@@ -92,7 +92,7 @@ export function Enlarged({ bot, surface, chat, card, name, words, old, live, onC
         <View className="min-h-14 flex-row items-center gap-3 px-4 py-1.5">
           <RoundButton icon={X} label="Close" onPress={onClose} />
           <Text role="status" numberOfLines={2} maxFontSizeMultiplier={1.6} className="flex-1 text-sm font-medium">
-            {mine ? `You're in control. ${bot.name} is waiting.` : elsewhere ? "You have control on another device." : (unreachable ?? name)}
+            {mine ? `You're in control. ${bot.name} is waiting.` : releasing ? "Handing back…" : elsewhere ? "You have control on another device." : (unreachable ?? name)}
           </Text>
         </View>
         <Stage live={live} typing={typing} label={[name, words].filter(Boolean).join(", ")}>
@@ -110,7 +110,7 @@ export function Enlarged({ bot, surface, chat, card, name, words, old, live, onC
               </Button>
             </>
           ) : (
-            <Button size="lg" disabled={state.status === "closed" || !connected || elsewhere || releasing} onPress={take} className="flex-1 rounded-full">
+            <Button size="lg" disabled={state.status === "closed" || !connected || releasing} onPress={take} className="flex-1 rounded-full">
               <Text maxFontSizeMultiplier={2}>Take control</Text>
             </Button>
           )}

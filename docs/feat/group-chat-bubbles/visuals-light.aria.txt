@@ -1,0 +1,25 @@
+- region "Thread with Weekly numbers":
+  - button "Collapse sidebar" [expanded]
+  - button "Open desk": Weekly numbers
+  - button "More"
+  - log "Conversation":
+    - time: Today 3:13 AM
+    - paragraph: Show me the week.
+    - text: Onyx
+    - paragraph: Here is the week, wide.
+    - 'group "Visual: Mugs sold"':
+      - text: Mugs sold
+      - button "Open Mugs sold": Open
+      - iframe
+    - paragraph: Sales went up.
+    - text: Juno
+    - paragraph: And a small one.
+    - 'group "Visual: Mugs sold, small"':
+      - text: Mugs sold, small
+      - button "Open Mugs sold, small": Open
+      - iframe
+  - button "Attach"
+  - textbox "Message":
+    - paragraph
+  - button "Dictate"
+  - button "Send" [disabled]

@@ -1,0 +1,25 @@
+- region "Thread with Maple":
+  - button "Collapse sidebar" [expanded]
+  - button "Open desk": Maple
+  - button "More"
+  - log "Conversation":
+    - time: Fri, Dec 12, 2025 6:05 PM
+    - paragraph: Remind me to order beans.
+    - paragraph: Sure. I'll remind you when the bag runs low.
+    - time: Sat, Dec 26 10:50 PM
+    - paragraph: Which beans did we like most?
+    - paragraph: The ones from Hillside. You gave them five stars.
+    - time: Yesterday 7:39 AM
+    - paragraph: The bag is almost empty. Want me to order two more?
+    - paragraph: Yes, two bags.
+    - paragraph: Ordered. They arrive tomorrow.
+    - time: Today 12:10 AM
+    - paragraph: Your beans are out for delivery.
+    - time: Today 4:08 AM
+    - paragraph: Great, thanks!
+    - paragraph: Enjoy the coffee.
+  - button "Attach"
+  - textbox "Message":
+    - paragraph
+  - button "Dictate"
+  - button "Send" [disabled]

@@ -3,6 +3,7 @@ import { ChevronLeft } from "lucide-react";
 import type { Bot, Shape } from "../../../shared/types";
 import { blankBot, BOT_TEMPLATES, COLORS, SHAPES, type BotTemplate } from "../../../shared/templates";
 import { api } from "../api";
+import { botPaint } from "../botColor";
 import { goBack, hasChats, openDirect, useStore } from "../store";
 import { BotAvatar } from "./BotAvatar";
 import { Button } from "@/components/ui/button";
@@ -73,8 +74,8 @@ export function NewBot() {
                 aria-checked={color === c}
                 tabIndex={radioTabIndex(c, color, COLORS)}
                 aria-label={c}
-                className={cn("size-8 rounded-full ring-offset-2 transition-transform hover:scale-110", color === c && "ring-2 ring-(--ring-color)")}
-                style={{ background: c, ["--ring-color" as string]: c }}
+                className={cn("size-8 rounded-full ring-offset-2 ring-offset-background transition-transform hover:scale-110", color === c && "ring-2 ring-(--ring-color)")}
+                style={{ background: botPaint(c), ["--ring-color" as string]: botPaint(c) }}
                 onClick={() => setColor(c)}
               />
             ))}
