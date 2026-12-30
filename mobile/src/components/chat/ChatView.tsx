@@ -1,5 +1,5 @@
 import { router } from "expo-router";
-import { ArrowDown } from "lucide-react-native";
+import { ChevronDown } from "lucide-react-native";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, KeyboardAvoidingView, Pressable, ScrollView, type TextInputInstance, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -99,7 +99,7 @@ function Conversation({ thread, onMenu }: { thread: Thread; onMenu?(): void }) {
   const members = thread.memberIds.map((id) => bots.find((b) => b.id === id)).filter((b): b is Bot => !!b);
   const multi = thread.kind !== "direct";
   const title = threadTitle(thread, bots);
-  const name = members.length === 1 ? members[0]!.name : thread.kind === "backchannel" ? "both bots" : "the group";
+  const name = thread.kind !== "group" && members.length === 1 ? members[0]!.name : thread.kind === "backchannel" ? "both bots" : "the group";
   const items = useMemo(() => buildItems(chat.messages, bots, multi, hourCycle), [chat.messages, bots, multi, hourCycle]);
   const card = draftCard(chat.messages, draft, taken);
   const working = chat.messages.some((m) => m.status === "streaming" || m.parts.some((p) => p.type === "limit" && p.auto && !p.ended));
@@ -192,7 +192,7 @@ function Conversation({ thread, onMenu }: { thread: Thread; onMenu?(): void }) {
         <Fade edge="bottom" height={composerHeight + 16} />
         {away && (
           <View className="absolute self-center" style={{ bottom: composerHeight + 12 }}>
-            <RoundButton icon={ArrowDown} label="Newest messages" onPress={toNewest} />
+            <RoundButton icon={ChevronDown} label="Newest messages" onPress={toNewest} />
           </View>
         )}
         <View pointerEvents="box-none" className="absolute inset-x-0 bottom-0 justify-end" style={{ top: covered.paddingTop }}>
