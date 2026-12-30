@@ -372,12 +372,17 @@ export function openSettingsSection(section?: SettingsSection) {
 
 let leavingPage = false;
 
+function lostItsBot(threadId?: string) {
+  const thread = get().threads.find((t) => t.id === threadId);
+  return thread?.kind === "direct" && !thread.memberIds.some((id) => botById(id));
+}
+
 export function restoreView() {
   leavingPage = false;
   const view = (history.state as { view?: View } | null)?.view ?? {};
   const { page, pageOpener, openThreadId } = get();
   const closesPage = page && !view.page && view.thread === openThreadId;
-  if (!closesPage) return show(view);
+  if (!closesPage) return show(lostItsBot(view.thread) ? {} : view);
   flushSync(() => set({ page: null, settings: null, limitsOpen: false }));
   pageOpener?.focus({ preventScroll: true });
   set({ pageOpener: null });

@@ -113,7 +113,7 @@ function SmallChat({ thread }: { thread: Thread }) {
           <WorkingStatus message={streaming} bot={bot} className="min-w-0 flex-1 p-0" />
         ) : (
           <>
-            {bot && <BotAvatar shape={bot.shape} color={bot.color} size={22} />}
+            {bot && <BotAvatar shape={bot.shape} color={bot.color} size={28} />}
             <p className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{last ? textOf(last, bots).slice(0, 200) : title}</p>
           </>
         )}
