@@ -343,10 +343,10 @@ function RowShell({
   );
 }
 
-export function openBot(bot: Bot, pending?: Thread) {
+export async function openBot(bot: Bot, pending?: Thread) {
   if (pending?.kind === "backchannel") openNestedThread(pending.id);
   else if (pending) openThread(pending.id);
-  else openDirect(bot.id).catch((e: Error) => toast.error(`Couldn't open ${bot.name}`, { description: e.message }));
+  else await openDirect(bot.id).catch((e: Error) => toast.error(`Couldn't open ${bot.name}`, { description: e.message }));
 }
 
 function useBotRow(bot: Bot, threads: Thread[], pending?: Thread) {
