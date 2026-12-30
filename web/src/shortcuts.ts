@@ -42,6 +42,11 @@ export const SHORTCUTS: { title: string; items: { label: string; keys: string[] 
   },
 ];
 
+export function pressedEnter(e: KeyboardEvent): "send" | "held" | undefined {
+  if (e.key !== "Enter" || e.shiftKey || e.isComposing) return;
+  return e.repeat ? "held" : "send";
+}
+
 export function pressedShortcut(e: KeyboardEvent): "search" | "shortcuts" | number | undefined {
   const mod = IS_MAC ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
   if (!mod || e.altKey) return;

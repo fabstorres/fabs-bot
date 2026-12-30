@@ -93,6 +93,11 @@ function findEntries(groups: Group[], words: string): Group[] {
     .sort((a, b) => Number(b.entries.some(named)) - Number(a.entries.some(named)));
 }
 
+function ignoreHeldKey() {
+  const onKeyDown = (e: KeyboardEvent) => (e.repeat ? e.preventDefault() : window.removeEventListener("keydown", onKeyDown, true));
+  window.addEventListener("keydown", onKeyDown, true);
+}
+
 export function CommandPalette() {
   const open = useStore((s) => s.modal?.kind === "palette");
   const groups = useGroups();
@@ -121,6 +126,7 @@ function Palette({ groups }: { groups: Group[] }) {
   function pick(entry?: Entry) {
     if (!entry) return;
     picked.current = entry;
+    ignoreHeldKey();
     closeModal();
   }
 
