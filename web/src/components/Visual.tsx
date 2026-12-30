@@ -12,28 +12,6 @@ const MAX_HEIGHT = 900;
 const DEFAULT_HEIGHT = 220;
 const LINES = ["mb-3 h-4 w-2/5", "w-11/12", "w-3/5", "mt-5 w-full", "w-11/12", "w-3/4", "mt-5 w-full", "w-1/2"];
 
-function keepFocusOut(preview: HTMLIFrameElement) {
-  let left: HTMLElement | null = null;
-  const onFocusOut = (e: FocusEvent) => {
-    left = e.target as HTMLElement;
-    setTimeout(() => (left = null));
-  };
-  const onBlur = () => {
-    if (document.activeElement !== preview) return;
-    const back = left;
-    setTimeout(() => {
-      preview.blur();
-      back?.focus({ preventScroll: true });
-    });
-  };
-  window.addEventListener("focusout", onFocusOut);
-  window.addEventListener("blur", onBlur);
-  return () => {
-    window.removeEventListener("focusout", onFocusOut);
-    window.removeEventListener("blur", onBlur);
-  };
-}
-
 export type ProbeStatus = "ready" | "missing" | "offline";
 
 export function VisualCanvas({
@@ -109,11 +87,9 @@ export function VisualCanvas({
         if (s.dark !== prev.dark) postTheme(s.dark);
       });
       postRoom();
-      const stopGuard = frame === "preview" ? keepFocusOut(el) : undefined;
       return () => {
         window.removeEventListener("message", onMessage);
         unsub();
-        stopGuard?.();
       };
     },
     [frame, room],
@@ -160,7 +136,7 @@ export function VisualCanvas({
   const visual = status && (
     <iframe
       ref={bindFrame}
-      src={`/files/${fileId}?visual=1&theme=${initialTheme}`}
+      src={`/files/${fileId}?visual=1&theme=${initialTheme}${frame === "preview" ? "&preview=1" : ""}`}
       title={title}
       sandbox="allow-scripts"
       style={frame === "inline" ? { height } : undefined}

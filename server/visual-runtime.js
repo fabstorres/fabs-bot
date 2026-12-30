@@ -4,6 +4,16 @@
   let theme = rootEl?.dataset.theme === "dark" ? "dark" : "light";
   let widgetState = null;
 
+  if (new URLSearchParams(location.search).has("preview")) keepStill();
+
+  function keepStill() {
+    rootEl.inert = true;
+    window.focus = () => {};
+    HTMLDialogElement.prototype.show = HTMLDialogElement.prototype.showModal = function () {
+      this.open = true;
+    };
+  }
+
   const openai = {
     get theme() {
       return theme;
