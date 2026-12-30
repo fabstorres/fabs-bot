@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import { BellDot, Gauge, Keyboard, PanelLeft, Plug, Plus } from "lucide-react";
 import type { Bot } from "../../../shared/types";
 import { useWide, useWindowEvent } from "../hooks";
@@ -124,10 +124,20 @@ export function CommandPalette() {
 
 function Palette({ groups }: { groups: Group[] }) {
   const [query, setQuery] = useState("");
+  const [highlighted, setHighlighted] = useState({ id: "", place: 0 });
   const picked = useRef<Entry>(null);
+  const listId = useId();
+  const optionId = (entry: Entry) => `${listId}-${entry.id}`;
   const words = query.trim().toLowerCase();
   const found = findEntries(groups, words);
   const numbered = firstNine(found);
+  const choices = found.flatMap((g) => g.entries).filter((e) => !e.disabled);
+  const current = choices.find((e) => e.id === highlighted.id) ?? choices[highlighted.place] ?? choices.at(-1);
+
+  function search(text: string) {
+    setQuery(text);
+    setHighlighted({ id: "", place: 0 });
+  }
 
   function pick(entry?: Entry) {
     if (!entry || entry.disabled) return;
@@ -155,13 +165,22 @@ function Palette({ groups }: { groups: Group[] }) {
       >
         <DialogTitle className="sr-only">Search</DialogTitle>
         <DialogDescription className="sr-only">Find a chat, an action or a setting.</DialogDescription>
-        <Command shouldFilter={false} vimBindings={false} label="Search" className="min-h-0 rounded-none bg-transparent **:data-[slot=command-input-wrapper]:h-14 **:data-[slot=command-input-wrapper]:flex-none **:data-[slot=command-input-wrapper]:px-5">
-          <CommandInput value={query} onValueChange={setQuery} placeholder="Search bots, chats, settings…" className="text-base" />
+        <Command
+          value={current?.id ?? ""}
+          onValueChange={(id) => setHighlighted({ id, place: choices.findIndex((e) => e.id === id) })}
+          shouldFilter={false}
+          vimBindings={false}
+          label="Search"
+          className="min-h-0 rounded-none bg-transparent **:data-[slot=command-input-wrapper]:h-14 **:data-[slot=command-input-wrapper]:flex-none **:data-[slot=command-input-wrapper]:px-5"
+        >
+          <CommandInput asChild value={query} onValueChange={search} placeholder="Search bots, chats, settings…" className="text-base">
+            <input aria-activedescendant={current && optionId(current)} />
+          </CommandInput>
           <CommandList label="Results" className="max-h-none min-h-0 flex-1 scroll-py-2 p-2">
             {found.map(({ title, entries }) => (
               <CommandGroup key={title} heading={title}>
                 {entries.map((entry) => (
-                  <PaletteItem key={entry.id} entry={entry} words={words} number={numbered.indexOf(entry) + 1} onSelect={() => pick(entry)} />
+                  <PaletteItem key={entry.id} id={optionId(entry)} entry={entry} words={words} number={numbered.indexOf(entry) + 1} onSelect={() => pick(entry)} />
                 ))}
               </CommandGroup>
             ))}
@@ -173,17 +192,19 @@ function Palette({ groups }: { groups: Group[] }) {
   );
 }
 
-function PaletteItem({ entry, words, number, onSelect }: { entry: Entry; words: string; number: number; onSelect(): void }) {
-  const { id, label, icon, details, disabled } = entry;
+function PaletteItem({ id, entry, words, number, onSelect }: { id: string; entry: Entry; words: string; number: number; onSelect(): void }) {
+  const { label, icon, details, disabled } = entry;
   const note = entry.note ?? (contains(label, words) ? undefined : details?.find((d) => contains(d, words)));
   return (
-    <CommandItem value={id} disabled={disabled} onSelect={onSelect} className="min-h-12 gap-3 rounded-xl px-3 [&_svg:not([class*='size-'])]:size-full">
-      <span className="grid size-8 flex-none place-items-center">{icon}</span>
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-[15px] font-medium">{label}</span>
-        {note && <span className="truncate text-muted-foreground">{note}</span>}
-      </span>
-      {number > 0 && <Kbd className="flex-none pointer-coarse:hidden">{withMod(String(number))}</Kbd>}
+    <CommandItem asChild value={entry.id} disabled={disabled} onSelect={onSelect} className="min-h-12 gap-3 rounded-xl px-3 [&_svg:not([class*='size-'])]:size-full">
+      <div id={id}>
+        <span className="grid size-8 flex-none place-items-center">{icon}</span>
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="truncate text-[15px] font-medium">{label}</span>
+          {note && <span className="truncate text-muted-foreground">{note}</span>}
+        </span>
+        {number > 0 && <Kbd className="flex-none pointer-coarse:hidden">{withMod(String(number))}</Kbd>}
+      </div>
     </CommandItem>
   );
 }
