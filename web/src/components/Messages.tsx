@@ -1,4 +1,5 @@
 import { useState, type ComponentPropsWithoutRef } from "react";
+import { flushSync } from "react-dom";
 import Markdown, { type Components, type ExtraProps } from "react-markdown";
 import rehypeHighlight from "rehype-highlight";
 import remarkBreaks from "remark-breaks";
@@ -176,7 +177,7 @@ function MessageView({
       )}
       data-author={mine ? "user" : (bot?.name ?? "bot")}
       data-status={m.status}
-      onPointerEnter={() => setNear(true)}
+      onPointerEnter={() => flushSync(() => setNear(true))}
       onFocus={(e) => e.target.matches(":focus-visible") && setNear(true)}
     >
       {showName && !mine && <BotName bot={bot} className={cn("pl-11", hasWide && "mx-auto w-full max-w-3xl")} />}
