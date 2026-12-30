@@ -5,7 +5,7 @@ Users build their team. A fresh install already has one bot, Chief of Staff, wai
 ## Sub-features
 
 - `bots-first` starts a fresh install with `Chief of Staff` in the sidebar and its chat open, holding the greeting card.
-- `bots-empty` shows the New Bot pane with "Create your first Bot" and "No chats yet" in the sidebar once every bot is retired. While a group chat is left, it stays listed, without "No chats yet".
+- `bots-empty` shows the New Bot pane with "Create your first Bot" and "No chats yet" in the sidebar once every bot is retired and no group chat is left. While a group is left, the list stays, also on a phone, and the New Bot pane only opens from `New bot`, with `Back` on a phone.
 - `bots-create` creates a bot from the New Bot pane and opens its chat on the greeting card.
 - `bots-greeting` answers the greeting card; the bot replies with that context, and the card never raises the `Needs you` dot.
 - `bots-settings` saves name, label, and description from the desk panel's Settings page when a field loses focus; the label shows as a chip in the sidebar row.

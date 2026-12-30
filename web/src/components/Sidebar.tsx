@@ -6,7 +6,10 @@ import { api, formatTime } from "../api";
 import { useWide } from "../hooks";
 import { withMod } from "../shortcuts";
 import {
+  focusChat,
+  hasChats,
   isDirectWith,
+  markRead,
   markUnread,
   openDirect,
   openLimits,
@@ -59,8 +62,7 @@ export function useRows() {
 }
 
 export function Sidebar() {
-  const bots = useStore((s) => s.bots);
-  const hasChats = useStore((s) => s.bots.length > 0 || s.threads.some((t) => t.kind === "group"));
+  const anyChats = useStore(hasChats);
   const creating = useStore((s) => s.creating);
   const collapsed = useStore((s) => s.sidebarCollapsed);
   const wide = useWide();
@@ -94,14 +96,16 @@ export function Sidebar() {
         )}
 
         <nav aria-label="Chats" className="flex-1 overflow-y-auto px-2 pb-2">
-          {bots.length === 0 && (
-            <div className="flex items-center gap-3 rounded-2xl bg-sidebar-accent px-3 py-3">
-              <BotAvatar shape="blob" color="#1478FF" size={44} />
-              <span className="font-medium">Create your first Bot</span>
-            </div>
+          {!anyChats && (
+            <>
+              <div className="flex items-center gap-3 rounded-2xl bg-sidebar-accent px-3 py-3">
+                <BotAvatar shape="blob" color="#1478FF" size={44} />
+                <span className="font-medium">Create your first Bot</span>
+              </div>
+              <p className="mt-24 text-center text-muted-foreground">No chats yet</p>
+            </>
           )}
-          {!hasChats && <p className="mt-24 text-center text-muted-foreground">No chats yet</p>}
-          {creating && bots.length > 0 && (
+          {creating && anyChats && (
             <div className="flex items-center gap-3 rounded-2xl bg-sidebar-accent px-3 py-3">
               <BotAvatar shape="blob" color="#CFCFCA" size={44} />
               <span className="font-medium">New Bot</span>
@@ -164,7 +168,7 @@ function RowMenu({ row, children }: { row: Row; children: ReactNode }) {
       <ContextMenuTrigger data-chat={id} className="contents select-none">
         {children}
       </ContextMenuTrigger>
-      <ContextMenuContent data-chat={id} className="w-56" aria-label="Chat menu">
+      <ContextMenuContent data-chat={id} className="w-56" aria-label="Chat menu" onCloseAutoFocus={() => focusChat(id)}>
         {!isLead(row) && (
           <ContextMenuItem onSelect={() => updateChat(pinned ? api.del(`/api/pins/${id}`) : api.put(`/api/pins/${id}`, {}))}>
             {pinned ? <PinOff /> : <Pin />} {pinned ? "Unpin" : "Pin"}
@@ -173,7 +177,7 @@ function RowMenu({ row, children }: { row: Row; children: ReactNode }) {
         {chat && (
           <>
             {unread.length > 0 ? (
-              <ContextMenuItem onSelect={() => updateChat(Promise.all(unread.map((t) => api.post(`/api/threads/${t.id}/read`))))}>
+              <ContextMenuItem onSelect={() => updateChat(Promise.all(unread.map((t) => markRead(t.id))))}>
                 <Bell /> Mark as read
               </ContextMenuItem>
             ) : (
@@ -508,7 +512,7 @@ function RailItem({
 }) {
   return (
     <Tooltip>
-      <TooltipTrigger asChild onFocus={(e) => !e.currentTarget.matches(":focus-visible") && e.preventDefault()}>
+      <TooltipTrigger asChild onFocus={(e) => !(e.relatedTarget && e.currentTarget.matches(":focus-visible")) && e.preventDefault()}>
         <button
           aria-label={label}
           aria-current={active ? "page" : undefined}

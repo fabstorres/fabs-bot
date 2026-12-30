@@ -98,7 +98,7 @@ export function apply(e: ServerEvent) {
     case "hello": {
       const { loaded, openThreadId, modal } = get();
       const threads = e.threads.filter((t) => t.kind !== "direct" || t.memberIds.length > 0);
-      if (!threads.find((t) => t.id === keptUnread)?.unread) keptUnread = null;
+      dropReadMarks(threads);
       set({
         bots: e.bots,
         statuses: Object.fromEntries(e.statuses.map((s) => [s.botId, s])),
@@ -134,12 +134,10 @@ export function apply(e: ServerEvent) {
     case "status":
       set({ statuses: { ...get().statuses, [e.status.botId]: e.status } });
       break;
-    case "thread": {
-      const before = get().threads.find((t) => t.id === e.thread.id);
-      if (e.thread.id === keptUnread && before?.unread && !e.thread.unread) keptUnread = null;
+    case "thread":
+      dropReadMarks([e.thread]);
       set({ threads: upsert(get().threads, e.thread).sort((a, b) => b.updatedAt - a.updatedAt) });
       break;
-    }
     case "thread.deleted":
       set({
         threads: get().threads.filter((t) => t.id !== e.threadId),
@@ -159,9 +157,7 @@ export function apply(e: ServerEvent) {
           [e.message.threadId]: upsert(list, e.message).sort((a, b) => a.seq - b.seq),
         },
       });
-      if (e.message.threadId === get().openThreadId && e.message.threadId !== keptUnread && e.message.status !== "streaming" && document.hasFocus()) {
-        void api.post(`/api/threads/${e.message.threadId}/read`).catch(() => {});
-      }
+      if (isWatching(e.message.threadId) && !keptUnread.has(e.message.threadId) && e.message.status !== "streaming") markRead(e.message.threadId).catch(() => {});
       break;
     }
     case "message.deleted": {
@@ -209,7 +205,7 @@ const HEARTBEAT_SLACK_MS = 5_000;
 
 let socket: WebSocket | null = null;
 const deletedIds = new Set<string>();
-let keptUnread: string | null = null;
+const keptUnread = new Map<string, Promise<unknown>>();
 let latest = 0;
 let failures = 0;
 let openedAt = 0;
@@ -309,6 +305,7 @@ export function connect() {
 
 export const isConnected = (s: State) => s.connection === "connected";
 export const showOffline = (s: State) => s.connection === "offline" || (s.connection === "reconnecting" && s.graceElapsed);
+export const hasChats = (s: State) => s.bots.length > 0 || s.threads.some((t) => t.kind === "group");
 export const offlineTitle = (s: State) => `${s.hostname ?? "Fabs Bot"} is ${s.connection === "offline" ? "offline" : "reconnecting"}`;
 
 export function offlineReason(s: State) {
@@ -327,7 +324,7 @@ function show(view: View) {
   set({ openThreadId: view.thread ?? null, creating: !!view.creating, settings: null, limitsOpen: false, screen: null });
   if (view.thread) {
     void loadMessages(view.thread);
-    void api.post(`/api/threads/${view.thread}/read`).catch(() => {});
+    markRead(view.thread).catch(() => {});
   }
 }
 
@@ -392,13 +389,28 @@ function chatDeleted(id: string) {
   toast(`“${modal.name}” was deleted`);
 }
 
+const isWatching = (threadId: string) => threadId === get().openThreadId && document.hasFocus();
+
+function dropReadMarks(threads: Thread[]) {
+  for (const t of threads) if (!t.unread && get().threads.find((old) => old.id === t.id)?.unread) keptUnread.delete(t.id);
+}
+
+export function markRead(threadId: string) {
+  keptUnread.delete(threadId);
+  return api.post(`/api/threads/${threadId}/read`);
+}
+
 export async function markUnread(threadId: string) {
-  if (threadId === get().openThreadId) keptUnread = threadId;
+  const request = api.post(`/api/threads/${threadId}/unread`);
+  keptUnread.set(threadId, request);
   try {
-    await api.post(`/api/threads/${threadId}/unread`);
+    await request;
   } catch (e) {
-    if (keptUnread === threadId) keptUnread = null;
+    if (keptUnread.get(threadId) === request) keptUnread.delete(threadId);
     throw e;
+  } finally {
+    const newReply = get().threads.find((t) => t.id === threadId)?.firstUnreadId;
+    if (!keptUnread.has(threadId) && (!newReply || isWatching(threadId))) markRead(threadId).catch(() => {});
   }
 }
 
