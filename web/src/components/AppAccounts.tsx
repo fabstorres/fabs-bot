@@ -16,7 +16,7 @@ const taken = (name: string, connectors: Connector[]) => connectors.some((c) => 
 
 const presetOf = (app: Connector) => CONNECTOR_PRESETS.find((p) => p.preset === app.preset && p.preset !== "custom");
 
-const appName = (app: Connector) => presetOf(app)?.name ?? app.name.replace(/\s*\([^()]*\)$/, "");
+const appName = (app: Connector) => presetOf(app)?.name ?? (app.name.replace(/\s*\([^()]*\)$/, "") || app.name);
 const accountName = (app: Connector, label: string) => `${appName(app)} (${label.trim()})`;
 
 export function accountOf(app: Connector, access: ConnectorAccess | undefined, label = "") {
