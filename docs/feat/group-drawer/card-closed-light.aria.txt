@@ -1,0 +1,59 @@
+- complementary "Bots":
+  - heading "Fabs Bot" [level=1]
+  - button "Limits"
+  - button "New bot"
+  - textbox "Search bots":
+    - /placeholder: Search
+  - navigation "Chats":
+    - 'button "Thread: Autumn sale"': Autumn sale 12:35 AM Connect card for Shop calendar is posted above; once you connect it, I'll check the sale start date.
+    - button "Bot Careful":
+      - text: Careful 12:28 AM Stopped.
+      - img "Unread"
+    - button "Bot Engineer":
+      - text: Engineer 12:27 AM Hey, I'm Engineer. What's the main thing you want me on?
+      - img "Unread"
+    - button "Bot Design":
+      - text: Design 12:27 AM Hey, I'm Design. What's the main thing you want me on?
+      - img "Unread"
+    - button "Bot Chief":
+      - text: Chief 12:27 AM Hey, I'm Chief. What's the main thing you want me on?
+      - img "Unread"
+    - button "Bot Chief of Staff":
+      - text: Chief of Staff 12:27 AM Hey, I'm Chief of Staff. What's the main thing you want me on?
+      - img "Unread"
+  - button "PC <pc>": <pc>
+  - button "Settings"
+- main:
+  - region "Thread with Autumn sale":
+    - button "Collapse sidebar" [expanded]
+    - button "Open desk" [pressed]: Autumn sale Banners and landing page
+    - button "More"
+    - log "Conversation":
+      - time: Today 12:35 AM
+      - paragraph:
+        - button "@Design": Design
+        - text: "When does the autumn sale start? It's in the shop calendar: ask for it with request_connector, app \"Shop calendar\", then end your turn with one short sentence and no question."
+      - text: Design
+      - 'group "App: Shop calendar"':
+        - text: Shop calendar Let Design use Shop calendar
+        - status: Closed
+      - paragraph: Connect card for Shop calendar is posted above; once you connect it, I'll check the sale start date.
+      - paragraph: Design left the chat
+    - button "Attach"
+    - textbox "Message":
+      - paragraph
+    - button "Dictate"
+    - button "Send" [disabled]
+  - complementary "Group details":
+    - button "Close desk"
+    - heading "Autumn sale" [level=2]
+    - tablist "Group sections":
+      - tab "Details"
+      - tab "Library"
+      - tab "Members" [selected]
+    - tabpanel "Members":
+      - list "Members":
+        - listitem:
+          - button "Chat with Chief": Chief
+      - button "Add member"
+- region "Notifications alt+T"
