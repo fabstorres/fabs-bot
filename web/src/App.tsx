@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
 import { shownSurface } from "../../shared/screens";
 import { useWindowEvent } from "./hooks";
-import { backToDesk, offlineReason, offlineTitle, reconnect, restoreView, showOffline, useStore } from "./store";
+import { backToDesk, hasChats, offlineReason, offlineTitle, reconnect, restoreView, showOffline, useStore } from "./store";
 import { BotAvatar } from "./components/BotAvatar";
 import { BotEditor } from "./components/BotEditor";
 import { Chat } from "./components/Chat";
+import { DeleteChat } from "./components/DeleteDialogs";
 import { DeskPanel } from "./components/DeskPanel";
 import { GroupPanel } from "./components/GroupPanel";
 import { NewBot } from "./components/NewBot";
@@ -24,8 +25,7 @@ export function App() {
   const offline = useStore(showOffline);
   const offlineText = useStore(offlineTitle);
   const reason = useStore(offlineReason);
-  const noBots = useStore((s) => s.bots.length === 0);
-  const creating = useStore((s) => s.creating) || noBots;
+  const creating = useStore((s) => s.creating || !hasChats(s));
   const panelOpen = useStore((s) => s.panelOpen);
   const thread = useStore((s) => s.threads.find((t) => t.id === s.openThreadId));
   const screen = useStore((s) => s.screen);
@@ -89,6 +89,7 @@ export function App() {
       {modal?.kind === "bot" && <BotEditor botId={modal.botId} />}
       {modal?.kind === "file" && <FileViewer url={modal.url} name={modal.name} />}
       {modal?.kind === "visual" && <VisualModal fileId={modal.fileId} title={modal.title} />}
+      {modal?.kind === "delete" && <DeleteChat id={modal.id} />}
     </div>
   );
 }

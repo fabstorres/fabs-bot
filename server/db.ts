@@ -205,6 +205,19 @@ export function setSetting(key: string, value: string) {
   db.query("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(key, value);
 }
 
+const PINS = "sidebar.pins";
+export const canPin = (id: string) => !!getBot(id) || getThread(id)?.kind === "group";
+export function listPins(): string[] {
+  const ids = JSON.parse(getSetting(PINS) ?? "[]") as string[];
+  return ids.filter(canPin);
+}
+export function setPinned(id: string, pinned: boolean): string[] {
+  const ids = listPins();
+  const next = pinned ? [...new Set([...ids, id])] : ids.filter((other) => other !== id);
+  setSetting(PINS, JSON.stringify(next));
+  return next;
+}
+
 type BotRow = {
   id: string; name: string; label: string; role: string; instructions: string; shape: string; color: string;
   provider: string; model: string; cwd: string; autonomy: string; connector_ids: string; is_team_lead: number; created_at: number;

@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Keyboard, Settings } from "react-native";
 import { create } from "zustand";
 import { onForget, onServerEvent } from "./connection";
@@ -19,6 +20,16 @@ export function setListOpen(listOpen: boolean) {
 }
 
 export const setDragging = (dragging: boolean) => useHome.setState({ dragging });
+
+export function useListMoved(run: () => void) {
+  useEffect(
+    () =>
+      useHome.subscribe((now, before) => {
+        if (now.listOpen !== before.listOpen || now.dragging !== before.dragging) run();
+      }),
+    [run],
+  );
+}
 
 function choose(threadId: string | null) {
   Settings.set({ chat: threadId ?? "" });

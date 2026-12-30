@@ -1,6 +1,7 @@
 import { useId } from "react";
 import { SHAPES } from "../../../shared/templates";
 import type { Bot, BotState, Shape } from "../../../shared/types";
+import { botPaint, eyePaint } from "../botColor";
 import { useStore } from "../store";
 import { cn } from "@/lib/utils";
 
@@ -26,6 +27,9 @@ const BODIES: Record<Shape, { d: string; eyes: [number, number, number] }> = {
   },
   bean: { d: "M30 12 C48 4 62 20 70 18 C86 14 98 34 92 56 C86 80 66 94 42 92 C18 90 4 70 8 46 C10 28 18 16 30 12 Z", eyes: [52, 46, 1] },
 };
+
+const HAPPY_EYE = "M-6.5 5 C-6.5 -7 6.5 -7 6.5 5";
+const CLOSED_EYE = "M-7 -1 Q0 5 7 -1";
 
 const RIBBONS = [
   { angle: -28, start: "#6855FF", end: "#32E2A1" },
@@ -69,18 +73,22 @@ interface Props {
   state?: BotState;
   /** What the bot is doing, shown on hover. */
   hint?: string;
+  asleep?: boolean;
   className?: string;
 }
 
-export function BotAvatar({ shape, color, size = 48, state = "idle", hint, className = "" }: Props) {
+export function BotAvatar({ shape, color, size = 48, state = "idle", hint, asleep = false, className = "" }: Props) {
   const body = BODIES[shape] ?? BODIES.blob;
   const [ex, ey, es] = body.eyes;
   const clip = useId();
   const ribbons = state === "working" || state === "done";
+  const paint = botPaint(color);
+  const eyes = eyePaint(color);
+  const curvedEye = asleep ? CLOSED_EYE : state === "done" ? HAPPY_EYE : undefined;
   const delay = `${-SHAPES.indexOf(shape) * 0.73}s`;
   return (
     <span
-      className={cn("bot-avatar relative inline-block flex-none leading-none", `state-${state}`, className)}
+      className={cn("bot-avatar relative inline-block flex-none leading-none", asleep ? "bot-asleep" : `state-${state}`, className)}
       style={{ width: size, height: size, perspective: size * 3 }}
       data-shape={shape}
       title={hint || undefined}
@@ -102,22 +110,34 @@ export function BotAvatar({ shape, color, size = 48, state = "idle", hint, class
           </>
         )}
         <g className="bot-body">
-          <path d={body.d} fill={color} />
+          <path d={body.d} fill={paint} />
           <g transform={`translate(${ex} ${ey}) scale(${es})`}>
             {["left", "right"].map((side) => (
               <g className="bot-eye" key={side}>
-                <rect x="-4.5" y="-11" width="9" height="22" rx="4.5" fill="white" style={{ animationDelay: delay }} />
+                {curvedEye ? (
+                  <path d={curvedEye} fill="none" stroke={eyes} strokeWidth="6.5" strokeLinecap="round" />
+                ) : (
+                  <rect x="-4.5" y="-11" width="9" height="22" rx="4.5" fill={eyes} style={{ animationDelay: delay }} />
+                )}
               </g>
             ))}
           </g>
         </g>
         {ribbons && <Ribbons id={clip} front done={state === "done"} />}
-        <path className="bot-alert" d="M41 19 A9 9 0 0 1 59 19 L56 60 A6 6 0 0 1 44 60 Z" fill={color} />
-        <g className="bot-dots" fill={color}>
-          <circle cx="50" cy="50" r="11" />
-          <circle cx="50" cy="50" r="11" />
-          <circle cx="50" cy="50" r="11" />
-        </g>
+        <path className="bot-alert" d="M41 19 A9 9 0 0 1 59 19 L56 60 A6 6 0 0 1 44 60 Z" fill={paint} />
+        {!asleep && state === "thinking" && (
+          <g className="bot-dots" fill={paint}>
+            <circle cx="13" cy="50" r="11" />
+            <circle cx="50" cy="50" r="21" />
+            <circle cx="87" cy="50" r="11" />
+          </g>
+        )}
+        {asleep && (
+          <g className="bot-snore" fill="currentColor">
+            <text x="90" y="10">z</text>
+            <text x="106" y="-6">z</text>
+          </g>
+        )}
       </svg>
     </span>
   );
@@ -142,7 +162,7 @@ export function AvatarStack({ bots, size = 48 }: { bots: { shape: Shape; color: 
     { left: size * 0.44, top: size * 0.42 },
   ];
   return (
-    <span className="relative inline-block flex-none" style={{ width: size, height: size }}>
+    <span className="avatar-stack relative inline-block flex-none" style={{ width: size, height: size }}>
       {bots.slice(0, 3).map((b, i) => (
         <span key={b.id} style={{ position: "absolute", ...spots[i] }}>
           <BotAvatar shape={b.shape} color={b.color} size={small} />

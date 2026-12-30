@@ -4,6 +4,7 @@ import type { Bot, Connector, ProviderInfo, Routine, SecretInfo } from "../../..
 import { SCHEDULES, scheduleLabel } from "../../../shared/routines";
 import { COLORS, SHAPES } from "../../../shared/templates";
 import { api, formatTime } from "../api";
+import { botPaint } from "../botColor";
 import { useLoad } from "../hooks";
 import { runRoutine } from "../routines";
 import { closeModal, useStore } from "../store";
@@ -101,8 +102,8 @@ function Editor({ existing, nameRef }: { existing: Bot; nameRef: RefObject<HTMLI
               role="radio"
               aria-checked={draft.color === c}
               tabIndex={radioTabIndex(c, draft.color, COLORS)}
-              className={cn("size-6 rounded-full ring-offset-2", draft.color === c && "ring-2 ring-(--ring-color)")}
-              style={{ background: c, ["--ring-color" as string]: c }}
+              className={cn("size-6 rounded-full ring-offset-2 ring-offset-background", draft.color === c && "ring-2 ring-(--ring-color)")}
+              style={{ background: botPaint(c), ["--ring-color" as string]: botPaint(c) }}
               onClick={() => set({ color: c })}
               aria-label={c}
             />

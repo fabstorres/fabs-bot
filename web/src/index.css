@@ -33,6 +33,8 @@
   --working: #22b55e;
   --waiting: #ffa41b;
   --failing: #ff3b30;
+  --bot-neutral: #111111;
+  --bot-neutral-eyes: #ffffff;
   --code-bg: #fafafa;
   --code-header: #f2f2f3;
   --code-border: rgba(0, 0, 0, 0.08);
@@ -77,6 +79,8 @@
   --bubble: #202020;
   --bubble-user: #ececec;
   --bubble-user-foreground: #131313;
+  --bot-neutral: #ffffff;
+  --bot-neutral-eyes: #111111;
   --code-bg: #161616;
   --code-header: #1c1c1c;
   --code-border: rgba(255, 255, 255, 0.09);
@@ -414,11 +418,6 @@
   inherits: true;
   initial-value: 0deg;
 }
-@property --bot-phase {
-  syntax: "<angle>";
-  inherits: false;
-  initial-value: 0deg;
-}
 
 .bot-avatar {
   --spring: cubic-bezier(0.34, 1.45, 0.64, 1);
@@ -446,18 +445,11 @@
 .bot-body,
 .bot-eye,
 .bot-eye rect,
-.bot-dots,
 .bot-alert {
   transition:
     translate 0.42s var(--spring),
     scale 0.42s var(--spring),
     opacity 0.18s ease;
-}
-:where(.dark) .bot-avatar [fill="#111111"] {
-  fill: #444444;
-}
-:where(.dark) :is(.state-thinking, .state-blocked) [fill="#111111"] {
-  fill: var(--muted-foreground);
 }
 
 .bot-eye {
@@ -472,6 +464,12 @@
 .bot-eye rect {
   animation: blink 5.6s infinite;
 }
+.bot-eye path {
+  translate: -3px;
+}
+.bot-eye:last-child path {
+  translate: 3px;
+}
 .state-idle > svg {
   animation: glance 8s cubic-bezier(0.4, 0, 0.25, 1.12) infinite;
 }
@@ -484,23 +482,18 @@
   opacity: 0;
 }
 .bot-dots {
-  scale: 0;
+  animation: swoosh 0.45s var(--spring);
 }
-.state-thinking .bot-dots {
-  scale: 1;
+.bot-dots circle {
+  opacity: 0.6;
+  animation: think 1.5s ease-in-out infinite;
 }
-.state-thinking circle {
-  --depth: cos(var(--bot-phase));
-  translate: calc(32px * sin(var(--bot-phase))) calc(12px * var(--depth));
-  scale: calc(0.88 + 0.25 * var(--depth));
-  opacity: calc(0.72 + 0.28 * var(--depth));
-  animation: think 1.8s linear infinite;
+.bot-dots circle:nth-child(2) {
+  opacity: 1;
+  animation-delay: 0.2s;
 }
-.state-thinking circle:nth-child(2) {
-  animation-delay: -0.6s;
-}
-.state-thinking circle:nth-child(3) {
-  animation-delay: -1.2s;
+.bot-dots circle:nth-child(3) {
+  animation-delay: 0.4s;
 }
 
 .state-working > svg {
@@ -516,10 +509,6 @@
 .state-done .bot-eye {
   opacity: calc(5 * var(--depth));
   transition: none;
-}
-.state-done .bot-eye rect {
-  scale: 1 0.6;
-  animation: none;
 }
 .bot-ribbons {
   animation: swoosh 0.45s var(--spring);
@@ -544,6 +533,24 @@
 .state-waiting .bot-eye rect {
   scale: 1.55 0.18;
   animation: none;
+}
+
+.bot-asleep > svg {
+  --bot-pitch: -14deg;
+  rotate: -6deg;
+}
+.bot-asleep .bot-body {
+  opacity: 0.45;
+  animation: breathe 4.8s ease-in-out infinite;
+}
+.bot-snore text {
+  font-size: 24px;
+  font-weight: 600;
+  animation: snore 3.6s ease-in-out infinite;
+}
+.bot-snore text:last-child {
+  font-size: 18px;
+  animation-delay: 0.6s;
 }
 
 .bot-alert {
@@ -599,8 +606,8 @@
   }
 }
 @keyframes think {
-  to {
-    --bot-phase: 360deg;
+  50% {
+    scale: 0.8;
   }
 }
 @keyframes bob {
@@ -665,6 +672,19 @@
     transform: rotate(360deg);
   }
 }
+@keyframes snore {
+  0% {
+    opacity: 0;
+    transform: translate(-6px, 10px);
+  }
+  35%, 65% {
+    opacity: 0.8;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(4px, -10px);
+  }
+}
 @keyframes swoosh {
   from {
     opacity: 0;
@@ -691,17 +711,6 @@
   .bot-avatar * {
     animation: none !important;
     transition: none !important;
-  }
-  .state-thinking circle {
-    translate: 0;
-    opacity: 1;
-    scale: 1;
-  }
-  .state-thinking circle:first-child {
-    translate: -30px;
-  }
-  .state-thinking circle:last-child {
-    translate: 30px;
   }
   .state-done .bot-ribbons {
     display: none;
