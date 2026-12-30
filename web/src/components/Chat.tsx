@@ -337,7 +337,10 @@ function whyNotSent(draft: Draft, now: Card, answering: boolean) {
 export function Composer({ thread, members, working, card, className }: { thread: Thread; members: Bot[]; working: boolean; card: Card; className?: string }) {
   const bots = useStore((s) => s.bots);
   const online = useStore(isConnected);
-  const [autoFocus] = useState(() => window.matchMedia("(pointer: fine)").matches && !useStore.getState().pageOpener);
+  const [autoFocus] = useState(() => {
+    const { page, pageOpener } = useStore.getState();
+    return window.matchMedia("(pointer: fine)").matches && !page && !pageOpener;
+  });
   const text = useDrafts((all) => all[thread.id]?.text ?? "");
   const loaded = useStore((s) => !!s.messages[thread.id]);
   const files = useStore((s) => s.attachments[thread.id]) ?? [];
