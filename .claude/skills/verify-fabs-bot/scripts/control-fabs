@@ -29,6 +29,7 @@ type State = {
   rev: string;
   startedAt: string;
   shimDir?: string;
+  linkSites?: boolean;
   oauthMcp?: { pid: number; port: number };
   browser?: { pid: number; cdpPort: number; viewport: string; desktop?: { compositorPid: number; inspectPort: number } };
 };
@@ -132,10 +133,12 @@ async function startServer(s: State) {
     ...(s.shimDir
       ? [`PATH='${join(s.shimDir, "bin")}:${process.env.PATH}'`, `FABS_SHIM_DIR='${s.shimDir}'`, `FABS_SHIM_REAL='${readFileSync(join(s.shimDir, "real"), "utf8")}'`]
       : []),
+    ...(s.linkSites ? [`FABS_LINK_SITES_LOG='${join(s.runDir, "link-sites.jsonl")}'`] : []),
   ];
+  const preload = s.linkSites ? `--preload '${join(import.meta.dir, "link-sites.ts")}' ` : "";
   const log = join(s.runDir, "server.log");
   // setsid gives the server its own process group, so cleanup can stop it and every bot CLI it spawned.
-  const start = await sh(["sh", "-c", `env ${env.join(" ")} setsid bun server/index.ts >> '${log}' 2>&1 < /dev/null & echo $!`]);
+  const start = await sh(["sh", "-c", `env ${env.join(" ")} setsid bun ${preload}server/index.ts >> '${log}' 2>&1 < /dev/null & echo $!`]);
   s.pid = Number(start.out);
   saveState(s);
   const deadline = Date.now() + 30_000;
@@ -249,6 +252,7 @@ const commands: Record<string, () => Promise<void>> = {
       rev: rev + dirty,
       startedAt: new Date().toISOString(),
       shimDir,
+      linkSites: flags["link-sites"] === true,
     };
     mkdirSync(s.artifacts, { recursive: true });
     writeFileSync(join(HOME, "current"), runId);
@@ -899,7 +903,7 @@ const commands: Record<string, () => Promise<void>> = {
   async help() {
     console.log(`control-fabs: drive an isolated Fabs Bot instance
 
-  launch [--port N] [--tailnet] [--tailscale-shim] [--no-build] [--run-id ID]   build + start; prints url, pid, artifacts dir
+  launch [--port N] [--tailnet] [--tailscale-shim] [--link-sites] [--no-build] [--run-id ID]   build + start; prints url, pid, artifacts dir
   doctor                                                       read-only health check (exit 1 on FAIL)
   seed                                                         create fixture bots (Claude Haiku 5.5; Codex if installed)
   api <METHOD> <path> [json]                                   call the instance's HTTP API

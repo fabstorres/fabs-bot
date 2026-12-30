@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, Monitor, Palette, Plug, Search, SquareTermin
 import { closeSettings, focusOpener, openSettingsSection, type SettingsSection } from "../store";
 import { setAccent, setTheme, useTheme, type Accent, type Theme } from "../theme";
 import { COLORS } from "../../../shared/templates";
+import { LinkPreviewsSwitch } from "./LinkPreview";
 import { PluginsSettings, ThisPcSettings } from "./Panels";
 import { ProvidersSettings } from "./Providers";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
@@ -17,7 +18,7 @@ export const SECTIONS: { id: SettingsSection; label: string; Icon: LucideIcon; k
   { id: "providers", label: "Providers", Icon: SquareTerminal, keywords: "agent cli claude codex cursor opencode agy antigravity gemini binary path launch arguments environment variables models usage limit continue reset" },
   { id: "plugins", label: "Plugins", Icon: Plug, keywords: "apps connect apps mcp servers connectors gmail google calendar notion google drive github browser sign in oauth access revoke" },
   { id: "pc", label: "This PC", Icon: Monitor, keywords: "pair device phone laptop qr code paired devices tailscale https version desks folder" },
-  { id: "appearance", label: "Appearance", Icon: Palette, keywords: "theme dark mode light mode system colors accent color bubbles" },
+  { id: "appearance", label: "Appearance", Icon: Palette, keywords: "theme dark mode light mode system colors accent color bubbles link previews website icons" },
 ];
 
 const THEMES: { value: Theme; label: string }[] = [
@@ -180,6 +181,7 @@ function AppearanceSettings() {
           ))}
         </div>
       </div>
+      <LinkPreviewsSwitch />
     </div>
   );
 }

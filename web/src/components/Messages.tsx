@@ -21,6 +21,7 @@ import { BotAvatar } from "./BotAvatar";
 import { CodeBlock } from "./CodeBlock";
 import { BubbleMenu, MessageActions } from "./MessageActions";
 import { ConnectorCard } from "./ConnectApp";
+import { MarkdownLink, remarkLinkPreviews } from "./LinkPreview";
 import { ScreenThumb, settleHandOver } from "./Screen";
 import { MentionChip } from "./MentionChip";
 import { QuestionCard } from "./QuestionCard";
@@ -270,10 +271,6 @@ function remarkMentions(bots: Bot[]) {
 
 const REHYPE_PLUGINS = [rehypeHighlight];
 
-function MarkdownLink({ node: _node, ...props }: ComponentPropsWithoutRef<"a"> & { node?: unknown }) {
-  return <a {...props} target="_blank" rel="noreferrer" />;
-}
-
 function MentionSpan({ id, ...props }: ComponentPropsWithoutRef<"span"> & { id: string }) {
   const mention = useStore((s) => s.bots.find((b) => b.id === id));
   return mention ? <MentionChip bot={mention} onClick={() => void openDirect(mention.id)} /> : <span {...props} />;
@@ -324,7 +321,7 @@ function Part({
             )}
           >
             <Markdown
-              remarkPlugins={[remarkGfm, remarkBreaks, remarkMentions(bots)]}
+              remarkPlugins={[remarkGfm, remarkBreaks, remarkMentions(bots), remarkLinkPreviews(message)]}
               rehypePlugins={REHYPE_PLUGINS}
               components={MARKDOWN_COMPONENTS}
             >
