@@ -1,0 +1,19 @@
+# Maple, 430x932, dark
+- region "Thread with Maple":
+  - button "Back"
+  - button "Open desk": Maple
+  - button "More"
+  - log "Conversation":
+    - time: Yesterday 7:38 AM
+    - paragraph: Can you keep an eye on the bean order?
+    - paragraph: Sure. I'll tell you when something changes.
+    - paragraph: The bag is almost empty, so I added two more to the list.
+    - separator "Unread"
+    - time: Today 12:10 AM
+    - paragraph: Your beans are out for delivery. They should arrive before noon.
+    - paragraph: They're here. I moved the receipt to your desk.
+  - button "Attach"
+  - textbox "Message":
+    - paragraph
+  - button "Dictate"
+  - button "Send" [disabled]

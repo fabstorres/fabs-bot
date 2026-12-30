@@ -91,11 +91,13 @@ export function MessageList({
   onSelectOther?: (messageId: string, index: number) => void;
 }) {
   const today = useToday();
-  return messageRuns(messages.filter((m) => !isCardAnswer(m))).flatMap(({ timeLine, messages: run }) => {
+  const unreadFrom = useStore((s) => s.unreadFrom);
+  return messageRuns(messages.filter((m) => !isCardAnswer(m)), unreadFrom).flatMap(({ unread, timeLine, messages: run }) => {
     const first = run[0]!;
     const working = run.some((m) => m.status === "streaming");
     const avatarOn = multi && !working ? run.findLast((m) => hasBubble(m, bots)) : undefined;
     return [
+      unread && <UnreadLine key={`unread-${first.id}`} />,
       timeLine && <TimeLine key={`time-${first.id}`} at={first.createdAt} today={today} />,
       ...run.map((m) => (
         <MessageView
@@ -105,12 +107,53 @@ export function MessageList({
           multi={multi}
           showName={multi && m === first}
           showAvatar={m === avatarOn}
-          gap={!timeLine && m === first}
+          gap={!unread && !timeLine && m === first}
           onSelectOther={onSelectOther}
         />
       )),
     ];
   });
+}
+
+function keepInView(line: HTMLElement | null) {
+  const log = line?.closest<HTMLElement>("[role=log]");
+  const list = line?.parentElement;
+  if (!line || !log || !list || log.scrollTop !== 0) return;
+  const last = list.lastElementChild;
+  let position = 0;
+  const show = () => {
+    if (position !== 0 || line.getBoundingClientRect().top < log.getBoundingClientRect().top) line.scrollIntoView();
+    position = log.scrollTop;
+  };
+  const release = () => {
+    resizes.disconnect();
+    log.removeEventListener("scroll", hold);
+    log.style.overflowAnchor = "";
+  };
+  const hold = () => {
+    const following = position === 0 && (list.lastElementChild !== last || list.querySelector("[data-status=streaming]"));
+    if (following || log.scrollTop !== position) release();
+    else show();
+  };
+  const resizes = new ResizeObserver(hold);
+  resizes.observe(list);
+  log.addEventListener("scroll", hold);
+  log.style.overflowAnchor = "none";
+  show();
+  return release;
+}
+
+function UnreadLine() {
+  return (
+    <div
+      ref={keepInView}
+      role="separator"
+      aria-label="Unread"
+      className="mx-auto flex w-full max-w-3xl scroll-mt-4 items-center gap-2 pt-4 pb-1 text-xs text-blue-600 before:h-px before:flex-1 before:bg-blue-500/50 after:h-px after:flex-1 after:bg-blue-500/50 dark:text-blue-400"
+    >
+      Unread
+    </div>
+  );
 }
 
 function TimeLine({ at, today }: { at: number; today: number }) {
