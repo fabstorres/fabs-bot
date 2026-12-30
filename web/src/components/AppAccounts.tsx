@@ -207,6 +207,9 @@ function Rename({ connector, others, onSave, onClose }: { connector: Connector; 
         e.preventDefault();
         onSave(name.trim());
       }}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") onClose();
+      }}
     >
       <Input autoFocus aria-label="Account name" className="min-w-40 flex-1" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />
       <Button type="button" variant="ghost" onClick={onClose}>
