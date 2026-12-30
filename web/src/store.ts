@@ -4,7 +4,7 @@ import { create } from "zustand";
 import type { Bot, BotStatus, HostInfo, Link, Message, ScreenState, ScreenSurface, ServerEvent, Thread } from "../../shared/types";
 import { api, Unpaired } from "./api";
 
-export type Modal = { kind: "bot"; botId: string } | { kind: "file"; url: string; name: string } | { kind: "visual"; fileId: string; title: string } | { kind: "delete"; id: string; name: string } | null;
+export type Modal = { kind: "bot"; botId: string } | { kind: "file"; url: string; name: string } | { kind: "visual"; fileId: string; title: string } | { kind: "delete"; id: string; name: string } | { kind: "palette" } | { kind: "shortcuts" } | null;
 
 export type SettingsSection = "providers" | "plugins" | "pc" | "appearance";
 
@@ -43,7 +43,6 @@ interface State {
   modal: Modal;
   /** The control focus returns to once the modal closes. */
   modalOpener: HTMLElement | null;
-  search: string;
   pins: string[];
   devicesVersion: number;
   connectorsVersion: number;
@@ -76,7 +75,6 @@ export const useStore = create<State>(() => ({
   sidebarCollapsed: savedSidebarCollapsed(),
   modal: null,
   modalOpener: null,
-  search: "",
   pins: [],
   devicesVersion: 0,
   connectorsVersion: 0,
@@ -332,7 +330,10 @@ async function reload({ id, firstUnreadId }: Thread) {
   readWatched();
 }
 
+let moves = 0;
+
 function show(view: View) {
+  moves++;
   set({ unreadFrom: lineIn(view.thread), openThreadId: view.thread ?? null, creating: !!view.creating, settings: null, limitsOpen: false, screen: null });
   if (view.thread) {
     void loadMessages(view.thread);
@@ -362,9 +363,9 @@ export const openThread = (threadId: string) => go({ thread: threadId }, false);
 /** Stacks on top of the current chat, so Back returns to it. */
 export const openNestedThread = (threadId: string) => go({ thread: threadId }, true);
 export const startCreating = () => go({ creating: true }, false);
-export const openSettings = (section?: SettingsSection) => set({ settings: { section: section ?? (wide() ? "providers" : undefined) } });
+export const openSettings = (section?: SettingsSection) => set({ settings: { section: section ?? (wide() ? "providers" : undefined) }, modalOpener: focusedOpener() });
 export const closeSettings = () => set({ settings: null });
-export const openLimits = () => set({ limitsOpen: true });
+export const openLimits = () => set({ limitsOpen: true, modalOpener: focusedOpener() });
 export const closeLimits = () => set({ limitsOpen: false });
 export function openSettingsSection(section?: SettingsSection) {
   const previous = get().settings?.section;
@@ -381,7 +382,9 @@ export function goBack() {
 }
 
 export async function openDirect(botId: string) {
-  enterThread(await api.post<Thread>(`/api/bots/${botId}/direct`));
+  const move = ++moves;
+  const thread = await api.post<Thread>(`/api/bots/${botId}/direct`);
+  if (move === moves && !document.querySelector("[role=dialog]")) enterThread(thread);
 }
 
 const chatOf = (element: Element | null) => element?.closest<HTMLElement>("[data-chat]")?.dataset.chat;
@@ -444,6 +447,15 @@ function focusedOpener() {
 }
 
 export const openModal = (modal: Modal) => set({ modal, modalOpener: focusedOpener() });
+
+export function focusOpener(fallbackId = "") {
+  const { modalOpener } = get();
+  modalOpener?.focus();
+  const chat = chatOf(modalOpener);
+  if (chat) focusChat(chat);
+  if (document.activeElement === document.body) document.getElementById(fallbackId)?.focus();
+}
+
 export const closeModal = () => set({ modal: null });
 export const togglePanel = () => set({ panelOpen: !get().panelOpen });
 export const closePanel = () => set({ panelOpen: false });
@@ -466,7 +478,10 @@ export function toggleSidebar() {
   document.getElementById("sidebar-toggle")?.focus();
 }
 
-export const openScreen = (botId: string, take = false, surface?: ScreenSurface) => set({ screen: { botId, take, openedAt: Date.now(), surface } });
+export function openScreen(botId: string, take = false, surface?: ScreenSurface) {
+  moves++;
+  set({ screen: { botId, take, openedAt: Date.now(), surface } });
+}
 
 export const closeScreen = () => set({ screen: null });
 export const backToDesk = () => set({ screen: null, panelOpen: true });

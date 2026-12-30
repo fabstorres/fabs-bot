@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ChevronLeft, ChevronRight, Monitor, Palette, Plug, Search, SquareTerminal, X, type LucideIcon } from "lucide-react";
-import { closeSettings, openSettingsSection, type SettingsSection } from "../store";
+import { closeSettings, focusOpener, openSettingsSection, type SettingsSection } from "../store";
 import { setAccent, setTheme, useTheme, type Accent, type Theme } from "../theme";
 import { COLORS } from "../../../shared/templates";
 import { PluginsSettings, ThisPcSettings } from "./Panels";
@@ -13,7 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { onRadioGroupKeyDown, radioTabIndex } from "@/lib/radio";
 import { cn } from "@/lib/utils";
 
-const SECTIONS: { id: SettingsSection; label: string; Icon: LucideIcon; keywords: string }[] = [
+export const SECTIONS: { id: SettingsSection; label: string; Icon: LucideIcon; keywords: string }[] = [
   { id: "providers", label: "Providers", Icon: SquareTerminal, keywords: "agent cli claude codex cursor opencode agy antigravity gemini binary path launch arguments environment variables models usage limit continue reset" },
   { id: "plugins", label: "Plugins", Icon: Plug, keywords: "apps connect apps mcp servers connectors gmail google calendar notion google drive github browser sign in oauth access revoke" },
   { id: "pc", label: "This PC", Icon: Monitor, keywords: "pair device phone laptop qr code paired devices tailscale https version desks folder" },
@@ -50,7 +50,7 @@ export function SettingsDialog({ section }: { section?: SettingsSection }) {
         }}
         onCloseAutoFocus={(e) => {
           e.preventDefault();
-          document.getElementById("open-settings")?.focus();
+          focusOpener("open-settings");
         }}
       >
         <DialogTitle className="sr-only">Settings</DialogTitle>

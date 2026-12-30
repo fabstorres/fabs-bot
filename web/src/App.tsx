@@ -5,6 +5,7 @@ import { backToDesk, hasChats, offlineReason, offlineTitle, reconnect, restoreVi
 import { BotAvatar } from "./components/BotAvatar";
 import { BotEditor } from "./components/BotEditor";
 import { Chat } from "./components/Chat";
+import { CommandPalette } from "./components/CommandPalette";
 import { DeleteChat } from "./components/DeleteDialogs";
 import { DeskPanel } from "./components/DeskPanel";
 import { GroupPanel } from "./components/GroupPanel";
@@ -13,6 +14,7 @@ import { LimitsDialog } from "./components/Limits";
 import { FileViewer } from "./components/Panels";
 import { ScreenView } from "./components/Screen";
 import { SettingsDialog } from "./components/Settings";
+import { ShortcutsDialog } from "./components/ShortcutsDialog";
 import { Sidebar, SidebarToggle } from "./components/Sidebar";
 import { VisualModal } from "./components/Visual";
 import { WindowControls } from "./components/WindowControls";
@@ -90,6 +92,8 @@ export function App() {
       {modal?.kind === "file" && <FileViewer url={modal.url} name={modal.name} />}
       {modal?.kind === "visual" && <VisualModal fileId={modal.fileId} title={modal.title} />}
       {modal?.kind === "delete" && <DeleteChat id={modal.id} />}
+      {modal?.kind === "shortcuts" && <ShortcutsDialog />}
+      <CommandPalette />
     </div>
   );
 }
