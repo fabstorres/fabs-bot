@@ -377,7 +377,11 @@ export function openSettingsSection(section?: SettingsSection) {
   const target = section ? "settings-section-title" : previous ? `settings-nav-${previous}` : "settings-title";
   if (target) document.getElementById(target)?.focus();
 }
-export const restoreView = () => show(history.state?.view ?? {});
+
+export function restoreView() {
+  if (get().modal?.kind === "delete") closeModal();
+  show(history.state?.view ?? {});
+}
 
 export function goBack() {
   if (history.state?.stacked) return history.back();
