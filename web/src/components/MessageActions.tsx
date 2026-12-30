@@ -1,4 +1,4 @@
-import { memo, type ReactNode, useRef, useState } from "react";
+import { memo, type ReactNode, useCallback, useRef, useState } from "react";
 import { Copy, Ellipsis, Hash, Volume2, VolumeOff } from "lucide-react";
 import { toast } from "sonner";
 import type { Message } from "../../../shared/types";
@@ -40,6 +40,9 @@ export const MessageActions = memo(function MessageActions({ near, ...row }: Row
 
 function ActionRow({ message, text, mine, startFocused, startOpen }: RowProps & { startFocused: boolean; startOpen: boolean }) {
   const clicked = useRef<HTMLElement | null>(null);
+  const stopWhenGone = useCallback(() => () => {
+    if (useReading.getState().messageId === message.id) stopReading();
+  }, [message.id]);
 
   function returnFocus(e: Event) {
     if (!clicked.current) return;
@@ -50,6 +53,7 @@ function ActionRow({ message, text, mine, startFocused, startOpen }: RowProps & 
   return (
     <TooltipProvider delayDuration={300}>
       <div
+        ref={stopWhenGone}
         role="group"
         aria-label="Message actions"
         className={cn(

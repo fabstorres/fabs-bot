@@ -1,6 +1,5 @@
 import { useSyncExternalStore } from "react";
 import { create } from "zustand";
-import { useStore } from "./store";
 
 const speech = window.speechSynthesis as SpeechSynthesis | undefined;
 
@@ -44,8 +43,5 @@ export function readAloud(messageId: string, lines: string[]) {
   useReading.setState({ messageId });
 }
 
-useStore.subscribe((s, before) => {
-  if (s.openThreadId !== before.openThreadId) stopReading();
-});
 window.addEventListener("pagehide", stopReading);
 speech?.getVoices();
