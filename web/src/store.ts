@@ -365,6 +365,7 @@ function show(view: View) {
   if (view.thread !== get().openThreadId) {
     set({ selectedCard: null });
     lastPageOpener = null;
+    if (!wide()) closePanel();
   }
   set({
     unreadFrom: lineIn(view.thread),

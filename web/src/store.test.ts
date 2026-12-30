@@ -52,7 +52,7 @@ test("a reconnect takes the unread line before anything marks the chat as read, 
 
 test("a slow bot lookup never replaces a newer choice, and the last of two lookups wins", async () => {
   const answers: Record<string, () => void> = {};
-  const real = { fetch: globalThis.fetch, history: globalThis.history, document: globalThis.document };
+  const real = { fetch: globalThis.fetch, history: globalThis.history, document: globalThis.document, window: globalThis.window };
   const thread = (id: string) => ({ id, kind: "direct", memberIds: [id], updatedAt: 1, unread: 0 });
   const fetched = (path: string) => {
     const bot = /bots\/(.+)\/direct/.exec(path)?.[1];
@@ -68,7 +68,7 @@ test("a slow bot lookup never replaces a newer choice, and the last of two looku
       this.state = state;
     },
   };
-  Object.assign(globalThis, { fetch: fetched, history: pages, document: { querySelector: () => null, hasFocus: () => true } });
+  Object.assign(globalThis, { fetch: fetched, history: pages, document: { querySelector: () => null, hasFocus: () => true }, window: { matchMedia: () => ({ matches: true }) } });
   try {
     const late = openDirect("a");
     startCreating();
