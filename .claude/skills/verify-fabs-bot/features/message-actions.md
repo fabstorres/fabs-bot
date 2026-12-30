@@ -9,7 +9,7 @@ Hovering a message shows a small row of icon buttons at its bottom: to the right
 - `actions-time` shows the time sent (`Today 11:17 AM`) as the tooltip of `More`.
 - `actions-copy` copies the text as Markdown, with mentions as `@Name`, a deleted bot as `@deleted bot`, and no internal markers. A message with several bubbles copies all of them. A message without text has no `Copy`.
 - `actions-copy-id` copies the ID the API uses for the message.
-- `actions-read` reads the text without Markdown signs and leaves code blocks out. It only uses voices that run on the device. The item then says `Stop reading` until it ends. Opening another chat stops it.
+- `actions-read` reads the text without Markdown signs and leaves code blocks out. It only uses voices that run on the device. The item then says `Stop reading` until it ends. It stops when the message is gone from the screen: another chat, a deleted chat or message, also one deleted while this browser was offline.
 - `actions-touch` opens the menu with a long press on a bubble. A tap or a scroll doesn't.
 
 ## How to get to it (user POV)
@@ -34,4 +34,5 @@ Preconditions: a launched instance with `seed`, and a chat with a few user and b
 - A browser on a PC without a mouse reports `hover: none`, and then no hover style applies. `browser start` tells Chromium there is a mouse. Other browsers you start yourself need the same `--blink-settings` flag.
 - The row is only added once the pointer or keyboard focus first reaches a message, which keeps long chats quick to open. Before that, a message has just a visually hidden `More` button, so `--role group --name "Message actions"` finds nothing.
 - While the menu is open, the chat is hidden from role queries. Close it before you look for a row, or use a CSS selector.
+- Browsers without CSS anchor positioning get the row below the message, with 24 px more room between messages. To test that, use a Chromium before 131, or serve the stylesheet with `anchor-scope`, `anchor-name`, `position-anchor` and `position-area` renamed. Browser flags no longer turn the feature off.
 - Don't test real speech through this PC's sound output: it can be someone's speaker.
