@@ -1,11 +1,12 @@
 import { type ReactNode, useState } from "react";
+import { flushSync } from "react-dom";
 import { ChevronRight, Clock, File, Folder, Play, X } from "lucide-react";
 import { toast } from "sonner";
 import { formatSize } from "../../../shared/files";
 import { scheduleLabel } from "../../../shared/routines";
 import type { Bot, Routine, Thread } from "../../../shared/types";
 import { api, formatTime } from "../api";
-import { useLoad } from "../hooks";
+import { useLoad, useWindowEvent } from "../hooks";
 import { runRoutine } from "../routines";
 import { closePanel, openModal, openNestedThread, openScreen, openThread, threadTitle, useStore } from "../store";
 import { BotAvatar, LiveAvatar } from "./BotAvatar";
@@ -19,7 +20,20 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 
+function closeDesk() {
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  flushSync(closePanel);
+  document.getElementById("open-desk")?.focus();
+}
+
+function focusOnPhone(button: HTMLButtonElement | null) {
+  if (onPhone()) button?.focus();
+}
+
 export function Drawer({ label, children }: { label: string; children: ReactNode }) {
+  useWindowEvent("keydown", (e) => {
+    if (e.key === "Escape" && !e.defaultPrevented && onPhone()) closeDesk();
+  });
   return (
     <aside
       aria-label={label}
@@ -27,16 +41,7 @@ export function Drawer({ label, children }: { label: string; children: ReactNode
     >
       <header className="window-drag max-md:traffic-lights-space flex h-14 flex-none items-center gap-1 px-3">
         <WindowControls className="md:hidden" />
-        <Button
-          variant="ghost"
-          size="icon"
-          className="ml-auto rounded-full"
-          onClick={() => {
-            closePanel();
-            document.getElementById("open-desk")?.focus();
-          }}
-          aria-label="Close desk"
-        >
+        <Button ref={focusOnPhone} variant="ghost" size="icon" className="ml-auto rounded-full" onClick={closeDesk} aria-label="Close desk">
           <X className="size-5" />
         </Button>
       </header>

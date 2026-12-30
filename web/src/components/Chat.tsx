@@ -63,7 +63,7 @@ export function Chat({ thread, side = false }: { thread: Thread; side?: boolean 
 
   return (
     <section
-      className={cn("@container flex h-full min-w-0 flex-1 flex-col bg-background", side && "md:hidden md:w-[360px] md:flex-none md:border-l md:@[40rem]:flex")}
+      className={cn("@container flex h-full min-w-0 flex-1 flex-col bg-background max-md:has-[+aside]:invisible", side && "md:hidden md:w-[360px] md:flex-none md:border-l md:@[40rem]:flex")}
       style={tint}
       role="region"
       aria-label={`Thread with ${title}`}
