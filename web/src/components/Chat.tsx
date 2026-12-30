@@ -9,7 +9,7 @@ import { botPaint } from "../botColor";
 import { toast } from "sonner";
 import { attachFiles, enterThread, goBack, isConnected, markRead, openModal, threadTitle, togglePanel, updateAttachments, useStore } from "../store";
 import { useNow } from "../hooks";
-import { type Card, checkDraft, draftOf, saveDraft, type Target, targetOf, useDrafts } from "../draft";
+import { type Card, checkDraft, type Draft, draftOf, joinDrafts, saveDraft, type Target, targetOf, useDrafts } from "../draft";
 import { answerStep, cardInBox, showStep, useSteps } from "../questionSteps";
 import { canDictate, useDictation } from "./useDictation";
 import { accentStyle, useTheme } from "../theme";
@@ -57,7 +57,7 @@ export function Chat({ thread, side = false }: { thread: Thread; side?: boolean 
 
   function writeAnswer(target: Target) {
     setSelectedCard(target);
-    saveDraft(thread.id, draftOf(thread.id).text, target);
+    saveDraft(thread.id, { text: draftOf(thread.id).text, target, toChat: false });
   }
 
   return (
@@ -311,12 +311,20 @@ function RenameThread({ thread, trigger, onClose }: { thread: Thread; trigger: R
   );
 }
 
-function whyNotSent(target: Target, now: Card, answering: boolean) {
+const editors = new Map<string, MentionInputHandle | null>();
+
+function whatChanged(draft: Draft, now: Card, answering: boolean) {
+  if (draft.target === undefined) return "An unsent text was added.";
+  if (!draft.target) return "A question came up.";
+  if (!now) return "The question was answered or closed.";
+  return answering && draft.toChat ? "This was a message to the chat." : "The question changed.";
+}
+
+function whyNotSent(draft: Draft, now: Card, answering: boolean) {
   const part = now?.message.parts[now.index];
   const question = answering && part?.type === "question" ? part : undefined;
   if (question && !isOpen(question)) return "This question was answered on another device. Press Done to finish.";
-  const why = !target ? "A question came up." : now ? "The question changed." : "The question was answered or closed.";
-  return `${why} Send again to ${question ? `answer “${question.question}”` : "post it as a message"}.`;
+  return `${whatChanged(draft, now, answering)} Send again to ${question ? `answer “${question.question}”` : "post it as a message"}.`;
 }
 
 function Composer({ thread, members, working, card }: { thread: Thread; members: Bot[]; working: boolean; card: Card }) {
@@ -327,18 +335,19 @@ function Composer({ thread, members, working, card }: { thread: Thread; members:
   const files = useStore((s) => s.attachments[thread.id]) ?? [];
   const uploading = useStore((s) => !!s.uploads[thread.id]);
   const fileInput = useRef<HTMLInputElement>(null);
-  const input = useRef<MentionInputHandle>(null);
   const dictation = useDictation(redraft);
   const setId = card ? askedTogether(card.message.parts, card.index)[0]?.part.setId : undefined;
 
+  const answers = (body: string) => !!card && !files.length && mentionedBots(body, bots).every((b) => b.id === card.message.botId);
+
   function draft(next: string) {
     const saved = draftOf(thread.id);
-    saveDraft(thread.id, next, saved.text ? saved.target : targetOf(card));
+    saveDraft(thread.id, { text: next, target: saved.text ? saved.target : targetOf(card), toChat: !answers(next) });
   }
 
   function redraft(next: string) {
     draft(next);
-    input.current?.setText(next);
+    editors.get(thread.id)?.setText(next);
   }
 
   function attach(list: FileList | File[]) {
@@ -349,7 +358,7 @@ function Composer({ thread, members, working, card }: { thread: Thread; members:
     updateAttachments(thread.id, (f) => f.filter((x) => x.fileId !== fileId));
   }
 
-  async function send(current = input.current?.getText() ?? text) {
+  async function send(current = editors.get(thread.id)?.getText() ?? text) {
     dictation.abort();
     const body = current.trim();
     if ((!body && !files.length) || uploading || !loaded) return;
@@ -360,13 +369,14 @@ function Composer({ thread, members, working, card }: { thread: Thread; members:
       });
       return;
     }
-    const answering = card && !files.length && mentionedBots(body, bots).every((b) => b.id === card.message.botId);
-    const { target } = draftOf(thread.id);
-    const { send: fits, now } = checkDraft(target, card, !!answering);
+    const answering = answers(body);
+    const written = draftOf(thread.id);
+    const { send: fits, now } = checkDraft(written, card, answering);
+    const aimed = { text: body, target: targetOf(now), toChat: !answering };
     if (body && !fits) {
-      saveDraft(thread.id, current, targetOf(now));
+      saveDraft(thread.id, aimed);
       if (setId && now && now.index !== card?.index) showStep(setId, now.index);
-      toast.info("Not sent yet", { id: "not-sent", description: whyNotSent(target, now, !!answering) });
+      toast.info("Not sent yet", { id: "not-sent", description: whyNotSent(written, now, answering) });
       return;
     }
     toast.dismiss("not-sent");
@@ -378,12 +388,12 @@ function Composer({ thread, members, working, card }: { thread: Thread; members:
     redraft("");
     updateAttachments(thread.id, () => []);
     const restore = () => {
-      const joined = [body, draftOf(thread.id).text].filter(Boolean).join("\n");
-      saveDraft(thread.id, joined, target);
-      input.current?.setText(joined);
+      const joined = joinDrafts(aimed, draftOf(thread.id));
+      saveDraft(thread.id, joined);
+      editors.get(thread.id)?.setText(joined.text);
       updateAttachments(thread.id, (f) => [...sending, ...f]);
     };
-    if (answering) {
+    if (card && answering) {
       if (setId) return answerStep(card.message, setId, card.index, { text: body }).catch(restore);
       await api.post(`/api/messages/${card.message.id}/answer`, { partIndex: card.index, text: body }).catch(restore);
     } else {
@@ -441,7 +451,7 @@ function Composer({ thread, members, working, card }: { thread: Thread; members:
           </Button>
           <input ref={fileInput} type="file" multiple hidden onChange={(e) => e.target.files && attach(e.target.files)} />
           <MentionInput
-            ref={input}
+            ref={(editor) => void editors.set(thread.id, editor)}
             value={text}
             onChange={(next) => {
               dictation.abort();
@@ -470,7 +480,7 @@ function Composer({ thread, members, working, card }: { thread: Thread; members:
             </div>
           ) : (
             canDictate && (
-              <Button variant="ghost" size="icon" className="rounded-full" onClick={() => dictation.start(input.current?.getText() ?? text)} aria-label="Dictate">
+              <Button variant="ghost" size="icon" className="rounded-full" onClick={() => dictation.start(editors.get(thread.id)?.getText() ?? text)} aria-label="Dictate">
                 <Mic className="size-5" />
               </Button>
             )
