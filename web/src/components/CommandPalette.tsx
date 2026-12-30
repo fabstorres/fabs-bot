@@ -4,7 +4,7 @@ import type { Bot } from "../../../shared/types";
 import { useWide, useWindowEvent } from "../hooks";
 import { pcBridge } from "../pcBridge";
 import { pressedShortcut, withMod } from "../shortcuts";
-import { closeModal, focusOpener, markUnread, openLimits, openModal, openSettings, openThread, startCreating, threadTitle, toggleSidebar, useStore } from "../store";
+import { closeModal, focusOpener, isConnected, markUnread, openLimits, openModal, openSettings, openThread, startCreating, threadTitle, toggleSidebar, useStore } from "../store";
 import { AvatarStack, LiveAvatar } from "./BotAvatar";
 import { SECTIONS } from "./Settings";
 import { openBot, updateChat, useRows } from "./Sidebar";
@@ -19,6 +19,7 @@ interface Entry {
   note?: string;
   details?: string[];
   keywords?: string;
+  disabled?: boolean;
   run(): void;
 }
 
@@ -32,6 +33,7 @@ const OPEN_LAYER = "[role=dialog], [role=menu], [data-slot=select-content]";
 function useGroups(): Group[] {
   const bots = useStore((s) => s.bots);
   const openChat = useStore((s) => s.threads.find((t) => t.id === s.openThreadId && t.kind !== "backchannel"));
+  const online = useStore(isConnected);
   const collapsed = useStore((s) => s.sidebarCollapsed);
   const wide = useWide();
   const { pinned, rest } = useRows();
@@ -44,6 +46,7 @@ function useGroups(): Group[] {
         label: bot.name,
         icon: <LiveAvatar bot={bot} size={32} />,
         details: [bot.label, bot.role, threads[0]?.preview ?? ""],
+        disabled: !online && !pending,
         run: () => openBot(bot, pending),
       };
     }
@@ -55,7 +58,7 @@ function useGroups(): Group[] {
   const actions: Entry[] = [
     { id: "new-bot", label: "New bot", icon: <Plus className="size-5" />, run: startCreating },
     ...(openChat
-      ? [{ id: "mark-unread", label: "Mark as unread", note: threadTitle(openChat, bots), icon: <BellDot className="size-5" />, run: () => updateChat(markUnread(openChat.id)) }]
+      ? [{ id: "mark-unread", label: "Mark as unread", note: threadTitle(openChat, bots), icon: <BellDot className="size-5" />, disabled: !online, run: () => updateChat(markUnread(openChat.id)) }]
       : []),
     { id: "shortcuts", label: "Keyboard shortcuts", icon: <Keyboard className="size-5" />, run: () => openModal({ kind: "shortcuts" }) },
     { id: "connect-apps", label: "Connect apps", icon: <Plug className="size-5" />, run: () => openSettings("plugins") },
@@ -110,7 +113,10 @@ export function CommandPalette() {
     if (e.repeat || document.querySelector(OPEN_LAYER)) return;
     if (shortcut === "search") openModal({ kind: "palette" });
     else if (shortcut === "shortcuts") openModal({ kind: "shortcuts" });
-    else firstNine(groups)[shortcut - 1]?.run();
+    else {
+      const entry = firstNine(groups)[shortcut - 1];
+      if (!entry?.disabled) entry?.run();
+    }
   });
 
   return open ? <Palette groups={groups} /> : null;
@@ -124,7 +130,7 @@ function Palette({ groups }: { groups: Group[] }) {
   const numbered = firstNine(found);
 
   function pick(entry?: Entry) {
-    if (!entry) return;
+    if (!entry || entry.disabled) return;
     picked.current = entry;
     ignoreHeldKey();
     closeModal();
@@ -168,10 +174,10 @@ function Palette({ groups }: { groups: Group[] }) {
 }
 
 function PaletteItem({ entry, words, number, onSelect }: { entry: Entry; words: string; number: number; onSelect(): void }) {
-  const { id, label, icon, details } = entry;
+  const { id, label, icon, details, disabled } = entry;
   const note = entry.note ?? (contains(label, words) ? undefined : details?.find((d) => contains(d, words)));
   return (
-    <CommandItem value={id} onSelect={onSelect} className="min-h-12 gap-3 rounded-xl px-3 [&_svg:not([class*='size-'])]:size-full">
+    <CommandItem value={id} disabled={disabled} onSelect={onSelect} className="min-h-12 gap-3 rounded-xl px-3 [&_svg:not([class*='size-'])]:size-full">
       <span className="grid size-8 flex-none place-items-center">{icon}</span>
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate text-[15px] font-medium">{label}</span>
