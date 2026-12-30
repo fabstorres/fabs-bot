@@ -377,7 +377,7 @@ export function PluginsSettings() {
       }}
       onSignIn={beginSignIn}
       onRevoke={revoke}
-      onAccounts={app ? undefined : () => openAppAccounts(appKey(c))}
+      onAccounts={accounts.length > 0 ? undefined : () => openAppAccounts(appKey(c))}
     />
   );
   const dialogs = (
@@ -388,7 +388,11 @@ export function PluginsSettings() {
           access={lastAccessOf(form.id)}
           callbackUrl={plugins.data?.callbackUrl ?? ""}
           onDone={() => setForm(null)}
-          onSaved={(c) => (setForm(null), applyChange(c.id, c))}
+          onSaved={(c) => {
+            setForm(null);
+            applyChange(c.id, c);
+            if (accounts.length === 1 && appKey(c) !== app) leaveApp();
+          }}
         />
       )}
       {signIn && (
