@@ -6,7 +6,7 @@ With `Show link previews` on, a link in a bot's message shows the site's small i
 
 - `link-previews-off` asks no website and leaves links as plain text. This is the default.
 - `link-previews-switch` turns it on or off in Settings → Appearance, at once on every open window.
-- `link-previews-icon` shows the site's icon, or a globe while the lookup runs and for a site without an icon.
+- `link-previews-icon` shows the site's icon, or a globe while the lookup runs and for a site without an icon that can be drawn.
 - `link-previews-card` opens on hover and keyboard focus and closes on Escape. Clicking the card opens the link. A page without a picture gets a card without one. Leaving a link before its lookup ends opens no card later.
 - `link-previews-touch` opens the link on a tap, with no card.
 - `link-previews-copy` keeps the icon and the card's text out of `Copy`, `Read aloud` and text selected by hand; see [Message actions](./message-actions.md).

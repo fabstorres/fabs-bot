@@ -107,7 +107,9 @@ function hide(e: SyntheticEvent<HTMLImageElement>) {
 }
 
 function SiteIcon({ icon, className }: { icon?: string; className: string }) {
-  return icon ? <img src={icon} alt="" onError={hide} className={cn("size-3.5 rounded-[3px]", className)} /> : <Globe className={cn("size-3.5 text-muted-foreground", className)} aria-hidden />;
+  const [broken, setBroken] = useState(false);
+  if (!icon || broken) return <Globe className={cn("size-3.5 text-muted-foreground", className)} aria-hidden />;
+  return <img src={icon} alt="" onError={() => setBroken(true)} className={cn("size-3.5 rounded-[3px]", className)} />;
 }
 
 export function LinkPreviewsSwitch() {
