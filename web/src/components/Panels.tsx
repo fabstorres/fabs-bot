@@ -10,7 +10,7 @@ import type { ConnectorPreset } from "../../../shared/templates";
 import { appKey, duplicateName, sameDestination } from "../../../shared/connectors";
 import { api, formatTime } from "../api";
 import { useGone, useLoad } from "../hooks";
-import { openAppAccounts, openSettingsSection, useStore } from "../store";
+import { dropDraft, openAppAccounts, openSettingsSection, useStore } from "../store";
 import { AccountLabel, accountOf, AppPage, closeAndFocus, type NewConnector } from "./AppAccounts";
 import { BotAvatar } from "./BotAvatar";
 import { Modal } from "./Modal";
@@ -268,8 +268,6 @@ function useSignIn() {
   };
   return { flow, begin, end: () => setFlow(null) };
 }
-
-const dropDraft = (id: string) => void api.del(`/api/connectors/${id}/draft`).catch(() => {});
 
 type AccountFlow = { status?: ConnectorStatus; botId?: string; onReady(c: Connector): Promise<unknown>; onClose(): void };
 

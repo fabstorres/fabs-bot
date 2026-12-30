@@ -96,6 +96,16 @@ function upsert<T extends { id: string }>(list: T[], item: T): T[] {
   return next;
 }
 
+const undropped = new Set<string>();
+
+export function dropDraft(id: string) {
+  undropped.add(id);
+  api.del(`/api/connectors/${id}/draft`).then(
+    () => undropped.delete(id),
+    () => {},
+  );
+}
+
 export function apply(e: ServerEvent) {
   switch (e.type) {
     case "hello": {
@@ -117,6 +127,7 @@ export function apply(e: ServerEvent) {
         connectorsVersion: get().connectorsVersion + 1,
         providersVersion: get().providersVersion + 1,
       });
+      undropped.forEach(dropDraft);
       if (modal?.kind === "delete" && ![...e.bots, ...threads].some((chat) => chat.id === modal.id)) chatDeleted(modal.id);
       const open = threads.find((t) => t.id === openThreadId);
       if (open) void reload(open);
