@@ -391,7 +391,7 @@ export function restoreView() {
 }
 
 export function goBack() {
-  if (history.state?.view) history.back();
+  if (history.state?.view && window.navigation?.canGoBack !== false) history.back();
   else show({});
 }
 
