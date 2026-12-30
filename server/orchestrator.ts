@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { hostname, userInfo } from "node:os";
 import { at, clockTime } from "../shared/clock";
 import { appKey } from "../shared/connectors";
-import { handleOf, linkHandles, mentionedBots, mentionOf, readable } from "../shared/mentions";
+import { handleOf, linkHandles, mentionedBots, mentionOf, plain, readable } from "../shared/mentions";
 import { type AnswerInput, answersText, type Asked, askedTogether, cardAnswer, isOpen, isSameAnswer, SOMETHING_ELSE } from "../shared/questions";
 import { scanVisualMarkers, stripVisualMarkers, VISUAL_LOAD_ERROR, type VisualSegment } from "../shared/visuals";
 import type { Bot, Message, MessagePart, Thread, TurnUsage, TurnUsageRecord } from "../shared/types";
@@ -601,14 +601,14 @@ export function systemPrompt(bot: Bot, thread: Thread): string {
       `\nThe "fabsbot" MCP server (mcp__fabsbot__*) is the ONLY way to reach teammates, the user's phone, and schedules; never use other agent-messaging, cron, or notification tools for this. Loaded tools:`,
       `- set_status: one short line (under 8 words) saying what you are doing right now.`,
       `- ask_user: post a short multiple-choice question, or 2 to 5 at once, when you need a decision, then end your turn.`,
-      `- share_file: attach a file you produced so the user can open it from their phone.`,
+      `- share_file: attach a file you produced so the user can open it from their phone. For an HTML page, use show_html instead.`,
       `- message_bot: delegate to or consult a teammate and get their reply back.`,
       `- tool_search: load the schema of any tool below. Then run it with tool_call({ name, arguments }).`,
       `\nMore fabsbot tools, via tool_search then tool_call:`,
       `- Team & threads: list_bots, set_topic, notify_user, list_threads, read_thread, start_group, invite_bot`,
       `- Routines: schedule_routine, list_routines, delete_routine`,
       `- Apps & secrets: request_connector, request_secret`,
-      `- Visuals: show_html`,
+      `- Charts and pages (reports, lists, plans) shown in the chat: show_html`,
       thread.kind === "group" ? `- Webhooks for groups: send_webhook, setup_webhook` : "",
       `- Screen: screen_open, screen_read, screen_click, screen_type, screen_press, screen_scroll, screen_wait, screen_upload, screen_close, screen_hand_over`,
       desktop ? `- Computer: computer_open, computer_screenshot, computer_click, computer_type, computer_key, computer_scroll, computer_close, computer_hand_over` : "",
@@ -1230,15 +1230,6 @@ function endQuietRun(
     }
   }
   db.logEvent({ type: "routine.quiet", actor: "scheduler", threadId: thread.id, threadKind: thread.kind, turnId, outcome: "succeeded" });
-}
-
-/** Plain text for one-line previews: drop Markdown punctuation. */
-export function plain(md: string): string {
-  return md
-    .replace(/```[\s\S]*?```/g, " ")
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/[*_`~>#]+/g, "")
-    .replace(/^\s*[-+]\s+/gm, "");
 }
 
 export function textOf(m: Pick<Message, "parts">): string {

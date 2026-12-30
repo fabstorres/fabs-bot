@@ -108,6 +108,7 @@ export function MentionInput({ ref, value, onChange, onSubmit, bots, placeholder
         ...(matches.length > 0 && { "aria-controls": listId, "aria-activedescendant": optionId(active) }),
         class: "px-2 py-[7px] text-base leading-snug wrap-anywhere outline-none",
       },
+      handleDOMEvents: { keydown: (_view, e) => e.key === "Escape" && !matches.length },
       handleKeyDown: (_view, e) => keyDown(e),
       handlePaste: (view, e) => {
         const files = e.clipboardData?.files;

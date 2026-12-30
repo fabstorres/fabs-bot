@@ -63,6 +63,14 @@ export const readable = (text: string, bots: Named[]) =>
     .map((p) => (typeof p === "string" ? hideDeleted(p) : `@${handleOf(p.bot.name)}`))
     .join("");
 
+export function plain(md: string): string {
+  return md
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/[*_`~>#]+/g, "")
+    .replace(/^\s*[-+]\s+/gm, "");
+}
+
 function splitHandles<B extends Named>(text: string, bots: B[]): Piece<B>[] {
   if (!text.includes("@")) return text ? [text] : [];
   const owners = new Map<string, Set<B>>();

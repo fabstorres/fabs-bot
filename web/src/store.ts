@@ -3,14 +3,17 @@ import { toast } from "sonner";
 import { create } from "zustand";
 import type { Bot, BotStatus, HostInfo, Link, Message, ScreenState, ScreenSurface, ServerEvent, Thread } from "../../shared/types";
 import { api, Unpaired } from "./api";
+import type { Target } from "./draft";
 
-export type Modal = { kind: "bot"; botId: string } | { kind: "file"; url: string; name: string } | { kind: "visual"; fileId: string; title: string } | { kind: "delete"; id: string; name: string } | { kind: "palette" } | { kind: "shortcuts" } | null;
+export type Modal = { kind: "bot"; botId: string } | { kind: "file"; url: string; name: string } | { kind: "delete"; id: string; name: string } | { kind: "palette" } | { kind: "shortcuts" } | null;
 
 export type SettingsSection = "providers" | "plugins" | "pc" | "appearance";
 
 type SettingsView = { section?: SettingsSection; app?: string };
 
-type View = { thread?: string; creating?: boolean };
+export type Page = { fileId: string; title: string };
+
+type View = { thread?: string; creating?: boolean; page?: Page };
 
 export type Attachment = { fileId: string; name: string; size: number };
 
@@ -35,8 +38,11 @@ interface State {
   screen: { botId: string; take: boolean; openedAt: number; surface?: ScreenSurface } | null;
   messages: Record<string, Message[]>;
   openThreadId: string | null;
+  selectedCard: Target;
   unreadFrom?: string;
   creating: boolean;
+  page: Page | null;
+  pageOpener: HTMLElement | null;
   settings: SettingsView | null;
   limitsOpen: boolean;
   panelOpen: boolean;
@@ -70,7 +76,10 @@ export const useStore = create<State>(() => ({
   screen: null,
   messages: {},
   openThreadId: null,
+  selectedCard: null,
   creating: false,
+  page: null,
+  pageOpener: null,
   settings: null,
   limitsOpen: false,
   panelOpen: false,
@@ -109,7 +118,7 @@ export function dropDraft(id: string) {
 export function apply(e: ServerEvent) {
   switch (e.type) {
     case "hello": {
-      const { loaded, openThreadId, modal, messages } = get();
+      const { loaded, openThreadId, modal, messages, threads: before } = get();
       const threads = e.threads.filter((t) => t.kind !== "direct" || t.memberIds.length > 0);
       set({
         bots: e.bots,
@@ -131,7 +140,8 @@ export function apply(e: ServerEvent) {
       if (modal?.kind === "delete" && ![...e.bots, ...threads].some((chat) => chat.id === modal.id)) chatDeleted(modal.id);
       const open = threads.find((t) => t.id === openThreadId);
       if (open) void reload(open);
-      else if (!loaded) land(threads);
+      else if (loaded) leaveDeleted(before.find((t) => t.id === openThreadId));
+      else land(threads);
       break;
     }
     case "bot":
@@ -161,7 +171,7 @@ export function apply(e: ServerEvent) {
         openThreadId: get().openThreadId === e.threadId ? null : get().openThreadId,
       });
       chatDeleted(e.threadId);
-      if (open?.id === e.threadId && (open.kind === "backchannel" || !wide())) goBack();
+      if (open?.id === e.threadId) leaveDeleted(open);
       break;
     }
     case "thread.open":
@@ -349,11 +359,35 @@ async function reload({ id, firstUnreadId }: Thread) {
   readWatched();
 }
 
+const here = (): { view?: View; depth: number } => ({ depth: 0, ...(globalThis.history?.state as object | null) });
+
 let moves = 0;
+let depth = here().depth;
+let closing = false;
+let lastPageOpener: HTMLElement | null = null;
+
+function write(view?: View, onTop = false) {
+  if (onTop) history.pushState({ view, depth: ++depth }, "");
+  else history.replaceState({ view, depth }, "");
+}
 
 function show(view: View) {
   moves++;
-  set({ unreadFrom: lineIn(view.thread), openThreadId: view.thread ?? null, creating: !!view.creating, settings: null, limitsOpen: false, screen: null });
+  if (view.thread !== get().openThreadId) {
+    set({ selectedCard: null });
+    lastPageOpener = null;
+    if (!wide()) closePanel();
+  }
+  set({
+    unreadFrom: lineIn(view.thread),
+    openThreadId: view.thread ?? null,
+    creating: !!view.creating,
+    page: view.page ?? null,
+    pageOpener: view.page ? lastPageOpener : null,
+    settings: null,
+    limitsOpen: false,
+    screen: null,
+  });
   if (view.thread) {
     void loadMessages(view.thread);
     markRead(view.thread).catch(() => {});
@@ -361,8 +395,12 @@ function show(view: View) {
 }
 
 function go(view: View, stack: boolean) {
-  if (history.state?.view && !stack) history.replaceState({ ...history.state, view }, "");
-  else history.pushState({ view, stacked: true }, "");
+  if (view.thread && get().page && view.thread === get().openThreadId) {
+    moves++;
+    markRead(view.thread).catch(() => {});
+    return closePage();
+  }
+  write(view, stack || !here().view);
   show(view);
 }
 
@@ -371,10 +409,15 @@ const wide = () => wideQuery().matches;
 
 /** On desktop, start in the latest chat instead of an empty pane. */
 function land(threads: Thread[]) {
-  if (get().creating || !wide()) return;
+  if (get().creating) return;
+  if (!wide()) {
+    const onTopOfChat = depth > 1 || here().view?.page;
+    if (onTopOfChat) write();
+    return;
+  }
   const latest = threads.find((t) => t.kind !== "backchannel");
   if (!latest) return;
-  history.replaceState({ ...history.state, view: { thread: latest.id } }, "");
+  write({ thread: latest.id });
   show({ thread: latest.id });
 }
 
@@ -395,15 +438,34 @@ export function openSettingsSection(section?: SettingsSection) {
   if (target) document.getElementById(target)?.focus();
 }
 
+function isGone(threadId?: string) {
+  const thread = get().threads.find((t) => t.id === threadId);
+  return thread ? thread.kind === "direct" && !thread.memberIds.some((id) => botById(id)) : !!threadId;
+}
+
 export function restoreView() {
   if (get().modal?.kind === "delete") closeModal();
-  show(history.state?.view ?? {});
+  const { page, pageOpener, openThreadId } = get();
+  const from = depth;
+  depth = here().depth;
+  if (closing && page && openThreadId && here().view?.thread !== openThreadId) write({ thread: openThreadId }, true);
+  closing = false;
+  const { view = {} } = here();
+  if (isGone(view.thread)) return depth > from && window.navigation?.canGoForward ? void window.navigation.forward() : goBack();
+  if (!page || view.page || view.thread !== openThreadId) return show(view);
+  flushSync(() => set({ page: null, settings: null, limitsOpen: false }));
+  pageOpener?.focus({ preventScroll: true });
+  set({ pageOpener: null });
 }
 
 export function goBack() {
-  if (history.state?.stacked) return history.back();
-  history.replaceState(null, "");
+  if (depth > 0 && window.navigation?.canGoBack !== false) return void (window.navigation ?? history).back();
+  write();
   show({});
+}
+
+function leaveDeleted(chat?: Thread) {
+  if (chat && (chat.kind === "backchannel" || !wide())) goBack();
 }
 
 export async function openDirect(botId: string) {
@@ -482,6 +544,25 @@ export function focusOpener(fallbackId = "") {
 }
 
 export const closeModal = () => set({ modal: null });
+
+export function openPage(page: Page) {
+  moves++;
+  const view: View = { thread: get().openThreadId ?? undefined, page };
+  const opens = !get().page;
+  if (opens) lastPageOpener = focusedOpener();
+  write(view, opens);
+  set({ page, pageOpener: lastPageOpener });
+}
+
+export function closePage() {
+  if (window.navigation?.canGoBack) {
+    closing = true;
+    return void window.navigation.back();
+  }
+  write({ thread: get().openThreadId ?? undefined });
+  restoreView();
+}
+
 export const togglePanel = () => set({ panelOpen: !get().panelOpen });
 export const closePanel = () => set({ panelOpen: false });
 
@@ -506,6 +587,7 @@ export function toggleSidebar() {
 export function openScreen(botId: string, take = false, surface?: ScreenSurface) {
   moves++;
   set({ screen: { botId, take, openedAt: Date.now(), surface } });
+  if (get().page) closePage();
 }
 
 export const closeScreen = () => set({ screen: null });

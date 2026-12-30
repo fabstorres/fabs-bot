@@ -358,6 +358,10 @@ const tools: ToolDef[] = [
         path: str("Path to the HTML file, absolute or relative to your workspace"),
         title: str("Short title for the visual, e.g. 'Monthly budget'"),
         wide: { type: "boolean", description: "Use the wider layout for multi-panel charts, calendars, waterfalls or wide diagrams" },
+        page: {
+          type: "boolean",
+          description: "Set true for a document people come back to, like a report, list or plan. The chat shows a preview card that opens the whole page. To update a page, show it again with the same title",
+        },
       },
       required: ["path"],
     },
@@ -368,9 +372,10 @@ const tools: ToolDef[] = [
         typeof args.path === "string" ? args.path : "",
         typeof args.title === "string" ? args.title : undefined,
         args.wide === true,
+        args.page === true,
       );
       ctx.addPart(part);
-      return `Shown "${part.title}" inline in chat.`;
+      return `Shown "${part.title}" ${part.page ? "as a page" : "inline"} in chat.`;
     },
   },
   {
@@ -922,7 +927,7 @@ const CATEGORIES: { name: string; aliases: string[]; tools: string[] }[] = [
     aliases: ["app", "plugin", "connector", "connect", "oauth", "gmail", "calendar", "gcal", "notion", "github", "secret", "key", "token", "password", "credential"],
     tools: ["request_connector", "request_secret"],
   },
-  { name: "Visuals", aliases: ["visual", "chart", "html", "diagram", "graph", "mockup"], tools: ["show_html"] },
+  { name: "Visuals", aliases: ["visual", "chart", "html", "diagram", "graph", "mockup", "page", "report", "document"], tools: ["show_html"] },
   { name: "Webhooks for groups", aliases: ["webhook"], tools: ["send_webhook", "setup_webhook"] },
   {
     name: "Screen",

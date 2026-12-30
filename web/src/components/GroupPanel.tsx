@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import type { Bot, SharedItem, Thread } from "../../../shared/types";
 import { api, formatTime } from "../api";
 import { useLoad } from "../hooks";
-import { closePanel, isConnected, openDirect, openModal, threadTitle, useStore } from "../store";
+import { closePanel, isConnected, openDirect, openModal, openPage, threadTitle, useStore } from "../store";
 import { AvatarStack, BotAvatar, LiveAvatar } from "./BotAvatar";
 import { BotDesk, BotPicker, Drawer, onPhone } from "./DeskPanel";
 import { Modal } from "./Modal";
@@ -142,7 +142,7 @@ function Library({ thread }: { thread: Thread }) {
             <button
               className="flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left hover:bg-muted"
               onClick={() =>
-                openModal(item.type === "html" ? { kind: "visual", fileId: item.fileId, title: item.name } : { kind: "file", url: `/files/${item.fileId}`, name: item.name })
+                item.type === "html" ? openPage({ fileId: item.fileId, title: item.name }) : openModal({ kind: "file", url: `/files/${item.fileId}`, name: item.name })
               }
             >
               <Icon className="size-5 flex-none text-muted-foreground" />

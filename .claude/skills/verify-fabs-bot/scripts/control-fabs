@@ -399,7 +399,7 @@ const commands: Record<string, () => Promise<void>> = {
               : p.type === "file"
                 ? `[file ${p.name} ${p.size}B id=${p.fileId}]`
                 : p.type === "html"
-                  ? `[html ${JSON.stringify(p.title)}${p.wide ? " wide" : ""} id=${p.fileId}]`
+                  ? `[html ${JSON.stringify(p.title)}${p.wide ? " wide" : ""}${p.page ? " page" : ""} id=${p.fileId}]`
                   : p.type === "question"
                   ? `[question ${JSON.stringify(p.question)} options=${p.options.length}${p.multi ? " multi" : ""} answered=${p.answered ?? "-"}${p.answeredOptions ? ` picked=${p.answeredOptions.join(",")}` : ""}${p.customAnswer ? ` custom=${JSON.stringify(p.customAnswer.slice(0, 80))}` : ""}]`
                   : p.type === "answer"
