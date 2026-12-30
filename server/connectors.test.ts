@@ -10,7 +10,7 @@ process.env.FABS_DATA_DIR = join(scratch, "data");
 process.env.FABS_WORK_ROOT = join(scratch, "work");
 const { duplicateName, matchApp, sameDestination } = await import("../shared/connectors");
 const { CONNECTOR_PRESETS } = await import("../shared/templates");
-const { connectorSaved, connectorsForRun, connectorStatus, dropDraft, findConnector, finishConnectorSignIn, holdDraft, keepSaved, scrubSecrets, withoutValues } = await import("./connectors");
+const { checkConnector, connectorSaved, connectorsForRun, connectorStatus, dropDraft, findConnector, finishConnectorSignIn, holdDraft, keepDraft, keepSaved, scrubSecrets, withoutValues } = await import("./connectors");
 const { access, bearer, configureClient, finishSignIn, forget, renew, startSignIn } = await import("./oauth");
 const { providers } = await import("./providers");
 const db = await import("./db");
@@ -80,7 +80,7 @@ test("accounts whose labels have no Latin letters still get their own tool prefi
   }
 });
 
-test("a new account is saved only once its sign-in works, and a dropped one can't be approved afterwards", async () => {
+test("a new account is saved only once its sign-in works, and a dropped one stays gone when an answer comes late", async () => {
   const server = Bun.serve({
     port: 0,
     hostname: "127.0.0.1",
@@ -104,6 +104,14 @@ test("a new account is saved only once its sign-in works, and a dropped one can'
     await dropDraft("cancelled");
     expect(findConnector("cancelled")).toBeNull();
     await expect(finishConnectorSignIn(new URLSearchParams({ state: cancelled, code: "late" }))).rejects.toThrow("expired");
+
+    const unanswered = holdDraft(connector({ id: "cancelled", url: `${server.url}mcp` }));
+    const lateAnswer = checkConnector(unanswered);
+    await dropDraft("cancelled");
+    await lateAnswer;
+    keepDraft(unanswered);
+    expect(saved()).toEqual([]);
+    expect(connectorStatus().access.some((a) => a.connectorId === "cancelled")).toBe(false);
 
     const refused = await begin("approved");
     await expect(finishConnectorSignIn(new URLSearchParams({ state: refused, error: "access_denied" }))).rejects.toThrow("cancelled");
