@@ -1,0 +1,11 @@
+appId: codes.fabs.bot.mobile
+---
+- tapOn: Filter
+- runFlow: { file: shoot.yaml, env: { NAME: 08-filter } }
+- tapOn: Needs you.*
+- assertVisible: Inbox Triage.*
+- assertNotVisible: Design Studio.*
+- runFlow: { file: shoot.yaml, env: { NAME: 08-filter-needs-you } }
+- tapOn: Filter, Needs you
+- tapOn: All chats
+- assertVisible: Design Studio.*
