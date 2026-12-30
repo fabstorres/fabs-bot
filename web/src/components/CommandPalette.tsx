@@ -149,6 +149,10 @@ function Palette({ groups }: { groups: Group[] }) {
     setHighlighted({ id: "", place: 0 });
   }
 
+  function highlight(id: string) {
+    if (id) setHighlighted({ id, place: choices.findIndex((e) => e.id === id) });
+  }
+
   function pick(entry?: Entry) {
     if (!entry || entry.disabled) return;
     picked.current = entry;
@@ -177,7 +181,7 @@ function Palette({ groups }: { groups: Group[] }) {
         <DialogDescription className="sr-only">Find a chat, an action or a setting.</DialogDescription>
         <Command
           value={current?.id ?? ""}
-          onValueChange={(id) => setHighlighted({ id, place: choices.findIndex((e) => e.id === id) })}
+          onValueChange={highlight}
           shouldFilter={false}
           vimBindings={false}
           label="Search"
