@@ -241,7 +241,7 @@ function ThreadMenu({ thread, members }: { thread: Thread; members: Bot[] }) {
           </DropdownMenuItem>
         ))}
         <DropdownMenuSeparator />
-        <DropdownMenuItem variant="destructive" onSelect={() => openModal({ kind: "delete", id: thread.id, name: thread.kind === "direct" ? `Chat with ${title}` : title })}>
+        <DropdownMenuItem variant="destructive" onSelect={() => openModal({ kind: "delete", id: thread.id, name: thread.kind === "direct" && !thread.title ? `Chat with ${title}` : title })}>
           <Trash2 /> Delete thread
         </DropdownMenuItem>
       </DropdownMenuContent>
