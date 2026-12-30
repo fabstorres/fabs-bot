@@ -49,7 +49,7 @@ export function Chat({ thread, side = false }: { thread: Thread; side?: boolean 
   const multi = thread.kind !== "direct";
   const title = threadTitle(thread, bots);
   const tint = accent === "bot" && thread.kind === "direct" && members[0] ? accentStyle(members[0].color) : undefined;
-  const hasDesk = members.length > 0 && thread.kind !== "backchannel" && !side;
+  const hasDesk = (members.length > 0 || thread.kind === "group") && thread.kind !== "backchannel" && !side;
   const hasWindowControls = !!pcBridge?.windowControls;
   const [selectedCard, setSelectedCard] = useState<{ messageId: string; index: number } | null>(null);
   const pickedCard: OpenQuestion = selectedCard
@@ -63,7 +63,7 @@ export function Chat({ thread, side = false }: { thread: Thread; side?: boolean 
 
   return (
     <section
-      className={cn("@container flex h-full min-w-0 flex-1 flex-col bg-background", side && "md:hidden md:w-[360px] md:flex-none md:border-l md:@[40rem]:flex")}
+      className={cn("@container flex h-full min-w-0 flex-1 flex-col bg-background max-md:has-[+aside]:invisible", side && "md:hidden md:w-[360px] md:flex-none md:border-l md:@[40rem]:flex")}
       style={tint}
       role="region"
       aria-label={`Thread with ${title}`}
@@ -96,7 +96,7 @@ export function Chat({ thread, side = false }: { thread: Thread; side?: boolean 
         </div>
       </header>
 
-      <div className="flex flex-1 flex-col-reverse overflow-y-auto px-4 pt-4 pb-5" role="log" aria-label="Conversation" onScroll={snapToBottom}>
+      <div className="flex flex-1 flex-col-reverse overflow-y-auto px-4 pt-4 pb-7" role="log" aria-label="Conversation" onScroll={snapToBottom}>
         <div className="mx-auto flex w-full max-w-5xl flex-[1_0_auto] flex-col gap-2">
           {thread.kind === "backchannel" && (
             <p className="mx-auto w-full max-w-3xl py-2 text-center text-[13px] text-muted-foreground">
@@ -149,13 +149,13 @@ function ThreadPill({ thread, members, title, side, hasDesk }: { thread: Thread;
   );
   if (!hasDesk) return <div className={className}>{content}</div>;
   return (
-    <DeskPill members={members} className={className}>
+    <DeskPill members={members} hint={thread.kind === "group" ? "Open the group's details, library and members" : "Open the bot's desk and routines"} className={className}>
       {content}
     </DeskPill>
   );
 }
 
-function DeskPill({ members, className, children }: { members: Bot[]; className: string; children: ReactNode }) {
+function DeskPill({ members, hint, className, children }: { members: Bot[]; hint: string; className: string; children: ReactNode }) {
   const panelOpen = useStore((s) => s.panelOpen);
   const screens = useStore((s) => s.screens);
   const computers = useStore((s) => s.computers);
@@ -171,7 +171,7 @@ function DeskPill({ members, className, children }: { members: Bot[]; className:
         "cursor-pointer transition-colors outline-none hover:bg-accent focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 active:bg-accent/80",
         panelOpen && "bg-accent",
       )}
-      title={busy ? `${busy.name} is using its ${busyOn}` : "Open the bot's desk and routines"}
+      title={busy ? `${busy.name} is using its ${busyOn}` : hint}
       id="open-desk"
       aria-label="Open desk"
       aria-pressed={panelOpen}

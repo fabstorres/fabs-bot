@@ -16,7 +16,7 @@ A user hands one bot a piece of work. Clicking a bot in the sidebar opens its ch
 - `chat-routines` lists the bot's routines in the desk panel, with their schedule or `Paused`, and a switch on each that pauses or resumes it. The change survives a reload.
 - `chat-desk-pill` opens and closes the desk from the centered header pill. The pill stays centered with the desk open or closed.
 - `chat-persist` keeps the thread and its file after a reload.
-- `chat-phone` shows the bot list first on a phone, opens the chat full screen, and Back returns to the list.
+- `chat-phone` shows the bot list first on a phone, opens the chat full screen, and Back returns to the list. The desk covers the chat: opening it puts the focus on `Close desk`, `Tab` doesn't reach the chat behind it, and Escape closes it and returns to `Open desk` (an open menu or dialog takes Escape first).
 
 ## How to get to it (user POV)
 

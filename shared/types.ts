@@ -11,7 +11,11 @@ export type Shape =
   | "pill"
   | "triangle"
   | "flower"
-  | "bean";
+  | "bean"
+  | "spark"
+  | "clover"
+  | "heart"
+  | "star";
 
 /** full = never ask (bypass permissions). ask = route risky tool calls to you for approval. */
 export type Autonomy = "full" | "ask";
@@ -59,6 +63,16 @@ export interface Thread {
   firstUnreadId?: string;
   /** An unanswered question or approval is waiting on the user. */
   needsYou: boolean;
+  hasWebhook?: boolean;
+}
+
+export interface SharedItem {
+  fileId: string;
+  type: "file" | "html";
+  name: string;
+  size: number;
+  botId: string;
+  sharedAt: number;
 }
 
 export type MessagePart =
@@ -96,6 +110,7 @@ export type MessagePart =
       connectorId?: string;
       connected?: boolean;
       closed?: boolean;
+      retired?: boolean;
       signedInAt?: number | null;
     }
   | { type: "secret"; requestId: string; botId: string; name: string; envKey: string; description: string; status?: SecretStatus }
