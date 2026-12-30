@@ -10,7 +10,7 @@
 - `palette-offline` dims the bots and `Mark as unread` while the PC is offline, and they can't be picked. Groups, actions and settings still work. If a bot's chat can't open, a note says so.
 - `palette-highlight` always has one result highlighted, and `aria-activedescendant` points to it. When that result goes away, the next one is highlighted.
 - `palette-late` ignores a slow answer for a bot's chat once you have opened something else or a dialog is open. A click in the sidebar works the same way.
-- `palette-held-enter` does nothing more while Enter stays down after a pick. A held Enter never sends a message anywhere in the app.
+- `palette-held-enter` does nothing more while Enter stays down after a pick, or after opening the search with Enter on its button. A held Enter never sends a message anywhere in the app.
 - `palette-actions` holds `New bot`, `Mark as unread` (only with a chat open, with its name below; it marks that chat, also when the bot has a newer one), `Keyboard shortcuts`, `Connect apps` (Settings, Plugins), `Limits`, and `Collapse sidebar` / `Expand sidebar` (not on the phone layout).
 - `palette-settings` holds one row per Settings section and matches the same words as the search in Settings (`tailscale` finds This PC).
 - `palette-order` puts name matches first, so `limits` picks the action and not a chat that mentions limits.

@@ -19,7 +19,15 @@ test("a slow bot lookup never replaces a newer choice, and the last of two looku
     if (!bot) return Promise.resolve(Response.json([]));
     return new Promise<Response>((answer) => (answers[bot] = () => answer(Response.json(thread(bot)))));
   };
-  const pages = { state: null as unknown, pushState: (s: unknown) => (pages.state = s), replaceState: (s: unknown) => (pages.state = s) };
+  const pages = {
+    state: null as unknown,
+    pushState(state: unknown) {
+      this.state = state;
+    },
+    replaceState(state: unknown) {
+      this.state = state;
+    },
+  };
   Object.assign(globalThis, { fetch: fetched, history: pages, document: { querySelector: () => null, hasFocus: () => true } });
   try {
     const late = openDirect("a");

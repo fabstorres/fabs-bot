@@ -3,7 +3,7 @@ import { BellDot, Gauge, Keyboard, PanelLeft, Plug, Plus } from "lucide-react";
 import type { Bot } from "../../../shared/types";
 import { useWide, useWindowEvent } from "../hooks";
 import { pcBridge } from "../pcBridge";
-import { pressedShortcut, withMod } from "../shortcuts";
+import { pressedEnter, pressedShortcut, withMod } from "../shortcuts";
 import { closeModal, focusOpener, isConnected, markUnread, openLimits, openModal, openSettings, openThread, startCreating, threadTitle, toggleSidebar, useStore } from "../store";
 import { AvatarStack, LiveAvatar } from "./BotAvatar";
 import { SECTIONS } from "./Settings";
@@ -107,7 +107,10 @@ function findEntries(groups: Group[], words: string): Group[] {
 }
 
 function ignoreHeldKey() {
-  const onKeyDown = (e: KeyboardEvent) => (e.repeat ? e.preventDefault() : window.removeEventListener("keydown", onKeyDown, true));
+  function onKeyDown(e: KeyboardEvent) {
+    if (e.repeat) e.preventDefault();
+    else window.removeEventListener("keydown", onKeyDown, true);
+  }
   window.addEventListener("keydown", onKeyDown, true);
 }
 
@@ -182,6 +185,9 @@ function Palette({ groups }: { groups: Group[] }) {
         <Command
           value={current?.id ?? ""}
           onValueChange={highlight}
+          onKeyDown={(e) => {
+            if (pressedEnter(e.nativeEvent) === "held") e.preventDefault();
+          }}
           shouldFilter={false}
           vimBindings={false}
           label="Search"
