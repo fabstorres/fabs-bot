@@ -90,7 +90,7 @@ export function BotList() {
   const [filter, setFilter] = useState<Flag>(null);
   const [filtering, setFiltering] = useState(false);
   const rows = buildRows(bots, threads, search ?? "");
-  const active = search === null ? filter : null;
+  const active = search === null && rows.length > 0 ? filter : null;
   const shown = threads.find((t) => t.id === threadId);
 
   const pick = (row: Row) => {
@@ -133,6 +133,7 @@ export function BotList() {
       </View>
       {offlineShown && <OfflineNote showing={loaded ? "Showing the last list." : undefined} />}
       <FlatList
+        key={filter}
         data={active ? rows.filter((row) => row.flag === active) : rows}
         keyExtractor={(row) => row.key}
         renderItem={({ item }) => <RowView row={item} selected={!!shown && holds(item, shown)} onPress={() => pick(item)} />}
