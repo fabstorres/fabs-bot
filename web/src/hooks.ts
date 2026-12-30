@@ -41,6 +41,15 @@ export function useNow(everyMs: number) {
   return now;
 }
 
+function subscribeMinute(onChange: () => void) {
+  const timer = setInterval(onChange, 60_000);
+  return () => clearInterval(timer);
+}
+
+export function useToday() {
+  return useSyncExternalStore(subscribeMinute, () => new Date().setHours(0, 0, 0, 0));
+}
+
 function subscribeWide(onChange: () => void) {
   const query = wideQuery();
   query.addEventListener("change", onChange);

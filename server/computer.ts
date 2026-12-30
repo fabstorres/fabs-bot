@@ -7,7 +7,7 @@ import type { ScreenState } from "../shared/types";
 import { publish } from "./bus";
 import { DATA_DIR } from "./config";
 import { type ButtonName, type Stroke, chordCodes, FakeInput, keyCode, strokeFor, strokesFor, TYPING_SHIFT, WHEEL_STEP } from "./fake-input";
-import type { Viewer } from "./screen";
+import { mayTake, type Viewer, within } from "./screen";
 import { renderWallpaper, stepAt } from "./wallpaper";
 import { DesktopWindow, xauthority, XScreen } from "./x11-desktop";
 
@@ -23,6 +23,7 @@ const KEY_GAP_MS = 8;
 const WHEEL_PER_PIXEL = 0.15;
 const WHEEL_MAX_PIXELS = 2_000;
 const TYPE_MAX = 5_000;
+const HAND_BACK_MAX_MS = 2 * 60_000;
 const SYSTEM_PATH = `/usr/bin:/bin:${process.env.PATH ?? ""}`;
 const KWINRC = "[Wayland]\nInputMethod=\nVirtualKeyboardEnabled=false\n";
 const XFCE_START = `#!/bin/sh
@@ -613,18 +614,30 @@ export async function closeAllComputers() {
   await Promise.all([...new Set([...computers.keys(), ...starting.keys()])].map(closeComputer));
 }
 
-export function releaseComputer(botId: string) {
-  const c = computers.get(botId);
-  const owner = c?.controller;
-  if (!c || !owner) return;
+function letGo(c: Computer) {
   for (const button of c.heldButtons) c.input.button(button, false);
   for (const code of c.heldKeys) c.input.key(code, false);
   c.input.releaseWheel?.();
   c.heldButtons.clear();
   c.heldKeys.clear();
+}
+
+export function releaseComputer(botId: string) {
+  const c = computers.get(botId);
+  const owner = c?.controller;
+  if (!c || !owner) return;
+  letGo(c);
   c.controller = null;
   tellControl(owner, false);
   update(botId, { controller: "bot" });
+}
+
+async function handBackComputer(botId: string) {
+  const c = computers.get(botId);
+  const owner = c?.controller;
+  if (!c || !owner) return;
+  await within(c.typing, HAND_BACK_MAX_MS, undefined);
+  if (c.controller === owner) releaseComputer(botId);
 }
 
 export function watchComputer(v: Viewer) {
@@ -705,9 +718,13 @@ export function computerViewerMessage(v: Viewer, raw: string) {
     return;
   }
   const c = computers.get(v.botId);
-  if (m.type === "take" && (!c || (c.controller && c.controller !== v))) return tellControl(v, false);
+  if (m.type === "take" && (!c || !mayTake(c.controller, v))) return tellControl(v, false);
   if (!c) return;
   if (m.type === "take") {
+    if (c.controller && c.controller !== v) {
+      letGo(c);
+      tellControl(c.controller, false);
+    }
     c.controller = v;
     c.usedAt = Date.now();
     tellControl(v, true);
@@ -715,7 +732,7 @@ export function computerViewerMessage(v: Viewer, raw: string) {
     return;
   }
   if (m.type === "release") {
-    if (c.controller === v) releaseComputer(v.botId);
+    if (c.controller === v) void handBackComputer(v.botId);
     return;
   }
   if (c.controller !== v) return;

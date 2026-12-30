@@ -20,6 +20,7 @@ import { ChatHeader, HEADER_HEIGHT } from "./ChatHeader";
 import { bottomGap, Composer } from "./Composer";
 import { MessageView } from "./MessageView";
 import { Outbox } from "./Outbox";
+import { PlusMenu } from "./PlusMenu";
 import { WorkingLine } from "./WorkingLine";
 
 const AWAY_PX = 320;
@@ -88,6 +89,7 @@ function Conversation({ thread, onMenu }: { thread: Thread; onMenu?(): void }) {
   const newFrom = useChat((s) => s.newFrom[thread.id]);
   const taken = useChat(useShallow((s) => takenOf(s, thread.id)));
   const [away, setAway] = useState(false);
+  const [adding, setAdding] = useState(false);
   const [composerHeight, setComposerHeight] = useState(0);
   const list = useRef<FlatList<Item>>(null);
   const input = useRef<TextInputInstance>(null);
@@ -195,10 +197,11 @@ function Conversation({ thread, onMenu }: { thread: Thread; onMenu?(): void }) {
         )}
         <View pointerEvents="box-none" className="absolute inset-x-0 bottom-0 justify-end" style={{ top: covered.paddingTop }}>
           <View pointerEvents="box-none" className="max-h-full" onLayout={(e) => setComposerHeight(e.nativeEvent.layout.height)}>
-            <Composer thread={thread} name={name} card={card} working={working} input={input} onSend={onSend} />
+            <Composer thread={thread} name={name} card={card} working={working} input={input} adding={adding} onAdd={() => setAdding(true)} onSend={onSend} />
           </View>
         </View>
         <ChatHeader threadId={thread.id} title={title} members={members} direct={thread.kind === "direct"} opens={thread.kind !== "backchannel" && members.length > 0} onMenu={onMenu} />
+        {adding && <PlusMenu threadId={thread.id} bottom={bottomGap(insets.bottom)} onClose={() => setAdding(false)} />}
       </View>
     </KeyboardAvoidingView>
   );

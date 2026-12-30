@@ -5,6 +5,7 @@ import { openQuestion } from "../../../shared/questions";
 import { shownSurface, usingScreen } from "../../../shared/screens";
 import type { Bot, Thread } from "../../../shared/types";
 import { api, isImage } from "../api";
+import { botPaint } from "../botColor";
 import { toast } from "sonner";
 import { attachFiles, enterThread, goBack, isConnected, markRead, openModal, threadTitle, togglePanel, updateAttachments, useStore } from "../store";
 import { useNow } from "../hooks";
@@ -45,7 +46,7 @@ export function Chat({ thread, side = false }: { thread: Thread; side?: boolean 
   const members = thread.memberIds.map((id) => bots.find((b) => b.id === id)).filter((b): b is Bot => !!b);
 
   const working = !!messages?.some((m) => m.status === "streaming" || m.parts.some((p) => p.type === "limit" && p.auto && !p.ended));
-  const multi = members.length > 1 || thread.kind === "backchannel";
+  const multi = thread.kind !== "direct";
   const title = threadTitle(thread, bots);
   const tint = accent === "bot" && thread.kind === "direct" && members[0] ? accentStyle(members[0].color) : undefined;
   const hasDesk = members.length > 0 && thread.kind !== "backchannel" && !side;
@@ -177,7 +178,7 @@ function DeskPill({ members, className, children }: { members: Bot[]; className:
       onClick={togglePanel}
     >
       {children}
-      {busy && <span className="size-2 flex-none rounded-full" style={{ background: busy.color }} role="img" aria-label={`${busy.name} is using its ${busyOn}`} />}
+      {busy && <span className="size-2 flex-none rounded-full" style={{ background: botPaint(busy.color) }} role="img" aria-label={`${busy.name} is using its ${busyOn}`} />}
     </button>
   );
 }

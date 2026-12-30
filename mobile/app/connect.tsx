@@ -1,7 +1,7 @@
 import { useCameraPermissions } from "expo-camera";
 import { router, useIsFocused } from "expo-router";
 import { useRef, useState } from "react";
-import { AccessibilityInfo, AppState, KeyboardAvoidingView, ScrollView, type ScrollViewInstance, useWindowDimensions, View } from "react-native";
+import { AppState, KeyboardAvoidingView, ScrollView, type ScrollViewInstance, useWindowDimensions, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { create } from "zustand";
@@ -12,17 +12,9 @@ import { Input } from "@/components/ui/input";
 import { Text } from "@/components/ui/text";
 import { pair } from "@/connection";
 import { readPairingLink } from "@/pairing";
+import { useReduceMotion } from "@/reduce-motion";
 import { useStore } from "@/store";
 import { useAccessibilityText } from "@/text-size";
-
-const useReduceMotion = create<boolean | null>(() => null);
-void AccessibilityInfo.isReduceMotionEnabled().then(
-  (on) => {
-    if (useReduceMotion.getState() === null) useReduceMotion.setState(on);
-  },
-  () => undefined,
-);
-AccessibilityInfo.addEventListener("reduceMotionChanged", (on) => useReduceMotion.setState(on));
 
 const useAppActive = create(() => AppState.currentState === "active");
 AppState.addEventListener("change", (state) => useAppActive.setState(state === "active"));
