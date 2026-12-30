@@ -108,7 +108,7 @@ function upsert<T extends { id: string }>(list: T[], item: T): T[] {
 export function apply(e: ServerEvent) {
   switch (e.type) {
     case "hello": {
-      const { loaded, openThreadId, modal, messages } = get();
+      const { loaded, openThreadId, modal, messages, threads: before } = get();
       const threads = e.threads.filter((t) => t.kind !== "direct" || t.memberIds.length > 0);
       set({
         bots: e.bots,
@@ -129,7 +129,8 @@ export function apply(e: ServerEvent) {
       if (modal?.kind === "delete" && ![...e.bots, ...threads].some((chat) => chat.id === modal.id)) chatDeleted(modal.id);
       const open = threads.find((t) => t.id === openThreadId);
       if (open) void reload(open);
-      else if (!loaded) land(threads);
+      else if (loaded) leaveDeleted(before.find((t) => t.id === openThreadId));
+      else land(threads);
       break;
     }
     case "bot":
@@ -159,7 +160,7 @@ export function apply(e: ServerEvent) {
         openThreadId: get().openThreadId === e.threadId ? null : get().openThreadId,
       });
       chatDeleted(e.threadId);
-      if (open?.id === e.threadId && (open.kind === "backchannel" || !wide())) goBack();
+      if (open?.id === e.threadId) leaveDeleted(open);
       break;
     }
     case "thread.open":
@@ -448,6 +449,10 @@ export function goBack() {
   if (depth > 0 && window.navigation?.canGoBack !== false) return void (window.navigation ?? history).back();
   write();
   show({});
+}
+
+function leaveDeleted(chat?: Thread) {
+  if (chat && (chat.kind === "backchannel" || !wide())) goBack();
 }
 
 export async function openDirect(botId: string) {
