@@ -130,8 +130,8 @@ function keepInView(line: HTMLElement | null) {
     log.style.overflowAnchor = "";
   };
   const hold = () => {
-    const following = position === 0 && list.querySelector("[data-status=streaming]");
-    if (following || log.scrollTop !== position || list.lastElementChild !== last) release();
+    const following = position === 0 && (list.lastElementChild !== last || list.querySelector("[data-status=streaming]"));
+    if (following || log.scrollTop !== position) release();
     else show();
   };
   const resizes = new ResizeObserver(hold);
