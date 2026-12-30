@@ -438,7 +438,7 @@ route("POST", "/api/threads/:id/read", (_r, p) => {
 route("POST", "/api/threads/:id/unread", (_r, p) => {
   const t = db.getThread(p.id!);
   if (!t) return bad("not found", 404);
-  if (!t.unread) publish({ type: "thread", thread: db.updateThread(t.id, { unread: 1 })! });
+  publish({ type: "thread", thread: db.updateThread(t.id, { unread: t.unread || 1, markedUnread: true })! });
   return json({ ok: true });
 });
 route("POST", "/api/threads/:id/stop", (_r, p) => {
