@@ -1,17 +1,16 @@
 import { useState } from "react";
 import { ChevronLeft } from "lucide-react";
 import type { Bot, Shape } from "../../../shared/types";
-import { blankBot, BOT_TEMPLATES, COLORS, SHAPES, type BotTemplate } from "../../../shared/templates";
+import { blankBot, BOT_TEMPLATES, type BotTemplate } from "../../../shared/templates";
 import { api } from "../api";
-import { botPaint } from "../botColor";
 import { goBack, hasChats, openDirect, useStore } from "../store";
 import { BotAvatar } from "./BotAvatar";
+import { LookPicker } from "./LookPicker";
 import { Button } from "@/components/ui/button";
 import { SidebarToggle } from "./Sidebar";
 import { WindowControls } from "./WindowControls";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { onRadioGroupKeyDown, radioTabIndex } from "@/lib/radio";
 import { cn } from "@/lib/utils";
 
 /** Pick a face and a name; everything else can be tuned later from the bot's settings. */
@@ -53,7 +52,7 @@ export function NewBot() {
           </Button>
         )}
         <BotAvatar shape={shape} color={color} size={28} />
-        <span className="text-[17px] font-semibold">{name.trim() || "New Bot"}</span>
+        <span className="truncate text-[17px] font-semibold">{name.trim() || "New Bot"}</span>
       </header>
 
       <div className="flex-1 overflow-y-auto px-5 pb-10">
@@ -65,37 +64,7 @@ export function NewBot() {
           }}
         >
           <BotAvatar shape={shape} color={color} size={120} className="animate-in zoom-in-90" key={shape} />
-          <div className="flex flex-wrap justify-center gap-2.5" role="radiogroup" aria-label="Color" onKeyDown={onRadioGroupKeyDown}>
-            {COLORS.map((c) => (
-              <button
-                key={c}
-                type="button"
-                role="radio"
-                aria-checked={color === c}
-                tabIndex={radioTabIndex(c, color, COLORS)}
-                aria-label={c}
-                className={cn("size-8 rounded-full ring-offset-2 ring-offset-background transition-transform hover:scale-110", color === c && "ring-2 ring-(--ring-color)")}
-                style={{ background: botPaint(c), ["--ring-color" as string]: botPaint(c) }}
-                onClick={() => setColor(c)}
-              />
-            ))}
-          </div>
-          <div className="flex flex-wrap justify-center gap-1.5" role="radiogroup" aria-label="Shape" onKeyDown={onRadioGroupKeyDown}>
-            {SHAPES.map((s) => (
-              <button
-                key={s}
-                type="button"
-                role="radio"
-                aria-checked={shape === s}
-                tabIndex={radioTabIndex(s, shape, SHAPES)}
-                aria-label={s}
-                className={cn("rounded-xl border-2 border-transparent p-1 hover:bg-muted", shape === s && "border-foreground/80")}
-                onClick={() => setShape(s)}
-              >
-                <BotAvatar shape={s} color={color} size={30} />
-              </button>
-            ))}
-          </div>
+          <LookPicker shape={shape} color={color} size={36} onShape={setShape} onColor={setColor} />
           <div className="flex w-full flex-col gap-2">
             <Label htmlFor="new-bot-name" className="text-muted-foreground">
               Name

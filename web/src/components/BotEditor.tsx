@@ -2,13 +2,12 @@ import { useRef, useState, type ReactNode, type RefObject } from "react";
 import { Clock, KeyRound, Play, Plus, RefreshCw, Trash2 } from "lucide-react";
 import type { Bot, Connector, ProviderInfo, Routine, SecretInfo } from "../../../shared/types";
 import { SCHEDULES, scheduleLabel } from "../../../shared/routines";
-import { COLORS, SHAPES } from "../../../shared/templates";
 import { api, formatTime } from "../api";
-import { botPaint } from "../botColor";
 import { useLoad } from "../hooks";
 import { runRoutine } from "../routines";
 import { closeModal, useStore } from "../store";
 import { BotAvatar } from "./BotAvatar";
+import { LookPicker } from "./LookPicker";
 import { Modal } from "./Modal";
 import { ModelPicker } from "./ModelPicker";
 import { providerName, whyUnavailable } from "./Providers";
@@ -73,42 +72,14 @@ function Editor({ existing, nameRef }: { existing: Bot; nameRef: RefObject<HTMLI
   }
 
   return (
-    <div className="grid gap-8 md:grid-cols-[220px_1fr]">
+    <div className="grid gap-8 md:grid-cols-[280px_1fr]">
       <div className="flex flex-col items-center gap-4 md:sticky md:top-0 md:self-start">
         <BotAvatar shape={draft.shape} color={draft.color} size={140} />
-        <div className="text-center">
+        <div className="text-center wrap-anywhere">
           <div className="text-lg font-semibold">{draft.name || "Unnamed bot"}</div>
           <div className="text-sm text-muted-foreground">{draft.role || "What does it do?"}</div>
         </div>
-        <div className="grid grid-cols-5 gap-1" role="radiogroup" aria-label="Shape" onKeyDown={onRadioGroupKeyDown}>
-          {SHAPES.map((s) => (
-            <button
-              key={s}
-              role="radio"
-              aria-checked={draft.shape === s}
-              tabIndex={radioTabIndex(s, draft.shape, SHAPES)}
-              className={cn("rounded-lg border-2 border-transparent p-1 hover:bg-muted", draft.shape === s && "border-foreground/80")}
-              onClick={() => set({ shape: s })}
-              aria-label={s}
-            >
-              <BotAvatar shape={s} color={draft.color} size={28} />
-            </button>
-          ))}
-        </div>
-        <div className="flex flex-wrap justify-center gap-2" role="radiogroup" aria-label="Color" onKeyDown={onRadioGroupKeyDown}>
-          {COLORS.map((c) => (
-            <button
-              key={c}
-              role="radio"
-              aria-checked={draft.color === c}
-              tabIndex={radioTabIndex(c, draft.color, COLORS)}
-              className={cn("size-6 rounded-full ring-offset-2 ring-offset-background", draft.color === c && "ring-2 ring-(--ring-color)")}
-              style={{ background: botPaint(c), ["--ring-color" as string]: botPaint(c) }}
-              onClick={() => set({ color: c })}
-              aria-label={c}
-            />
-          ))}
-        </div>
+        <LookPicker shape={draft.shape} color={draft.color} size={28} onShape={(shape) => set({ shape })} onColor={(color) => set({ color })} />
       </div>
 
       <div className="flex min-w-0 flex-col gap-5">
