@@ -28,7 +28,7 @@ Preconditions: a launched instance with `seed`, a team lead (`$C api PUT /api/bo
 - **Plugins.** Hover `--role button --name "Plugins" --exact` for its tooltip, click it: Settings opens with `--role navigation --name "breadcrumb"` reading `Settings / Plugins`. The expanded sidebar has no `Connect apps` button (`browser count --role button --name "Connect apps"` is `0`).
 - **Persist.** `$C browser open /` still shows `Expand sidebar`.
 - **Expand.** Click `Expand sidebar`: the width is `320` and `localStorage.sidebarCollapsed` is `null`.
-- **Focus.** After Settings or Limits close from the rail, focus is `open-settings` / `open-limits`.
+- **Focus.** After Settings or Limits close from the rail, focus is `open-settings` / `open-limits`. After `Plugins`, it is `Plugins`.
 - **Dark.** `browser eval "localStorage.setItem('theme','dark')"`, `browser open /`, repeat.
 - **Phone.** Set `localStorage.sidebarCollapsed` to `"1"`, restart the browser at `--viewport 430x932`, `browser open /`: the full list shows and `browser count --role button --name sidebar` is `0`.
 

@@ -11,7 +11,7 @@ The gauge at the bottom of the sidebar, next to Settings, opens Limits, one dial
 - `limits-extras` shows Codex reset credits on a small muted line with a reset icon right under the Weekly bar (`3 resets available · next expires in 9d`, the expiry has the exact time in a tooltip). Display only. Claude extra usage (`Extra usage · <n>% used`, only when enabled) and Codex credits (`Credits · …`) are small text under that provider's cards.
 - `limits-states` shows a compact muted card in the provider's section: `isn't installed` when the CLI's binary isn't found, a sign-in hint when the login reports no limits (for Antigravity: when agy isn't signed in), `Update agy` when agy is too old for `agy usage`, and the error text when the check fails with no earlier result. A failed refresh keeps the last result with a small `Couldn't refresh: …. Showing the last result.` line.
 - `limits-refresh` re-checks every provider with `Refresh` (the note reads `Checking…`, then `Checked just now`). The server keeps each result for 60 s and shares one check between concurrent requests. `?refresh=1` skips the 60 s cache.
-- `limits-focus` returns focus to `open-limits` after `Close limits` or Escape.
+- `limits-focus` returns focus to what opened Limits after `Close limits` or Escape: `open-limits`, or where you were when you picked it in the search.
 
 ## How to get to it (user POV)
 
