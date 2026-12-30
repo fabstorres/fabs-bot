@@ -88,7 +88,7 @@ export const blankBot: Omit<Bot, "id" | "createdAt"> = {
   isTeamLead: false,
 };
 
-export const SHAPES: Shape[] = ["blob", "cloud", "drop", "hex", "square", "egg", "pill", "triangle", "flower", "bean"];
+export const SHAPES: Shape[] = ["blob", "cloud", "drop", "hex", "square", "egg", "pill", "triangle", "flower", "bean", "spark", "clover", "heart", "star"];
 export const COLORS = [
   "#FF5A00",
   "#FF9500",
