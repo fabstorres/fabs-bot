@@ -212,7 +212,7 @@ function Answer({ part, bots }: { part: QuestionPart; bots: Bot[] }) {
       {chosen.map((c) => (
         <li key={c.index} className="flex items-start gap-3">
           <LetterBadge index={c.index} on />
-          <span className="flex-1 whitespace-pre-wrap">{c.custom ? <AnswerText text={c.text} bots={bots} /> : c.text}</span>
+          <span className="min-w-0 flex-1 whitespace-pre-wrap wrap-anywhere">{c.custom ? <AnswerText text={c.text} bots={bots} /> : c.text}</span>
         </li>
       ))}
     </ul>
