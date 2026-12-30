@@ -1,0 +1,68 @@
+alpha.14 AppImage, new throwaway data
+  version   0.1.0-alpha.14
+  bots      Chief of Staff (claude, no model picked), Upgrade Haiku (claude, claude-haiku-5-5), Upgrade Gemini (gemini, gemini-3-pro), Upgrade Cursor (cursor, auto)
+  chat      3 messages: "Remember this word: marmalade. Reply only: ok." -> "ok"
+  routine   Yearly check, on, next 2027-06-01
+  group     Upgrade group, 3 members, 5 chats in all
+  app       Upgrade Notes, headers X-Upgrade, used by Upgrade Haiku, Upgrade Gemini, Upgrade Cursor
+  device    1 paired, its sign-in answers 200, a made-up one 401
+  plugins   fabsbot, upgrade_notes, and nothing else (--strict-mcp-config) · model claude-haiku-5-5
+  turn      done: ok
+  stopped   exit 0, processes 2 -> 0, mounts 1 -> 0, port closed
+
+alpha.17 AppImage, the data alpha.14 made
+  version   0.1.0-alpha.17
+  bots      Chief of Staff (claude, no model picked), Upgrade Haiku (claude, claude-haiku-5-5), Upgrade Gemini (agy, no model picked), Upgrade Cursor (cursor, auto)
+  chat      3 messages: "Remember this word: marmalade. Reply only: ok." -> "ok"
+  routine   Yearly check, on, next 2027-06-01
+  group     Upgrade group, 3 members, 5 chats in all
+  app       Upgrade Notes, headers X-Upgrade, used by Upgrade Haiku, Upgrade Gemini, Upgrade Cursor
+  device    1 paired, its sign-in answers 200, a made-up one 401
+  asked     "Which word did I ask you to remember?" -> "marmalade" (done)
+  plugins   fabsbot, upgrade_notes, and nothing else (--strict-mcp-config) · model claude-haiku-5-5
+  stopped   exit 0, processes 2 -> 0, mounts 1 -> 0, port closed
+
+alpha.17 AppImage, the data alpha.14 made, started once more
+  version   0.1.0-alpha.17
+  bots      Chief of Staff (claude, no model picked), Upgrade Haiku (claude, claude-haiku-5-5), Upgrade Gemini (agy, no model picked), Upgrade Cursor (cursor, auto)
+  chat      5 messages: "Remember this word: marmalade. Reply only: ok." -> "ok" -> "Which word did I ask you to remember? Reply only with the word." -> "marmalade"
+  routine   Yearly check, on, next 2027-06-01
+  group     Upgrade group, 3 members, 5 chats in all
+  app       Upgrade Notes, headers X-Upgrade, used by Upgrade Haiku, Upgrade Gemini, Upgrade Cursor
+  device    1 paired, its sign-in answers 200, a made-up one 401
+  stopped   exit 0, processes 3 -> 0, mounts 1 -> 0, port closed
+
+
+alpha.16 AppImage, new throwaway data
+  version   0.1.0-alpha.16
+  bots      Chief of Staff (claude, no model picked), Upgrade Haiku (claude, claude-haiku-5-5), Upgrade Antigravity (agy, gemini-3-pro), Upgrade Cursor (cursor, auto)
+  chat      3 messages: "Remember this word: pistachio. Reply only: ok." -> "ok"
+  routine   Yearly check, on, next 2027-06-01
+  group     Upgrade group, 3 members, 5 chats in all
+  app       Upgrade Notes, headers X-Upgrade, used by Upgrade Haiku, Upgrade Antigravity, Upgrade Cursor
+  device    1 paired, its sign-in answers 200, a made-up one 401
+  plugins   upgrade_notes, and nothing else (--strict-mcp-config) · model /home/fabs/.local/bin/claude
+  turn      done: ok
+  stopped   exit 0, processes 2 -> 0, mounts 1 -> 0, port closed
+
+alpha.17 AppImage, the data alpha.16 made
+  version   0.1.0-alpha.17
+  bots      Chief of Staff (claude, no model picked), Upgrade Haiku (claude, claude-haiku-5-5), Upgrade Antigravity (agy, gemini-3-pro), Upgrade Cursor (cursor, auto)
+  chat      3 messages: "Remember this word: pistachio. Reply only: ok." -> "ok"
+  routine   Yearly check, on, next 2027-06-01
+  group     Upgrade group, 3 members, 5 chats in all
+  app       Upgrade Notes, headers X-Upgrade, used by Upgrade Haiku, Upgrade Antigravity, Upgrade Cursor
+  device    1 paired, its sign-in answers 200, a made-up one 401
+  asked     "Which word did I ask you to remember?" -> "pistachio" (done)
+  plugins   fabsbot, upgrade_notes, and nothing else (--strict-mcp-config) · model claude-haiku-5-5
+  stopped   exit 0, processes 2 -> 0, mounts 1 -> 0, port closed
+
+alpha.17 AppImage, the data alpha.16 made, started once more
+  version   0.1.0-alpha.17
+  bots      Chief of Staff (claude, no model picked), Upgrade Haiku (claude, claude-haiku-5-5), Upgrade Antigravity (agy, gemini-3-pro), Upgrade Cursor (cursor, auto)
+  chat      5 messages: "Remember this word: pistachio. Reply only: ok." -> "ok" -> "Which word did I ask you to remember? Reply only with the word." -> "pistachio"
+  routine   Yearly check, on, next 2027-06-01
+  group     Upgrade group, 3 members, 5 chats in all
+  app       Upgrade Notes, headers X-Upgrade, used by Upgrade Haiku, Upgrade Antigravity, Upgrade Cursor
+  device    1 paired, its sign-in answers 200, a made-up one 401
+  stopped   exit 0, processes 3 -> 0, mounts 1 -> 0, port closed
