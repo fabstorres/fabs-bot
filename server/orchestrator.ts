@@ -277,6 +277,7 @@ export function removeFromGroup(threadId: string, botId: string) {
   live.delete(left);
   db.removeMember(threadId, botId);
   for (const m of db.listMessages(threadId)) if (m.botId === botId && m.parts.some(isUsable)) editMessageParts(m.id, closeCards);
+  for (const [token, turn] of turnsByToken) if (turn.threadId === threadId && turn.botId === botId) turnsByToken.delete(token);
   const bot = db.getBot(botId)!;
   settleStatusesIn(threadId, [bot]);
   publish({ type: "message", message: db.addMessage({ threadId, author: "system", parts: [{ type: "text", text: `${bot.name} left the chat` }] }) });
@@ -288,8 +289,11 @@ export function removeFromGroup(threadId: string, botId: string) {
 export function settleStatusesIn(threadId: string, bots = db.listBots()) {
   for (const bot of bots) {
     if (getStatus(bot.id).threadId !== threadId) continue;
-    const other = [...live.keys()].find((k) => k.endsWith(`:${bot.id}`) && !k.startsWith(`${threadId}:`));
-    if (other) setStatus(bot.id, { state: "thinking", text: "Thinking…", threadId: other.slice(0, other.indexOf(":")) });
+    const others = [...live].filter(([k]) => k.endsWith(`:${bot.id}`) && !k.startsWith(`${threadId}:`));
+    const asking = others.find(([, turn]) => turn.parts.some((p) => p.type === "approval" && !p.decision));
+    const [other] = asking ?? others[0] ?? [];
+    const status = asking ? ({ state: "blocked", text: "Waiting for your approval" } as const) : ({ state: "thinking", text: "Thinking…" } as const);
+    if (other) setStatus(bot.id, { ...status, threadId: other.slice(0, other.indexOf(":")) });
     else settle(bot.id);
   }
 }
@@ -991,7 +995,7 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions, s
         const summary = scrub(e.summary);
         toolIndex.set(e.id, parts.length);
         parts.push({ type: "tool", id: e.id, name: e.name, summary, status: "running" });
-        if (!e.name.startsWith("fabsbot · set_status")) {
+        if (live.has(key(threadId, botId)) && !e.name.startsWith("fabsbot · set_status")) {
           setStatus(botId, { state: "working", text: ctx.statusText ?? workingLabel(e.name), threadId });
         }
         touch();
