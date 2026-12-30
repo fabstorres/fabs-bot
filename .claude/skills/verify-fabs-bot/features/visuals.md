@@ -11,7 +11,7 @@ A bot can show an HTML chart, diagram, mockup or small interactive tool right in
 - `visual-layout` matches chat bubble width for regular visuals, expands up to 1024 px for wide visuals on desktop, and keeps both full-width with zero horizontal page scroll at `430x932`.
 - `page-card` shows a page as `--role group --name "Page: <title>"`: lines until it has loaded, then a scaled-down live preview that fades out, and a strip with an icon, the title and `Page`. The whole card opens it. The preview takes no clicks and gives back any focus its page grabs.
 - `page-viewer` opens a page or a visual over the chat area in `--role region --name "<title>"`, over the whole screen at `430x932`. `Close page`, Escape (also from inside the page) and the browser's Back button return to the chat, at the same scroll position and with the focus on the card.
-- `page-chat` keeps a small chat over the bottom of the viewer: the bot's last words or its live status, `Recent messages`, and the normal composer with the same draft. `Chat` hides it. A long page can scroll clear of it.
+- `page-chat` keeps a small chat over the bottom of the viewer: the bot's last words or its live status, `Recent messages` with the same `More` button as in the chat, and the normal composer with the same draft. `Chat` hides it. A long page can scroll clear of it.
 - `page-version` offers `Show new version` when the same bot has shown a newer page or visual with the same title in this chat. The open one stays until you press it.
 - `visual-scroll` keeps a growing visual in view when at the bottom of the chat and does not pull the user down when scrolled up.
 - `visual-fallback` shows a `--role status` message instead of a broken frame when the stored file is gone or the PC is offline, and cleans raw markers in previously stored bot messages at display time.
@@ -22,6 +22,7 @@ A bot can show an HTML chart, diagram, mockup or small interactive tool right in
 - Interact directly with controls inside the visual frame.
 - Ask for a page you can come back to (a report, list or plan), then click its card.
 - Click `Open` on the visual header to open it over the chat area; press Escape, Back or `Close page` to return.
+- In a group, open its drawer, then `Library`, and click a page or visual.
 - Write to the bot from the small chat while the page is open.
 - Switch Light / Dark / System in Settings → Appearance while a visual is open.
 
