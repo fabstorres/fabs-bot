@@ -24,6 +24,7 @@ import { ConnectorCard } from "./ConnectApp";
 import { MarkdownLink, remarkLinkPreviews } from "./LinkPreview";
 import { ScreenThumb, settleHandOver } from "./Screen";
 import { MentionChip } from "./MentionChip";
+import { PageCard } from "./PageCard";
 import { QuestionCard } from "./QuestionCard";
 import { VisualCard } from "./Visual";
 import { WebhookDelivery, WebhookSetupCard } from "./Webhook";
@@ -336,7 +337,7 @@ function Part({
     case "file":
       return <FileChip fileId={part.fileId} name={part.name} size={part.size} />;
     case "html":
-      return <VisualCard fileId={part.fileId} title={part.title} wide={part.wide} />;
+      return part.page ? <PageCard fileId={part.fileId} title={part.title} /> : <VisualCard fileId={part.fileId} title={part.title} wide={part.wide} />;
     case "question":
       return <QuestionCard part={part} index={index} message={message} bots={bots} onSelectOther={onSelectOther} />;
     case "approval":
@@ -398,7 +399,7 @@ function RoutineEvent({ tool, name }: { tool: ToolPart; name: string }) {
 
 const ACTIVE: BotState[] = ["working", "waiting", "blocked"];
 
-function WorkingStatus({ message, bot, className }: { message: Message; bot?: Bot; className?: string }) {
+export function WorkingStatus({ message, bot, className }: { message: Message; bot?: Bot; className?: string }) {
   const status = useStore((s) => (bot ? s.statuses[bot.id] : undefined));
   const ownStatus = status && status.threadId === message.threadId && ACTIVE.includes(status.state) ? status.text : "";
   const tool = message.parts.findLast((p) => p.type === "tool");

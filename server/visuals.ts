@@ -48,7 +48,7 @@ export function formatVisualPart(part: HtmlPart): string {
   return `[visual: ${part.title} at ${db.getFile(part.fileId)?.path ?? "(missing)"}]`;
 }
 
-export function storeVisualFile(botId: string, threadId: string, rawPath: string, title?: string, wide?: boolean): HtmlPart {
+export function storeVisualFile(botId: string, threadId: string, rawPath: string, title?: string, wide?: boolean, page?: boolean): HtmlPart {
   const trimmed = typeof rawPath === "string" ? rawPath.trim() : "";
   if (!trimmed) throw new VisualError("bad_path", "Pass path: the HTML file to show.");
   const bot = db.getBot(botId);
@@ -84,7 +84,9 @@ export function storeVisualFile(botId: string, threadId: string, rawPath: string
     throw e;
   }
   const cleanTitle = typeof title === "string" && title.trim() ? clip(title.trim(), 120) : defaultVisualTitle(name);
-  return wide ? { type: "html", fileId: f.id, title: cleanTitle, wide: true } : { type: "html", fileId: f.id, title: cleanTitle };
+  const part: HtmlPart = { type: "html", fileId: f.id, title: cleanTitle };
+  if (page) return { ...part, page: true };
+  return wide ? { ...part, wide: true } : part;
 }
 
 export function resolveVisualizeMarker(payload: string, botId: string, threadId: string): HtmlPart | null {

@@ -1,7 +1,7 @@
 import { type ReactNode, type RefObject, type UIEvent, useRef, useState } from "react";
 import { ArrowUp, ChevronLeft, Ellipsis, LoaderCircle, Mic, Paperclip, Pencil, Square, Trash2, UserPlus, Webhook, X } from "lucide-react";
 import { mentionedBots } from "../../../shared/mentions";
-import { askedTogether, isOpen, openQuestion } from "../../../shared/questions";
+import { askedTogether, isOpen } from "../../../shared/questions";
 import { shownSurface, usingScreen } from "../../../shared/screens";
 import type { Bot, Thread } from "../../../shared/types";
 import { api, isImage } from "../api";
@@ -38,7 +38,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
-export function Chat({ thread, side = false }: { thread: Thread; side?: boolean }) {
+export function useChat(thread: Thread) {
   const bots = useStore((s) => s.bots);
   const messages = useStore((s) => s.messages[thread.id]);
   const accent = useTheme((s) => s.accent);
@@ -48,16 +48,23 @@ export function Chat({ thread, side = false }: { thread: Thread; side?: boolean 
   const multi = thread.kind !== "direct";
   const title = threadTitle(thread, bots);
   const tint = accent === "bot" && thread.kind === "direct" && members[0] ? accentStyle(members[0].color) : undefined;
-  const hasDesk = (members.length > 0 || thread.kind === "group") && thread.kind !== "backchannel" && !side;
-  const hasWindowControls = !!pcBridge?.windowControls;
   const steps = useSteps();
-  const [selectedCard, setSelectedCard] = useState<Target>(null);
+  const selectedCard = useStore((s) => s.selectedCard);
   const card = cardInBox(steps, messages ?? [], selectedCard);
 
   function writeAnswer(target: Target) {
-    setSelectedCard(target);
+    useStore.setState({ selectedCard: target });
     saveDraft(thread.id, { text: draftOf(thread.id).text, target, toChat: false });
   }
+
+  return { bots, messages, members, working, multi, title, tint, card, writeAnswer };
+}
+
+export function Chat({ thread, side = false }: { thread: Thread; side?: boolean }) {
+  const { bots, messages, members, working, multi, title, tint, card, writeAnswer } = useChat(thread);
+  const underPage = useStore((s) => !!s.page);
+  const hasDesk = (members.length > 0 || thread.kind === "group") && thread.kind !== "backchannel" && !side;
+  const hasWindowControls = !!pcBridge?.windowControls;
 
   return (
     <section
@@ -115,7 +122,7 @@ export function Chat({ thread, side = false }: { thread: Thread; side?: boolean 
         </div>
       </div>
 
-      <Composer thread={thread} members={members} working={working} card={card} />
+      {!underPage && <Composer thread={thread} members={members} working={working} card={card} />}
     </section>
   );
 }
@@ -315,9 +322,13 @@ function whyNotSent(draft: Draft, now: Card, answering: boolean) {
   return `${whatChanged(draft, now, answering)} Send again to ${question ? `answer “${question.question}”` : "post it as a message"}.`;
 }
 
-function Composer({ thread, members, working, card }: { thread: Thread; members: Bot[]; working: boolean; card: Card }) {
+export function Composer({ thread, members, working, card, className }: { thread: Thread; members: Bot[]; working: boolean; card: Card; className?: string }) {
   const bots = useStore((s) => s.bots);
   const online = useStore(isConnected);
+  const [autoFocus] = useState(() => {
+    const { page, pageOpener } = useStore.getState();
+    return window.matchMedia("(pointer: fine)").matches && !page && !pageOpener?.isConnected;
+  });
   const text = useDrafts((all) => all[thread.id]?.text ?? "");
   const loaded = useStore((s) => !!s.messages[thread.id]);
   const files = useStore((s) => s.attachments[thread.id]) ?? [];
@@ -393,7 +404,7 @@ function Composer({ thread, members, working, card }: { thread: Thread; members:
   const ready = !!text.trim() || files.length > 0;
   return (
     <footer
-      className="flex-none px-3 pb-[max(12px,env(safe-area-inset-bottom))] md:px-5 md:pb-5"
+      className={cn("flex-none px-3 pb-[max(12px,env(safe-area-inset-bottom))] md:px-5 md:pb-5", className)}
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => (e.preventDefault(), attach(e.dataTransfer.files))}
     >
@@ -445,7 +456,7 @@ function Composer({ thread, members, working, card }: { thread: Thread; members:
               dictation.abort();
               draft(next);
             }}
-            autoFocus={window.matchMedia("(pointer: fine)").matches}
+            autoFocus={autoFocus}
             onSubmit={send}
             bots={bots}
             ariaLabel="Message"

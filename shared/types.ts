@@ -80,7 +80,7 @@ export type MessagePart =
   | { type: "text"; text: string }
   | { type: "tool"; id: string; name: string; summary: string; status: "running" | "done" | "error" }
   | { type: "file"; fileId: string; name: string; size: number }
-  | { type: "html"; fileId: string; title: string; wide?: boolean }
+  | { type: "html"; fileId: string; title: string; wide?: boolean; page?: boolean }
   | {
       type: "question";
       question: string;
