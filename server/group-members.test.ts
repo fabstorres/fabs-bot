@@ -10,7 +10,7 @@ const scratch = mkdtempSync(join(tmpdir(), "fabs-members-test-"));
 process.env.FABS_DATA_DIR = join(scratch, "data");
 process.env.FABS_WORK_ROOT = join(scratch, "work");
 const db = await import("./db");
-const { bringInBot, isBusy, postUserMessage, removeFromGroup, resumeSavedTurns, runTurn, setBatchWindow } = await import("./orchestrator");
+const { bringInBot, isBusy, isRetired, postUserMessage, removeFromGroup, resumeSavedTurns, runTurn, setBatchWindow } = await import("./orchestrator");
 const { fireRoutine } = await import("./scheduler");
 const { providers } = await import("./providers");
 const { getStatus } = await import("./bus");
@@ -174,6 +174,26 @@ test("cards of a removed bot are settled, also one it opens while its turn is be
   expect(db.listMessages(thread.id).findLast((m) => m.botId === asker.id)!.parts).toMatchObject([{ answered: -1 }]);
   expect(getStatus(asker.id).state).not.toBe("blocked");
   expect(db.getMessage(others.id)!.parts).toEqual([question]);
+});
+
+test("an app request of a bot that left can't be used anymore, not even after the bot came back", async () => {
+  const asker = bot("App asker");
+  const thread = group(asker, bot("Company"));
+  const request: MessagePart = { type: "connector", botId: asker.id, preset: "github", name: "GitHub" };
+  const post = (parts: MessagePart[]) => db.addMessage({ threadId: thread.id, author: "bot", botId: asker.id, parts }).id;
+  const retired = (id: string) => {
+    const m = db.getMessage(id)!;
+    return m.parts.map((p) => p.type === "connector" && isRetired(m, p));
+  };
+  const movedOn = post([request]);
+  await postUserMessage(thread.id, text(`${mentionOf(asker)} later`));
+  await until(() => !isBusy(thread.id, asker.id));
+  const waiting = post([request, { ...request, connected: true, connectorId: "c1" }]);
+  expect([retired(movedOn), retired(waiting)]).toEqual([[false], [false, false]]);
+  removeFromGroup(thread.id, asker.id);
+  expect([retired(movedOn), retired(waiting)]).toEqual([[true], [true, true]]);
+  bringInBot(thread.id, asker.id);
+  expect([retired(movedOn), retired(waiting)]).toEqual([[true], [true, false]]);
 });
 
 test("a message for a bot that left isn't picked up by the bot that was working when it arrived", async () => {

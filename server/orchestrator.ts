@@ -276,7 +276,7 @@ export function removeFromGroup(threadId: string, botId: string) {
   leaveRounds(threadId, botId);
   live.delete(left);
   db.removeMember(threadId, botId);
-  for (const m of db.listMessages(threadId)) if (m.botId === botId && m.parts.some((p) => isOpenCard(p) || isOpenSecret(p))) editMessageParts(m.id, closeCards);
+  for (const m of db.listMessages(threadId)) if (m.botId === botId && m.parts.some(isUsable)) editMessageParts(m.id, closeCards);
   const bot = db.getBot(botId)!;
   settleStatusesIn(threadId, [bot]);
   publish({ type: "message", message: db.addMessage({ threadId, author: "system", parts: [{ type: "text", text: `${bot.name} left the chat` }] }) });
@@ -474,8 +474,15 @@ const isOpenSecret = (p: MessagePart) => p.type === "secret" && isPendingSecret(
 
 function closeCards(parts: MessagePart[]) {
   closeQuestions(parts);
-  for (const p of parts) if (p.type === "secret" && isPendingSecret(p)) p.status = "cancelled";
+  for (const p of parts) {
+    if (p.type === "secret" && isPendingSecret(p)) p.status = "cancelled";
+    if (p.type === "connector" && !p.connected) p.retired = true;
+  }
 }
+
+const isUsable = (p: MessagePart) => isOpenCard(p) || isOpenSecret(p) || (p.type === "connector" && !p.connected);
+
+export const isRetired = (m: Message, p: Extract<MessagePart, { type: "connector" }>) => !!p.retired || !db.getThread(m.threadId)?.memberIds.includes(p.botId);
 
 const isOpenCard = (p: MessagePart) =>
   (p.type === "question" && p.answered === undefined) || (p.type === "screen" && !p.outcome) || (p.type === "connector" && !p.connected && !p.closed);

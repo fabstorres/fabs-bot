@@ -106,6 +106,7 @@ export type MessagePart =
       connectorId?: string;
       connected?: boolean;
       closed?: boolean;
+      retired?: boolean;
       signedInAt?: number | null;
     }
   | { type: "secret"; requestId: string; botId: string; name: string; envKey: string; description: string; status?: SecretStatus }
