@@ -172,17 +172,31 @@
 }
 
 @layer components {
-  .message {
-    anchor-scope: --message-end;
-  }
-  .message-end > :last-child {
-    anchor-name: --message-end;
-  }
   .message-actions {
     position: absolute;
-    position-anchor: --message-end;
-    position-try-fallbacks: --below-message;
-    margin: 0 6px 12px;
+  }
+  @supports (anchor-scope: none) {
+    .message {
+      anchor-scope: --message-end;
+    }
+    .message-end > :last-child {
+      anchor-name: --message-end;
+    }
+    .message-actions {
+      position-anchor: --message-end;
+      position-try-fallbacks: --below-message;
+      margin: 0 6px 12px;
+    }
+  }
+  @supports not (anchor-scope: none) {
+    .message-actions {
+      top: 100%;
+    }
+    @media (hover: hover) {
+      .message {
+        margin-bottom: 24px;
+      }
+    }
   }
 
   .bubble p {
