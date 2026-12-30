@@ -15,7 +15,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
-const touch = window.matchMedia("(pointer: coarse)");
+export const touch = window.matchMedia("(pointer: coarse)");
 
 async function copy(what: string, text: string) {
   if (await copyToClipboard(text)) toast.success(`${what} copied`);

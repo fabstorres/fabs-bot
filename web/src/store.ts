@@ -34,6 +34,7 @@ interface State {
   screens: Record<string, ScreenState>;
   chromium: boolean;
   computers: Record<string, ScreenState>;
+  linkPreviews: boolean;
   screen: { botId: string; take: boolean; openedAt: number; surface?: ScreenSurface } | null;
   messages: Record<string, Message[]>;
   openThreadId: string | null;
@@ -71,6 +72,7 @@ export const useStore = create<State>(() => ({
   screens: {},
   chromium: true,
   computers: {},
+  linkPreviews: false,
   screen: null,
   messages: {},
   openThreadId: null,
@@ -150,13 +152,16 @@ export function apply(e: ServerEvent) {
       readWatched();
       if (e.thread.id === get().openThreadId && !e.thread.memberIds.includes(get().screen?.botId ?? "")) closeScreen();
       break;
-    case "thread.deleted":
+    case "thread.deleted": {
+      const open = get().threads.find((t) => t.id === get().openThreadId);
       set({
         threads: get().threads.filter((t) => t.id !== e.threadId),
         openThreadId: get().openThreadId === e.threadId ? null : get().openThreadId,
       });
       chatDeleted(e.threadId);
+      if (open?.id === e.threadId && (open.kind === "backchannel" || !wide())) goBack();
       break;
+    }
     case "thread.open":
       if (get().openThreadId === e.fromThreadId) openNestedThread(e.threadId);
       break;
@@ -197,6 +202,9 @@ export function apply(e: ServerEvent) {
       break;
     case "providers":
       set({ providersVersion: get().providersVersion + 1 });
+      break;
+    case "link-previews":
+      set({ linkPreviews: e.enabled });
       break;
     case "screen":
       set({ screens: { ...get().screens, [e.screen.botId]: e.screen } });
@@ -361,8 +369,8 @@ function show(view: View) {
 }
 
 function go(view: View, stack: boolean) {
-  if (history.state?.view && !stack) history.replaceState({ view }, "");
-  else history.pushState({ view }, "");
+  if (history.state?.view && !stack) history.replaceState({ ...history.state, view }, "");
+  else history.pushState({ view, stacked: true }, "");
   show(view);
 }
 
@@ -374,7 +382,7 @@ function land(threads: Thread[]) {
   if (get().creating || !wide()) return;
   const latest = threads.find((t) => t.kind !== "backchannel");
   if (!latest) return;
-  history.replaceState({ view: { thread: latest.id } }, "");
+  history.replaceState({ ...history.state, view: { thread: latest.id } }, "");
   show({ thread: latest.id });
 }
 
@@ -400,6 +408,7 @@ function lostItsBot(threadId?: string) {
 }
 
 export function restoreView() {
+  if (get().modal?.kind === "delete") closeModal();
   const view = (history.state as { view?: View } | null)?.view ?? {};
   const { page, pageOpener, openThreadId } = get();
   const closesPage = page && !view.page && view.thread === openThreadId;
@@ -410,8 +419,9 @@ export function restoreView() {
 }
 
 export function goBack() {
-  if (history.state?.view && window.navigation?.canGoBack !== false) void (window.navigation ?? history).back();
-  else show({});
+  if (history.state?.stacked && window.navigation?.canGoBack !== false) return void (window.navigation ?? history).back();
+  history.replaceState(null, "");
+  show({});
 }
 
 export async function openDirect(botId: string) {
@@ -495,10 +505,10 @@ export function openPage(page: Page) {
   moves++;
   const view: View = { thread: get().openThreadId ?? undefined, page };
   if (get().page) {
-    history.replaceState({ view }, "");
+    history.replaceState({ ...history.state, view }, "");
     set({ page });
   } else {
-    history.pushState({ view }, "");
+    history.pushState({ view, stacked: true }, "");
     set({ page, pageOpener: focusedOpener() });
   }
 }
@@ -506,7 +516,7 @@ export function openPage(page: Page) {
 export function closePage() {
   if (window.navigation?.canGoBack) return void window.navigation.back();
   const view: View = { thread: get().openThreadId ?? undefined };
-  history.replaceState({ view }, "");
+  history.replaceState({ ...history.state, view }, "");
   restoreView();
 }
 

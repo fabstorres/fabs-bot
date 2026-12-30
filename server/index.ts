@@ -14,6 +14,7 @@ import { authorized, deviceId, isLoopback, listDevices, localOwner, ownerOnly, n
 import { botSaved, checkConnector, connectorSaved, connectorStatus, findConnector, finishConnectorSignIn, keepSaved, withoutValues } from "./connectors";
 import { getLinks, getStatuses, publish, subscribe } from "./bus";
 import { closeAllComputers, computerState, computerViewerMessage, forgetComputer, listComputers, releaseComputer, unwatchComputer, watchComputer } from "./computer";
+import { linkPreview } from "./link-previews";
 import { handleMcp, decideApproval } from "./mcp";
 import { library } from "./library";
 import { ensureBotMemory, ensureSharedUserMemory } from "./memory";
@@ -256,6 +257,18 @@ route("PUT", "/api/auto-continue", async (req) => {
   const { enabled } = await body<{ enabled: boolean }>(req);
   db.setSetting(AUTO_CONTINUE, enabled === true ? "1" : "0");
   return json({ enabled: autoContinue() });
+});
+const LINK_PREVIEWS = "links.previews";
+const linkPreviews = () => ({ type: "link-previews", enabled: db.getSetting(LINK_PREVIEWS) === "1" }) as const;
+route("PUT", "/api/link-previews", async (req) => {
+  const { enabled } = await body<{ enabled: boolean }>(req);
+  db.setSetting(LINK_PREVIEWS, enabled === true ? "1" : "0");
+  publish(linkPreviews());
+  return json({ ok: true });
+});
+route("GET", "/api/messages/:id/link-preview", (_r, p, url) => {
+  if (!linkPreviews().enabled) return bad("Link previews are off.", 403);
+  return linkPreview(db.getMessage(p.id!), url.searchParams.get("url") ?? "", url.searchParams.has("picture"));
 });
 route("PUT", "/api/providers/:id", async (req, p) => {
   const id = p.id!;
@@ -867,6 +880,7 @@ const websocket = {
     };
     ws.send(JSON.stringify(hello));
     ws.send(JSON.stringify(heartbeat));
+    ws.send(JSON.stringify(linkPreviews()));
     ws.data.unsubscribe = subscribe((e) => ws.send(JSON.stringify(e)));
   },
   message(ws: ServerWebSocket<WsData>, raw: string | Buffer) {

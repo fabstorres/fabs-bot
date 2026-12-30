@@ -14,7 +14,6 @@ import { answerStep, cardInBox, showStep, useSteps } from "../questionSteps";
 import { canDictate, useDictation } from "./useDictation";
 import { accentStyle, useTheme } from "../theme";
 import { AvatarStack, BotAvatar, LiveAvatar } from "./BotAvatar";
-import { DeleteThread } from "./DeleteDialogs";
 import { MentionInput, type MentionInputHandle } from "./MentionInput";
 import { MessageList } from "./Messages";
 import { Modal } from "./Modal";
@@ -204,9 +203,9 @@ function ThreadMenu({ thread, members }: { thread: Thread; members: Bot[] }) {
   const bots = useStore((s) => s.bots);
   const others = bots.filter((b) => !thread.memberIds.includes(b.id));
   const [renaming, setRenaming] = useState(false);
-  const [deleting, setDeleting] = useState(false);
   const [webhook, setWebhook] = useState(false);
   const more = useRef<HTMLButtonElement>(null);
+  const title = threadTitle(thread, bots);
 
   async function bringIn(botId: string) {
     const t = await api.post<Thread>(`/api/threads/${thread.id}/members`, { botId });
@@ -249,22 +248,11 @@ function ThreadMenu({ thread, members }: { thread: Thread; members: Bot[] }) {
           </DropdownMenuItem>
         ))}
         <DropdownMenuSeparator />
-        <DropdownMenuItem variant="destructive" onSelect={() => setDeleting(true)}>
+        <DropdownMenuItem variant="destructive" onSelect={() => openModal({ kind: "delete", id: thread.id, name: thread.kind === "direct" && !thread.title ? `Chat with ${title}` : title })}>
           <Trash2 /> Delete thread
         </DropdownMenuItem>
       </DropdownMenuContent>
       {renaming && <RenameThread thread={thread} trigger={more} onClose={() => setRenaming(false)} />}
-      {deleting && (
-        <DeleteThread
-          thread={thread}
-          onDeleted={() => {
-            setDeleting(false);
-            goBack();
-          }}
-          onClose={() => setDeleting(false)}
-          onClosed={() => more.current?.focus()}
-        />
-      )}
       {webhook && <WebhookDialog threadId={thread.id} trigger={more} onClose={() => setWebhook(false)} />}
     </DropdownMenu>
   );
