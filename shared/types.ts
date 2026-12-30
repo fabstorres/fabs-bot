@@ -61,6 +61,7 @@ export interface Thread {
   preview: string;
   unread: number;
   firstUnreadId?: string;
+  markedUnread?: boolean;
   /** An unanswered question or approval is waiting on the user. */
   needsYou: boolean;
   hasWebhook?: boolean;

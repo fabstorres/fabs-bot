@@ -34,6 +34,7 @@ interface State {
   screen: { botId: string; take: boolean; openedAt: number; surface?: ScreenSurface } | null;
   messages: Record<string, Message[]>;
   openThreadId: string | null;
+  unreadFrom?: string;
   creating: boolean;
   settings: SettingsView | null;
   limitsOpen: boolean;
@@ -96,13 +97,13 @@ function upsert<T extends { id: string }>(list: T[], item: T): T[] {
 export function apply(e: ServerEvent) {
   switch (e.type) {
     case "hello": {
-      const { loaded, openThreadId, modal } = get();
+      const { loaded, openThreadId, modal, messages } = get();
       const threads = e.threads.filter((t) => t.kind !== "direct" || t.memberIds.length > 0);
-      dropReadMarks(threads);
       set({
         bots: e.bots,
         statuses: Object.fromEntries(e.statuses.map((s) => [s.botId, s])),
         threads,
+        messages: Object.fromEntries(Object.entries(messages).filter(([id]) => id === openThreadId)),
         openThreadId: threads.some((t) => t.id === openThreadId) ? openThreadId : null,
         links: e.links,
         screens: Object.fromEntries(e.screens.map((s) => [s.botId, s])),
@@ -115,7 +116,8 @@ export function apply(e: ServerEvent) {
         providersVersion: get().providersVersion + 1,
       });
       if (modal?.kind === "delete" && ![...e.bots, ...threads].some((chat) => chat.id === modal.id)) chatDeleted(modal.id);
-      if (get().openThreadId) void loadMessages(get().openThreadId!);
+      const open = threads.find((t) => t.id === openThreadId);
+      if (open) void reload(open);
       else if (!loaded) land(threads);
       break;
     }
@@ -135,8 +137,8 @@ export function apply(e: ServerEvent) {
       set({ statuses: { ...get().statuses, [e.status.botId]: e.status } });
       break;
     case "thread":
-      dropReadMarks([e.thread]);
       set({ threads: upsert(get().threads, e.thread).sort((a, b) => b.updatedAt - a.updatedAt) });
+      readWatched();
       if (e.thread.id === get().openThreadId && !e.thread.memberIds.includes(get().screen?.botId ?? "")) closeScreen();
       break;
     case "thread.deleted":
@@ -158,7 +160,6 @@ export function apply(e: ServerEvent) {
           [e.message.threadId]: upsert(list, e.message).sort((a, b) => a.seq - b.seq),
         },
       });
-      if (isWatching(e.message.threadId) && !keptUnread.has(e.message.threadId) && e.message.status !== "streaming") markRead(e.message.threadId).catch(() => {});
       break;
     }
     case "message.deleted": {
@@ -206,7 +207,7 @@ const HEARTBEAT_SLACK_MS = 5_000;
 
 let socket: WebSocket | null = null;
 const deletedIds = new Set<string>();
-const keptUnread = new Map<string, Promise<unknown>>();
+const marking = new Map<string, Promise<unknown>>();
 let latest = 0;
 let failures = 0;
 let openedAt = 0;
@@ -300,6 +301,7 @@ export function reconnect() {
 export function connect() {
   window.addEventListener("online", reconnect);
   window.addEventListener("offline", reconnect);
+  window.addEventListener("focus", catchUp);
   document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && reconnect());
   void open();
 }
@@ -321,11 +323,18 @@ export async function loadMessages(threadId: string) {
   set({ messages: { ...get().messages, [threadId]: msgs.filter((m) => !deletedIds.has(m.id)) } });
 }
 
+async function reload({ id, firstUnreadId }: Thread) {
+  if (firstUnreadId) set({ unreadFrom: undefined });
+  await loadMessages(id);
+  if (firstUnreadId && get().openThreadId === id) set({ unreadFrom: firstUnreadId });
+  readWatched();
+}
+
 let moves = 0;
 
 function show(view: View) {
   moves++;
-  set({ openThreadId: view.thread ?? null, creating: !!view.creating, settings: null, limitsOpen: false, screen: null });
+  set({ unreadFrom: lineIn(view.thread), openThreadId: view.thread ?? null, creating: !!view.creating, settings: null, limitsOpen: false, screen: null });
   if (view.thread) {
     void loadMessages(view.thread);
     markRead(view.thread).catch(() => {});
@@ -395,29 +404,33 @@ function chatDeleted(id: string) {
   toast(`“${modal.name}” was deleted`);
 }
 
-const isWatching = (threadId: string) => threadId === get().openThreadId && document.hasFocus();
+function lineIn(threadId?: string | null) {
+  const { threads, openThreadId, unreadFrom } = get();
+  return threads.find((t) => t.id === threadId)?.firstUnreadId ?? (threadId === openThreadId ? unreadFrom : undefined);
+}
 
-function dropReadMarks(threads: Thread[]) {
-  for (const t of threads) if (!t.unread && get().threads.find((old) => old.id === t.id)?.unread) keptUnread.delete(t.id);
+function catchUp() {
+  if (document.hasFocus()) set({ unreadFrom: lineIn(get().openThreadId) });
+  readWatched();
+}
+
+function readWatched() {
+  const chat = get().threads.find((t) => t.id === get().openThreadId);
+  if (chat?.firstUnreadId && !chat.markedUnread && !marking.has(chat.id) && document.hasFocus()) markRead(chat.id).catch(() => {});
 }
 
 export function markRead(threadId: string) {
-  keptUnread.delete(threadId);
+  marking.get(threadId)?.finally(() => markRead(threadId)).catch(() => {});
   return api.post(`/api/threads/${threadId}/read`);
 }
 
-export async function markUnread(threadId: string) {
-  const request = api.post(`/api/threads/${threadId}/unread`);
-  keptUnread.set(threadId, request);
-  try {
-    await request;
-  } catch (e) {
-    if (keptUnread.get(threadId) === request) keptUnread.delete(threadId);
+export function markUnread(threadId: string) {
+  const request = api.post(`/api/threads/${threadId}/unread`).finally(() => marking.delete(threadId));
+  marking.set(threadId, request);
+  return request.catch((e) => {
+    readWatched();
     throw e;
-  } finally {
-    const newReply = get().threads.find((t) => t.id === threadId)?.firstUnreadId;
-    if (!keptUnread.has(threadId) && (!newReply || isWatching(threadId))) markRead(threadId).catch(() => {});
-  }
+  });
 }
 
 export function enterThread(t: Thread) {
