@@ -17,6 +17,7 @@ interface Entry {
   label: string;
   icon: ReactNode;
   note?: string;
+  about?: string;
   details?: string[];
   keywords?: string;
   disabled?: boolean;
@@ -45,6 +46,7 @@ function useGroups(): Group[] {
         id: bot.id,
         label: bot.name,
         icon: <LiveAvatar bot={bot} size={32} />,
+        about: [bot.label, bot.role].filter(Boolean).join(" · "),
         details: [bot.label, bot.role, threads[0]?.preview ?? ""],
         disabled: !online && !pending,
         run: () => openBot(bot, pending),
@@ -52,8 +54,16 @@ function useGroups(): Group[] {
     }
     const { thread } = row;
     const members = thread.memberIds.map((id) => bots.find((b) => b.id === id)).filter((b): b is Bot => !!b);
-    return { id: thread.id, label: threadTitle(thread, bots), icon: <AvatarStack bots={members} size={32} />, details: [thread.preview], run: () => openThread(thread.id) };
+    return {
+      id: thread.id,
+      label: threadTitle(thread, bots),
+      icon: <AvatarStack bots={members} size={32} />,
+      about: `Group · ${members.map((b) => b.name).join(", ")}`,
+      details: [thread.preview],
+      run: () => openThread(thread.id),
+    };
   });
+  const sharesName = ({ label }: Entry) => chats.filter((c) => c.label.toLowerCase() === label.toLowerCase()).length > 1;
 
   const actions: Entry[] = [
     { id: "new-bot", label: "New bot", icon: <Plus className="size-5" />, run: startCreating },
@@ -69,7 +79,7 @@ function useGroups(): Group[] {
   const settings = SECTIONS.map(({ id, label, Icon, keywords }): Entry => ({ id: `settings-${id}`, label, keywords, icon: <Icon className="size-5" />, run: () => openSettings(id) }));
 
   return [
-    { title: "Chats", entries: chats },
+    { title: "Chats", entries: chats.map((c) => (sharesName(c) ? { ...c, note: c.about } : c)) },
     { title: "Actions", entries: actions },
     { title: "Settings", entries: settings },
   ];
@@ -194,7 +204,8 @@ function Palette({ groups }: { groups: Group[] }) {
 
 function PaletteItem({ id, entry, words, number, onSelect }: { id: string; entry: Entry; words: string; number: number; onSelect(): void }) {
   const { label, icon, details, disabled } = entry;
-  const note = entry.note ?? (contains(label, words) ? undefined : details?.find((d) => contains(d, words)));
+  const match = contains(`${label} ${entry.note ?? ""}`, words) ? undefined : details?.find((d) => contains(d, words));
+  const note = [entry.note, match].filter(Boolean).join(" · ");
   return (
     <CommandItem asChild value={entry.id} disabled={disabled} onSelect={onSelect} className="min-h-12 gap-3 rounded-xl px-3 [&_svg:not([class*='size-'])]:size-full">
       <div id={id}>
