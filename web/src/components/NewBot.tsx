@@ -4,7 +4,7 @@ import type { Bot, Shape } from "../../../shared/types";
 import { blankBot, BOT_TEMPLATES, COLORS, SHAPES, type BotTemplate } from "../../../shared/templates";
 import { api } from "../api";
 import { botPaint } from "../botColor";
-import { goBack, openDirect, useStore } from "../store";
+import { goBack, hasChats, openDirect, useStore } from "../store";
 import { BotAvatar } from "./BotAvatar";
 import { Button } from "@/components/ui/button";
 import { SidebarToggle } from "./Sidebar";
@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 
 /** Pick a face and a name; everything else can be tuned later from the bot's settings. */
 export function NewBot() {
-  const hasBots = useStore((s) => s.bots.length > 0);
+  const canGoBack = useStore(hasChats);
   const [template, setTemplate] = useState<BotTemplate | null>(null);
   const [name, setName] = useState("");
   const [shape, setShape] = useState<Shape>("blob");
@@ -47,7 +47,7 @@ export function NewBot() {
       <header className="window-drag max-md:traffic-lights-space flex h-14 flex-none items-center gap-2 px-3 md:px-5">
         <WindowControls className="md:hidden" />
         <SidebarToggle />
-        {hasBots && (
+        {canGoBack && (
           <Button variant="ghost" size="icon" className="rounded-full md:hidden" onClick={goBack} aria-label="Back">
             <ChevronLeft className="size-5" />
           </Button>
