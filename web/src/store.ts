@@ -99,12 +99,13 @@ function upsert<T extends { id: string }>(list: T[], item: T): T[] {
 export function apply(e: ServerEvent) {
   switch (e.type) {
     case "hello": {
-      const { loaded, openThreadId, modal } = get();
+      const { loaded, openThreadId, modal, messages } = get();
       const threads = e.threads.filter((t) => t.kind !== "direct" || t.memberIds.length > 0);
       set({
         bots: e.bots,
         statuses: Object.fromEntries(e.statuses.map((s) => [s.botId, s])),
         threads,
+        messages: Object.fromEntries(Object.entries(messages).filter(([id]) => id === openThreadId)),
         openThreadId: threads.some((t) => t.id === openThreadId) ? openThreadId : null,
         links: e.links,
         screens: Object.fromEntries(e.screens.map((s) => [s.botId, s])),
@@ -117,7 +118,8 @@ export function apply(e: ServerEvent) {
         providersVersion: get().providersVersion + 1,
       });
       if (modal?.kind === "delete" && ![...e.bots, ...threads].some((chat) => chat.id === modal.id)) chatDeleted(modal.id);
-      if (get().openThreadId) void loadMessages(get().openThreadId!).then(catchUp);
+      const open = threads.find((t) => t.id === openThreadId);
+      if (open) void reload(open);
       else if (!loaded) land(threads);
       break;
     }
@@ -321,6 +323,13 @@ export function offlineReason(s: State) {
 export async function loadMessages(threadId: string) {
   const msgs = await api.get<Message[]>(`/api/threads/${threadId}/messages`);
   set({ messages: { ...get().messages, [threadId]: msgs.filter((m) => !deletedIds.has(m.id)) } });
+}
+
+async function reload({ id, firstUnreadId }: Thread) {
+  if (firstUnreadId) set({ unreadFrom: undefined });
+  await loadMessages(id);
+  if (firstUnreadId && get().openThreadId === id) set({ unreadFrom: firstUnreadId });
+  readWatched();
 }
 
 function show(view: View) {

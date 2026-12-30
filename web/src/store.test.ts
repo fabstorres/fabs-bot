@@ -1,5 +1,5 @@
 import { afterEach, expect, spyOn, test } from "bun:test";
-import type { Thread } from "../../shared/types";
+import type { ServerEvent, Thread } from "../../shared/types";
 import { apply, markRead, markUnread, retryDelay, useStore } from "./store";
 
 afterEach(() => {
@@ -34,5 +34,18 @@ test("while a mark as unread is on its way, a finishing reply doesn't clear it a
   await marked;
   await Bun.sleep(0);
   expect(sent).toEqual(["unread", "read", "read"]);
+  fetched.mockRestore();
+});
+
+test("a reconnect takes the unread line before anything marks the chat as read, and drops lists that may have gaps", async () => {
+  Object.assign(globalThis, { document: { hasFocus: () => true } });
+  const fetched = spyOn(globalThis, "fetch").mockImplementation((async () => Response.json([])) as unknown as typeof fetch);
+  const chat = { id: "t", memberIds: [] as string[] } as unknown as Thread;
+  useStore.setState({ openThreadId: "t", unreadFrom: undefined, messages: { t: [], other: [] } });
+  apply({ type: "hello", bots: [], statuses: [], threads: [{ ...chat, unread: 1, firstUnreadId: "missed" }], links: [], screens: [], computers: [] } as unknown as ServerEvent);
+  apply({ type: "thread", thread: { ...chat, unread: 0 } });
+  await Bun.sleep(0);
+  expect(useStore.getState().unreadFrom).toBe("missed");
+  expect(Object.keys(useStore.getState().messages)).toEqual(["t"]);
   fetched.mockRestore();
 });
