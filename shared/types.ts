@@ -11,7 +11,11 @@ export type Shape =
   | "pill"
   | "triangle"
   | "flower"
-  | "bean";
+  | "bean"
+  | "spark"
+  | "clover"
+  | "heart"
+  | "star";
 
 /** full = never ask (bypass permissions). ask = route risky tool calls to you for approval. */
 export type Autonomy = "full" | "ask";
@@ -57,6 +61,7 @@ export interface Thread {
   preview: string;
   unread: number;
   firstUnreadId?: string;
+  markedUnread?: boolean;
   /** An unanswered question or approval is waiting on the user. */
   needsYou: boolean;
   hasWebhook?: boolean;
@@ -84,6 +89,8 @@ export type MessagePart =
       multi?: boolean;
       answeredOptions?: number[];
       customAnswer?: string;
+      setId?: string;
+      untold?: boolean;
       /** A new bot's opening question. It invites an answer but doesn't flag the thread as needing you. */
       greeting?: boolean;
     }
@@ -285,6 +292,15 @@ export interface Device {
   current: boolean;
 }
 
+export interface LinkPreview {
+  title: string;
+  text: string;
+  site: string;
+  path: string;
+  icon?: string;
+  picture: boolean;
+}
+
 export interface PairingLink {
   url: string;
   expiresAt: number;
@@ -315,6 +331,7 @@ export type ServerEvent =
   | { type: "devices" }
   | { type: "connectors" }
   | { type: "providers" }
+  | { type: "link-previews"; enabled: boolean }
   | { type: "screen"; screen: ScreenState }
   | { type: "computer"; computer: ScreenState }
   | { type: "heartbeat"; everyMs: number };

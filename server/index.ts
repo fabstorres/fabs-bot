@@ -7,7 +7,6 @@ import { basename, join, relative } from "node:path";
 import type { Server, ServerWebSocket } from "bun";
 import { ENV_NAME, type Bot, type HostInfo, type MessagePart, type PairingLink, type ProviderSettings, type ScreenSurface, type ServerEvent, type WebhookSettings } from "../shared/types";
 import { duplicateName, sameDestination } from "../shared/connectors";
-import { type AnswerInput, cardAnswer, isSameAnswer } from "../shared/questions";
 import { BOT_TEMPLATES, CONNECTOR_PRESETS } from "../shared/templates";
 import { DATA_DIR, FILES_DIR, LOCAL_BASE, PORT, SERVE_TARGET_PORT, SHARED_DIR, TAILSCALE_SERVE_PORT, VERSION, WEB_DIST, WORK_ROOT } from "./config";
 import * as db from "./db";
@@ -15,12 +14,13 @@ import { authorized, deviceId, isLoopback, listDevices, localOwner, ownerOnly, n
 import { botSaved, checkConnector, connectorSaved, connectorStatus, dropDraft, findConnector, finishConnectorSignIn, holdDraft, keepDraft, keepSaved, withoutValues } from "./connectors";
 import { getLinks, getStatuses, publish, subscribe } from "./bus";
 import { closeAllComputers, computerState, computerViewerMessage, forgetComputer, listComputers, releaseComputer, unwatchComputer, watchComputer } from "./computer";
+import { linkPreview } from "./link-previews";
 import { handleMcp, decideApproval } from "./mcp";
 import { library } from "./library";
 import { ensureBotMemory, ensureSharedUserMemory } from "./memory";
 import { SignInError, access, configureClient, forget, signOut, startSignIn, usesConfiguredClient } from "./oauth";
 import { realPathWithin, within } from "./paths";
-import { AUTO_CONTINUE, autoContinue, bringInBot, directThread, editMessageParts, greet, isPendingSecret, isRetired, noteRename, postUserMessage, removeBot, removeFromGroup, replyToCard, resumeSavedTurns, settleStatusesIn, settleWait, stopStartingTurns, stopTurns, turnsEnded } from "./orchestrator";
+import { answerCard, AUTO_CONTINUE, autoContinue, bringInBot, type CardAnswer, closeSet, directThread, editMessageParts, greet, isPendingSecret, isRetired, noteRename, postUserMessage, removeBot, removeFromGroup, replyToCard, resumeSavedTurns, settleStatusesIn, settleWait, stopStartingTurns, stopTurns, turnsEnded } from "./orchestrator";
 import { isProviderId, launchFor, providerInfo, providers, providerSettings, signOut as signOutProvider, startSignIn as startProviderSignIn, updateProvider } from "./providers";
 import { clearAskHooks } from "./providers/agy";
 import { scanClaudeInventory } from "./providers/claude";
@@ -258,6 +258,18 @@ route("PUT", "/api/auto-continue", async (req) => {
   db.setSetting(AUTO_CONTINUE, enabled === true ? "1" : "0");
   return json({ enabled: autoContinue() });
 });
+const LINK_PREVIEWS = "links.previews";
+const linkPreviews = () => ({ type: "link-previews", enabled: db.getSetting(LINK_PREVIEWS) === "1" }) as const;
+route("PUT", "/api/link-previews", async (req) => {
+  const { enabled } = await body<{ enabled: boolean }>(req);
+  db.setSetting(LINK_PREVIEWS, enabled === true ? "1" : "0");
+  publish(linkPreviews());
+  return json({ ok: true });
+});
+route("GET", "/api/messages/:id/link-preview", (_r, p, url) => {
+  if (!linkPreviews().enabled) return bad("Link previews are off.", 403);
+  return linkPreview(db.getMessage(p.id!), url.searchParams.get("url") ?? "", url.searchParams.has("picture"));
+});
 route("PUT", "/api/providers/:id", async (req, p) => {
   const id = p.id!;
   if (!isProviderId(id)) return bad("not found", 404);
@@ -438,7 +450,7 @@ route("POST", "/api/threads/:id/read", (_r, p) => {
 route("POST", "/api/threads/:id/unread", (_r, p) => {
   const t = db.getThread(p.id!);
   if (!t) return bad("not found", 404);
-  if (!t.unread) publish({ type: "thread", thread: db.updateThread(t.id, { unread: 1 })! });
+  publish({ type: "thread", thread: db.updateThread(t.id, { unread: t.unread || 1, markedUnread: true })! });
   return json({ ok: true });
 });
 route("POST", "/api/threads/:id/stop", (_r, p) => {
@@ -500,19 +512,14 @@ route("DELETE", "/api/threads/:id/webhook", (_r, p) => {
 });
 
 route("POST", "/api/messages/:id/answer", async (req, p) => {
-  const { partIndex, ...input } = await body<AnswerInput & { partIndex: number }>(req);
-  const m = db.getMessage(p.id!);
-  const part = m?.parts[partIndex];
-  if (!m || part?.type !== "question") return bad("can't answer that");
-  if (part.answered !== undefined) return isSameAnswer(part, input) ? json({ ok: true }) : bad("can't answer that");
-  const answer = cardAnswer(part, input);
-  if (!answer) return bad("Pick an option or type an answer.");
-  editMessageParts(m.id, (parts) => {
-    const live = parts[partIndex];
-    if (live?.type === "question") Object.assign(live, answer.fields);
-  });
-  await replyToCard(m, answer.text, [{ type: "answer", messageId: m.id }]);
-  return json({ ok: true });
+  const { answers, ...one } = await body<CardAnswer & { answers?: CardAnswer[] }>(req);
+  const problem = await answerCard(p.id!, Array.isArray(answers) && answers.length ? answers : [one]);
+  return problem ? bad(problem) : json({ ok: true });
+});
+route("POST", "/api/messages/:id/close", async (req, p) => {
+  const { partIndex } = await body<{ partIndex: number }>(req);
+  const problem = await closeSet(p.id!, partIndex);
+  return problem ? bad(problem) : json({ ok: true });
 });
 route("POST", "/api/messages/:id/screen", async (req, p) => {
   const { partIndex, outcome, released } = await body<{ partIndex: number; outcome: string; released?: boolean }>(req);
@@ -881,6 +888,7 @@ const websocket = {
     };
     ws.send(JSON.stringify(hello));
     ws.send(JSON.stringify(heartbeat));
+    ws.send(JSON.stringify(linkPreviews()));
     ws.data.unsubscribe = subscribe((e) => ws.send(JSON.stringify(e)));
   },
   message(ws: ServerWebSocket<WsData>, raw: string | Buffer) {

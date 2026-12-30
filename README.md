@@ -117,7 +117,7 @@ phone / laptop ──tailnet──▶ Bun server ──spawns per turn──▶ 
 - **Turns.** Each message runs the bot's CLI headlessly in its desk folder. The CLI's own session is resumed, so a bot only gets new messages after its first turn. Output streams live into the thread: text, a compact work log of tool calls, and files.
 - **The `fabsbot` MCP server** is injected into every Claude, Codex, Cursor and Antigravity turn. It gives each bot these tools:
   - `message_bot`: a private bot↔bot backchannel. You can read it; the chat shows the exchange as a card that opens it.
-  - `ask_user`: tap-to-answer question cards.
+  - `ask_user`: tap-to-answer question cards, with one question or up to five in steps.
   - `request_secret`: a Secrets card where you paste an API key. It's kept in a `0600` file on this PC and set in the bot's environment, never in chat or prompts.
   - `share_file`
   - `set_status`: the live status line on the bot's sidebar row.

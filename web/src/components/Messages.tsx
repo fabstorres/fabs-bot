@@ -8,7 +8,7 @@ import { Clock, Computer, Download, Eye, EyeOff, Hourglass, KeyRound, Monitor, S
 import { clockTime } from "../../../shared/clock";
 import { formatSize } from "../../../shared/files";
 import { hideDeleted, type MdNode, splitMentions, textNodes } from "../../../shared/mentions";
-import { chosenOptions, customAnswerIndex, isCardAnswer, isSomethingElse, letterOf, type QuestionPart } from "../../../shared/questions";
+import { askedTogether, isCardAnswer } from "../../../shared/questions";
 import { cleanDisplayText } from "../../../shared/visuals";
 import type { Bot, BotState, Message, MessagePart } from "../../../shared/types";
 import { workingLabel } from "../../../shared/working";
@@ -21,8 +21,10 @@ import { BotAvatar } from "./BotAvatar";
 import { CodeBlock } from "./CodeBlock";
 import { BubbleMenu, MessageActions } from "./MessageActions";
 import { ConnectorCard } from "./ConnectApp";
+import { MarkdownLink, remarkLinkPreviews } from "./LinkPreview";
 import { ScreenThumb, settleHandOver } from "./Screen";
 import { MentionChip } from "./MentionChip";
+import { QuestionCard } from "./QuestionCard";
 import { VisualCard } from "./Visual";
 import { WebhookDelivery, WebhookSetupCard } from "./Webhook";
 import { Button } from "@/components/ui/button";
@@ -47,6 +49,7 @@ function groupParts(parts: MessagePart[], bots: Bot[], cleanMarkers: boolean) {
   let strippedVisual = false;
   parts.forEach((p, index) => {
     if (p.type === "tool" && !isEvent(p, bots)) return;
+    if (p.type === "question" && askedTogether(parts, index)[0]!.index !== index) return;
     if (p.type === "file" && isImage(p.name)) {
       const last = out[out.length - 1];
       if (last?.kind === "images") last.files.push(p);
@@ -88,11 +91,13 @@ export function MessageList({
   onSelectOther?: (messageId: string, index: number) => void;
 }) {
   const today = useToday();
-  return messageRuns(messages.filter((m) => !isCardAnswer(m))).flatMap(({ timeLine, messages: run }) => {
+  const unreadFrom = useStore((s) => s.unreadFrom);
+  return messageRuns(messages.filter((m) => !isCardAnswer(m)), unreadFrom).flatMap(({ unread, timeLine, messages: run }) => {
     const first = run[0]!;
     const working = run.some((m) => m.status === "streaming");
     const avatarOn = multi && !working ? run.findLast((m) => hasBubble(m, bots)) : undefined;
     return [
+      unread && <UnreadLine key={`unread-${first.id}`} />,
       timeLine && <TimeLine key={`time-${first.id}`} at={first.createdAt} today={today} />,
       ...run.map((m) => (
         <MessageView
@@ -102,12 +107,53 @@ export function MessageList({
           multi={multi}
           showName={multi && m === first}
           showAvatar={m === avatarOn}
-          gap={!timeLine && m === first}
+          gap={!unread && !timeLine && m === first}
           onSelectOther={onSelectOther}
         />
       )),
     ];
   });
+}
+
+function keepInView(line: HTMLElement | null) {
+  const log = line?.closest<HTMLElement>("[role=log]");
+  const list = line?.parentElement;
+  if (!line || !log || !list || log.scrollTop !== 0) return;
+  const last = list.lastElementChild;
+  let position = 0;
+  const show = () => {
+    if (position !== 0 || line.getBoundingClientRect().top < log.getBoundingClientRect().top) line.scrollIntoView();
+    position = log.scrollTop;
+  };
+  const release = () => {
+    resizes.disconnect();
+    log.removeEventListener("scroll", hold);
+    log.style.overflowAnchor = "";
+  };
+  const hold = () => {
+    const following = position === 0 && (list.lastElementChild !== last || list.querySelector("[data-status=streaming]"));
+    if (following || log.scrollTop !== position) release();
+    else show();
+  };
+  const resizes = new ResizeObserver(hold);
+  resizes.observe(list);
+  log.addEventListener("scroll", hold);
+  log.style.overflowAnchor = "none";
+  show();
+  return release;
+}
+
+function UnreadLine() {
+  return (
+    <div
+      ref={keepInView}
+      role="separator"
+      aria-label="Unread"
+      className="mx-auto flex w-full max-w-3xl scroll-mt-4 items-center gap-2 pt-4 pb-1 text-xs text-blue-600 before:h-px before:flex-1 before:bg-blue-500/50 after:h-px after:flex-1 after:bg-blue-500/50 dark:text-blue-400"
+    >
+      Unread
+    </div>
+  );
 }
 
 function TimeLine({ at, today }: { at: number; today: number }) {
@@ -225,10 +271,6 @@ function remarkMentions(bots: Bot[]) {
 
 const REHYPE_PLUGINS = [rehypeHighlight];
 
-function MarkdownLink({ node: _node, ...props }: ComponentPropsWithoutRef<"a"> & { node?: unknown }) {
-  return <a {...props} target="_blank" rel="noreferrer" />;
-}
-
 function MentionSpan({ id, ...props }: ComponentPropsWithoutRef<"span"> & { id: string }) {
   const mention = useStore((s) => s.bots.find((b) => b.id === id));
   return mention ? <MentionChip bot={mention} onClick={() => void openDirect(mention.id)} /> : <span {...props} />;
@@ -279,7 +321,7 @@ function Part({
             )}
           >
             <Markdown
-              remarkPlugins={[remarkGfm, remarkBreaks, remarkMentions(bots)]}
+              remarkPlugins={[remarkGfm, remarkBreaks, remarkMentions(bots), remarkLinkPreviews(message)]}
               rehypePlugins={REHYPE_PLUGINS}
               components={MARKDOWN_COMPONENTS}
             >
@@ -410,116 +452,6 @@ export function FileChip({ fileId, name, size }: { fileId: string; name: string;
       <Download className="size-4 flex-none text-muted-foreground" />
     </button>
   );
-}
-
-function QuestionCard({
-  part,
-  index,
-  message,
-  bots,
-  onSelectOther,
-}: {
-  part: QuestionPart;
-  index: number;
-  message: Message;
-  bots: Bot[];
-  onSelectOther?: (messageId: string, index: number) => void;
-}) {
-  const online = useStore(isConnected);
-  const [busy, setBusy] = useState(false);
-  const [picked, setPicked] = useState<number[]>([]);
-  const answered = part.answered !== undefined;
-
-  async function answer(input: { option?: number; options?: number[] }) {
-    setBusy(true);
-    await api.post(`/api/messages/${message.id}/answer`, { partIndex: index, ...input }).finally(() => setBusy(false));
-  }
-
-  function choose(option: number, button: HTMLElement) {
-    if (isSomethingElse(part.options[option]!)) {
-      onSelectOther?.(message.id, index);
-      return focusComposer(button);
-    }
-    if (!part.multi) return void answer({ option });
-    setPicked(picked.includes(option) ? picked.filter((i) => i !== option) : [...picked, option]);
-  }
-
-  const chosen = chosenOptions(part).map((i) => ({ index: i, text: part.options[i] ?? "", custom: false }));
-  if (part.customAnswer) chosen.push({ index: customAnswerIndex(part), text: part.customAnswer, custom: true });
-
-  return (
-    <div className="w-full max-w-md rounded-3xl border bg-background p-4" role="group" aria-label={`Question: ${part.question}`}>
-      <div className={cn("font-medium", answered && "font-normal text-muted-foreground")}>{part.question}</div>
-      {part.multi && <div className="text-sm text-muted-foreground">Choose all that apply</div>}
-      {answered ? (
-        chosen.length > 0 && (
-          <ul className="mt-3 flex flex-col gap-2" aria-label="Your answer">
-            {chosen.map((c) => (
-              <li key={c.index} className="flex items-start gap-3">
-                <LetterBadge index={c.index} on />
-                <span className="flex-1 whitespace-pre-wrap">{c.custom ? <AnswerText text={c.text} bots={bots} /> : c.text}</span>
-              </li>
-            ))}
-          </ul>
-        )
-      ) : (
-        <div className="mt-3 flex flex-col gap-1.5">
-          {part.options.map((o, i) => {
-            const other = isSomethingElse(o);
-            const on = picked.includes(i);
-            return (
-              <button
-                key={i}
-                disabled={busy || !online}
-                aria-pressed={part.multi && !other ? on : undefined}
-                className={cn(
-                  "flex items-center gap-3 rounded-2xl bg-muted px-3 py-2.5 text-left transition-colors enabled:hover:bg-accent disabled:pointer-events-none disabled:opacity-50",
-                  other && "text-muted-foreground",
-                )}
-                onClick={(e) => choose(i, e.currentTarget)}
-              >
-                <LetterBadge index={i} on={on} />
-                <span className="flex-1">{o}</span>
-              </button>
-            );
-          })}
-        </div>
-      )}
-      {part.multi && !answered && (
-        <div className="mt-3 flex justify-end">
-          <Button className="rounded-full" disabled={!picked.length || busy || !online} onClick={() => answer({ options: picked })}>
-            Done
-          </Button>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function AnswerText({ text, bots }: { text: string; bots: Bot[] }) {
-  return (
-    <>
-      {splitMentions(text, bots).map((p, i) =>
-        typeof p === "string" ? (
-          <span key={i}>{hideDeleted(p)}</span>
-        ) : (
-          <MentionChip key={i} bot={p.bot} onClick={() => void openDirect(p.bot.id)} />
-        ),
-      )}
-    </>
-  );
-}
-
-function LetterBadge({ index, on }: { index: number; on: boolean }) {
-  return (
-    <span className={cn("grid size-6 flex-none place-items-center rounded-md text-xs font-semibold", on ? "bg-blue-600 text-white dark:bg-blue-500" : "bg-black/8 dark:bg-white/10")}>
-      {letterOf(index)}
-    </span>
-  );
-}
-
-function focusComposer(from: HTMLElement) {
-  from.closest("[data-thread-id]")?.querySelector<HTMLElement>('[contenteditable][aria-label="Message"]')?.focus();
 }
 
 function ApprovalCard({ part }: { part: Extract<MessagePart, { type: "approval" }> }) {

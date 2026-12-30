@@ -16,6 +16,7 @@ import type { Bot, ScreenState, ScreenSurface, Thread } from "../../../shared/ty
 import { api } from "../api";
 import { botPaint } from "../botColor";
 import { useNow } from "../hooks";
+import { IS_MAC } from "../shortcuts";
 import { closeScreen, isConnected, useStore } from "../store";
 import { BotAvatar, LiveAvatar } from "./BotAvatar";
 import { Modal } from "./Modal";
@@ -31,7 +32,6 @@ const RECONNECT_MS = 2_000;
 const MOVE_EVERY_MS = 30;
 const TAP_SLOP_PX = 8;
 const BUTTONS = ["left", "middle", "right"] as const;
-const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform);
 
 const useScreenState = (botId: string, surface: ScreenSurface) => useStore((s) => (surface === "computer" ? s.computers : s.screens)[botId]) ?? closedScreen(botId);
 

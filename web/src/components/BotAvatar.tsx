@@ -5,7 +5,6 @@ import { botPaint, eyePaint } from "../botColor";
 import { useStore } from "../store";
 import { cn } from "@/lib/utils";
 
-/** Body silhouettes on a 100×100 canvas, plus where each one's eyes sit. */
 const BODIES: Record<Shape, { d: string; eyes: [number, number, number] }> = {
   blob: { d: "M50 8 C76 8 94 26 94 52 C94 76 76 94 50 94 C24 94 6 76 6 52 C6 26 24 8 50 8 Z", eyes: [51, 44, 1] },
   cloud: {
@@ -26,6 +25,22 @@ const BODIES: Record<Shape, { d: string; eyes: [number, number, number] }> = {
     eyes: [50, 46, 0.85],
   },
   bean: { d: "M30 12 C48 4 62 20 70 18 C86 14 98 34 92 56 C86 80 66 94 42 92 C18 90 4 70 8 46 C10 28 18 16 30 12 Z", eyes: [52, 46, 1] },
+  spark: {
+    d: "M57 2 C68 4 69 21 76 30 C84 40 99 46 98 57 C96 68 79 69 70 76 C60 84 54 99 43 98 C32 96 31 79 24 70 C16 60 1 54 2 43 C4 32 21 31 30 24 C40 16 46 1 57 2 Z",
+    eyes: [50, 49, 0.85],
+  },
+  clover: {
+    d: "M83 17 C98 33 85 45 85 50 C85 55 98 67 83 83 C67 98 55 85 50 85 C45 85 33 98 17 83 C2 67 15 55 15 50 C15 45 2 33 17 17 C33 2 45 15 50 15 C55 15 67 2 83 17 Z",
+    eyes: [50, 50, 0.95],
+  },
+  heart: {
+    d: "M55 20 C59 21 68 11 81 13 C96 16 100 32 96 47 C90 68 69 82 53 91 C46 94 40 93 35 88 C22 75 7 55 7 33 C8 17 17 3 32 6 C45 8 51 20 55 20 Z",
+    eyes: [50, 49, 0.95],
+  },
+  star: {
+    d: "M57 2 C67 4 67 17 73 21 C78 25 91 23 95 32 C98 41 88 48 87 55 C86 62 94 72 88 80 C82 87 70 82 64 84 C57 87 53 99 43 98 C33 96 33 83 27 79 C22 75 9 77 5 68 C2 59 12 52 13 45 C14 38 6 28 12 20 C18 13 30 18 36 16 C43 13 47 1 57 2 Z",
+    eyes: [50, 49, 0.95],
+  },
 };
 
 const HAPPY_EYE = "M-6.5 5 C-6.5 -7 6.5 -7 6.5 5";
@@ -74,10 +89,11 @@ interface Props {
   /** What the bot is doing, shown on hover. */
   hint?: string;
   asleep?: boolean;
+  outlined?: boolean;
   className?: string;
 }
 
-export function BotAvatar({ shape, color, size = 48, state = "idle", hint, asleep = false, className = "" }: Props) {
+export function BotAvatar({ shape, color, size = 48, state = "idle", hint, asleep = false, outlined = false, className = "" }: Props) {
   const body = BODIES[shape] ?? BODIES.blob;
   const [ex, ey, es] = body.eyes;
   const clip = useId();
@@ -110,6 +126,12 @@ export function BotAvatar({ shape, color, size = 48, state = "idle", hint, aslee
           </>
         )}
         <g className="bot-body">
+          {outlined && (
+            <g fill="none" strokeLinejoin="round">
+              <path d={body.d} stroke="var(--muted-foreground)" strokeWidth="25" />
+              <path d={body.d} stroke="var(--card)" strokeWidth="17" />
+            </g>
+          )}
           <path d={body.d} fill={paint} />
           <g transform={`translate(${ex} ${ey}) scale(${es})`}>
             {["left", "right"].map((side) => (
