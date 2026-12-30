@@ -176,6 +176,33 @@
 }
 
 @layer components {
+  .message-actions {
+    position: absolute;
+  }
+  @supports (anchor-scope: none) {
+    .message {
+      anchor-scope: --message-end;
+    }
+    .message-end > :last-child {
+      anchor-name: --message-end;
+    }
+    .message-actions {
+      position-anchor: --message-end;
+      position-try-fallbacks: --below-message;
+      margin: 0 6px 12px;
+    }
+  }
+  @supports not (anchor-scope: none) {
+    .message-actions {
+      top: 100%;
+    }
+    @media (hover: hover) {
+      .message {
+        margin-bottom: 24px;
+      }
+    }
+  }
+
   .bubble p {
     @apply mb-[0.6em];
   }
@@ -333,6 +360,12 @@
     color: var(--syn-deletion-fg);
     background-color: var(--syn-deletion-bg);
   }
+}
+
+@position-try --below-message {
+  position-area: center;
+  place-self: end;
+  margin: 0 12px -24px;
 }
 
 @utility window-drag {

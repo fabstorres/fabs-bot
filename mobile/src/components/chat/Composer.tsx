@@ -140,7 +140,7 @@ export function Composer({ thread, name, card, working, input, adding, onAdd, on
             multiline
             value={draft.text}
             onChangeText={(text) => setText(thread.id, text)}
-            placeholder={card && !draft.photos.length ? "Type your answer" : `Ask ${name}`}
+            placeholder={card && !draft.photos.length ? "Type your answer" : `${thread.kind === "direct" ? "Ask" : "Message"} ${name}`}
             placeholderTextColor={colors["muted-foreground"]}
             accessibilityLabel="Message"
             className="max-h-36 flex-1 py-[13px] text-[17px] text-foreground"

@@ -142,6 +142,7 @@ export function apply(e: ServerEvent) {
       set({ threads: upsert(get().threads, e.thread).sort((a, b) => b.updatedAt - a.updatedAt) });
       noteRead(e.thread.id);
       if (e.thread.id === get().openThreadId) catchUp();
+      if (e.thread.id === get().openThreadId && !e.thread.memberIds.includes(get().screen?.botId ?? "")) closeScreen();
       break;
     case "thread.deleted":
       set({
@@ -525,5 +526,5 @@ export const isDirectWith = (t: Thread, botId: string) => t.kind === "direct" &&
 export function threadTitle(t: Thread, bots: Bot[]) {
   if (t.title) return t.title;
   const names = t.memberIds.map((id) => bots.find((b) => b.id === id)?.name ?? "Former bot");
-  return names.join(", ");
+  return names.join(", ") || "Empty group";
 }

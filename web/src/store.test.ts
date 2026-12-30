@@ -3,7 +3,8 @@ import type { Message, Thread } from "../../shared/types";
 import { apply, markUnread, retryDelay, useStore } from "./store";
 
 const reply = (id: string, seq: number) => ({ id, threadId: "t", seq, author: "bot", parts: [], status: "done" }) as unknown as Message;
-const hello = (thread: Partial<Thread>) => apply({ type: "hello", bots: [], statuses: [], threads: [{ id: "t", ...thread } as Thread], links: [], screens: [], chromium: true, computers: [] });
+const chat = (thread: Partial<Thread>) => ({ id: "t", memberIds: [] as string[], ...thread }) as Thread;
+const hello = (thread: Partial<Thread>) => apply({ type: "hello", bots: [], statuses: [], threads: [chat(thread)], links: [], screens: [], chromium: true, computers: [] });
 
 afterEach(() => {
   Reflect.deleteProperty(globalThis, "document");
@@ -40,7 +41,7 @@ test("a reply in an open chat that was marked as unread by hand leaves the mark,
     if (path.endsWith("/read")) reads.push(path);
     return Response.json({});
   }) as unknown as typeof fetch);
-  const thread = (unread: number, firstUnreadId?: string) => ({ id: "kept", unread, firstUnreadId }) as Thread;
+  const thread = (unread: number, firstUnreadId?: string) => chat({ id: "kept", unread, firstUnreadId });
   useStore.setState({ openThreadId: "kept", threads: [thread(0)], messages: { kept: [] }, unreadFrom: undefined });
   await markUnread("kept");
   apply({ type: "thread", thread: thread(1) });
@@ -59,7 +60,7 @@ test("after a lost connection a seen reply that was deleted meanwhile doesn't mo
   Object.assign(globalThis, { document: { hasFocus: () => true } });
   const fetched = spyOn(globalThis, "fetch").mockImplementation((async () => Response.json([old])) as unknown as typeof fetch);
   useStore.setState({ loaded: true, openThreadId: "t", messages: { t: [old] }, unreadFrom: undefined });
-  apply({ type: "thread", thread: { id: "t", unread: 0 } as Thread });
+  apply({ type: "thread", thread: chat({ unread: 0 }) });
   apply({ type: "message", message: gone });
   hello({ unread: 1, firstUnreadId: "gone" });
   await Bun.sleep(0);
@@ -71,9 +72,9 @@ test("a slow reply that was started before one I already read doesn't bring the 
   Object.assign(globalThis, { document: { hasFocus: () => true } });
   const fetched = spyOn(globalThis, "fetch").mockImplementation((async () => Response.json({})) as unknown as typeof fetch);
   useStore.setState({ openThreadId: "t", messages: { t: [reply("fast", 2)] }, unreadFrom: undefined });
-  apply({ type: "thread", thread: { id: "t", unread: 0 } as Thread });
+  apply({ type: "thread", thread: chat({ unread: 0 }) });
   apply({ type: "message", message: reply("slow", 1) });
-  apply({ type: "thread", thread: { id: "t", unread: 1, firstUnreadId: "slow" } as Thread });
+  apply({ type: "thread", thread: chat({ unread: 1, firstUnreadId: "slow" }) });
   expect(useStore.getState().unreadFrom).toBe(undefined);
   fetched.mockRestore();
 });

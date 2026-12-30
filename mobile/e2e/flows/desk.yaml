@@ -75,9 +75,15 @@ appId: codes.fabs.bot.mobile
 - tapOn: Close
 - tapOn: { id: member-Design Studio }
 - tapOn: Edit Design Studio
-- tapOn: Teal color
 - runFlow: { file: shoot.yaml, env: { NAME: 46-edit-bot } }
+- tapOn: Avatar
+- tapOn: Teal color
+- runFlow: { file: shoot.yaml, env: { NAME: 46-avatar } }
 - tapOn: Done
+- extendedWaitUntil:
+    visible: Appearance
+    timeout: 10000
+- tapOn: Back
 - extendedWaitUntil:
     visible: Edit Design Studio
     timeout: 10000

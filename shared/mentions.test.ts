@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { botsNamed, linkHandles, mentionedBots, readable, splitMarkdownMentions } from "./mentions";
+import { botsNamed, linkHandles, mentionedBots, readable, splitMarkdownMentions, writeOutMentions } from "./mentions";
 
 const chief = { id: "00000000-0000-4000-8000-000000000001", name: "Chief" };
 const staff = { id: "00000000-0000-4000-8000-000000000002", name: "Chief of Staff" };
@@ -33,6 +33,12 @@ describe("id mentions", () => {
       `\`${at(chief)}\` [${at(chief)}](https://example.com) `,
       { bot: chief, text: at(chief) },
     ]);
+  });
+
+  test("written out mentions leave code and links exactly as they are", () => {
+    const deleted = at({ id: "00000000-0000-4000-8000-0000000000ff" });
+    const literal = `\n\n\`\`\`\n${deleted}\n${at(staff)}\n\`\`\`\n\n\`${deleted}\` [${at(staff)}](https://example.com)`;
+    expect(writeOutMentions(`${at(staff)} and ${deleted}${literal}`, bots)).toBe(`@Chief of Staff and @deleted bot${literal}`);
   });
 
   test("bots read mentions as handles", () => {
