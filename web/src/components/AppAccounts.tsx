@@ -12,6 +12,8 @@ export type NewConnector = ConnectorPreset & { id?: string; draft?: boolean };
 
 const SIGNS_IN = new Set<ConnectorAccess["auth"]>(["signed-in", "needed", "expired", "failed"]);
 const blank = (values: Record<string, string>) => Object.fromEntries(Object.keys(values).map((name) => [name, ""]));
+const without = (headers: Record<string, string>, names: string[]) =>
+  Object.fromEntries(Object.entries(headers).filter(([name]) => !names.some((n) => n.toLowerCase() === name.toLowerCase())));
 const taken = (name: string, connectors: Connector[]) => connectors.some((c) => c.name.toLowerCase() === name.toLowerCase());
 
 const presetOf = (app: Connector) => CONNECTOR_PRESETS.find((p) => p.preset === app.preset && p.preset !== "custom");
@@ -22,6 +24,7 @@ const accountName = (app: Connector, label: string) => `${appName(app)} (${label
 export function accountOf(app: Connector, access: ConnectorAccess | undefined, label = "") {
   const preset = presetOf(app);
   const signsIn = !!access && SIGNS_IN.has(access.auth);
+  const presetHeaders = (!signsIn && preset?.headers) || {};
   const account: NewConnector = {
     name: accountName(app, label),
     preset: app.preset,
@@ -30,7 +33,7 @@ export function accountOf(app: Connector, access: ConnectorAccess | undefined, l
     args: app.args,
     url: app.url,
     env: { ...blank(app.env), ...(!signsIn && preset?.env) },
-    headers: { ...blank(app.headers), ...(!signsIn && preset?.headers) },
+    headers: { ...without(blank(app.headers), Object.keys(presetHeaders)), ...presetHeaders },
     blurb: preset?.blurb ?? "",
     secretKeys: [],
   };
