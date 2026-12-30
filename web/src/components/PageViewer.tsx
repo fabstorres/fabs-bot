@@ -102,7 +102,7 @@ function SmallChat({ thread }: { thread: Thread }) {
       className="absolute inset-x-3 bottom-[max(12px,env(safe-area-inset-bottom))] mx-auto max-w-xl rounded-[28px] border bg-popover shadow-lg animate-in fade-in-0 slide-in-from-bottom-2 md:bottom-5"
     >
       {open && (
-        <div className="flex max-h-[45dvh] flex-col-reverse overflow-y-auto rounded-t-[27px] border-b bg-background px-3 py-4" role="log" aria-label="Recent messages">
+        <div className="flex max-h-[45dvh] flex-col-reverse overflow-y-auto rounded-t-[27px] border-b bg-background px-3 pt-4 pb-7" role="log" aria-label="Recent messages">
           <div className="flex flex-col gap-2">
             <MessageList messages={messages.slice(-RECENT)} bots={bots} multi={multi} onSelectOther={(messageId, index) => setSelectedCard({ messageId, index })} />
           </div>
