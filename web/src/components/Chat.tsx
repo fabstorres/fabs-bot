@@ -1,7 +1,7 @@
 import { type ReactNode, type RefObject, type UIEvent, useRef, useState } from "react";
 import { ArrowUp, ChevronLeft, Ellipsis, LoaderCircle, Mic, Paperclip, Pencil, Square, Trash2, UserPlus, Webhook, X } from "lucide-react";
 import { mentionedBots } from "../../../shared/mentions";
-import { openQuestion } from "../../../shared/questions";
+import { askedTogether, isOpen } from "../../../shared/questions";
 import { shownSurface, usingScreen } from "../../../shared/screens";
 import type { Bot, Thread } from "../../../shared/types";
 import { api, isImage } from "../api";
@@ -9,6 +9,8 @@ import { botPaint } from "../botColor";
 import { toast } from "sonner";
 import { attachFiles, enterThread, goBack, isConnected, markRead, openModal, threadTitle, togglePanel, updateAttachments, useStore } from "../store";
 import { useNow } from "../hooks";
+import { type Card, checkDraft, type Draft, draftOf, joinDrafts, saveDraft, type Target, targetOf, useDrafts } from "../draft";
+import { answerStep, cardInBox, showStep, useSteps } from "../questionSteps";
 import { canDictate, useDictation } from "./useDictation";
 import { accentStyle, useTheme } from "../theme";
 import { AvatarStack, BotAvatar, LiveAvatar } from "./BotAvatar";
@@ -37,8 +39,6 @@ import {
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
-type OpenQuestion = ReturnType<typeof openQuestion>;
-
 export function useChat(thread: Thread) {
   const bots = useStore((s) => s.bots);
   const messages = useStore((s) => s.messages[thread.id]);
@@ -49,21 +49,20 @@ export function useChat(thread: Thread) {
   const multi = thread.kind !== "direct";
   const title = threadTitle(thread, bots);
   const tint = accent === "bot" && thread.kind === "direct" && members[0] ? accentStyle(members[0].color) : undefined;
-  const [selectedCard, setSelectedCard] = useState<{ messageId: string; index: number } | null>(null);
-  const pickedCard: OpenQuestion = selectedCard
-    ? (() => {
-        const m = (messages ?? []).find((x) => x.id === selectedCard.messageId);
-        const p = m?.parts[selectedCard.index];
-        return m && p?.type === "question" && p.answered === undefined ? { message: m, index: selectedCard.index, part: p } : null;
-      })()
-    : null;
-  const activeCard = pickedCard ?? openQuestion(messages ?? []);
+  const steps = useSteps();
+  const selectedCard = useStore((s) => s.selectedCard);
+  const card = cardInBox(steps, messages ?? [], selectedCard);
 
-  return { bots, messages, members, working, multi, title, tint, activeCard, setSelectedCard };
+  function writeAnswer(target: Target) {
+    useStore.setState({ selectedCard: target });
+    saveDraft(thread.id, { text: draftOf(thread.id).text, target, toChat: false });
+  }
+
+  return { bots, messages, members, working, multi, title, tint, card, writeAnswer };
 }
 
 export function Chat({ thread, side = false }: { thread: Thread; side?: boolean }) {
-  const { bots, messages, members, working, multi, title, tint, activeCard, setSelectedCard } = useChat(thread);
+  const { bots, messages, members, working, multi, title, tint, card, writeAnswer } = useChat(thread);
   const underPage = useStore((s) => !!s.page);
   const hasDesk = (members.length > 0 || thread.kind === "group") && thread.kind !== "backchannel" && !side;
   const hasWindowControls = !!pcBridge?.windowControls;
@@ -120,11 +119,11 @@ export function Chat({ thread, side = false }: { thread: Thread; side?: boolean 
             </div>
           )}
           {messages && messages.length === 0 && members[0] && <Hello members={members} title={title} />}
-          {messages && <MessageList messages={messages} bots={bots} multi={multi} onSelectOther={(messageId, index) => setSelectedCard({ messageId, index })} />}
+          {messages && <MessageList messages={messages} bots={bots} multi={multi} onSelectOther={(messageId, index) => writeAnswer({ messageId, index })} />}
         </div>
       </div>
 
-      {!underPage && <Composer thread={thread} members={members} working={working} card={activeCard} onClearCard={() => setSelectedCard(null)} />}
+      {!underPage && <Composer thread={thread} members={members} working={working} card={card} />}
     </section>
   );
 }
@@ -319,40 +318,44 @@ function RenameThread({ thread, trigger, onClose }: { thread: Thread; trigger: R
   );
 }
 
-export function Composer({
-  thread,
-  members,
-  working,
-  card,
-  onClearCard,
-  className,
-}: {
-  thread: Thread;
-  members: Bot[];
-  working: boolean;
-  card: OpenQuestion;
-  onClearCard(): void;
-  className?: string;
-}) {
+const editors = new Map<string, MentionInputHandle | null>();
+
+function whatChanged(draft: Draft, now: Card, answering: boolean) {
+  if (draft.target === undefined) return "An unsent text was added.";
+  if (!draft.target) return "A question came up.";
+  if (!now) return "The question was answered or closed.";
+  return answering && draft.toChat ? "This was a message to the chat." : "The question changed.";
+}
+
+function whyNotSent(draft: Draft, now: Card, answering: boolean) {
+  const part = now?.message.parts[now.index];
+  const question = answering && part?.type === "question" ? part : undefined;
+  if (question && !isOpen(question)) return "This question was answered on another device. Press Done to finish.";
+  return `${whatChanged(draft, now, answering)} Send again to ${question ? `answer “${question.question}”` : "post it as a message"}.`;
+}
+
+export function Composer({ thread, members, working, card, className }: { thread: Thread; members: Bot[]; working: boolean; card: Card; className?: string }) {
   const bots = useStore((s) => s.bots);
   const online = useStore(isConnected);
   const [autoFocus] = useState(() => window.matchMedia("(pointer: fine)").matches && !useStore.getState().pageOpener);
-  const draftKey = `draft:${thread.id}`;
-  const [text, setText] = useState(() => sessionStorage.getItem(draftKey) ?? "");
+  const text = useDrafts((all) => all[thread.id]?.text ?? "");
+  const loaded = useStore((s) => !!s.messages[thread.id]);
   const files = useStore((s) => s.attachments[thread.id]) ?? [];
   const uploading = useStore((s) => !!s.uploads[thread.id]);
   const fileInput = useRef<HTMLInputElement>(null);
-  const input = useRef<MentionInputHandle>(null);
   const dictation = useDictation(redraft);
+  const setId = card ? askedTogether(card.message.parts, card.index)[0]?.part.setId : undefined;
+
+  const answers = (body: string) => !!card && !files.length && mentionedBots(body, bots).every((b) => b.id === card.message.botId);
 
   function draft(next: string) {
-    setText(next);
-    sessionStorage.setItem(draftKey, next);
+    const saved = draftOf(thread.id);
+    saveDraft(thread.id, { text: next, target: saved.text ? saved.target : targetOf(card), toChat: !answers(next) });
   }
 
   function redraft(next: string) {
     draft(next);
-    input.current?.setText(next);
+    editors.get(thread.id)?.setText(next);
   }
 
   function attach(list: FileList | File[]) {
@@ -363,10 +366,10 @@ export function Composer({
     updateAttachments(thread.id, (f) => f.filter((x) => x.fileId !== fileId));
   }
 
-  async function send(current = input.current?.getText() ?? text) {
+  async function send(current = editors.get(thread.id)?.getText() ?? text) {
     dictation.abort();
     const body = current.trim();
-    if ((!body && !files.length) || uploading) return;
+    if ((!body && !files.length) || uploading || !loaded) return;
     if (!online) {
       toast.warning("Not connected: message not sent", {
         id: "send-offline",
@@ -374,7 +377,17 @@ export function Composer({
       });
       return;
     }
-    const answering = card && !files.length && mentionedBots(body, bots).every((b) => b.id === card.message.botId);
+    const answering = answers(body);
+    const written = draftOf(thread.id);
+    const { send: fits, now } = checkDraft(written, card, answering);
+    const aimed = { text: body, target: targetOf(now), toChat: !answering };
+    if (body && !fits) {
+      saveDraft(thread.id, aimed);
+      if (setId && now && now.index !== card?.index) showStep(setId, now.index);
+      toast.info("Not sent yet", { id: "not-sent", description: whyNotSent(written, now, answering) });
+      return;
+    }
+    toast.dismiss("not-sent");
     const joining = answering || thread.kind !== "group" ? [] : mentionedBots(body, bots).filter((b) => !thread.memberIds.includes(b.id));
     for (const b of joining) await api.post(`/api/threads/${thread.id}/members`, { botId: b.id });
     markRead(thread.id).catch(() => {});
@@ -383,11 +396,13 @@ export function Composer({
     redraft("");
     updateAttachments(thread.id, () => []);
     const restore = () => {
-      redraft([body, sessionStorage.getItem(draftKey)].filter(Boolean).join("\n"));
+      const joined = joinDrafts(aimed, draftOf(thread.id));
+      saveDraft(thread.id, joined);
+      editors.get(thread.id)?.setText(joined.text);
       updateAttachments(thread.id, (f) => [...sending, ...f]);
     };
-    if (answering) {
-      onClearCard();
+    if (card && answering) {
+      if (setId) return answerStep(card.message, setId, card.index, { text: body }).catch(restore);
       await api.post(`/api/messages/${card.message.id}/answer`, { partIndex: card.index, text: body }).catch(restore);
     } else {
       await api.post(`/api/threads/${thread.id}/messages`, message).catch(restore);
@@ -444,7 +459,7 @@ export function Composer({
           </Button>
           <input ref={fileInput} type="file" multiple hidden onChange={(e) => e.target.files && attach(e.target.files)} />
           <MentionInput
-            ref={input}
+            ref={(editor) => void editors.set(thread.id, editor)}
             value={text}
             onChange={(next) => {
               dictation.abort();
@@ -454,7 +469,7 @@ export function Composer({
             onSubmit={send}
             bots={bots}
             ariaLabel="Message"
-            placeholder={card ? "Type your answer, or talk about something else" : `Message ${name}`}
+            placeholder={setId ? "Type your answer" : card ? "Type your answer, or talk about something else" : `Message ${name}`}
             onPasteFiles={attach}
           />
           {dictation.listening ? (
@@ -473,7 +488,7 @@ export function Composer({
             </div>
           ) : (
             canDictate && (
-              <Button variant="ghost" size="icon" className="rounded-full" onClick={() => dictation.start(input.current?.getText() ?? text)} aria-label="Dictate">
+              <Button variant="ghost" size="icon" className="rounded-full" onClick={() => dictation.start(editors.get(thread.id)?.getText() ?? text)} aria-label="Dictate">
                 <Mic className="size-5" />
               </Button>
             )

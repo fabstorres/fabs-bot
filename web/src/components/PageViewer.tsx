@@ -86,7 +86,7 @@ export function PageViewer({ thread, page }: { thread: Thread; page: Page }) {
 const textOf = (m: Message, bots: Bot[]) => plain(readable(m.parts.map((p) => (p.type === "text" ? cleanDisplayText(p.text).text : "")).join(" "), bots)).trim();
 
 function SmallChat({ thread }: { thread: Thread }) {
-  const { bots, messages = [], members, working, multi, title, tint, activeCard, setSelectedCard } = useChat(thread);
+  const { bots, messages = [], members, working, multi, title, tint, card, writeAnswer } = useChat(thread);
   const [open, setOpen] = useState(false);
   const streaming = messages.findLast((m) => m.status === "streaming");
   const last = streaming ?? messages.findLast((m) => m.author === "bot" && textOf(m, bots));
@@ -104,7 +104,7 @@ function SmallChat({ thread }: { thread: Thread }) {
       {open && (
         <div className="flex max-h-[45dvh] flex-col-reverse overflow-y-auto rounded-t-[27px] border-b bg-background px-3 pt-4 pb-7" role="log" aria-label="Recent messages">
           <div className="flex flex-col gap-2">
-            <MessageList messages={messages.slice(-RECENT)} bots={bots} multi={multi} onSelectOther={(messageId, index) => setSelectedCard({ messageId, index })} />
+            <MessageList messages={messages.slice(-RECENT)} bots={bots} multi={multi} onSelectOther={(messageId, index) => writeAnswer({ messageId, index })} />
           </div>
         </div>
       )}
@@ -128,7 +128,7 @@ function SmallChat({ thread }: { thread: Thread }) {
           <ChevronUp className={cn("size-4 transition-transform", open && "rotate-180")} />
         </Button>
       </div>
-      <Composer thread={thread} members={members} working={working} card={activeCard} onClearCard={() => setSelectedCard(null)} className="p-1.5 pt-0 md:p-1.5 md:pt-0" />
+      <Composer thread={thread} members={members} working={working} card={card} className="p-1.5 pt-0 md:p-1.5 md:pt-0" />
     </section>
   );
 }

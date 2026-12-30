@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { linkHandles, mentionOf } from "../shared/mentions";
 import { MARKER_END, MARKER_SEP, MARKER_START, VISUAL_LOAD_ERROR } from "../shared/visuals";
 import type { Bot, ServerEvent } from "../shared/types";
+import type { CardAnswer } from "./orchestrator";
 import type { ProviderEvent } from "./providers/types";
 
 const scratch = mkdtempSync(join(tmpdir(), "fabs-orchestrator-test-"));
@@ -12,9 +13,9 @@ process.env.FABS_DATA_DIR = join(scratch, "data");
 process.env.FABS_WORK_ROOT = join(scratch, "work");
 const db = await import("./db");
 const { MAX_HOPS } = await import("./config");
-const { compactFreshHistory, harnessPrefix, isBusy, kickoff, lastPartSummary, messageBot, postUserMessage, removeBot, replyToCard, runTurn, setBatchWindow, stopTurns, systemPrompt } = await import("./orchestrator");
+const { answerCard, closeSet, compactFreshHistory, harnessPrefix, isBusy, kickoff, lastPartSummary, messageBot, postUserMessage, removeBot, replyToCard, runTurn, setBatchWindow, stopTurns, systemPrompt, turnsByToken, WAITING_FOR_ANSWER } = await import("./orchestrator");
 const { providers } = await import("./providers");
-const { getStatus, subscribe } = await import("./bus");
+const { getStatus, setStatus, subscribe } = await import("./bus");
 
 const bot = (name: string): Bot =>
   db.saveBot({
@@ -254,6 +255,146 @@ test("a card reply in a group reaches only the card's bot, even while the team l
   } finally {
     providers.claude.run = run;
   }
+});
+
+function askSet(name: string, teammate?: Bot) {
+  const asker = bot(name);
+  replies.set(name, ["Got it."]);
+  const thread = teammate ? db.createThread("group", [asker.id, teammate.id], "") : db.createThread("direct", [asker.id], "");
+  const setId = crypto.randomUUID();
+  const card = db.addMessage({
+    threadId: thread.id,
+    author: "bot",
+    botId: asker.id,
+    parts: [
+      { type: "question", question: "Tone?", options: ["Calm", "Bold"], setId },
+      { type: "question", question: "Topics?", options: ["Tech", "Food"], multi: true, setId },
+      { type: "question", question: "Length?", options: ["Short", "Long"], setId },
+    ],
+  });
+  const answers = () => db.listMessages(thread.id).filter((m) => m.author === "user").map((m) => m.parts);
+  const idle = () => until(() => db.listMessages(thread.id).at(-1)?.author === "bot" && !isBusy(thread.id, asker.id));
+  return { thread, card, answers, idle };
+}
+
+test("a set answered one question at a time stays open until the last one, then reaches the bot once", async () => {
+  const { thread, card, answers, idle } = askSet("Stepper");
+  expect(await answerCard(card.id, [{ partIndex: 2, option: 1 }])).toBeNull();
+  expect(await answerCard(card.id, [{ partIndex: 0, option: 0 }])).toBeNull();
+  expect(answers()).toEqual([]);
+  expect(db.getThread(thread.id)?.needsYou).toBe(true);
+  expect(await answerCard(card.id, [{ partIndex: 1, text: "Cars" }])).toBeNull();
+  expect(answers()).toEqual([[{ type: "text", text: "1. Tone?\nA. Calm\n\n2. Topics?\nCars\n\n3. Length?\nB. Long" }, { type: "answer", messageId: card.id }]]);
+  expect(db.getThread(thread.id)?.needsYou).toBe(false);
+  await idle();
+});
+
+test("a set sent twice reaches the bot once, and a different late copy is turned away", async () => {
+  const { card, answers, idle } = askSet("Doubler");
+  const sent = [{ partIndex: 0, option: 1 }, { partIndex: 1, options: [1, 0] }, { partIndex: 2, skip: true }];
+  expect(await answerCard(card.id, [...sent, { partIndex: 0, option: 0 }])).toBe("can't answer that");
+  expect(await answerCard(card.id, [...sent.slice(1), null] as CardAnswer[])).toBe("can't answer that");
+  expect(await Promise.all([answerCard(card.id, sent), answerCard(card.id, sent)])).toEqual([null, null]);
+  expect(await answerCard(card.id, [{ partIndex: 0, option: 0 }, ...sent.slice(1)])).toBe("can't answer that");
+  expect(answers()).toHaveLength(1);
+  await idle();
+});
+
+test("a set sent after another device answered part of it keeps that answer and takes the rest", async () => {
+  const { card, answers, idle } = askSet("Sharer");
+  await answerCard(card.id, [{ partIndex: 0, option: 0 }]);
+  expect(await answerCard(card.id, [{ partIndex: 0, option: 1 }, { partIndex: 1, options: [] }, { partIndex: 2, option: 0 }])).toBe("Pick an option or type an answer.");
+  expect(await answerCard(card.id, [{ partIndex: 0, option: 1 }, { partIndex: 1, options: [0] }, { partIndex: 2, option: 0 }])).toBeNull();
+  expect(answers()[0]?.[0]).toEqual({ type: "text", text: "1. Tone?\nA. Calm\n\n2. Topics?\nA. Tech\n\n3. Length?\nA. Short" });
+  await idle();
+});
+
+test("writing about something else closes the whole set and still passes on what was already answered", async () => {
+  const { thread, card, answers, idle } = askSet("Changer");
+  await answerCard(card.id, [{ partIndex: 0, option: 1 }]);
+  await postUserMessage(thread.id, [{ type: "text", text: "Forget it, call me" }]);
+  expect(answers()).toEqual([
+    [{ type: "text", text: "1. Tone?\nB. Bold\n\n2. Topics?\nSkipped\n\n3. Length?\nSkipped" }, { type: "answer", messageId: card.id }],
+    [{ type: "text", text: "Forget it, call me" }],
+  ]);
+  expect(db.getThread(thread.id)?.needsYou).toBe(false);
+  await idle();
+
+  const untouched = askSet("Leaver");
+  await postUserMessage(untouched.thread.id, [{ type: "text", text: "Never mind" }]);
+  expect(untouched.answers()).toEqual([[{ type: "text", text: "Never mind" }]]);
+  await untouched.idle();
+});
+
+test("closing a set tells the bot nothing, stops it waiting, and leaves a late answer from another device out", async () => {
+  const { thread, card, answers } = askSet("Quitter");
+  setStatus(card.botId!, { state: "blocked", text: WAITING_FOR_ANSWER, threadId: thread.id });
+  expect(await Promise.all([closeSet(card.id, 1), closeSet(card.id, 0)])).toEqual([null, null]);
+  expect(await answerCard(card.id, [{ partIndex: 0, option: 0 }, { partIndex: 1, options: [0] }, { partIndex: 2, option: 0 }])).toBe("can't answer that");
+  expect(db.getMessage(card.id)?.parts.map((p) => p.type === "question" && p.answered)).toEqual([-1, -1, -1]);
+  expect(answers()).toEqual([]);
+  expect(isBusy(thread.id, card.botId!)).toBe(false);
+  expect(db.getThread(thread.id)?.needsYou).toBe(false);
+  expect(getStatus(card.botId!)).toMatchObject({ state: "idle", text: "", threadId: null });
+});
+
+test("a closed set is mentioned once, with the next message meant for the bot that asked", async () => {
+  const { thread, card, answers, idle } = askSet("Closer", design);
+  replies.set("Design", ["Hi."]);
+  await closeSet(card.id, 0);
+  const send = async (text: string) => {
+    await postUserMessage(thread.id, [{ type: "text", text }]);
+    await idle();
+  };
+  await send(`${mentionOf(design)} hello`);
+  expect(answers()).toHaveLength(1);
+  expect(db.listMessages(thread.id).filter((m) => m.botId === card.botId)).toHaveLength(1);
+  await send(`${mentionOf({ id: card.botId! })} what's next?`);
+  await send(`${mentionOf({ id: card.botId! })} thanks`);
+  expect(answers().slice(1)).toEqual([
+    [{ type: "text", text: `${mentionOf({ id: card.botId! })} I closed the card with your questions without answering them. Leave them for now.` }, { type: "answer", messageId: card.id }],
+    [{ type: "text", text: `${mentionOf({ id: card.botId! })} what's next?` }],
+    [{ type: "text", text: `${mentionOf({ id: card.botId! })} thanks` }],
+  ]);
+});
+
+test("a group message to another bot closes the card and stops the asker waiting", async () => {
+  const { thread, card, idle } = askSet("Bystander", design);
+  replies.set("Design", ["Hi."]);
+  setStatus(card.botId!, { state: "blocked", text: WAITING_FOR_ANSWER, threadId: thread.id });
+  await postUserMessage(thread.id, [{ type: "text", text: `${mentionOf(design)} hello` }]);
+  expect(getStatus(card.botId!)).toMatchObject({ state: "idle", text: "" });
+  await idle();
+});
+
+test("closing a set shows the approval its bot still waits for in another chat", async () => {
+  const { thread, card } = askSet("Juggler", design);
+  const elsewhere = db.createThread("direct", [card.botId!], "");
+  const running = () => [...turnsByToken.values()].find((turn) => turn.threadId === elsewhere.id);
+  await postUserMessage(elsewhere.id, [{ type: "text", text: "List the files" }]);
+  await until(() => !!running());
+  running()!.addPart({ type: "approval", requestId: "r1", tool: "Bash", summary: "ls" });
+  setStatus(card.botId!, { state: "blocked", text: WAITING_FOR_ANSWER, threadId: thread.id });
+  await closeSet(card.id, 0);
+  expect(getStatus(card.botId!)).toMatchObject({ state: "blocked", text: "Waiting for your approval", threadId: elsewhere.id });
+  await until(() => !isBusy(elsewhere.id, card.botId!));
+});
+
+test("closing one of two open sets keeps the bot waiting for the other", async () => {
+  const { thread, card } = askSet("Twice");
+  const other = db.addMessage({ threadId: thread.id, author: "bot", botId: card.botId!, parts: card.parts.map((p) => ({ ...p, setId: "other" })) });
+  setStatus(card.botId!, { state: "blocked", text: WAITING_FOR_ANSWER, threadId: thread.id });
+  await closeSet(card.id, 0);
+  expect(db.getMessage(other.id)?.parts).toEqual(other.parts);
+  expect(getStatus(card.botId!).text).toBe(WAITING_FOR_ANSWER);
+});
+
+test("closing a half-answered set passes the saved answers on once, however often it's closed", async () => {
+  const { card, answers, idle } = askSet("Halfway");
+  await answerCard(card.id, [{ partIndex: 1, options: [1] }]);
+  expect(await Promise.all([closeSet(card.id, 0), closeSet(card.id, 0)])).toEqual([null, null]);
+  expect(answers()).toEqual([[{ type: "text", text: "1. Tone?\nSkipped\n\n2. Topics?\nB. Food\n\n3. Length?\nSkipped" }, { type: "answer", messageId: card.id }]]);
+  await idle();
 });
 
 test("tagging a teammate in a 1:1 wakes the 1:1's bot and keeps the chat to itself", async () => {

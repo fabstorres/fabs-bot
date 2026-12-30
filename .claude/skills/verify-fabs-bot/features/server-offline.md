@@ -34,7 +34,7 @@ Preconditions:
 - **First load.** In the script, `await page.route("**/api/host", (r) => r.abort("connectionrefused"))` and reload. The page shows `Fabs Bot is reconnecting`, `Fabs Bot did not answer` and `Reconnect`, and no `bun run`. `await page.unroute("**/api/host")`, then click `Reconnect` straight away: the app loads.
 
 - **Latest attempt wins.** In the script, hold `**/api/host` requests with `page.route` (keep the `route` objects instead of answering them). Hold one automatic retry on the first-load notice, let later requests through, and click `Reconnect`: the app loads at once. While connected, dispatch `online` twice with the first probe held and the second answered, then abort the held one: no banner, and Attach stays enabled.
-- **Failed send.** In the script, hold the `POST` to `**/api/threads/*/messages`, type a newer draft and attach another file, then abort the held request. The composer shows the failed message, then the newer draft, with both attachments.
+- **Failed send.** In the script, hold the `POST` to `**/api/threads/*/messages`, type a newer draft and attach another file, then abort the held request. The composer shows the failed message, then the newer draft, with both attachments. Repeat it with a switch to another chat and back before the abort: the text shows up in the open composer.
 
 ## Gotchas
 

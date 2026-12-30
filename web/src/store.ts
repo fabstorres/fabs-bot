@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { create } from "zustand";
 import type { Bot, BotStatus, HostInfo, Link, Message, ScreenState, ScreenSurface, ServerEvent, Thread } from "../../shared/types";
 import { api, Unpaired } from "./api";
+import type { Target } from "./draft";
 
 export type Modal = { kind: "bot"; botId: string } | { kind: "file"; url: string; name: string } | { kind: "delete"; id: string; name: string } | null;
 
@@ -36,6 +37,7 @@ interface State {
   screen: { botId: string; take: boolean; openedAt: number; surface?: ScreenSurface } | null;
   messages: Record<string, Message[]>;
   openThreadId: string | null;
+  selectedCard: Target;
   creating: boolean;
   page: Page | null;
   pageOpener: HTMLElement | null;
@@ -72,6 +74,7 @@ export const useStore = create<State>(() => ({
   screen: null,
   messages: {},
   openThreadId: null,
+  selectedCard: null,
   creating: false,
   page: null,
   pageOpener: null,
@@ -330,6 +333,7 @@ export async function loadMessages(threadId: string) {
 }
 
 function show(view: View) {
+  if (view.thread !== get().openThreadId) set({ selectedCard: null });
   set({ openThreadId: view.thread ?? null, creating: !!view.creating, page: view.page ?? null, pageOpener: null, settings: null, limitsOpen: false, screen: null });
   if (view.thread) {
     void loadMessages(view.thread);
