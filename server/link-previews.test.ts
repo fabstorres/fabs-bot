@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
+import { afterEach, beforeEach, expect, jest, spyOn, test } from "bun:test";
 import dns from "node:dns/promises";
 import os from "node:os";
 import type { Message } from "../shared/types";
@@ -102,6 +102,18 @@ test("a name that changes its address is connected to only where it was checked"
   pages["turns.test/p.png"] = () => new Response(PNG);
   expect(await preview("http://turns.test/")).toMatchObject({ title: "Turns", picture: false });
   expect(connected).toEqual([SITE]);
+});
+
+test("a name is not looked up once the six seconds are over", async () => {
+  jest.useFakeTimers();
+  names["late.test"] = always(SITE);
+  pages["late.test/"] = () => {
+    jest.advanceTimersByTime(6000);
+    return page("<title>Late</title>")();
+  };
+  await preview("https://late.test/");
+  jest.useRealTimers();
+  expect(names["late.test"]).toHaveLength(19);
 });
 
 test("only a whole link of a finished bot message is looked up, and never with a login or an odd port", async () => {

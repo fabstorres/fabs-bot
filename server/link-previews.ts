@@ -76,6 +76,7 @@ export function isPublicAddress(address: string) {
 }
 
 async function publicAddress(hostname: string, stop: AbortSignal) {
+  stop.throwIfAborted();
   const stopped = new Promise<never>((_, reject) => stop.addEventListener("abort", () => reject(stop.reason), { once: true }));
   const found = await Promise.race([dns.lookup(hostname.replace(/^\[|\]$/g, ""), { all: true }), stopped]);
   const address = found.map((one) => one.address).find(isPublicAddress);
