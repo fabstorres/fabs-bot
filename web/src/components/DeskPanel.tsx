@@ -32,7 +32,7 @@ function focusOnPhone(button: HTMLButtonElement | null) {
 
 export function Drawer({ label, children }: { label: string; children: ReactNode }) {
   useWindowEvent("keydown", (e) => {
-    if (e.key === "Escape" && !e.defaultPrevented && onPhone()) closeDesk();
+    if (e.key === "Escape" && !e.defaultPrevented && onPhone() && !useStore.getState().page) closeDesk();
   });
   return (
     <aside
