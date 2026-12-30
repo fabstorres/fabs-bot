@@ -677,9 +677,16 @@ route("POST", "/api/connectors", async (req) => {
   if (!draft) void connectorSaved(c);
   return json(withoutValues(c));
 });
+route("POST", "/api/connectors/:id/draft", (_r, p) => {
+  const c = findConnector(p.id!);
+  if (!c) return bad("not found", 404);
+  keepDraft(c);
+  publish({ type: "connectors" });
+  return json({ ok: true });
+});
 route("DELETE", "/api/connectors/:id/draft", async (_r, p) => {
   await dropDraft(p.id!);
-  return json({ kept: !!findConnector(p.id!) });
+  return json({ ok: true });
 });
 route("DELETE", "/api/connectors/:id", async (_r, p) => {
   const c = findConnector(p.id!);

@@ -7,9 +7,9 @@ import type { Bot, Connector, ConnectorAccess, ConnectorCheck, ConnectorStatus, 
 import { api } from "../api";
 import { useLoad } from "../hooks";
 import { isConnected, openAppAccounts, openSettings, useStore } from "../store";
-import { AccountLabel, accountOf, appName, closeAndFocus, type NewConnector } from "./AppAccounts";
+import { accountOf, appName, closeAndFocus } from "./AppAccounts";
 import { BotAvatar } from "./BotAvatar";
-import { ConnectorForm, SignInDialog, type SignInFlow } from "./Panels";
+import { AddAccount, NEEDS_SIGN_IN, useAccountFlow } from "./Panels";
 import { PluginIcon, pluginLogo } from "./PluginIcon";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -17,7 +17,6 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 type ConnectorPart = Extract<MessagePart, { type: "connector" }>;
 type CardProps = { part: ConnectorPart; index: number; message: Message };
 
-const NEEDS_SIGN_IN = new Set(["needed", "expired", "failed"]);
 const logoOf = (part: ConnectorPart) => pluginLogo(part.preset) ?? pluginLogo(part.name);
 const isAccountOf = (part: ConnectorPart, c: Connector) =>
   c.name.toLowerCase() === part.name.toLowerCase() || (c.preset === part.preset && (c.preset !== "custom" || appName(c) === appName(part)));
@@ -51,7 +50,10 @@ export function ConnectorCard({ part, index, message }: CardProps) {
   const botName = bot?.name ?? "A former teammate";
   const live = status.data;
   const accessOf = (id?: string) => live?.access.find((a) => a.connectorId === id);
-  const needsAuth = (id: string) => NEEDS_SIGN_IN.has(accessOf(id)?.auth ?? "") || accessOf(id)?.auth === "error";
+  const needsAuth = (id: string) => {
+    const auth = accessOf(id)?.auth;
+    return !!auth && (NEEDS_SIGN_IN.has(auth) || auth === "error");
+  };
   const pendingText = (id?: string) => unconfirmedText(accessOf(id), live?.checks.find((c) => c.connectorId === id && c.botId === part.botId)?.state);
   const own = live?.connectors.find((c) => c.id === part.connectorId);
   const isAccount = (c: Connector) => (own ? appKey(c) === appKey(own) : isAccountOf(part, c));
@@ -63,6 +65,10 @@ export function ConnectorCard({ part, index, message }: CardProps) {
   const unconfirmed = pendingText(current?.id);
   const name = (current ?? own ?? part).name;
   const addId = `add-account-${message.id}-${index}`;
+  const connect = async (c: Connector, another = false) => {
+    await api.post(`/api/messages/${message.id}/connector`, { partIndex: index, connectorId: c.id, another });
+    toast.success(`Connected ${c.name} for ${botName}.`);
+  };
   const stopAdding = () => closeAndFocus(() => setAdding(false), addId);
   const canAdd = !!current && accountOf(current, accessOf(current.id)).possible;
   if (retired && open) setOpen(false);
@@ -115,148 +121,42 @@ export function ConnectorCard({ part, index, message }: CardProps) {
             </div>
           )
         )}
-        {adding && attached && bot && <ConnectFlow part={part} index={index} message={message} bot={bot} from={current} onClose={stopAdding} />}
+        {adding && attached && live && current && <AddAccount app={current} status={live} botId={part.botId} onReady={(c) => connect(c, true)} onClose={stopAdding} />}
       </div>
       {!retired && <p className="px-4 text-xs text-muted-foreground">{accessCaption(bot, botName)}</p>}
-      {open && bot && !retired && <ConnectFlow part={part} index={index} message={message} bot={bot} onClose={() => setOpen(false)} />}
+      {open && bot && !retired && <ConnectFlow part={part} bot={bot} onReady={connect} onClose={() => setOpen(false)} />}
     </div>
   );
 }
 
-function ConnectFlow({ part, index, message, bot, from, onClose }: CardProps & { bot: Bot; from?: Connector; onClose(): void }) {
+function ConnectFlow({ part, bot, onReady, onClose }: { part: ConnectorPart; bot: Bot; onReady(c: Connector): Promise<void>; onClose(): void }) {
   const connectorsVersion = useStore((s) => s.connectorsVersion);
   const presets = useLoad(() => api.get<ConnectorPreset[]>("/api/connectors/presets"), []);
   const status = useLoad(() => api.get<ConnectorStatus>("/api/connectors/status"), [connectorsVersion]);
-  const first = from ? "label" : "confirm";
-  const [step, setStep] = useState<"label" | "confirm" | "choose" | "form" | "sign-in">(first);
+  const flow = useAccountFlow({ status: status.data, botId: bot.id, onReady, onClose });
   const [choices, setChoices] = useState<Connector[]>([]);
-  const [account, setAccount] = useState<NewConnector | null>(null);
-  const [signIn, setSignIn] = useState<SignInFlow | null>(null);
-  const [busy, setBusy] = useState(false);
-  const accessOf = (id: string) => status.data?.access.find((a) => a.connectorId === id);
+  const [looking, setLooking] = useState(false);
+  const busy = looking || flow.busy;
   const preset = presets.data?.find((p) => p.preset === part.preset) ?? presets.data?.find((p) => p.preset === "custom");
 
-  const attach = async (c: Connector) => {
-    setBusy(true);
-    try {
-      await api.post(`/api/messages/${message.id}/connector`, { partIndex: index, connectorId: c.id, another: !!from });
-      toast.success(`Connected ${c.name} for ${bot.name}.`);
-      onClose();
-    } catch (e) {
-      toast.error((e as Error).message);
-      setBusy(false);
-    }
-  };
-
-  const discard = async (c: Connector) => {
-    setBusy(true);
-    const { kept } = await api.del<{ kept: boolean }>(`/api/connectors/${c.id}/draft`).catch(() => ({ kept: false }));
-    if (kept) await attach(c);
-    else onClose();
-  };
-
-  const beginSignIn = async (c: Connector) => {
-    setStep("sign-in");
-    setSignIn({ connector: c, before: accessOf(c.id)?.signedInAt ?? null });
-    const update = (patch: Partial<SignInFlow>) => setSignIn((f) => f && { ...f, ...patch });
-    try {
-      update(await api.post<{ url: string; pasteBack: boolean }>(`/api/connectors/${c.id}/sign-in`));
-    } catch (e) {
-      update({ error: (e as Error).message });
-    }
-  };
-
-  const proceed = async (c: Connector) => {
-    setBusy(true);
-    try {
-      const fresh = await api.post<ConnectorStatus>(`/api/connectors/${c.id}/check`, { botId: bot.id });
-      const access = fresh.access.find((a) => a.connectorId === c.id);
-      setBusy(false);
-      if (access && NEEDS_SIGN_IN.has(access.auth)) return beginSignIn(c);
-      if (access?.auth === "error" || (from && access?.problem)) {
-        toast.error(access.problem || `Can't reach ${c.name}.`);
-        if (from) await discard(c);
-        return;
-      }
-      await attach(c);
-    } catch (e) {
-      toast.error((e as Error).message);
-      setBusy(false);
-    }
-  };
-
   const start = async () => {
-    setBusy(true);
+    setLooking(true);
     try {
       const { connectors } = await api.get<ConnectorStatus>("/api/connectors/status");
       const own = connectors.find((c) => c.id === part.connectorId);
       const accounts = own ? [own] : connectors.filter((c) => isAccountOf(part, c));
-      if (accounts.length === 1) return await proceed(accounts[0]!);
-      setChoices(accounts);
-      setStep(accounts.length > 1 ? "choose" : "form");
+      if (accounts.length === 1) void flow.proceed(accounts[0]!);
+      else if (accounts.length > 1) setChoices(accounts);
+      else if (preset) flow.fill({ ...preset, name: part.name });
     } catch (e) {
       toast.error((e as Error).message);
     }
-    setBusy(false);
+    setLooking(false);
   };
 
-  const addAccount = async (label: string) => {
-    if (!from) return;
-    const { account, typed } = accountOf(from, accessOf(from.id), label);
-    if (typed) {
-      setAccount({ ...account, draft: true });
-      return setStep("form");
-    }
-    setBusy(true);
-    try {
-      await proceed(await api.post<Connector>("/api/connectors", { ...account, draft: true }));
-    } catch (e) {
-      toast.error((e as Error).message);
-      setBusy(false);
-    }
-  };
+  if (flow.dialog) return flow.dialog;
 
-  if (step === "label" && from)
-    return (
-      <AccountLabel
-        app={from}
-        connectors={status.data?.connectors ?? []}
-        busy={busy || !status.data}
-        onConnect={addAccount}
-        onClose={onClose}
-      />
-    );
-
-  const initial = account ?? (preset && { ...preset, name: part.name });
-  if (step === "form" && initial)
-    return (
-      <ConnectorForm
-        initial={initial}
-        callbackUrl={status.data?.callbackUrl ?? ""}
-        onDone={onClose}
-        onSaved={(c) => {
-          setStep(first);
-          void proceed(c);
-        }}
-      />
-    );
-
-  if (step === "sign-in" && signIn)
-    return (
-      <SignInDialog
-        flow={signIn}
-        access={accessOf(signIn.connector.id)}
-        onRetry={() => beginSignIn(signIn.connector)}
-        onClose={() => {
-          if (busy) return;
-          if (accessOf(signIn.connector.id)?.auth === "signed-in") void attach(signIn.connector);
-          else if (from) void discard(signIn.connector);
-          else onClose();
-        }}
-      />
-    );
-
-  if (step === "choose")
+  if (choices.length > 0)
     return (
       <Dialog open onOpenChange={(open) => !open && onClose()}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-3xl p-6 sm:max-w-md">
@@ -264,7 +164,7 @@ function ConnectFlow({ part, index, message, bot, from, onClose }: CardProps & {
           <DialogDescription>Pick the one {bot.name} should use.</DialogDescription>
           <div className="flex flex-col gap-2">
             {choices.map((c) => (
-              <Button key={c.id} variant="outline" className="h-auto justify-start py-3 text-left whitespace-normal wrap-anywhere" disabled={busy} onClick={() => proceed(c)}>
+              <Button key={c.id} variant="outline" className="h-auto justify-start py-3 text-left whitespace-normal wrap-anywhere" disabled={busy} onClick={() => flow.proceed(c)}>
                 {c.name}
               </Button>
             ))}

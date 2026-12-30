@@ -62,7 +62,7 @@ export function AccountLabel({
   onClose(): void;
 }) {
   const [label, setLabel] = useState("");
-  const used = !!label.trim() && taken(accountName(app, label), connectors);
+  const used = !busy && !!label.trim() && taken(accountName(app, label), connectors);
   return (
     <form
       className="flex w-full flex-col gap-1.5"
@@ -71,7 +71,7 @@ export function AccountLabel({
         onConnect(label);
       }}
       onKeyDown={(e) => {
-        if (e.key === "Escape" && !busy) onClose();
+        if (e.key === "Escape") onClose();
       }}
     >
       <div className="flex flex-wrap items-center justify-end gap-2">
@@ -109,7 +109,7 @@ export function AppPage({
   stateOf,
   menuOf,
   onBack,
-  onAdd,
+  addRow,
   onRename,
 }: {
   accounts: Connector[];
@@ -118,20 +118,13 @@ export function AppPage({
   stateOf(c: Connector): ReactNode;
   menuOf(c: Connector): ReactNode;
   onBack(): void;
-  onAdd(app: Connector, label: string): Promise<void>;
+  addRow(app: Connector, close: () => void): ReactNode;
   onRename(c: Connector, name: string): void;
 }) {
   const [adding, setAdding] = useState(false);
-  const [busy, setBusy] = useState(false);
   const [renaming, setRenaming] = useState<string | null>(null);
   const app = accounts[0]!;
   const source = accounts.find((c) => accountOf(c, accessOf(c.id)).possible);
-  const add = async (label: string) => {
-    setBusy(true);
-    await onAdd(source!, label);
-    setBusy(false);
-    setAdding(false);
-  };
   const stopAdding = () => closeAndFocus(() => setAdding(false), "add-account");
   const stopRenaming = (c: Connector) => closeAndFocus(() => setRenaming(null), `rename-${c.id}`);
   return (
@@ -178,11 +171,7 @@ export function AppPage({
           {source && (
             <li className={cn(adding ? "p-4" : "p-2")}>
               {adding ? (
-                <AccountLabel app={source} connectors={connectors} busy={busy} onConnect={add} onClose={stopAdding}>
-                  <Button type="button" variant="ghost" disabled={busy} onClick={stopAdding}>
-                    Cancel
-                  </Button>
-                </AccountLabel>
+                addRow(source, stopAdding)
               ) : (
                 <Button id="add-account" variant="ghost" onClick={() => setAdding(true)}>
                   <Plus /> Add another account
