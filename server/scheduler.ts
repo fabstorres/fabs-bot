@@ -31,7 +31,8 @@ export async function fireRoutine(id: string) {
   if (!r) return;
   // Imported lazily to avoid a cycle (orchestrator → mcp → scheduler).
   const { directThread, runTurn } = await import("./orchestrator");
-  const thread = (r.threadId ? db.getThread(r.threadId) : null) ?? directThread(r.botId, { actor: "scheduler" });
+  const chat = r.threadId ? db.getThread(r.threadId) : null;
+  const thread = chat?.memberIds.includes(r.botId) ? chat : directThread(r.botId, { actor: "scheduler" });
   db.markRoutineRun(r.id, thread.id);
   await runTurn(thread.id, r.botId, { priority: "background", canQuiet: true, routine: { name: r.name, prompt: r.prompt } });
 }

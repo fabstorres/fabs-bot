@@ -39,6 +39,8 @@ export function ConnectorCard({ part, index, message }: CardProps) {
   const bot = useStore((s) => s.bots.find((b) => b.id === part.botId));
   const online = useStore(isConnected);
   const connectorsVersion = useStore((s) => s.connectorsVersion);
+  const inChat = useStore((s) => !!s.threads.find((t) => t.id === message.threadId)?.memberIds.includes(part.botId));
+  const retired = part.retired || !inChat;
   const [open, setOpen] = useState(false);
   const checkLive = !!part.connected && !!part.connectorId;
   const status = useLoad<ConnectorStatus | null>(() => (checkLive ? api.get<ConnectorStatus>("/api/connectors/status") : Promise.resolve(null)), [checkLive, connectorsVersion]);
@@ -73,14 +75,18 @@ export function ConnectorCard({ part, index, message }: CardProps) {
           <span role="status" className="flex items-center gap-1.5 text-sm font-medium">
             <Check className="size-4" aria-hidden /> Connected
           </span>
+        ) : retired ? (
+          <span role="status" className="text-sm font-medium text-muted-foreground">
+            Closed
+          </span>
         ) : (
           <Button className="rounded-full" aria-label={`Connect ${part.name}`} disabled={!online || !bot} onClick={() => setOpen(true)}>
             Connect
           </Button>
         )}
       </div>
-      <p className="px-4 text-xs text-muted-foreground">{accessCaption(bot, botName)}</p>
-      {open && bot && <ConnectFlow part={part} index={index} message={message} bot={bot} onClose={() => setOpen(false)} />}
+      {!retired && <p className="px-4 text-xs text-muted-foreground">{accessCaption(bot, botName)}</p>}
+      {open && bot && !retired && <ConnectFlow part={part} index={index} message={message} bot={bot} onClose={() => setOpen(false)} />}
     </div>
   );
 }

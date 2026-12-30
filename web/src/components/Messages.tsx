@@ -1,4 +1,5 @@
 import { useState, type ComponentPropsWithoutRef } from "react";
+import { flushSync } from "react-dom";
 import Markdown, { type Components, type ExtraProps } from "react-markdown";
 import rehypeHighlight from "rehype-highlight";
 import remarkBreaks from "remark-breaks";
@@ -18,6 +19,7 @@ import { isConnected, openDirect, openModal, openNestedThread, openScreen, useSt
 import { nameColor, useTheme } from "../theme";
 import { BotAvatar } from "./BotAvatar";
 import { CodeBlock } from "./CodeBlock";
+import { BubbleMenu, MessageActions } from "./MessageActions";
 import { ConnectorCard } from "./ConnectApp";
 import { ScreenThumb, settleHandOver } from "./Screen";
 import { MentionChip } from "./MentionChip";
@@ -66,6 +68,9 @@ function groupParts(parts: MessagePart[], bots: Bot[], cleanMarkers: boolean) {
 }
 
 const isBubble = (g: PartGroup) => g.kind === "part" && g.part.type === "text";
+const isNotice = (g: PartGroup) => g.kind === "part" && g.part.type === "tool";
+
+const markdownOf = (groups: PartGroup[]) => groups.flatMap((g) => (g.kind === "part" && g.part.type === "text" ? g.part.text : [])).join("\n\n");
 
 function hasBubble(m: Message, bots: Bot[]) {
   const { groups } = groupParts(m.parts, bots, true);
@@ -140,6 +145,7 @@ function MessageView({
   gap: boolean;
   onSelectOther?: (messageId: string, index: number) => void;
 }) {
+  const [near, setNear] = useState(false);
   if (m.author === "system") {
     return (
       <p className="mx-auto w-full max-w-3xl py-1 text-center text-xs text-muted-foreground">
@@ -153,18 +159,22 @@ function MessageView({
   const empty = groups.length === 0;
   const hasWide = groups.some((g) => g.kind === "part" && g.part.type === "html" && g.part.wide);
   const lastBubble = groups.findLastIndex(isBubble);
+  const markdown = markdownOf(groups);
+  const actionsAt = groups.findLastIndex((g) => !isNotice(g));
   const avatar = showAvatar && bot && <BotAvatar shape={bot.shape} color={bot.color} size={28} className="absolute bottom-0 left-1" />;
   const bubbleRow = multi && !mine && "relative pl-9.5";
   return (
     <div
       className={cn(
-        "flex w-full flex-col gap-1.5 animate-in fade-in-0 slide-in-from-bottom-1",
+        "message group/message relative flex w-full flex-col gap-1.5 animate-in fade-in-0 slide-in-from-bottom-1",
         !hasWide && "mx-auto max-w-3xl",
         !hasWide && (mine ? "items-end" : "items-start"),
         gap && "mt-3",
       )}
       data-author={mine ? "user" : (bot?.name ?? "bot")}
       data-status={m.status}
+      onPointerEnter={() => flushSync(() => setNear(true))}
+      onFocus={(e) => e.target.matches(":focus-visible") && setNear(true)}
     >
       {showName && !mine && <BotName bot={bot} className={cn("pl-12.5", hasWide && "mx-auto w-full max-w-3xl")} />}
       {groups.map((g, i) => {
@@ -174,18 +184,19 @@ function MessageView({
           g.kind === "images" ? (
             <ImageGrid files={g.files} />
           ) : (
-            <Part part={g.part} index={g.index} message={m} bot={bot} bots={bots} error={m.status === "error" && i === groups.length - 1} onSelectOther={onSelectOther} />
+            <Part part={g.part} index={g.index} message={m} markdown={markdown} near={near} bot={bot} bots={bots} error={m.status === "error" && i === groups.length - 1} onSelectOther={onSelectOther} />
           );
-        if (isWide) return <div key={key} className="mx-auto w-full max-w-5xl">{node}</div>;
+        const actionsHere = i === actionsAt && "message-end";
+        if (isWide) return <div key={key} className={cn("mx-auto w-full max-w-5xl", actionsHere)}>{node}</div>;
         return (
-          <div key={key} className={cn("flex w-full flex-col", hasWide && "mx-auto max-w-3xl", mine ? "items-end" : "items-start", isBubble(g) && bubbleRow)}>
+          <div key={key} className={cn("flex w-full flex-col", hasWide && "mx-auto max-w-3xl", mine ? "items-end" : "items-start", isBubble(g) && bubbleRow, actionsHere)}>
             {i === lastBubble && avatar}
             {node}
           </div>
         );
       })}
       {!mine && m.status !== "streaming" && empty && (
-        <div className={cn(bubbleRow)}>
+        <div className={cn("message-end", bubbleRow)}>
           {avatar}
           <div className="rounded-2xl border bg-background px-4 py-3 text-sm text-muted-foreground" role="status">
             {strippedVisual ? "This visual isn't available." : "No reply"}
@@ -193,6 +204,7 @@ function MessageView({
         </div>
       )}
       {m.status === "streaming" && <WorkingStatus message={m} bot={bot} className={cn(hasWide && "mx-auto w-full max-w-3xl")} />}
+      {m.status !== "streaming" && (empty || actionsAt >= 0) && <MessageActions message={m} markdown={markdown} mine={mine} near={near} />}
     </div>
   );
 }
@@ -238,6 +250,8 @@ function Part({
   part,
   index,
   message,
+  markdown,
+  near,
   bot,
   bots,
   error,
@@ -246,6 +260,8 @@ function Part({
   part: MessagePart;
   index: number;
   message: Message;
+  markdown: string;
+  near: boolean;
   bot?: Bot;
   bots: Bot[];
   error: boolean;
@@ -255,21 +271,23 @@ function Part({
     case "text": {
       const mine = message.author === "user";
       return (
-        <div
-          className={cn(
-            "bubble max-w-[88%] rounded-3xl px-[18px] py-3 text-base leading-[1.45] wrap-anywhere",
-            mine ? "bubble-user bg-bubble-user text-bubble-user-foreground" : "bg-bubble",
-            error && "bg-red-50 dark:bg-red-500/15",
-          )}
-        >
-          <Markdown
-            remarkPlugins={[remarkGfm, remarkBreaks, remarkMentions(bots)]}
-            rehypePlugins={REHYPE_PLUGINS}
-            components={MARKDOWN_COMPONENTS}
+        <BubbleMenu message={message} markdown={markdown} near={near}>
+          <div
+            className={cn(
+              "bubble max-w-[88%] rounded-3xl px-[18px] py-3 text-base leading-[1.45] wrap-anywhere pointer-coarse:select-none",
+              mine ? "bubble-user bg-bubble-user text-bubble-user-foreground" : "bg-bubble",
+              error && "bg-red-50 dark:bg-red-500/15",
+            )}
           >
-            {part.text}
-          </Markdown>
-        </div>
+            <Markdown
+              remarkPlugins={[remarkGfm, remarkBreaks, remarkMentions(bots)]}
+              rehypePlugins={REHYPE_PLUGINS}
+              components={MARKDOWN_COMPONENTS}
+            >
+              {part.text}
+            </Markdown>
+          </div>
+        </BubbleMenu>
       );
     }
     case "tool":

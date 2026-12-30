@@ -1,9 +1,10 @@
-import { Monitor, Plus, Search } from "lucide-react-native";
+import { ListFilter, Monitor, Plus, Search } from "lucide-react-native";
 import { useState } from "react";
 import { ActivityIndicator, FlatList, Keyboard, Pressable, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { openRow, openScreen } from "@/chat";
 import { BotShape, ShapeCluster } from "@/components/BotShape";
+import { FilterMenu } from "@/components/FilterMenu";
 import { FLAG_LABEL, FlagDot } from "@/components/FlagDot";
 import { OfflineNote } from "@/components/OfflineNote";
 import { RoundButton } from "@/components/RoundButton";
@@ -11,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
 import { useHome } from "@/home";
 import { cn } from "@/lib/utils";
-import { botNote, buildRows, holds, type Row } from "@/rows";
+import { botNote, buildRows, type Flag, holds, type Row } from "@/rows";
 import { useStore } from "@/store";
 import { useAccessibilityText } from "@/text-size";
 import { useTheme } from "@/theme";
@@ -43,10 +44,11 @@ function RowView({ row, selected, onPress }: { row: Row; selected: boolean; onPr
   );
 }
 
-function Empty({ search }: { search: string | null }) {
+function Empty({ search, filter }: { search: string | null; filter: Flag }) {
   const loaded = useStore((s) => s.loaded);
   const offline = useStore((s) => s.offlineShown);
   if (search) return <Text className="mt-16 px-6 text-center text-muted-foreground">Nothing matches "{search}".</Text>;
+  if (loaded && filter) return <Text className="mt-16 px-6 text-center text-muted-foreground">{filter === "unread" ? "Nothing unread." : "Nothing needs you."}</Text>;
   if (loaded) return <Text className="mt-16 px-6 text-center text-muted-foreground">No bots yet. Tap + to make one.</Text>;
   return offline ? null : <ActivityIndicator className="mt-16" />;
 }
@@ -85,7 +87,10 @@ export function BotList() {
   const loaded = useStore((s) => s.loaded);
   const threadId = useHome((s) => s.threadId);
   const [search, setSearch] = useState<string | null>(null);
+  const [filter, setFilter] = useState<Flag>(null);
+  const [filtering, setFiltering] = useState(false);
   const rows = buildRows(bots, threads, search ?? "");
+  const active = search === null && rows.length > 0 ? filter : null;
   const shown = threads.find((t) => t.id === threadId);
 
   const pick = (row: Row) => {
@@ -101,6 +106,7 @@ export function BotList() {
           <>
             <RoundButton icon={Search} label="Search" onPress={() => setSearch("")} />
             <View className="flex-1" />
+            <RoundButton icon={ListFilter} label={filter ? `Filter, ${FLAG_LABEL[filter]}` : "Filter"} onPress={() => setFiltering(true)} />
             <RoundButton icon={Plus} label="New bot" onPress={() => openScreen("/new-bot")} />
           </>
         ) : (
@@ -127,15 +133,28 @@ export function BotList() {
       </View>
       {offlineShown && <OfflineNote showing={loaded ? "Showing the last list." : undefined} />}
       <FlatList
-        data={rows}
+        key={filter}
+        data={active ? rows.filter((row) => row.flag === active) : rows}
         keyExtractor={(row) => row.key}
         renderItem={({ item }) => <RowView row={item} selected={!!shown && holds(item, shown)} onPress={() => pick(item)} />}
-        ListEmptyComponent={<Empty search={search} />}
+        ListHeaderComponent={active ? <Text className="px-2 py-2 text-[15px] text-muted-foreground">{FLAG_LABEL[active]}</Text> : undefined}
+        ListEmptyComponent={<Empty search={search} filter={active} />}
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
         contentContainerClassName="px-3 pb-4"
       />
       <SettingsRow />
+      {filtering && (
+        <FilterMenu
+          rows={rows}
+          filter={filter}
+          onPick={(picked) => {
+            setFilter(picked);
+            setFiltering(false);
+          }}
+          onClose={() => setFiltering(false)}
+        />
+      )}
     </View>
   );
 }

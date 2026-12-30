@@ -98,7 +98,7 @@ export function* textNodes(node: MdNode): Generator<{ node: MdNode; parent: MdNo
   }
 }
 
-const parse = (markdown: string): MdNode => unified().use(remarkParse).use(remarkGfm).parse(markdown);
+export const parse = (markdown: string): MdNode => unified().use(remarkParse).use(remarkGfm).parse(markdown);
 
 const botsIn = <B>(pieces: Piece<B>[]) => pieces.flatMap((p) => (typeof p === "string" ? [] : [p.bot]));
 
@@ -124,6 +124,13 @@ function splitMarkdown<B>(markdown: string, split: (text: string) => Piece<B>[])
 }
 
 export const splitMarkdownMentions = <B extends Named>(markdown: string, bots: B[]) => splitMarkdown(markdown, (text) => splitMentions(text, bots));
+
+export function writeOutMentions(markdown: string, bots: Named[]) {
+  const deleted = [...markdown.matchAll(MENTION)].map((m) => ({ id: m[1]!, name: DELETED_BOT.slice(1) }));
+  return splitMarkdownMentions(markdown, [...bots, ...deleted])
+    .map((p) => (typeof p === "string" ? p : `@${p.bot.name}`))
+    .join("");
+}
 
 export const linkHandles = (markdown: string, bots: Named[]) =>
   splitMarkdown(markdown, (text) => splitHandles(text, bots))

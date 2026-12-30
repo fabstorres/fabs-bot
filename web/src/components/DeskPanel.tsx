@@ -1,11 +1,12 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
+import { flushSync } from "react-dom";
 import { ChevronRight, Clock, File, Folder, Play, X } from "lucide-react";
 import { toast } from "sonner";
 import { formatSize } from "../../../shared/files";
 import { scheduleLabel } from "../../../shared/routines";
 import type { Bot, Routine, Thread } from "../../../shared/types";
 import { api, formatTime } from "../api";
-import { useLoad } from "../hooks";
+import { useLoad, useWindowEvent } from "../hooks";
 import { runRoutine } from "../routines";
 import { closePanel, openModal, openNestedThread, openScreen, openThread, threadTitle, useStore } from "../store";
 import { BotAvatar, LiveAvatar } from "./BotAvatar";
@@ -19,7 +20,66 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 
-/** The bot's side of the conversation: its desk, its routines and its other chats. */
+function closeDesk() {
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  flushSync(closePanel);
+  document.getElementById("open-desk")?.focus();
+}
+
+function focusOnPhone(button: HTMLButtonElement | null) {
+  if (onPhone()) button?.focus();
+}
+
+export function Drawer({ label, children }: { label: string; children: ReactNode }) {
+  useWindowEvent("keydown", (e) => {
+    if (e.key === "Escape" && !e.defaultPrevented && onPhone()) closeDesk();
+  });
+  return (
+    <aside
+      aria-label={label}
+      className="fixed inset-0 z-40 flex flex-col bg-background animate-in slide-in-from-right-4 md:absolute md:inset-y-0 md:right-0 md:left-auto md:z-30 md:w-[360px] md:max-w-full md:flex-none md:border-l md:shadow-lg md:@[30rem]:static md:@[30rem]:z-auto md:@[30rem]:shadow-none"
+    >
+      <header className="window-drag max-md:traffic-lights-space flex h-14 flex-none items-center gap-1 px-3">
+        <WindowControls className="md:hidden" />
+        <Button ref={focusOnPhone} variant="ghost" size="icon" className="ml-auto rounded-full" onClick={closeDesk} aria-label="Close desk">
+          <X className="size-5" />
+        </Button>
+      </header>
+      <div className="flex-1 overflow-y-auto px-4 pb-6 wrap-anywhere">{children}</div>
+    </aside>
+  );
+}
+
+export function BotPicker({ members, bot, onPick }: { members: Bot[]; bot: Bot; onPick(botId: string): void }) {
+  if (members.length < 2) return null;
+  return (
+    <div className="flex flex-wrap justify-center gap-1">
+      {members.map((m) => (
+        <button
+          key={m.id}
+          aria-label={`Show ${m.name}`}
+          aria-pressed={m.id === bot.id}
+          className={cn("rounded-full p-1 hover:bg-muted", m.id === bot.id && "bg-accent hover:bg-accent")}
+          onClick={() => onPick(m.id)}
+        >
+          <BotAvatar shape={m.shape} color={m.color} size={24} />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function BotDesk({ bot, openId }: { bot: Bot; openId: string }) {
+  return (
+    <>
+      <ScreenTile key={`screen-${bot.id}`} bot={bot} onOpen={() => openScreen(bot.id)} />
+      <Desk key={bot.id} bot={bot} />
+      <Routines bot={bot} />
+      <OtherChats bot={bot} openId={openId} />
+    </>
+  );
+}
+
 export function DeskPanel({ thread }: { thread: Thread }) {
   const bots = useStore((s) => s.bots);
   const members = thread.memberIds.map((id) => bots.find((b) => b.id === id)).filter((b): b is Bot => !!b);
@@ -29,66 +89,29 @@ export function DeskPanel({ thread }: { thread: Thread }) {
   if (!bot) return null;
 
   return (
-    <aside
-      aria-label={`${bot.name}'s desk`}
-      className="fixed inset-0 z-40 flex flex-col bg-background animate-in slide-in-from-right-4 md:absolute md:inset-y-0 md:right-0 md:left-auto md:z-30 md:w-[360px] md:max-w-full md:flex-none md:border-l md:shadow-lg md:@[30rem]:static md:@[30rem]:z-auto md:@[30rem]:shadow-none"
-    >
-      <header className="window-drag max-md:traffic-lights-space flex h-14 flex-none items-center gap-1 px-3">
-        <WindowControls className="md:hidden" />
-        <Button
-          variant="ghost"
-          size="icon"
-          className="ml-auto rounded-full"
-          onClick={() => {
-            closePanel();
-            document.getElementById("open-desk")?.focus();
-          }}
-          aria-label="Close desk"
-        >
-          <X className="size-5" />
-        </Button>
-      </header>
-      <div className="flex-1 overflow-y-auto px-4 pb-6">
-        <div className="flex flex-col items-center gap-3 pt-2 pb-5">
-          <LiveAvatar bot={bot} size={72} />
-          <h2 className="text-lg font-semibold">{bot.name}</h2>
-          {members.length > 1 && (
-            <div className="flex gap-1">
-              {members.map((m) => (
-                <button
-                  key={m.id}
-                  aria-label={`Show ${m.name}`}
-                  aria-pressed={m.id === bot.id}
-                  className={cn("rounded-full p-1 hover:bg-muted", m.id === bot.id && "bg-accent hover:bg-accent")}
-                  onClick={() => setPickedId(m.id)}
-                >
-                  <BotAvatar shape={m.shape} color={m.color} size={24} />
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-        <Tabs value={page} onValueChange={setPage} className="gap-5">
-          <TabsList className="self-center rounded-full" aria-label="Desk sections">
-            <TabsTrigger value="desk" className="rounded-full px-4">
-              Desk
-            </TabsTrigger>
-            <TabsTrigger value="settings" className="rounded-full px-4">
-              Settings
-            </TabsTrigger>
-          </TabsList>
-          <TabsContent value="desk">
-            <ScreenTile key={`screen-${bot.id}`} bot={bot} onOpen={() => openScreen(bot.id)} />
-            <Desk key={bot.id} bot={bot} />
-            <Routines bot={bot} />
-            <OtherChats bot={bot} openId={thread.id} />
-          </TabsContent>
-          <TabsContent value="settings">
-            <BotSettings key={bot.id} bot={bot} />
-          </TabsContent>
-        </Tabs>
+    <Drawer label={`${bot.name}'s desk`}>
+      <div className="flex flex-col items-center gap-3 pt-2 pb-5 text-center">
+        <LiveAvatar bot={bot} size={72} />
+        <h2 className="text-lg font-semibold">{bot.name}</h2>
+        <BotPicker members={members} bot={bot} onPick={setPickedId} />
       </div>
-    </aside>
+      <Tabs value={page} onValueChange={setPage} className="gap-5">
+        <TabsList className="self-center rounded-full" aria-label="Desk sections">
+          <TabsTrigger value="desk" className="rounded-full px-4">
+            Desk
+          </TabsTrigger>
+          <TabsTrigger value="settings" className="rounded-full px-4">
+            Settings
+          </TabsTrigger>
+        </TabsList>
+        <TabsContent value="desk">
+          <BotDesk bot={bot} openId={thread.id} />
+        </TabsContent>
+        <TabsContent value="settings">
+          <BotSettings key={bot.id} bot={bot} />
+        </TabsContent>
+      </Tabs>
+    </Drawer>
   );
 }
 
@@ -133,7 +156,7 @@ function BotSettings({ bot }: { bot: Bot }) {
 }
 
 /** On a phone the desk covers the whole screen, so it has to step aside for the chat you picked. */
-const onPhone = () => !window.matchMedia("(min-width: 768px)").matches;
+export const onPhone = () => !window.matchMedia("(min-width: 768px)").matches;
 
 type Entry = { name: string; dir: boolean; size: number; mtime: number; path: string };
 

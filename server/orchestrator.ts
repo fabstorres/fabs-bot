@@ -67,6 +67,11 @@ interface RoutineRun {
   prevUpdatedAt: number;
 }
 const routineRuns = new Set<RoutineRun>();
+interface Round {
+  afterSeq: number;
+  next: string[];
+}
+const rounds = new Map<Round, string>();
 const waits = new Map<string, (() => void) | undefined>();
 const waking = new Set<string>();
 /** Running turn count per bot. */
@@ -110,7 +115,7 @@ export interface TurnOptions {
   routine?: { name: string; prompt: string; prevPreview?: string; prevUpdatedAt?: number };
   priority?: "user" | "background";
   triggerMessageId?: string;
-  round?: { afterSeq: number; next: string[] };
+  round?: Round;
   wait?: Wait;
 }
 
@@ -185,7 +190,8 @@ async function drain(threadId: string, botId: string) {
       for (const t of waiting) cancelWait(t.id);
       const note = turn.saved.afterLimit ? AFTER_LIMIT : turn.saved.cutOff && stopCount(threadId) === turn.stopAt ? await cutOffNote(threadId, turn.saved) : "";
       if (!startsTurns) throw new ServerStopping("Fabs Bot is stopping.");
-      const reply = stopCount(threadId) === turn.stopAt ? await executeTurn(threadId, botId, turn.opts, turn.saved, note) : null;
+      const wanted = stopCount(threadId) === turn.stopAt && db.savedTurn(turn.saved.id);
+      const reply = wanted ? await executeTurn(threadId, botId, turn.opts, turn.saved, note) : null;
       if (turn.saved.askedBy && stopCount(threadId) === turn.stopAt && db.savedTurn(turn.saved.id)) db.noteSavedTurn(turn.saved.askedBy, helperNote(botId, threadId, reply));
       if (!waits.has(turn.saved.id)) db.forgetTurn(turn.saved.id);
       turn.done.resolve(reply);
@@ -235,25 +241,59 @@ export function stopTurns(threadId: string) {
   for (const [k, turn] of live) if (k.startsWith(threadId + ":")) turn.ctrl.abort();
 }
 
-export function removeBot(botId: string) {
-  for (const turn of db.savedTurns()) if (turn.botId === botId && turn.askedBy) db.noteSavedTurn(turn.askedBy, helperNote(botId, turn.threadId, "removed"));
-  for (const turn of waitingTurns()) if (turn.botId === botId) endWait(turn.id);
-  const ofBot = (k: string) => k.endsWith(`:${botId}`);
+function dropTurns(dropped: (k: string) => boolean) {
   for (const [k, waiting] of batching) {
-    if (!ofBot(k)) continue;
+    if (!dropped(k)) continue;
     clearTimeout(waiting.timer);
     batching.delete(k);
   }
-  for (const [k, queue] of queues) if (ofBot(k)) for (const turn of queue.splice(0)) turn.done.resolve(null);
-  for (const [k, turn] of live) if (ofBot(k)) turn.ctrl.abort();
+  for (const [k, queue] of queues) if (dropped(k)) for (const turn of queue.splice(0)) turn.done.resolve(null);
+  for (const [k, turn] of live) if (dropped(k)) turn.ctrl.abort();
+}
+
+export function removeBot(botId: string) {
+  for (const turn of db.savedTurns()) if (turn.botId === botId && turn.askedBy) db.noteSavedTurn(turn.askedBy, helperNote(botId, turn.threadId, "removed"));
+  for (const turn of waitingTurns()) if (turn.botId === botId) endWait(turn.id);
+  dropTurns((k) => k.endsWith(`:${botId}`));
   db.deleteBot(botId);
 }
 
-export function settleStatusesIn(threadId: string) {
-  for (const bot of db.listBots()) {
+function leaveRounds(threadId: string, botId: string) {
+  const leave = (round: Round) => (round.next = round.next.filter((id) => id !== botId));
+  for (const [round, roundThreadId] of rounds) if (roundThreadId === threadId) leave(round);
+  for (const turn of db.savedTurns()) {
+    const opts = turn.opts as TurnOptions;
+    if (turn.threadId !== threadId || !opts.round?.next.includes(botId)) continue;
+    leave(opts.round);
+    db.saveTurnOptions(turn.id, opts);
+  }
+}
+
+export function removeFromGroup(threadId: string, botId: string) {
+  const left = key(threadId, botId);
+  for (const turn of waitingTurns()) if (turn.threadId === threadId && turn.botId === botId) endWait(turn.id);
+  dropTurns((k) => k === left);
+  leaveRounds(threadId, botId);
+  live.delete(left);
+  db.removeMember(threadId, botId);
+  for (const m of db.listMessages(threadId)) if (m.botId === botId && m.parts.some(isUsable)) editMessageParts(m.id, closeCards);
+  for (const [token, turn] of turnsByToken) if (turn.threadId === threadId && turn.botId === botId) turnsByToken.delete(token);
+  const bot = db.getBot(botId)!;
+  settleStatusesIn(threadId, [bot]);
+  publish({ type: "message", message: db.addMessage({ threadId, author: "system", parts: [{ type: "text", text: `${bot.name} left the chat` }] }) });
+  const thread = db.getThread(threadId)!;
+  publish({ type: "thread", thread });
+  return thread;
+}
+
+export function settleStatusesIn(threadId: string, bots = db.listBots()) {
+  for (const bot of bots) {
     if (getStatus(bot.id).threadId !== threadId) continue;
-    const other = [...live.keys()].find((k) => k.endsWith(`:${bot.id}`) && !k.startsWith(`${threadId}:`));
-    if (other) setStatus(bot.id, { state: "thinking", text: "Thinking…", threadId: other.slice(0, other.indexOf(":")) });
+    const others = [...live].filter(([k]) => k.endsWith(`:${bot.id}`) && !k.startsWith(`${threadId}:`));
+    const asking = others.find(([, turn]) => turn.parts.some((p) => p.type === "approval" && !p.decision));
+    const [other] = asking ?? others[0] ?? [];
+    const status = asking ? ({ state: "blocked", text: "Waiting for your approval" } as const) : ({ state: "thinking", text: "Thinking…" } as const);
+    if (other) setStatus(bot.id, { ...status, threadId: other.slice(0, other.indexOf(":")) });
     else settle(bot.id);
   }
 }
@@ -433,6 +473,20 @@ const closeQuestions = (parts: MessagePart[]) => {
 
 export const isPendingSecret = (p: Extract<MessagePart, { type: "secret" }>) => (p.status ?? "pending") === "pending";
 export const needsSecret = (name: string) => clip(`Needs a secret: ${name}`, 60);
+
+const isOpenSecret = (p: MessagePart) => p.type === "secret" && isPendingSecret(p);
+
+function closeCards(parts: MessagePart[]) {
+  closeQuestions(parts);
+  for (const p of parts) {
+    if (p.type === "secret" && isPendingSecret(p)) p.status = "cancelled";
+    if (p.type === "connector" && !p.connected) p.retired = true;
+  }
+}
+
+const isUsable = (p: MessagePart) => isOpenCard(p) || isOpenSecret(p) || (p.type === "connector" && !p.connected);
+
+export const isRetired = (m: Message, p: Extract<MessagePart, { type: "connector" }>) => !!p.retired || !db.getThread(m.threadId)?.memberIds.includes(p.botId);
 
 const isOpenCard = (p: MessagePart) =>
   (p.type === "question" && p.answered === undefined) || (p.type === "screen" && !p.outcome) || (p.type === "connector" && !p.connected && !p.closed);
@@ -694,7 +748,7 @@ function buildPrompt(thread: Thread, bot: Bot, msgs: Message[], fresh: boolean):
 async function executeTurn(threadId: string, botId: string, opts: TurnOptions, saved: Saved, note: string): Promise<Message | null> {
   const bot = db.getBot(botId);
   const thread = db.getThread(threadId);
-  if (!bot || !thread) return null;
+  if (!bot || !thread?.memberIds.includes(botId)) return null;
   let routineRun: RoutineRun | null = null;
   if (opts.routine) {
     const { prevPreview = thread.preview, prevUpdatedAt = thread.updatedAt } = opts.routine;
@@ -919,7 +973,7 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions, s
   const onEvent = (e: ProviderEvent) => {
     switch (e.type) {
       case "session":
-        if (provider.resumable && e.id !== sessionId) db.setMemberSession(threadId, botId, e.id, member.last_seen_seq, member.context_hash);
+        if (live.has(key(threadId, botId)) && provider.resumable && e.id !== sessionId) db.setMemberSession(threadId, botId, e.id, member.last_seen_seq, member.context_hash);
         sessionId = e.id;
         break;
       case "text.break":
@@ -941,7 +995,7 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions, s
         const summary = scrub(e.summary);
         toolIndex.set(e.id, parts.length);
         parts.push({ type: "tool", id: e.id, name: e.name, summary, status: "running" });
-        if (!e.name.startsWith("fabsbot · set_status")) {
+        if (live.has(key(threadId, botId)) && !e.name.startsWith("fabsbot · set_status")) {
           setStatus(botId, { state: "working", text: ctx.statusText ?? workingLabel(e.name), threadId });
         }
         touch();
@@ -1014,8 +1068,8 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions, s
     clearInterval(timer);
     cancelApprovals(ctx);
     turnsByToken.delete(token);
-    live.delete(key(threadId, botId));
   }
+  const leftGroup = !live.delete(key(threadId, botId));
   if (!startsTurns && error && !ctrl.signal.aborted) {
     db.uncountTry(saved.id);
     flush();
@@ -1069,7 +1123,8 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions, s
   // A turn that never produced a session (e.g. auth failure) shouldn't advance what the bot has "seen".
   const passed = !!opts.canPass && !error && isPass(parts);
   const quiet = !passed && !!opts.canQuiet && !error && isQuiet(parts);
-  if (sessionId || resume || !provider.resumable) {
+  if (leftGroup) closeCards(parts);
+  else if (sessionId || resume || !provider.resumable) {
     db.setMemberSession(threadId, botId, sessionId, steered || quiet || waiting ? member.last_seen_seq : snapshotSeq, error || ctrl.signal.aborted ? member.context_hash : contextHash);
   }
   if (routineRun) routineRuns.delete(routineRun);
@@ -1116,10 +1171,10 @@ async function executeTurn(threadId: string, botId: string, opts: TurnOptions, s
   if (resetsAt && waiting && !gone) holdWait({ id: saved.id, threadId, botId, askedBy: saved.askedBy ?? null, opts }, { resetsAt, auto, messageId: msg.id });
   const asked = parts.some((p) => p.type === "question" && p.answered === undefined);
   const handedOver = parts.findLast((p) => p.type === "screen" && !p.outcome);
-  const connecting = parts.findLast((p) => p.type === "connector" && !p.connected);
+  const connecting = parts.findLast((p) => p.type === "connector" && !p.connected && !p.closed);
   const wantsSecret = parts.findLast((p) => p.type === "secret" && isPendingSecret(p));
   if (remaining <= 0 && !(waiting && !gone)) {
-    if (error && !limit) setStatus(botId, { state: "error", text: clip(error, 60), threadId: null });
+    if (error && !limit && !leftGroup) setStatus(botId, { state: "error", text: clip(error, 60), threadId: null });
     else if (gone) settle(botId);
     else if (wantsSecret?.type === "secret") setStatus(botId, { state: "blocked", text: needsSecret(wantsSecret.name), threadId });
     else if (handedOver?.type === "screen") setStatus(botId, { state: "blocked", text: `Needs you on its ${handedOver.surface === "computer" ? "computer" : "screen"}`, threadId });
@@ -1201,8 +1256,8 @@ export function mentioned(text: string, thread: Thread, selfId: string | null): 
 }
 
 function meantFor(m: Message, thread: Thread, botId: string) {
-  const named = mentioned(textOf(m), thread, null);
-  return !named.length || named.includes(botId);
+  const named = mentionedBots(textOf(m), db.listBots());
+  return thread.kind === "direct" || !named.length || named.some((b) => b.id === botId);
 }
 
 /** The user posts in a thread; decide who answers. */
@@ -1243,12 +1298,18 @@ export async function replyToCard(card: Message, text: string, extra: MessagePar
 
 async function groupRound(threadId: string, afterSeq: number, botIds: string[], first?: Saved) {
   const queuedAt = stopCount(threadId);
-  for (const [i, botId] of botIds.entries()) {
-    if (stopCount(threadId) !== queuedAt) return;
-    const opts: TurnOptions = { canPass: true, round: { afterSeq, next: botIds.slice(i + 1) } };
-    const saved = i === 0 && first ? first : { id: db.saveTurn(threadId, botId, opts) };
-    await runTurn(threadId, botId, opts, saved);
-    if (db.savedTurn(saved.id) && !waits.has(saved.id)) return;
+  const round: Round = { afterSeq, next: [...botIds] };
+  rounds.set(round, threadId);
+  try {
+    for (let botId = round.next.shift(), resumed = first; botId; botId = round.next.shift(), resumed = undefined) {
+      if (stopCount(threadId) !== queuedAt) return;
+      const opts: TurnOptions = { canPass: true, round };
+      const saved = resumed ?? { id: db.saveTurn(threadId, botId, opts) };
+      await runTurn(threadId, botId, opts, saved);
+      if (db.savedTurn(saved.id) && !waits.has(saved.id)) return;
+    }
+  } finally {
+    rounds.delete(round);
   }
   if (stopCount(threadId) === queuedAt && !db.listMessages(threadId, afterSeq).some((r) => r.author === "bot" && r.status !== "streaming")) {
     systemNote(threadId, "Nobody took this one. @mention a bot to ask them directly.");
