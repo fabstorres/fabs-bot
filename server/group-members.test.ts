@@ -3,7 +3,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { mentionOf } from "../shared/mentions";
-import type { MessagePart } from "../shared/types";
+import type { Message, MessagePart } from "../shared/types";
 import type { ProviderEvent } from "./providers/types";
 
 const scratch = mkdtempSync(join(tmpdir(), "fabs-members-test-"));
@@ -11,6 +11,7 @@ process.env.FABS_DATA_DIR = join(scratch, "data");
 process.env.FABS_WORK_ROOT = join(scratch, "work");
 const db = await import("./db");
 const { bringInBot, isBusy, isRetired, postUserMessage, removeFromGroup, resumeSavedTurns, runTurn, setBatchWindow } = await import("./orchestrator");
+const { library } = await import("./library");
 const { fireRoutine } = await import("./scheduler");
 const { providers } = await import("./providers");
 const { getStatus } = await import("./bus");
@@ -244,17 +245,22 @@ test("a routine made in a group runs in the bot's 1:1 once the bot left the grou
   expect(lines(direct.id).at(-1)).toBe("Checked.");
 });
 
-test("a file shared twice is listed once, at its newest place, while a changed version keeps its own row", () => {
+test("the library goes by when something was shared, and only the same content twice is one row", async () => {
   const maker = bot("Maker");
   const thread = group(maker);
-  const share = (name: string, size: number) => {
-    const file = db.addFile({ thread_id: thread.id, bot_id: maker.id, path: "", name, size });
-    db.addMessage({ threadId: thread.id, author: "bot", botId: maker.id, parts: [{ type: "file", fileId: file.id, name, size }] });
+  const [slow, quick] = [1, 2].map(() => db.addMessage({ threadId: thread.id, author: "bot", botId: maker.id, parts: [] }));
+  const share = async (m: Message, name: string, content: string) => {
+    const path = join(scratch, crypto.randomUUID());
+    await Bun.write(path, content);
+    const file = db.addFile({ thread_id: thread.id, bot_id: maker.id, path, name, size: content.length });
+    db.updateMessage(m.id, [...db.getMessage(m.id)!.parts, { type: "file", fileId: file.id, name, size: file.size }]);
     return file.id;
   };
-  share("plan.md", 10);
-  const changed = share("plan.md", 12);
-  const other = share("notes.md", 10);
-  const again = share("plan.md", 10);
-  expect(db.listShared(thread.id).map((s) => s.fileId)).toEqual([again, other, changed]);
+  await share(quick!, "plan.md", "one");
+  const changed = await share(quick!, "plan.md", "two");
+  const again = await share(quick!, "plan.md", "one");
+  const late = await share(slow!, "notes.md", "one");
+  const items = await library(thread.id);
+  expect(items.map((item) => item.fileId)).toEqual([late, again, changed]);
+  expect(items[0]).not.toHaveProperty("path");
 });

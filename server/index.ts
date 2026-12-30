@@ -16,6 +16,7 @@ import { botSaved, checkConnector, connectorSaved, connectorStatus, findConnecto
 import { getLinks, getStatuses, publish, subscribe } from "./bus";
 import { closeAllComputers, computerState, computerViewerMessage, forgetComputer, listComputers, releaseComputer, unwatchComputer, watchComputer } from "./computer";
 import { handleMcp, decideApproval } from "./mcp";
+import { library } from "./library";
 import { ensureBotMemory, ensureSharedUserMemory } from "./memory";
 import { SignInError, access, configureClient, forget, signOut, startSignIn, usesConfiguredClient } from "./oauth";
 import { realPathWithin, within } from "./paths";
@@ -456,7 +457,7 @@ route("DELETE", "/api/threads/:id/members/:botId", (_r, p) => {
   if (thread.memberIds.length === 1) return bad("A group needs at least one bot.", 409);
   return json(removeFromGroup(thread.id, p.botId!));
 });
-route("GET", "/api/threads/:id/library", (_r, p) => json(db.listShared(p.id!)));
+route("GET", "/api/threads/:id/library", async (_r, p) => json(await library(p.id!)));
 
 function webhookSettings(threadId: string): WebhookSettings {
   const w = db.getWebhook(threadId);

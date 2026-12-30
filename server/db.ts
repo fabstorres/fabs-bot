@@ -745,22 +745,16 @@ export function getFile(id: string): FileRow | null {
   return db.query("SELECT * FROM files WHERE id = ?").get(id) as FileRow | null;
 }
 
-export function listShared(threadId: string): SharedItem[] {
-  const shared = db
+export function listShared(threadId: string): (SharedItem & { path: string })[] {
+  return db
     .query(
       `SELECT f.id AS fileId, json_extract(p.value, '$.type') AS type, COALESCE(json_extract(p.value, '$.title'), f.name) AS name,
-         f.size, m.bot_id AS botId, m.created_at AS sharedAt
+         f.size, m.bot_id AS botId, f.created_at AS sharedAt, f.path
        FROM messages m, json_each(m.parts) p JOIN files f ON f.id = json_extract(p.value, '$.fileId')
        WHERE m.thread_id = ? AND m.author = 'bot' AND json_extract(p.value, '$.type') IN ('file', 'html')
-       ORDER BY m.seq DESC, p.key DESC`,
+       ORDER BY f.created_at DESC, f.rowid DESC`,
     )
-    .all(threadId) as SharedItem[];
-  const newest = new Map<string, SharedItem>();
-  for (const item of shared) {
-    const same = JSON.stringify([item.type, item.name, item.size]);
-    if (!newest.has(same)) newest.set(same, item);
-  }
-  return [...newest.values()];
+    .all(threadId) as (SharedItem & { path: string })[];
 }
 
 export const TOOL_NAMES = [
