@@ -7,7 +7,7 @@ Hovering a message shows a small row of icon buttons at its bottom: to the right
 - `actions-row` shows on hover, and while keyboard focus is anywhere in the message. If there is no room beside the bubble, card or visual, the row sits just below its bottom right corner.
 - `actions-none` leaves time lines, system lines, exchange and routine lines, and a reply that is still streaming without a row.
 - `actions-time` shows the time sent (`Today 11:17 AM`) as the tooltip of `More`.
-- `actions-copy` copies the text as Markdown, with mentions as `@Name`, a deleted bot as `@deleted bot`, and no internal markers. A message with several bubbles copies all of them. A message without text has no `Copy`.
+- `actions-copy` copies the text as Markdown, with mentions as `@Name`, a deleted bot as `@deleted bot`, and no internal markers. Code and links are copied as shown, also when they contain mention syntax. A message with several bubbles copies all of them. A message without text has no `Copy`.
 - `actions-copy-id` copies the ID the API uses for the message.
 - `actions-read` reads the text without Markdown signs and leaves code blocks out. It only uses voices that run on the device. The item then says `Stop reading` until it ends. It stops when the message is gone from the screen: another chat, a deleted chat or message, also one deleted while this browser was offline.
 - `actions-touch` opens the menu with a long press on a bubble. A tap or a scroll doesn't.

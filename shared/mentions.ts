@@ -117,6 +117,13 @@ function splitMarkdown<B>(markdown: string, split: (text: string) => Piece<B>[])
 
 export const splitMarkdownMentions = <B extends Named>(markdown: string, bots: B[]) => splitMarkdown(markdown, (text) => splitMentions(text, bots));
 
+export function writeOutMentions(markdown: string, bots: Named[]) {
+  const deleted = [...markdown.matchAll(MENTION)].map((m) => ({ id: m[1]!, name: DELETED_BOT.slice(1) }));
+  return splitMarkdownMentions(markdown, [...bots, ...deleted])
+    .map((p) => (typeof p === "string" ? p : `@${p.bot.name}`))
+    .join("");
+}
+
 export const linkHandles = (markdown: string, bots: Named[]) =>
   splitMarkdown(markdown, (text) => splitHandles(text, bots))
     .map((p) => (typeof p === "string" ? p : mentionOf(p.bot)))

@@ -69,12 +69,7 @@ function groupParts(parts: MessagePart[], bots: Bot[], cleanMarkers: boolean) {
 const isBubble = (g: PartGroup) => g.kind === "part" && g.part.type === "text";
 const isNotice = (g: PartGroup) => g.kind === "part" && g.part.type === "tool";
 
-function plainText(groups: PartGroup[], bots: Bot[]) {
-  const markdown = groups.flatMap((g) => (g.kind === "part" && g.part.type === "text" ? g.part.text : [])).join("\n\n");
-  return splitMentions(markdown, bots)
-    .map((p) => (typeof p === "string" ? hideDeleted(p) : `@${p.bot.name}`))
-    .join("");
-}
+const markdownOf = (groups: PartGroup[]) => groups.flatMap((g) => (g.kind === "part" && g.part.type === "text" ? g.part.text : [])).join("\n\n");
 
 function hasBubble(m: Message, bots: Bot[]) {
   const { groups } = groupParts(m.parts, bots, true);
@@ -163,7 +158,7 @@ function MessageView({
   const empty = groups.length === 0;
   const hasWide = groups.some((g) => g.kind === "part" && g.part.type === "html" && g.part.wide);
   const lastBubble = groups.findLastIndex(isBubble);
-  const text = plainText(groups, bots);
+  const markdown = markdownOf(groups);
   const actionsAt = groups.findLastIndex((g) => !isNotice(g));
   const avatar = showAvatar && bot && <BotAvatar shape={bot.shape} color={bot.color} size={28} className="absolute bottom-0 left-1" />;
   const bubbleRow = multi && !mine && "relative pl-9.5";
@@ -188,7 +183,7 @@ function MessageView({
           g.kind === "images" ? (
             <ImageGrid files={g.files} />
           ) : (
-            <Part part={g.part} index={g.index} message={m} text={text} near={near} bot={bot} bots={bots} error={m.status === "error" && i === groups.length - 1} onSelectOther={onSelectOther} />
+            <Part part={g.part} index={g.index} message={m} markdown={markdown} near={near} bot={bot} bots={bots} error={m.status === "error" && i === groups.length - 1} onSelectOther={onSelectOther} />
           );
         const actionsHere = i === actionsAt && "message-end";
         if (isWide) return <div key={key} className={cn("mx-auto w-full max-w-5xl", actionsHere)}>{node}</div>;
@@ -208,7 +203,7 @@ function MessageView({
         </div>
       )}
       {m.status === "streaming" && <WorkingStatus message={m} bot={bot} className={cn(hasWide && "mx-auto w-full max-w-3xl")} />}
-      {m.status !== "streaming" && (empty || actionsAt >= 0) && <MessageActions message={m} text={text} mine={mine} near={near} />}
+      {m.status !== "streaming" && (empty || actionsAt >= 0) && <MessageActions message={m} markdown={markdown} mine={mine} near={near} />}
     </div>
   );
 }
@@ -254,7 +249,7 @@ function Part({
   part,
   index,
   message,
-  text,
+  markdown,
   near,
   bot,
   bots,
@@ -264,7 +259,7 @@ function Part({
   part: MessagePart;
   index: number;
   message: Message;
-  text: string;
+  markdown: string;
   near: boolean;
   bot?: Bot;
   bots: Bot[];
@@ -275,7 +270,7 @@ function Part({
     case "text": {
       const mine = message.author === "user";
       return (
-        <BubbleMenu message={message} text={text} near={near}>
+        <BubbleMenu message={message} markdown={markdown} near={near}>
           <div
             className={cn(
               "bubble max-w-[88%] rounded-3xl px-[18px] py-3 text-base leading-[1.45] wrap-anywhere pointer-coarse:select-none",

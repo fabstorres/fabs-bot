@@ -1,11 +1,13 @@
 import { memo, type ReactNode, useCallback, useRef, useState } from "react";
 import { Copy, Ellipsis, Hash, Volume2, VolumeOff } from "lucide-react";
 import { toast } from "sonner";
+import { writeOutMentions } from "../../../shared/mentions";
 import type { Message } from "../../../shared/types";
 import { formatTimeLine } from "../api";
 import { useToday } from "../hooks";
 import { readAloud, stopReading, useCanReadAloud, useReading } from "../readAloud";
 import { spokenLines } from "../spokenText";
+import { useStore } from "../store";
 import { copyToClipboard } from "./CodeBlock";
 import { Button } from "@/components/ui/button";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu";
@@ -20,7 +22,7 @@ async function copy(what: string, text: string) {
   else toast.error(`Couldn't copy the ${what.toLowerCase()}`);
 }
 
-type RowProps = { message: Message; text: string; mine: boolean };
+type RowProps = { message: Message; markdown: string; mine: boolean };
 
 export const MessageActions = memo(function MessageActions({ near, ...row }: RowProps & { near: boolean }) {
   const [focused, setFocused] = useState(false);
@@ -38,7 +40,7 @@ export const MessageActions = memo(function MessageActions({ near, ...row }: Row
   );
 });
 
-function ActionRow({ message, text, mine, startFocused, startOpen }: RowProps & { startFocused: boolean; startOpen: boolean }) {
+function ActionRow({ message, markdown, mine, startFocused, startOpen }: RowProps & { startFocused: boolean; startOpen: boolean }) {
   const clicked = useRef<HTMLElement | null>(null);
   const stopWhenGone = useCallback(() => () => {
     if (useReading.getState().messageId === message.id) stopReading();
@@ -81,7 +83,7 @@ function ActionRow({ message, text, mine, startFocused, startOpen }: RowProps & 
             </TooltipContent>
           </Tooltip>
           <DropdownMenuContent align={mine ? "end" : "start"} className="w-48" onCloseAutoFocus={returnFocus}>
-            <MenuItems message={message} text={text} Item={DropdownMenuItem} />
+            <MenuItems message={message} markdown={markdown} Item={DropdownMenuItem} />
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
@@ -89,7 +91,7 @@ function ActionRow({ message, text, mine, startFocused, startOpen }: RowProps & 
   );
 }
 
-export function BubbleMenu({ message, text, near, children }: { message: Message; text: string; near: boolean; children: ReactNode }) {
+export function BubbleMenu({ message, markdown, near, children }: { message: Message; markdown: string; near: boolean; children: ReactNode }) {
   if (!touch.matches) return children;
   return (
     <ContextMenu>
@@ -98,16 +100,18 @@ export function BubbleMenu({ message, text, near, children }: { message: Message
       </ContextMenuTrigger>
       {near && (
         <ContextMenuContent className="w-48" aria-label="More">
-          <MenuItems message={message} text={text} Item={ContextMenuItem} />
+          <MenuItems message={message} markdown={markdown} Item={ContextMenuItem} />
         </ContextMenuContent>
       )}
     </ContextMenu>
   );
 }
 
-function MenuItems({ message, text, Item }: { message: Message; text: string; Item: typeof DropdownMenuItem | typeof ContextMenuItem }) {
+function MenuItems({ message, markdown, Item }: { message: Message; markdown: string; Item: typeof DropdownMenuItem | typeof ContextMenuItem }) {
   const canRead = useCanReadAloud();
   const reading = useReading((s) => s.messageId === message.id);
+  const bots = useStore((s) => s.bots);
+  const text = writeOutMentions(markdown, bots);
   const lines = spokenLines(text);
   return (
     <>
