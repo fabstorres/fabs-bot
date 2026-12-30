@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { createJSONStorage, persist } from "zustand/middleware";
 import { type Asked, askedTogether, isOpen } from "../../shared/questions";
 import type { Message } from "../../shared/types";
 import { api } from "./api";
@@ -10,13 +11,20 @@ type AllSteps = Record<string, Steps>;
 
 const START: Steps = { picks: {} };
 
-export const useSteps = create<AllSteps>(() => ({}));
+const withoutSending = (all: AllSteps): AllSteps => Object.fromEntries(Object.entries(all).map(([setId, steps]) => [setId, { ...steps, sending: false }]));
+
+export const useSteps = create<AllSteps>()(persist(() => ({}), { name: "question-steps", storage: createJSONStorage(() => sessionStorage), partialize: withoutSending }));
 
 export const stepsOf = (all: AllSteps, setId = "") => all[setId] ?? START;
 
 const change = (setId: string, next: Partial<Steps>) => useSteps.setState((all) => ({ [setId]: { ...stepsOf(all, setId), ...next } }));
 
 export const showStep = (setId: string, shown: number) => change(setId, { shown });
+
+export function stayOn(message: Message, index: number) {
+  const setId = askedTogether(message.parts, index)[0]?.part.setId;
+  if (setId) showStep(setId, index);
+}
 
 export const pickAnswer = (setId: string, index: number, pick: Choice) => change(setId, { picks: { ...stepsOf(useSteps.getState(), setId).picks, [index]: pick } });
 

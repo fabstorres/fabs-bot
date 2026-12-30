@@ -8,7 +8,7 @@ import { api, isImage } from "../api";
 import { toast } from "sonner";
 import { attachFiles, enterThread, goBack, isConnected, openModal, threadTitle, togglePanel, updateAttachments, useStore } from "../store";
 import { useNow } from "../hooks";
-import { answerStep, finishedElsewhere, leaveAnswered, questionToAnswer, useSteps } from "../questionSteps";
+import { answerStep, finishedElsewhere, leaveAnswered, questionToAnswer, stayOn, useSteps } from "../questionSteps";
 import { canDictate, useDictation } from "./useDictation";
 import { accentStyle, useTheme } from "../theme";
 import { AvatarStack, BotAvatar, LiveAvatar } from "./BotAvatar";
@@ -37,6 +37,7 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
 type OpenQuestion = ReturnType<typeof openQuestion>;
+type CardRef = { messageId: string; index: number } | null;
 
 export function Chat({ thread, side = false }: { thread: Thread; side?: boolean }) {
   const bots = useStore((s) => s.bots);
@@ -50,16 +51,25 @@ export function Chat({ thread, side = false }: { thread: Thread; side?: boolean 
   const tint = accent === "bot" && thread.kind === "direct" && members[0] ? accentStyle(members[0].color) : undefined;
   const hasDesk = members.length > 0 && thread.kind !== "backchannel" && !side;
   const hasWindowControls = !!pcBridge?.windowControls;
-  const [selectedCard, setSelectedCard] = useState<{ messageId: string; index: number } | null>(null);
-  const pickedCard: OpenQuestion = selectedCard
-    ? (() => {
-        const m = (messages ?? []).find((x) => x.id === selectedCard.messageId);
-        return m && askedTogether(m.parts, selectedCard.index).some((q) => isOpen(q.part)) ? { message: m, index: selectedCard.index } : null;
-      })()
-    : null;
+  const draftCardKey = `draft-card:${thread.id}`;
+  const [selectedCard, setSelectedCard] = useState<CardRef>(null);
+  const [draftCard, setDraftCard] = useState<CardRef>(() => JSON.parse(sessionStorage.getItem(draftCardKey) ?? "null"));
+  const picked = draftCard ?? selectedCard;
+  const message = messages?.find((m) => m.id === picked?.messageId);
+  const askedSet = picked && message ? askedTogether(message.parts, picked.index) : [];
+  const pickedCard: OpenQuestion = picked && message && askedSet.some((q) => isOpen(q.part)) ? { message, index: picked.index } : null;
   const openCard = pickedCard ?? openQuestion(messages ?? []);
   const shownIndex = useSteps((all) => openCard && questionToAnswer(all, openCard.message, openCard.index));
   const activeCard = openCard && shownIndex !== null ? { message: openCard.message, index: shownIndex } : null;
+
+  function linkDraft(text: string) {
+    if (text && draftCard) return;
+    const card = text ? activeCard : null;
+    if (card) stayOn(card.message, card.index);
+    const link = card && { messageId: card.message.id, index: card.index };
+    setDraftCard(link);
+    sessionStorage.setItem(draftCardKey, JSON.stringify(link));
+  }
 
   return (
     <section
@@ -117,7 +127,16 @@ export function Chat({ thread, side = false }: { thread: Thread; side?: boolean 
         </div>
       </div>
 
-      <Composer thread={thread} members={members} working={working} card={activeCard} onClearCard={() => setSelectedCard(null)} />
+      <Composer
+        thread={thread}
+        members={members}
+        working={working}
+        card={activeCard}
+        loading={!!draftCard && !messages}
+        finishedSet={draftCard && !pickedCard ? askedSet[0]?.part.setId : undefined}
+        onDraft={linkDraft}
+        onClearCard={() => setSelectedCard(null)}
+      />
     </section>
   );
 }
@@ -365,7 +384,25 @@ function RenameThread({ thread, trigger, onClose }: { thread: Thread; trigger: R
   );
 }
 
-function Composer({ thread, members, working, card, onClearCard }: { thread: Thread; members: Bot[]; working: boolean; card: OpenQuestion; onClearCard(): void }) {
+function Composer({
+  thread,
+  members,
+  working,
+  card,
+  loading,
+  finishedSet,
+  onDraft,
+  onClearCard,
+}: {
+  thread: Thread;
+  members: Bot[];
+  working: boolean;
+  card: OpenQuestion;
+  loading: boolean;
+  finishedSet?: string;
+  onDraft(text: string): void;
+  onClearCard(): void;
+}) {
   const bots = useStore((s) => s.bots);
   const online = useStore(isConnected);
   const draftKey = `draft:${thread.id}`;
@@ -376,10 +413,9 @@ function Composer({ thread, members, working, card, onClearCard }: { thread: Thr
   const input = useRef<MentionInputHandle>(null);
   const dictation = useDictation(redraft);
   const setId = card ? askedTogether(card.message.parts, card.index)[0]?.part.setId : undefined;
-  const [draftSet, setDraftSet] = useState(text ? setId : undefined);
 
   function draft(next: string) {
-    if (!text) setDraftSet(setId);
+    onDraft(next);
     setText(next);
     sessionStorage.setItem(draftKey, next);
   }
@@ -400,7 +436,7 @@ function Composer({ thread, members, working, card, onClearCard }: { thread: Thr
   async function send(current = input.current?.getText() ?? text) {
     dictation.abort();
     const body = current.trim();
-    if ((!body && !files.length) || uploading) return;
+    if ((!body && !files.length) || uploading || loading) return;
     if (!online) {
       toast.warning("Not connected: message not sent", {
         id: "send-offline",
@@ -409,9 +445,9 @@ function Composer({ thread, members, working, card, onClearCard }: { thread: Thr
       return;
     }
     const answering = card && !files.length && mentionedBots(body, bots).every((b) => b.id === card.message.botId);
-    const missed = !!draftSet && draftSet !== setId && finishedElsewhere(draftSet);
+    const missed = !!finishedSet && finishedElsewhere(finishedSet);
     if (missed || (answering && leaveAnswered(card.message, card.index))) {
-      if (missed) setDraftSet(undefined);
+      if (missed) onDraft("");
       toast.info("Not sent yet", { id: "answered-elsewhere", description: "This question was answered or closed on another device. Your text is still in the box." });
       return;
     }
