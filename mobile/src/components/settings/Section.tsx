@@ -30,16 +30,17 @@ export function Group({ children }: { children: ReactNode }) {
   );
 }
 
-export function LinkRow({ icon: Icon, label, value, onPress }: { icon: LucideIcon; label: string; value?: string; onPress(): void }) {
+export function LinkRow({ icon: Icon, label, value, disabled, onPress }: { icon?: LucideIcon; label: string; value?: string; disabled?: boolean; onPress(): void }) {
   const { colors } = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={value ? `${label}, ${value}` : label}
+      disabled={disabled}
       onPress={onPress}
       className="min-h-[52px] flex-row items-center gap-4 px-4 py-2.5 active:bg-foreground/5"
     >
-      <Icon size={20} color={colors["muted-foreground"]} />
+      {Icon && <Icon size={20} color={colors["muted-foreground"]} />}
       <View className="min-w-0 flex-1 flex-row flex-wrap justify-between gap-x-3">
         <Text className="text-[17px]">{label}</Text>
         {value && <Text className="text-[17px] text-muted-foreground">{value}</Text>}
