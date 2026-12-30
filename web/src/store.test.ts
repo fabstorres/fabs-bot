@@ -1,6 +1,6 @@
 import { afterEach, expect, spyOn, test } from "bun:test";
 import type { ServerEvent, Thread } from "../../shared/types";
-import { apply, markRead, markUnread, openDirect, openPage, openScreen, openThread, restoreView, retryDelay, startCreating, useStore } from "./store";
+import { apply, markRead, markUnread, openDirect, openNestedThread, openPage, openScreen, openThread, restoreView, retryDelay, startCreating, useStore } from "./store";
 
 afterEach(() => {
   Reflect.deleteProperty(globalThis, "document");
@@ -141,6 +141,26 @@ test("closing a page ends in its own chat with the screen just opened, even if a
     expect(navigation.canGoForward).toBe(false);
     navigation.back();
     expect(useStore.getState().openThreadId).toBe("b");
+  } finally {
+    restore();
+  }
+});
+
+test("a deleted chat is skipped both ways, and Forward turns back when nothing comes after it", () => {
+  const { navigation, restore } = fakeBrowser(true);
+  try {
+    openThread("a");
+    openNestedThread("b");
+    openNestedThread("c");
+    useStore.setState({ threads: useStore.getState().threads.filter((t) => t.id !== "b") });
+    navigation.back();
+    expect(useStore.getState().openThreadId).toBe("a");
+    navigation.forward();
+    expect(useStore.getState().openThreadId).toBe("c");
+    navigation.back();
+    useStore.setState({ threads: useStore.getState().threads.filter((t) => t.id !== "c") });
+    navigation.forward();
+    expect(useStore.getState().openThreadId).toBe("a");
   } finally {
     restore();
   }

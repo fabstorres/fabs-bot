@@ -418,11 +418,12 @@ function isGone(threadId?: string) {
 export function restoreView() {
   if (get().modal?.kind === "delete") closeModal();
   const { page, pageOpener, openThreadId } = get();
+  const from = depth;
   depth = here().depth;
   if (closing && page && openThreadId && here().view?.thread !== openThreadId) write({ thread: openThreadId }, true);
   closing = false;
   const { view = {} } = here();
-  if (isGone(view.thread)) return goBack();
+  if (isGone(view.thread)) return depth > from && window.navigation?.canGoForward ? void window.navigation.forward() : goBack();
   if (!page || view.page || view.thread !== openThreadId) return show(view);
   flushSync(() => set({ page: null, settings: null, limitsOpen: false }));
   pageOpener?.focus({ preventScroll: true });
