@@ -336,6 +336,7 @@ export function Composer({
 }) {
   const bots = useStore((s) => s.bots);
   const online = useStore(isConnected);
+  const [autoFocus] = useState(() => window.matchMedia("(pointer: fine)").matches && !useStore.getState().pageOpener);
   const draftKey = `draft:${thread.id}`;
   const [text, setText] = useState(() => sessionStorage.getItem(draftKey) ?? "");
   const files = useStore((s) => s.attachments[thread.id]) ?? [];
@@ -449,7 +450,7 @@ export function Composer({
               dictation.abort();
               draft(next);
             }}
-            autoFocus={window.matchMedia("(pointer: fine)").matches && !useStore.getState().pageOpener}
+            autoFocus={autoFocus}
             onSubmit={send}
             bots={bots}
             ariaLabel="Message"
