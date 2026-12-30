@@ -3,11 +3,11 @@ import { ChevronLeft } from "lucide-react";
 import type { Bot, Shape } from "../../../shared/types";
 import { blankBot, BOT_TEMPLATES, type BotTemplate } from "../../../shared/templates";
 import { api } from "../api";
-import { goBack, hasChats, openDirect, useStore } from "../store";
+import { goBack, hasChats, useStore } from "../store";
 import { BotAvatar } from "./BotAvatar";
 import { LookPicker } from "./LookPicker";
 import { Button } from "@/components/ui/button";
-import { SidebarToggle } from "./Sidebar";
+import { openBot, SidebarToggle } from "./Sidebar";
 import { WindowControls } from "./WindowControls";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -32,13 +32,16 @@ export function NewBot() {
 
   async function create() {
     setBusy(true);
+    setError("");
     try {
       const bot = await api.post<Bot>("/api/bots", { ...blankBot, ...template, name: name.trim(), shape, color });
-      await openDirect(bot.id);
+      await openBot(bot);
+      setTemplate((picked) => (picked === template ? null : picked));
+      setName((typed) => (typed === name ? "" : typed));
     } catch (e) {
       setError((e as Error).message);
-      setBusy(false);
     }
+    setBusy(false);
   }
 
   return (
