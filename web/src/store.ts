@@ -320,7 +320,10 @@ export async function loadMessages(threadId: string) {
   set({ messages: { ...get().messages, [threadId]: msgs.filter((m) => !deletedIds.has(m.id)) } });
 }
 
+let moves = 0;
+
 function show(view: View) {
+  moves++;
   set({ openThreadId: view.thread ?? null, creating: !!view.creating, settings: null, limitsOpen: false, screen: null });
   if (view.thread) {
     void loadMessages(view.thread);
@@ -369,7 +372,9 @@ export function goBack() {
 }
 
 export async function openDirect(botId: string) {
-  enterThread(await api.post<Thread>(`/api/bots/${botId}/direct`));
+  const move = ++moves;
+  const thread = await api.post<Thread>(`/api/bots/${botId}/direct`);
+  if (move === moves && !document.querySelector("[role=dialog]")) enterThread(thread);
 }
 
 const chatOf = (element: Element | null) => element?.closest<HTMLElement>("[data-chat]")?.dataset.chat;
@@ -458,7 +463,10 @@ export function toggleSidebar() {
   document.getElementById("sidebar-toggle")?.focus();
 }
 
-export const openScreen = (botId: string, take = false, surface?: ScreenSurface) => set({ screen: { botId, take, openedAt: Date.now(), surface } });
+export function openScreen(botId: string, take = false, surface?: ScreenSurface) {
+  moves++;
+  set({ screen: { botId, take, openedAt: Date.now(), surface } });
+}
 
 export const closeScreen = () => set({ screen: null });
 export const backToDesk = () => set({ screen: null, panelOpen: true });
