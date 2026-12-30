@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import type { Bot, SharedItem, Thread } from "../../../shared/types";
 import { api, formatTime } from "../api";
 import { useLoad } from "../hooks";
-import { closePanel, openDirect, openModal, threadTitle, useStore } from "../store";
+import { closePanel, isConnected, openDirect, openModal, threadTitle, useStore } from "../store";
 import { AvatarStack, BotAvatar, LiveAvatar } from "./BotAvatar";
 import { BotDesk, BotPicker, Drawer, onPhone } from "./DeskPanel";
 import { Modal } from "./Modal";
@@ -123,8 +123,9 @@ function WebhookRow({ thread }: { thread: Thread }) {
 function Library({ thread }: { thread: Thread }) {
   const bots = useStore((s) => s.bots);
   const shared = useStore((s) => (s.messages[thread.id] ?? []).flatMap((m) => m.parts).filter((p) => p.type === "file" || p.type === "html").length);
-  const { data, error } = useLoad(() => api.get<SharedItem[]>(`/api/threads/${thread.id}/library`), [thread.id, shared]);
-  if (error) {
+  const online = useStore(isConnected);
+  const { data, error } = useLoad(() => api.get<SharedItem[]>(`/api/threads/${thread.id}/library`), [thread.id, shared, online]);
+  if (error && !data) {
     return (
       <p role="alert" className="text-center text-sm text-failing">
         {error}
