@@ -59,6 +59,16 @@ export interface Thread {
   firstUnreadId?: string;
   /** An unanswered question or approval is waiting on the user. */
   needsYou: boolean;
+  hasWebhook?: boolean;
+}
+
+export interface SharedItem {
+  fileId: string;
+  type: "file" | "html";
+  name: string;
+  size: number;
+  botId: string;
+  sharedAt: number;
 }
 
 export type MessagePart =
@@ -96,6 +106,7 @@ export type MessagePart =
       connectorId?: string;
       connected?: boolean;
       closed?: boolean;
+      retired?: boolean;
       signedInAt?: number | null;
     }
   | { type: "secret"; requestId: string; botId: string; name: string; envKey: string; description: string; status?: SecretStatus }
@@ -289,7 +300,7 @@ export interface Link {
 }
 
 export type ServerEvent =
-  | { type: "hello"; bots: Bot[]; statuses: BotStatus[]; threads: Thread[]; links: Link[]; screens: ScreenState[]; chromium: boolean; computers: ScreenState[] }
+  | { type: "hello"; bots: Bot[]; statuses: BotStatus[]; threads: Thread[]; links: Link[]; screens: ScreenState[]; chromium: boolean; computers: ScreenState[]; pins?: string[] }
   | { type: "bot"; bot: Bot }
   | { type: "bot.deleted"; botId: string }
   | { type: "status"; status: BotStatus }
@@ -300,6 +311,7 @@ export type ServerEvent =
   | { type: "message.deleted"; threadId: string; messageId: string }
   | { type: "link.start"; link: Link }
   | { type: "link.end"; linkId: string }
+  | { type: "pins"; ids: string[] }
   | { type: "devices" }
   | { type: "connectors" }
   | { type: "providers" }

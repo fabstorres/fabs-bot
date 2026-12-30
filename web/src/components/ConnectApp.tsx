@@ -40,6 +40,8 @@ export function ConnectorCard({ part, index, message }: CardProps) {
   const bot = useStore((s) => s.bots.find((b) => b.id === part.botId));
   const online = useStore(isConnected);
   const connectorsVersion = useStore((s) => s.connectorsVersion);
+  const inChat = useStore((s) => !!s.threads.find((t) => t.id === message.threadId)?.memberIds.includes(part.botId));
+  const retired = part.retired || !inChat;
   const [open, setOpen] = useState(false);
   const [adding, setAdding] = useState<Connector | null>(null);
   const checkLive = !!part.connected && !!part.connectorId;
@@ -54,12 +56,16 @@ export function ConnectorCard({ part, index, message }: CardProps) {
   const working = accounts.filter((c) => !needsAuth(c.id) && !pendingText(c.id));
   const current = own ?? working[0];
   const id = current?.id ?? part.connectorId;
-  const attached = checkLive && !!bot?.connectorIds.includes(id!) && (!live || !!current) && !needsAuth(id!);
+  const attached = !retired && checkLive && !!bot?.connectorIds.includes(id!) && (!live || !!current) && !needsAuth(id!);
   const unconfirmed = pendingText(id);
   const name = current?.name ?? part.name;
   const addId = `add-account-${message.id}-${index}`;
   const stopAdding = () => closeAndFocus(() => setAdding(null), addId);
   const canAdd = !!current && accountOf(current, accessOf(id)).possible;
+  if (retired && (open || adding)) {
+    setOpen(false);
+    setAdding(null);
+  }
   return (
     <div className="flex w-full max-w-md flex-col gap-2">
       <div role="group" aria-label={`App: ${name}`} className="flex flex-wrap items-center justify-end gap-3 rounded-3xl border bg-background p-4">
@@ -76,7 +82,11 @@ export function ConnectorCard({ part, index, message }: CardProps) {
             )}
           </div>
         </div>
-        {!attached ? (
+        {retired ? (
+          <span role="status" className="text-sm font-medium text-muted-foreground">
+            Closed
+          </span>
+        ) : !attached ? (
           <Button className="rounded-full" aria-label={`Connect ${name}`} disabled={!online || !bot} onClick={() => setOpen(true)}>
             Connect
           </Button>
@@ -106,8 +116,8 @@ export function ConnectorCard({ part, index, message }: CardProps) {
         )}
         {adding && bot && <ConnectFlow part={part} index={index} message={message} bot={bot} from={adding} onClose={stopAdding} />}
       </div>
-      <p className="px-4 text-xs text-muted-foreground">{accessCaption(bot, botName)}</p>
-      {open && bot && <ConnectFlow part={part} index={index} message={message} bot={bot} onClose={() => setOpen(false)} />}
+      {!retired && <p className="px-4 text-xs text-muted-foreground">{accessCaption(bot, botName)}</p>}
+      {open && bot && !retired && <ConnectFlow part={part} index={index} message={message} bot={bot} onClose={() => setOpen(false)} />}
     </div>
   );
 }

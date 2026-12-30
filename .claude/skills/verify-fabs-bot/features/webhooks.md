@@ -5,7 +5,7 @@ A group chat can have one outgoing webhook: an endpoint the user sets up, with a
 ## Sub-features
 
 - `webhook-setup-card` lets a bot post a `Webhook setup` card (`setup_webhook`) whose `Set up webhook` button opens the dialog.
-- `webhook-dialog` sets the endpoint from `More` → `Outgoing webhook` in a group (not in 1:1s): Endpoint URL and Signing secret are password fields, never prefilled after saving, with signature header, Hex / Base64 encoding and an optional prefix. Remove clears it.
+- `webhook-dialog` sets the endpoint from `More` → `Outgoing webhook` in a group (not in 1:1s), or from `Set up outgoing webhook` / `Edit outgoing webhook` in the group's drawer, whose row reads `Set up` or `Not set up`: Endpoint URL and Signing secret are password fields, never prefilled after saving, with signature header, Hex / Base64 encoding and an optional prefix. Remove clears it.
 - `webhook-write-only` keeps the address and secret out of every response the client gets, the thread dump, the server log and ARIA snapshots taken after saving.
 - `webhook-send` delivers `{"requestId","task"}` from the bot that was asked (`send_webhook`), signed when signing is on, and shows `Received by the webhook` with the HTTP status and Fabs Bot's request id. Nothing from the receiver's reply is shown or passed to the bot.
 - `webhook-errors` shows `Not delivered to the webhook` with `HTTP <code>`, a redirect that isn't followed, `No answer within 10 seconds`, `Couldn't reach the endpoint`, or `Stopped before the endpoint answered` (Stop pressed mid-send, or the server restarted during it), never the response body.
@@ -16,7 +16,7 @@ A group chat can have one outgoing webhook: an endpoint the user sets up, with a
 
 ## How to get to it (user POV)
 
-- In a group chat, open `More` → `Outgoing webhook`.
+- In a group chat, open `More` → `Outgoing webhook`, or the header pill → `Details` → `Set up` (`Edit` once it's set up).
 - Ask a bot in a group to set up the webhook, then tap `Set up webhook` on its card.
 - @mention a bot in a group and ask it to send a task to the webhook.
 

@@ -964,6 +964,7 @@ async function browserStart(s: State) {
     `--user-data-dir=${profile}`,
     `--window-size=${w},${h}`,
     "--hide-scrollbars",
+    "--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4",
     "--no-first-run",
     "--no-default-browser-check",
     "--disable-gpu",

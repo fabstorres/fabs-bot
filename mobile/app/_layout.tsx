@@ -20,6 +20,7 @@ export default function Root() {
             <Stack.Screen name="index" />
             <Stack.Screen name="chat/[id]" />
             <Stack.Screen name="bot/[id]/index" />
+            <Stack.Screen name="bot/[id]/avatar" />
             <Stack.Screen name="bot/[id]/computer" />
             <Stack.Screen name="bot/[id]/edit" />
             <Stack.Screen name="bot/[id]/files" />

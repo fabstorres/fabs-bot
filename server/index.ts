@@ -16,10 +16,11 @@ import { botSaved, checkConnector, connectorSaved, connectorStatus, dropDraft, f
 import { getLinks, getStatuses, publish, subscribe } from "./bus";
 import { closeAllComputers, computerState, computerViewerMessage, forgetComputer, listComputers, releaseComputer, unwatchComputer, watchComputer } from "./computer";
 import { handleMcp, decideApproval } from "./mcp";
+import { library } from "./library";
 import { ensureBotMemory, ensureSharedUserMemory } from "./memory";
 import { SignInError, access, configureClient, forget, signOut, startSignIn, usesConfiguredClient } from "./oauth";
 import { realPathWithin, within } from "./paths";
-import { AUTO_CONTINUE, autoContinue, bringInBot, directThread, editMessageParts, greet, isPendingSecret, noteRename, postUserMessage, removeBot, replyToCard, resumeSavedTurns, settleStatusesIn, settleWait, stopStartingTurns, stopTurns, turnsEnded } from "./orchestrator";
+import { AUTO_CONTINUE, autoContinue, bringInBot, directThread, editMessageParts, greet, isPendingSecret, isRetired, noteRename, postUserMessage, removeBot, removeFromGroup, replyToCard, resumeSavedTurns, settleStatusesIn, settleWait, stopStartingTurns, stopTurns, turnsEnded } from "./orchestrator";
 import { isProviderId, launchFor, providerInfo, providers, providerSettings, signOut as signOutProvider, startSignIn as startProviderSignIn, updateProvider } from "./providers";
 import { clearAskHooks } from "./providers/agy";
 import { scanClaudeInventory } from "./providers/claude";
@@ -359,6 +360,14 @@ route("GET", "/api/bots/:id/file", (_r, p, url) => {
   });
 });
 
+function pin(id: string, pinned: boolean) {
+  const ids = db.setPinned(id, pinned);
+  publish({ type: "pins", ids });
+  return json(ids);
+}
+route("PUT", "/api/pins/:id", (_r, p) => (db.canPin(p.id!) ? pin(p.id!, true) : bad("not found", 404)));
+route("DELETE", "/api/pins/:id", (_r, p) => pin(p.id!, false));
+
 route("GET", "/api/threads", () => json(db.listThreads()));
 route("POST", "/api/threads", async (req) => {
   const b = await body<{ botIds: string[]; text?: string; title?: string; fileIds?: string[] }>(req);
@@ -426,6 +435,12 @@ route("POST", "/api/threads/:id/read", (_r, p) => {
   if (t) publish({ type: "thread", thread: t });
   return json({ ok: true });
 });
+route("POST", "/api/threads/:id/unread", (_r, p) => {
+  const t = db.getThread(p.id!);
+  if (!t) return bad("not found", 404);
+  if (!t.unread) publish({ type: "thread", thread: db.updateThread(t.id, { unread: 1 })! });
+  return json({ ok: true });
+});
 route("POST", "/api/threads/:id/stop", (_r, p) => {
   stopTurns(p.id!);
   return json({ ok: true });
@@ -435,10 +450,23 @@ route("POST", "/api/threads/:id/members", async (req, p) => {
   const thread = bringInBot(p.id!, String(botId), API);
   return thread ? json(thread) : bad("not found", 404);
 });
+route("DELETE", "/api/threads/:id/members/:botId", (_r, p) => {
+  const thread = db.getThread(p.id!);
+  if (thread?.kind !== "group") return bad("not found", 404);
+  if (!thread.memberIds.includes(p.botId!)) return json(thread);
+  if (thread.memberIds.length === 1) return bad("A group needs at least one bot.", 409);
+  return json(removeFromGroup(thread.id, p.botId!));
+});
+route("GET", "/api/threads/:id/library", async (_r, p) => json(await library(p.id!)));
 
 function webhookSettings(threadId: string): WebhookSettings {
   const w = db.getWebhook(threadId);
   return { configured: !!w, signing: { enabled: !!w?.secret, header: w?.header ?? "", encoding: w?.encoding ?? "hex", prefix: w?.prefix ?? "" } };
+}
+
+function webhookChanged(threadId: string) {
+  publish({ type: "thread", thread: db.getThread(threadId)! });
+  return json(webhookSettings(threadId));
 }
 
 function groupThread(id: string) {
@@ -463,12 +491,12 @@ route("PUT", "/api/threads/:id/webhook", async (req, p) => {
   if (signing && !isSignatureHeader(header)) return bad("Give the signature header a name like X-Signature, using letters, digits and dashes.");
   if (!isSignaturePrefix(prefix)) return bad("The prefix can be up to 32 characters, with no spaces.");
   db.saveWebhook({ threadId: thread.id, url, secret, header, encoding: b.encoding === "base64" ? "base64" : "hex", prefix });
-  return json(webhookSettings(thread.id));
+  return webhookChanged(thread.id);
 });
 route("DELETE", "/api/threads/:id/webhook", (_r, p) => {
   const thread = groupThread(p.id!);
   db.deleteWebhook(thread.id);
-  return json(webhookSettings(thread.id));
+  return webhookChanged(thread.id);
 });
 
 route("POST", "/api/messages/:id/answer", async (req, p) => {
@@ -510,6 +538,7 @@ route("POST", "/api/messages/:id/connector", async (req, p) => {
   const m = db.getMessage(p.id!);
   const part = m?.parts[partIndex];
   if (!m || part?.type !== "connector") return bad("not found", 404);
+  if (isRetired(m, part)) return bad("that bot is no longer in this chat", 409);
   const c = findConnector(String(connectorId));
   const bot = db.getBot(part.botId);
   if (!c || !bot) return bad("not found", 404);
@@ -848,6 +877,7 @@ const websocket = {
       screens: listScreens(),
       chromium: !!findChromium(),
       computers: listComputers(),
+      pins: db.listPins(),
     };
     ws.send(JSON.stringify(hello));
     ws.send(JSON.stringify(heartbeat));

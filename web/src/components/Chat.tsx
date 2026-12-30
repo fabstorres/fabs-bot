@@ -1,16 +1,18 @@
-import { type ReactNode, type RefObject, type UIEvent, useId, useRef, useState } from "react";
+import { type ReactNode, type RefObject, type UIEvent, useRef, useState } from "react";
 import { ArrowUp, ChevronLeft, Ellipsis, LoaderCircle, Mic, Paperclip, Pencil, Square, Trash2, UserPlus, Webhook, X } from "lucide-react";
 import { mentionedBots } from "../../../shared/mentions";
 import { openQuestion } from "../../../shared/questions";
 import { shownSurface, usingScreen } from "../../../shared/screens";
 import type { Bot, Thread } from "../../../shared/types";
 import { api, isImage } from "../api";
+import { botPaint } from "../botColor";
 import { toast } from "sonner";
-import { attachFiles, enterThread, goBack, isConnected, openModal, threadTitle, togglePanel, updateAttachments, useStore } from "../store";
+import { attachFiles, enterThread, goBack, isConnected, markRead, openModal, threadTitle, togglePanel, updateAttachments, useStore } from "../store";
 import { useNow } from "../hooks";
 import { canDictate, useDictation } from "./useDictation";
 import { accentStyle, useTheme } from "../theme";
 import { AvatarStack, BotAvatar, LiveAvatar } from "./BotAvatar";
+import { DeleteThread } from "./DeleteDialogs";
 import { MentionInput, type MentionInputHandle } from "./MentionInput";
 import { MessageList } from "./Messages";
 import { Modal } from "./Modal";
@@ -47,7 +49,7 @@ export function Chat({ thread, side = false }: { thread: Thread; side?: boolean 
   const multi = thread.kind !== "direct";
   const title = threadTitle(thread, bots);
   const tint = accent === "bot" && thread.kind === "direct" && members[0] ? accentStyle(members[0].color) : undefined;
-  const hasDesk = members.length > 0 && thread.kind !== "backchannel" && !side;
+  const hasDesk = (members.length > 0 || thread.kind === "group") && thread.kind !== "backchannel" && !side;
   const hasWindowControls = !!pcBridge?.windowControls;
   const [selectedCard, setSelectedCard] = useState<{ messageId: string; index: number } | null>(null);
   const pickedCard: OpenQuestion = selectedCard
@@ -61,7 +63,7 @@ export function Chat({ thread, side = false }: { thread: Thread; side?: boolean 
 
   return (
     <section
-      className={cn("@container flex h-full min-w-0 flex-1 flex-col bg-background", side && "md:hidden md:w-[360px] md:flex-none md:border-l md:@[40rem]:flex")}
+      className={cn("@container flex h-full min-w-0 flex-1 flex-col bg-background max-md:has-[+aside]:invisible", side && "md:hidden md:w-[360px] md:flex-none md:border-l md:@[40rem]:flex")}
       style={tint}
       role="region"
       aria-label={`Thread with ${title}`}
@@ -94,7 +96,7 @@ export function Chat({ thread, side = false }: { thread: Thread; side?: boolean 
         </div>
       </header>
 
-      <div className="flex flex-1 flex-col-reverse overflow-y-auto px-4 pt-4 pb-5" role="log" aria-label="Conversation" onScroll={snapToBottom}>
+      <div className="flex flex-1 flex-col-reverse overflow-y-auto px-4 pt-4 pb-7" role="log" aria-label="Conversation" onScroll={snapToBottom}>
         <div className="mx-auto flex w-full max-w-5xl flex-[1_0_auto] flex-col gap-2">
           {thread.kind === "backchannel" && (
             <p className="mx-auto w-full max-w-3xl py-2 text-center text-[13px] text-muted-foreground">
@@ -147,13 +149,13 @@ function ThreadPill({ thread, members, title, side, hasDesk }: { thread: Thread;
   );
   if (!hasDesk) return <div className={className}>{content}</div>;
   return (
-    <DeskPill members={members} className={className}>
+    <DeskPill members={members} hint={thread.kind === "group" ? "Open the group's details, library and members" : "Open the bot's desk and routines"} className={className}>
       {content}
     </DeskPill>
   );
 }
 
-function DeskPill({ members, className, children }: { members: Bot[]; className: string; children: ReactNode }) {
+function DeskPill({ members, hint, className, children }: { members: Bot[]; hint: string; className: string; children: ReactNode }) {
   const panelOpen = useStore((s) => s.panelOpen);
   const screens = useStore((s) => s.screens);
   const computers = useStore((s) => s.computers);
@@ -169,14 +171,14 @@ function DeskPill({ members, className, children }: { members: Bot[]; className:
         "cursor-pointer transition-colors outline-none hover:bg-accent focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 active:bg-accent/80",
         panelOpen && "bg-accent",
       )}
-      title={busy ? `${busy.name} is using its ${busyOn}` : "Open the bot's desk and routines"}
+      title={busy ? `${busy.name} is using its ${busyOn}` : hint}
       id="open-desk"
       aria-label="Open desk"
       aria-pressed={panelOpen}
       onClick={togglePanel}
     >
       {children}
-      {busy && <span className="size-2 flex-none rounded-full" style={{ background: busy.color }} role="img" aria-label={`${busy.name} is using its ${busyOn}`} />}
+      {busy && <span className="size-2 flex-none rounded-full" style={{ background: botPaint(busy.color) }} role="img" aria-label={`${busy.name} is using its ${busyOn}`} />}
     </button>
   );
 }
@@ -246,72 +248,19 @@ function ThreadMenu({ thread, members }: { thread: Thread; members: Bot[] }) {
         </DropdownMenuItem>
       </DropdownMenuContent>
       {renaming && <RenameThread thread={thread} trigger={more} onClose={() => setRenaming(false)} />}
-      {deleting && <DeleteThread thread={thread} members={members} trigger={more} onClose={() => setDeleting(false)} />}
+      {deleting && (
+        <DeleteThread
+          thread={thread}
+          onDeleted={() => {
+            setDeleting(false);
+            goBack();
+          }}
+          onClose={() => setDeleting(false)}
+          onClosed={() => more.current?.focus()}
+        />
+      )}
       {webhook && <WebhookDialog threadId={thread.id} trigger={more} onClose={() => setWebhook(false)} />}
     </DropdownMenu>
-  );
-}
-
-function DeleteThread({ thread, members, trigger, onClose }: { thread: Thread; members: Bot[]; trigger: RefObject<HTMLButtonElement | null>; onClose(): void }) {
-  const bots = useStore((s) => s.bots);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const listId = useId();
-
-  async function remove() {
-    setBusy(true);
-    setError("");
-    try {
-      await api.del(`/api/threads/${thread.id}`);
-      onClose();
-      goBack();
-    } catch (e) {
-      setError((e as Error).message);
-      setBusy(false);
-    }
-  }
-
-  return (
-    <Modal
-      title={`Delete “${threadTitle(thread, bots)}”?`}
-      onClose={() => !busy && onClose()}
-      onCloseAutoFocus={(e) => {
-        e.preventDefault();
-        trigger.current?.focus();
-      }}
-    >
-      <div className="flex flex-col gap-4">
-        <p className="text-muted-foreground">This deletes the thread and all its messages.</p>
-        <div className="flex flex-col gap-2">
-          <p id={listId} className="text-sm font-medium">
-            Bots in this thread
-          </p>
-          <ul aria-labelledby={listId} className="flex flex-col gap-2">
-            {members.map((m) => (
-              <li key={m.id} className="flex items-center gap-2">
-                <BotAvatar shape={m.shape} color={m.color} size={24} /> {m.name}
-              </li>
-            ))}
-          </ul>
-        </div>
-        <p className="text-muted-foreground">
-          {thread.kind === "direct" ? "The bot stays, and so does its work on disk." : "Each bot's 1:1 chat with you stays, and so does their work on disk."}
-        </p>
-        {error && (
-          <p role="alert" className="text-sm text-failing">
-            {error}
-          </p>
-        )}
-        <div className="flex justify-end gap-2">
-          <Button type="button" variant="ghost" disabled={busy} onClick={onClose}>
-            Cancel
-          </Button>
-          <Button type="button" variant="destructive" className="rounded-full px-6" disabled={busy} onClick={remove}>
-            Delete
-          </Button>
-        </div>
-      </div>
-    </Modal>
   );
 }
 
@@ -406,6 +355,7 @@ function Composer({ thread, members, working, card, onClearCard }: { thread: Thr
     const answering = card && !files.length && mentionedBots(body, bots).every((b) => b.id === card.message.botId);
     const joining = answering || thread.kind !== "group" ? [] : mentionedBots(body, bots).filter((b) => !thread.memberIds.includes(b.id));
     for (const b of joining) await api.post(`/api/threads/${thread.id}/members`, { botId: b.id });
+    markRead(thread.id).catch(() => {});
     const sending = files;
     const message = { text: body, fileIds: sending.map((f) => f.fileId) };
     redraft("");
