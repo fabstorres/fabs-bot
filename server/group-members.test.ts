@@ -88,6 +88,47 @@ test("a round goes on past bots that were removed while they worked or before th
   expect(calls("Next")).toBe(0);
 });
 
+test("a bot removed and added again during a round has lost its place in it, also in the saved one", async () => {
+  const finish = Promise.withResolvers<void>();
+  const slow = bot("Slow", async (emit, _turn, call) => {
+    if (call === 1) await finish.promise;
+    emit({ type: "text", text: "Slow is here." });
+  });
+  const [back, after] = [bot("Back", says("Back is here.")), bot("After", says("After is here."))];
+  const thread = group(slow, back, after);
+  await postUserMessage(thread.id, text("roll call"));
+  await until(() => calls("Slow") === 1);
+  removeFromGroup(thread.id, back.id);
+  bringInBot(thread.id, back.id);
+  expect(db.savedTurns().filter((t) => t.threadId === thread.id).map((t) => t.opts)).toMatchObject([{ round: { next: [after.id] } }]);
+  finish.resolve();
+  await until(() => lines(thread.id).includes("After is here."));
+  await postUserMessage(thread.id, text("again"));
+  await until(() => calls("Back") === 1);
+
+  expect(lines(thread.id)).toEqual(["roll call", "Slow is here.", "Back left the chat", "After is here.", "again", "Slow is here.", "After is here.", "Back is here."]);
+});
+
+test("a turn that waits for a teammate after a restart is dropped when its bot leaves, even if the bot is back before it starts", async () => {
+  const answer = Promise.withResolvers<void>();
+  const [asker, helper] = [bot("Resumed"), bot("Helper", () => answer.promise)];
+  const [thread, backchannel] = [group(asker, bot("Company")), db.createThread("backchannel", [asker.id, helper.id], "")];
+  const cutOff = db.addMessage({ threadId: thread.id, author: "bot", botId: asker.id, parts: text("Asking Helper."), status: "error" });
+  db.addMessage({ threadId: thread.id, author: "user", parts: text("and?") });
+  const question = db.addMessage({ threadId: backchannel.id, author: "bot", botId: asker.id, fromBotId: asker.id, parts: text("Ready?") });
+  const turn = db.saveTurn(thread.id, asker.id, { priority: "user" });
+  db.startSavedTurn(turn, [cutOff.id], { priority: "user" });
+  db.saveTurn(backchannel.id, helper.id, { depth: 1, triggerMessageId: question.id }, turn);
+  resumeSavedTurns();
+  await until(() => calls("Helper") === 1);
+  removeFromGroup(thread.id, asker.id);
+  bringInBot(thread.id, asker.id);
+  answer.resolve();
+  await until(() => !isBusy(thread.id, asker.id));
+
+  expect(calls("Resumed")).toBe(0);
+});
+
 test("a bot added again while its old turn is still winding down starts fresh and last in line", async () => {
   const wound = Promise.withResolvers<void>();
   const returning = bot("Returning", async (emit, _turn, call) => {

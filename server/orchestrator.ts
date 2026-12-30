@@ -67,6 +67,11 @@ interface RoutineRun {
   prevUpdatedAt: number;
 }
 const routineRuns = new Set<RoutineRun>();
+interface Round {
+  afterSeq: number;
+  next: string[];
+}
+const rounds = new Map<Round, string>();
 const waits = new Map<string, (() => void) | undefined>();
 const waking = new Set<string>();
 /** Running turn count per bot. */
@@ -110,7 +115,7 @@ export interface TurnOptions {
   routine?: { name: string; prompt: string; prevPreview?: string; prevUpdatedAt?: number };
   priority?: "user" | "background";
   triggerMessageId?: string;
-  round?: { afterSeq: number; next: string[] };
+  round?: Round;
   wait?: Wait;
 }
 
@@ -185,7 +190,8 @@ async function drain(threadId: string, botId: string) {
       for (const t of waiting) cancelWait(t.id);
       const note = turn.saved.afterLimit ? AFTER_LIMIT : turn.saved.cutOff && stopCount(threadId) === turn.stopAt ? await cutOffNote(threadId, turn.saved) : "";
       if (!startsTurns) throw new ServerStopping("Fabs Bot is stopping.");
-      const reply = stopCount(threadId) === turn.stopAt ? await executeTurn(threadId, botId, turn.opts, turn.saved, note) : null;
+      const wanted = stopCount(threadId) === turn.stopAt && db.savedTurn(turn.saved.id);
+      const reply = wanted ? await executeTurn(threadId, botId, turn.opts, turn.saved, note) : null;
       if (turn.saved.askedBy && stopCount(threadId) === turn.stopAt && db.savedTurn(turn.saved.id)) db.noteSavedTurn(turn.saved.askedBy, helperNote(botId, threadId, reply));
       if (!waits.has(turn.saved.id)) db.forgetTurn(turn.saved.id);
       turn.done.resolve(reply);
@@ -252,10 +258,22 @@ export function removeBot(botId: string) {
   db.deleteBot(botId);
 }
 
+function leaveRounds(threadId: string, botId: string) {
+  const leave = (round: Round) => (round.next = round.next.filter((id) => id !== botId));
+  for (const [round, roundThreadId] of rounds) if (roundThreadId === threadId) leave(round);
+  for (const turn of db.savedTurns()) {
+    const opts = turn.opts as TurnOptions;
+    if (turn.threadId !== threadId || !opts.round?.next.includes(botId)) continue;
+    leave(opts.round);
+    db.saveTurnOptions(turn.id, opts);
+  }
+}
+
 export function removeFromGroup(threadId: string, botId: string) {
   const left = key(threadId, botId);
   for (const turn of waitingTurns()) if (turn.threadId === threadId && turn.botId === botId) endWait(turn.id);
   dropTurns((k) => k === left);
+  leaveRounds(threadId, botId);
   live.delete(left);
   db.removeMember(threadId, botId);
   for (const m of db.listMessages(threadId)) if (m.botId === botId && m.parts.some((p) => isOpenCard(p) || isOpenSecret(p))) editMessageParts(m.id, closeCards);
@@ -1278,12 +1296,18 @@ export async function replyToCard(card: Message, text: string, extra: MessagePar
 
 async function groupRound(threadId: string, afterSeq: number, botIds: string[], first?: Saved) {
   const queuedAt = stopCount(threadId);
-  for (const [i, botId] of botIds.entries()) {
-    if (stopCount(threadId) !== queuedAt) return;
-    const opts: TurnOptions = { canPass: true, round: { afterSeq, next: botIds.slice(i + 1) } };
-    const saved = i === 0 && first ? first : { id: db.saveTurn(threadId, botId, opts) };
-    await runTurn(threadId, botId, opts, saved);
-    if (db.savedTurn(saved.id) && !waits.has(saved.id)) return;
+  const round: Round = { afterSeq, next: [...botIds] };
+  rounds.set(round, threadId);
+  try {
+    for (let botId = round.next.shift(), resumed = first; botId; botId = round.next.shift(), resumed = undefined) {
+      if (stopCount(threadId) !== queuedAt) return;
+      const opts: TurnOptions = { canPass: true, round };
+      const saved = resumed ?? { id: db.saveTurn(threadId, botId, opts) };
+      await runTurn(threadId, botId, opts, saved);
+      if (db.savedTurn(saved.id) && !waits.has(saved.id)) return;
+    }
+  } finally {
+    rounds.delete(round);
   }
   if (stopCount(threadId) === queuedAt && !db.listMessages(threadId, afterSeq).some((r) => r.author === "bot" && r.status !== "streaming")) {
     systemNote(threadId, "Nobody took this one. @mention a bot to ask them directly.");

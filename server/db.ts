@@ -550,6 +550,9 @@ export function saveTurn(threadId: string, botId: string, opts: object, askedBy:
 export function startSavedTurn(id: string, messageIds: string[], opts: object) {
   db.query("UPDATE saved_turns SET tries = tries + 1, message_ids = ?, opts = ?, held = '[]' WHERE id = ?").run(JSON.stringify(messageIds), JSON.stringify(opts), id);
 }
+export function saveTurnOptions(id: string, opts: object) {
+  db.query("UPDATE saved_turns SET opts = ? WHERE id = ?").run(JSON.stringify(opts), id);
+}
 export function holdParts(id: string, parts: MessagePart[]) {
   db.query("UPDATE saved_turns SET held = ? WHERE id = ?").run(JSON.stringify(parts), id);
 }
