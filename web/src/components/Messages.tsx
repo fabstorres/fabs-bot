@@ -113,18 +113,31 @@ export function MessageList({
 }
 
 function keepInView(line: HTMLElement | null) {
-  const log = line?.closest("[role=log]");
+  const log = line?.closest<HTMLElement>("[role=log]");
   const list = line?.parentElement;
-  if (!line || !log || !list) return;
+  if (!line || !log || !list || log.scrollTop !== 0) return;
   const last = list.lastElementChild;
-  let position = log.scrollTop;
-  const loading = new ResizeObserver(() => {
-    if (log.scrollTop !== position || list.lastElementChild !== last) return loading.disconnect();
-    if (line.getBoundingClientRect().top < log.getBoundingClientRect().top) line.scrollIntoView();
+  let position = 0;
+  const show = () => {
+    if (position !== 0 || line.getBoundingClientRect().top < log.getBoundingClientRect().top) line.scrollIntoView();
     position = log.scrollTop;
-  });
-  loading.observe(list);
-  return () => loading.disconnect();
+  };
+  const release = () => {
+    resizes.disconnect();
+    log.removeEventListener("scroll", hold);
+    log.style.overflowAnchor = "";
+  };
+  const hold = () => {
+    const following = position === 0 && list.querySelector("[data-status=streaming]");
+    if (following || log.scrollTop !== position || list.lastElementChild !== last) release();
+    else show();
+  };
+  const resizes = new ResizeObserver(hold);
+  resizes.observe(list);
+  log.addEventListener("scroll", hold);
+  log.style.overflowAnchor = "none";
+  show();
+  return release;
 }
 
 function UnreadLine() {
