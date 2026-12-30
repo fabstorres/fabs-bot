@@ -407,8 +407,8 @@ function readWatched() {
   if (chat?.firstUnreadId && !chat.markedUnread && !marking.has(chat.id) && document.hasFocus()) markRead(chat.id).catch(() => {});
 }
 
-export async function markRead(threadId: string) {
-  await marking.get(threadId)?.catch(() => {});
+export function markRead(threadId: string) {
+  marking.get(threadId)?.finally(() => markRead(threadId)).catch(() => {});
   return api.post(`/api/threads/${threadId}/read`);
 }
 
