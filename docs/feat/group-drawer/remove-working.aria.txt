@@ -1,0 +1,8 @@
+- region "Notifications alt+T"
+- dialog "Remove Design?":
+  - heading "Remove Design?" [level=2]
+  - paragraph: Remove Design?
+  - paragraph: Design is working in this chat. Removing it stops that work. Its messages stay.
+  - button "Cancel"
+  - button "Remove"
+  - button "Close"
