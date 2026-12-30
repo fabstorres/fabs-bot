@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Bot, Connector } from "../shared/types";
@@ -10,9 +10,10 @@ process.env.FABS_DATA_DIR = join(scratch, "data");
 process.env.FABS_WORK_ROOT = join(scratch, "work");
 const { duplicateName, matchApp, sameDestination } = await import("../shared/connectors");
 const { CONNECTOR_PRESETS } = await import("../shared/templates");
-const { checkConnector, connectorSaved, connectorsForRun, connectorStatus, dropDraft, findConnector, finishConnectorSignIn, holdDraft, keepDraft, keepSaved, scrubSecrets, withoutValues } = await import("./connectors");
-const { access, bearer, configureClient, finishSignIn, forget, renew, startSignIn } = await import("./oauth");
+const { checkConnector, connectorSaved, connectorsForRun, connectorStatus, dropDraft, findConnector, finishConnectorSignIn, holdDraft, keepDraft, keepSaved, renameDraft, scrubSecrets, withoutValues } = await import("./connectors");
+const { access, bearer, configureClient, finishSignIn, forget, forgetOrphans, renew, startSignIn } = await import("./oauth");
 const { providers } = await import("./providers");
+const { DATA_DIR } = await import("./config");
 const db = await import("./db");
 
 const connector = (patch: Partial<Connector>): Connector => ({
@@ -124,6 +125,106 @@ test("a new account is saved only once its sign-in works, and a dropped one stay
     server.stop(true);
     await forget(connector({ id: "approved" }));
     db.deleteConnector("approved");
+  }
+});
+
+test("a held account is saved only after the app itself said yes, and a finished sign-in whose name is taken stays held for a new name", async () => {
+  const server = Bun.serve({
+    port: 0,
+    hostname: "127.0.0.1",
+    fetch: (req) => {
+      const { origin, pathname } = new URL(req.url);
+      if (pathname === "/yes") return Response.json({});
+      if (pathname === "/broken") return new Response(null, { status: 500 });
+      if (pathname === "/.well-known/oauth-protected-resource/mcp") return Response.json({ resource: `${origin}/mcp`, authorization_servers: [origin] });
+      if (pathname === "/.well-known/oauth-authorization-server") return Response.json({ authorization_endpoint: `${origin}/authorize`, token_endpoint: `${origin}/token` });
+      if (pathname === "/token") return Response.json({ access_token: "made-up" });
+      return new Response(null, { status: 401 });
+    },
+  });
+  const ids = ["broken", "refused", "yes", "mcp"];
+  const saved = () => db.listConnectors().flatMap((c) => (ids.includes(c.id) ? c.name : []));
+  const hold = (id: string, headers = {}) => holdDraft(connector({ id, name: id === "mcp" ? "YES " : id, url: `${server.url}${id}`, headers }));
+  try {
+    for (const id of ["broken", "refused"]) {
+      const draft = hold(id, { Authorization: "Bearer made-up" });
+      expect(keepDraft(draft)).not.toBe("");
+      await checkConnector(draft);
+      expect(keepDraft(draft)).not.toBe("");
+    }
+    expect(saved()).toEqual([]);
+    const accepted = hold("yes", { Authorization: "Bearer made-up" });
+    await checkConnector(accepted);
+    expect(keepDraft(accepted)).toBe("");
+
+    const clash = hold("mcp");
+    configureClient(clash, "test-client");
+    const state = new URL(await startSignIn(clash, "http://127.0.0.1/oauth/callback")).searchParams.get("state")!;
+    expect(keepDraft(clash)).toContain("Sign in");
+    await finishConnectorSignIn(new URLSearchParams({ state, code: "ok" }));
+    expect(saved()).toEqual(["yes"]);
+    expect(access(clash).auth).toBe("signed-in");
+    renameDraft("mcp", "yes (work)");
+    expect(keepDraft(findConnector("mcp")!)).toBe("");
+    expect(saved()).toEqual(["yes", "yes (work)"]);
+  } finally {
+    server.stop(true);
+    for (const id of ids) {
+      await dropDraft(id);
+      await forget(connector({ id }));
+      db.deleteConnector(id);
+    }
+  }
+});
+
+test("a token that arrives after the account was dropped is revoked and never stored, and a start clears entries without a saved account", async () => {
+  const asked = Promise.withResolvers<void>();
+  const answer = Promise.withResolvers<void>();
+  const revoked: (string | null)[] = [];
+  const server = Bun.serve({
+    port: 0,
+    hostname: "127.0.0.1",
+    fetch: async (req) => {
+      const { origin, pathname } = new URL(req.url);
+      if (pathname === "/.well-known/oauth-protected-resource/mcp") return Response.json({ resource: `${origin}/mcp`, authorization_servers: [origin] });
+      if (pathname === "/.well-known/oauth-authorization-server")
+        return Response.json({ authorization_endpoint: `${origin}/authorize`, token_endpoint: `${origin}/token`, revocation_endpoint: `${origin}/revoke` });
+      if (pathname === "/revoke") {
+        revoked.push(new URLSearchParams(await req.text()).get("token"));
+        return Response.json({});
+      }
+      if (pathname !== "/token") return new Response(null, { status: 401 });
+      asked.resolve();
+      await answer.promise;
+      return Response.json({ access_token: "late-access", refresh_token: "late-refresh" });
+    },
+  });
+  const file = () => readFileSync(join(DATA_DIR, "connector-auth.json"), "utf8");
+  const hold = (id: string) => {
+    const draft = holdDraft(connector({ id, name: id, url: `${server.url}mcp` }));
+    configureClient(draft, "test-client", `secret-of-${id}`);
+    return draft;
+  };
+  try {
+    const state = new URL(await startSignIn(hold("late"), "http://127.0.0.1/oauth/callback")).searchParams.get("state")!;
+    const page = finishConnectorSignIn(new URLSearchParams({ state, code: "ok" })).catch((e: Error) => e.message);
+    await asked.promise;
+    await dropDraft("late");
+    answer.resolve();
+    expect(await page).toBe("Sign-in to late was cancelled.");
+    expect(revoked).toEqual(["late-refresh", "late-access"]);
+    expect(file()).not.toContain("late");
+
+    hold("abandoned");
+    configureClient(db.saveConnector(connector({ id: "kept", name: "kept" })), "test-client", "secret-of-kept");
+    forgetOrphans(db.listConnectors().map((c) => c.id));
+    expect(file()).not.toContain("secret-of-abandoned");
+    expect(file()).toContain("secret-of-kept");
+  } finally {
+    server.stop(true);
+    await dropDraft("abandoned");
+    await forget(connector({ id: "kept" }));
+    db.deleteConnector("kept");
   }
 });
 
