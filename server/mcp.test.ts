@@ -107,6 +107,24 @@ test("ask_user adds one Something else row for allowOther, even when the bot alr
   expect(listed.parts).toEqual([{ type: "question", question: "Fruit?", options: ["Mango", "something else"] }]);
 });
 
+test("ask_user posts a list of questions as one set, or none of them when one is bad or there are too many", async () => {
+  const caller = bot("Quizzer");
+  const tone = { question: "Tone?", options: ["Calm", "Bold"] };
+  const { parts } = await call(caller, "ask_user", { questions: [tone, { question: "Topics?", options: ["Tech", "Food"], multi: true, allowOther: true }] });
+  const setId = parts[0]?.type === "question" ? parts[0].setId : undefined;
+  expect(setId).toBeString();
+  expect(parts).toEqual([
+    { type: "question", ...tone, setId },
+    { type: "question", question: "Topics?", options: ["Tech", "Food", "Something else"], multi: true, setId },
+  ]);
+  for (const questions of [[tone, { question: "Length?", options: ["Short"] }], [tone, null], Array(6).fill(tone)]) {
+    const refused = await call(caller, "ask_user", { questions });
+    expect(refused.result.isError).toBe(true);
+    expect(refused.parts).toEqual([]);
+  }
+  expect((await call(caller, "ask_user", { questions: [tone] })).parts).toEqual([{ type: "question", ...tone }]);
+});
+
 test("a start_group without a kickoff is an error with no approval card and no group, even from the lead", async () => {
   for (const caller of [bot("Helper"), bot("Lead", true)]) {
     const groupsBefore = db.listThreads().filter((t) => t.kind === "group").length;
