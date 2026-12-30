@@ -30,12 +30,13 @@ export function Group({ children }: { children: ReactNode }) {
   );
 }
 
-export function LinkRow({ icon: Icon, label, value, onPress }: { icon?: LucideIcon; label: string; value?: string; onPress(): void }) {
+export function LinkRow({ icon: Icon, label, value, disabled, onPress }: { icon?: LucideIcon; label: string; value?: string; disabled?: boolean; onPress(): void }) {
   const { colors } = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={value ? `${label}, ${value}` : label}
+      disabled={disabled}
       onPress={onPress}
       className="min-h-[52px] flex-row items-center gap-4 px-4 py-2.5 active:bg-foreground/5"
     >

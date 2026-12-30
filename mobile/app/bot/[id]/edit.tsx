@@ -49,7 +49,7 @@ function Edit({ bot }: { bot: Bot }) {
           </Section>
           <Section title="Appearance">
             <Group>
-              <LinkRow label="Avatar" onPress={openAvatar} />
+              <LinkRow label="Avatar" disabled={saving} onPress={openAvatar} />
             </Group>
           </Section>
         </>

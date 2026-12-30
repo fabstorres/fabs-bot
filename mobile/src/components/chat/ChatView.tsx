@@ -99,7 +99,7 @@ function Conversation({ thread, onMenu }: { thread: Thread; onMenu?(): void }) {
   const members = thread.memberIds.map((id) => bots.find((b) => b.id === id)).filter((b): b is Bot => !!b);
   const multi = thread.kind !== "direct";
   const title = threadTitle(thread, bots);
-  const name = members.length === 1 ? members[0]!.name : thread.kind === "backchannel" ? "both bots" : "the group";
+  const name = thread.kind !== "group" && members.length === 1 ? members[0]!.name : thread.kind === "backchannel" ? "both bots" : "the group";
   const items = useMemo(() => buildItems(chat.messages, bots, multi, hourCycle), [chat.messages, bots, multi, hourCycle]);
   const card = draftCard(chat.messages, draft, taken);
   const working = chat.messages.some((m) => m.status === "streaming" || m.parts.some((p) => p.type === "limit" && p.auto && !p.ended));
