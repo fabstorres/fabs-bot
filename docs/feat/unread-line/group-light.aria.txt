@@ -4,7 +4,7 @@
   - button "Open desk": Coffee launch
   - button "More"
   - log "Conversation":
-    - time: Today 9:07 AM
+    - time: Today 7:29 PM
     - paragraph: Can you three get the coffee launch ready for Friday?
     - text: Maple
     - paragraph: Yes. Juno takes the copy and Onyx checks the budget. I'll keep the list.
