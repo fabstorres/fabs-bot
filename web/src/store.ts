@@ -512,6 +512,7 @@ export function toggleSidebar() {
 export function openScreen(botId: string, take = false, surface?: ScreenSurface) {
   moves++;
   set({ screen: { botId, take, openedAt: Date.now(), surface } });
+  if (get().page) closePage();
 }
 
 export const closeScreen = () => set({ screen: null });
