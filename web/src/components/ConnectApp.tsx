@@ -151,7 +151,7 @@ function ConnectFlow({ part, bot, onReady, onClose }: { part: ConnectorPart; bot
       const accounts = own ? [own] : connectors.filter((c) => isAccountOf(part, c));
       if (accounts.length === 1) void flow.proceed(accounts[0]!);
       else if (accounts.length > 1) setChoices(accounts);
-      else if (preset) flow.fill({ ...preset, name: part.name });
+      else if (preset) flow.fill({ ...preset, name: part.name, draft: true });
     } catch (e) {
       toast.error((e as Error).message);
     }
