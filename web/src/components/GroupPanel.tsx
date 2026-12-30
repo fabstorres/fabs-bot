@@ -25,7 +25,7 @@ export function GroupPanel({ thread }: { thread: Thread }) {
     <Drawer label="Group details">
       <div className="flex flex-col items-center gap-3 pt-2 pb-5 text-center">
         <AvatarStack bots={members} size={72} />
-        <h2 className="max-w-full text-lg font-semibold wrap-anywhere">{threadTitle(thread, bots)}</h2>
+        <h2 className="text-lg font-semibold">{threadTitle(thread, bots)}</h2>
       </div>
       <Tabs defaultValue="details" className="gap-5">
         <TabsList className="self-center rounded-full" aria-label="Group sections">
@@ -63,11 +63,11 @@ function Details({ thread, members }: { thread: Thread; members: Bot[] }) {
         <section aria-label={`${bot.name}'s desk`} className="border-t pt-5">
           <div className="mb-4 flex flex-col items-center gap-2">
             <BotPicker members={members} bot={bot} onPick={setPickedId} />
-            <h3 className="font-medium">{bot.name}</h3>
+            <h3 className="text-center font-medium">{bot.name}</h3>
           </div>
           <BotDesk bot={bot} openId={thread.id} />
           <Button variant="outline" className="mt-6 w-full rounded-full" onClick={() => openModal({ kind: "bot", botId: bot.id })}>
-            Edit {bot.name}
+            <span className="truncate">Edit {bot.name}</span>
           </Button>
         </section>
       )}
@@ -227,7 +227,7 @@ function Members({ thread, members, list }: { thread: Thread; members: Bot[]; li
                 void api.post(`/api/threads/${thread.id}/members`, { botId: b.id }).catch((e: Error) => toast.error(`Couldn't add ${b.name}`, { description: e.message }))
               }
             >
-              <BotAvatar shape={b.shape} color={b.color} size={18} /> {b.name}
+              <BotAvatar shape={b.shape} color={b.color} size={18} /> <span className="truncate">{b.name}</span>
             </DropdownMenuItem>
           ))}
           {others.length === 0 && <DropdownMenuItem disabled>Every bot is already in this chat</DropdownMenuItem>}

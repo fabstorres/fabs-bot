@@ -45,7 +45,7 @@ export function Drawer({ label, children }: { label: string; children: ReactNode
           <X className="size-5" />
         </Button>
       </header>
-      <div className="flex-1 overflow-y-auto px-4 pb-6">{children}</div>
+      <div className="flex-1 overflow-y-auto px-4 pb-6 wrap-anywhere">{children}</div>
     </aside>
   );
 }
@@ -90,7 +90,7 @@ export function DeskPanel({ thread }: { thread: Thread }) {
 
   return (
     <Drawer label={`${bot.name}'s desk`}>
-      <div className="flex flex-col items-center gap-3 pt-2 pb-5">
+      <div className="flex flex-col items-center gap-3 pt-2 pb-5 text-center">
         <LiveAvatar bot={bot} size={72} />
         <h2 className="text-lg font-semibold">{bot.name}</h2>
         <BotPicker members={members} bot={bot} onPick={setPickedId} />
