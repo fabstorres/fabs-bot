@@ -347,7 +347,16 @@ async function reload({ id, firstUnreadId }: Thread) {
   readWatched();
 }
 
+const here = (): { view?: View; depth: number } => ({ depth: 0, ...(globalThis.history?.state as object | null) });
+
 let moves = 0;
+let depth = here().depth;
+let closing = false;
+
+function write(view?: View, onTop = false) {
+  if (onTop) history.pushState({ view, depth: ++depth }, "");
+  else history.replaceState({ view, depth }, "");
+}
 
 function show(view: View) {
   moves++;
@@ -369,8 +378,7 @@ function show(view: View) {
 }
 
 function go(view: View, stack: boolean) {
-  if (history.state?.view && !stack) history.replaceState({ ...history.state, view }, "");
-  else history.pushState({ view, stacked: true }, "");
+  write(view, stack || !here().view);
   show(view);
 }
 
@@ -382,7 +390,7 @@ function land(threads: Thread[]) {
   if (get().creating || !wide()) return;
   const latest = threads.find((t) => t.kind !== "backchannel");
   if (!latest) return;
-  history.replaceState({ ...history.state, view: { thread: latest.id } }, "");
+  write({ thread: latest.id });
   show({ thread: latest.id });
 }
 
@@ -409,19 +417,21 @@ function isGone(threadId?: string) {
 
 export function restoreView() {
   if (get().modal?.kind === "delete") closeModal();
-  const view = (history.state as { view?: View } | null)?.view ?? {};
-  if (isGone(view.thread)) return goBack();
   const { page, pageOpener, openThreadId } = get();
-  const closesPage = page && !view.page && view.thread === openThreadId;
-  if (!closesPage) return show(view);
+  depth = here().depth;
+  if (closing && page && openThreadId && here().view?.thread !== openThreadId) write({ thread: openThreadId }, true);
+  closing = false;
+  const { view = {} } = here();
+  if (isGone(view.thread)) return goBack();
+  if (!page || view.page || view.thread !== openThreadId) return show(view);
   flushSync(() => set({ page: null, settings: null, limitsOpen: false }));
   pageOpener?.focus({ preventScroll: true });
   set({ pageOpener: null });
 }
 
 export function goBack() {
-  if (history.state?.stacked && window.navigation?.canGoBack !== false) return void (window.navigation ?? history).back();
-  history.replaceState(null, "");
+  if (depth > 0 && window.navigation?.canGoBack !== false) return void (window.navigation ?? history).back();
+  write();
   show({});
 }
 
@@ -505,19 +515,17 @@ export const closeModal = () => set({ modal: null });
 export function openPage(page: Page) {
   moves++;
   const view: View = { thread: get().openThreadId ?? undefined, page };
-  if (get().page) {
-    history.replaceState({ ...history.state, view }, "");
-    set({ page });
-  } else {
-    history.pushState({ view, stacked: true }, "");
-    set({ page, pageOpener: focusedOpener() });
-  }
+  const opens = !get().page;
+  write(view, opens);
+  set(opens ? { page, pageOpener: focusedOpener() } : { page });
 }
 
 export function closePage() {
-  if (window.navigation?.canGoBack) return void window.navigation.back();
-  const view: View = { thread: get().openThreadId ?? undefined };
-  history.replaceState({ ...history.state, view }, "");
+  if (window.navigation?.canGoBack) {
+    closing = true;
+    return void window.navigation.back();
+  }
+  write({ thread: get().openThreadId ?? undefined });
   restoreView();
 }
 

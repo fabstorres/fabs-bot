@@ -1,6 +1,6 @@
 import { afterEach, expect, spyOn, test } from "bun:test";
 import type { ServerEvent, Thread } from "../../shared/types";
-import { apply, markRead, markUnread, openDirect, retryDelay, startCreating, useStore } from "./store";
+import { apply, markRead, markUnread, openDirect, openPage, openScreen, openThread, restoreView, retryDelay, startCreating, useStore } from "./store";
 
 afterEach(() => {
   Reflect.deleteProperty(globalThis, "document");
@@ -86,5 +86,62 @@ test("a slow bot lookup never replaces a newer choice, and the last of two looku
     expect(useStore.getState()).toMatchObject({ creating: false, openThreadId: "b" });
   } finally {
     Object.assign(globalThis, real);
+  }
+});
+
+function fakeBrowser(wide: boolean) {
+  const real = { fetch: globalThis.fetch, history: globalThis.history, document: globalThis.document, window: globalThis.window };
+  const steps: unknown[] = [null];
+  let at = 0;
+  const go = (by: number) => {
+    at += by;
+    restoreView();
+  };
+  const history = {
+    get state() {
+      return steps[at];
+    },
+    replaceState: (state: unknown) => void (steps[at] = state),
+    pushState: (state: unknown) => void steps.splice(++at, Infinity, state),
+  };
+  const navigation = {
+    get canGoBack() {
+      return at > 0;
+    },
+    get canGoForward() {
+      return at < steps.length - 1;
+    },
+    back: () => go(-1),
+    forward: () => go(1),
+  };
+  Object.assign(globalThis, {
+    fetch: async () => Response.json([]),
+    history,
+    document: { hasFocus: () => true },
+    window: { navigation, matchMedia: () => ({ matches: wide }) },
+  });
+  restoreView();
+  useStore.setState({ loaded: true, bots: [], threads: ["a", "b", "c"].map((id) => ({ id, kind: "group", memberIds: ["bot"] }) as unknown as Thread) });
+  return { navigation, restore: () => Object.assign(globalThis, real) };
+}
+
+const page = { fileId: "f", title: "Plan" };
+
+test("closing a page ends in its own chat with the screen just opened, even if another chat took the step below it", () => {
+  const { navigation, restore } = fakeBrowser(true);
+  try {
+    openThread("a");
+    openPage(page);
+    navigation.back();
+    openThread("b");
+    navigation.forward();
+    expect(useStore.getState()).toMatchObject({ openThreadId: "a", page });
+    openScreen("bot");
+    expect(useStore.getState()).toMatchObject({ openThreadId: "a", page: null, screen: { botId: "bot" } });
+    expect(navigation.canGoForward).toBe(false);
+    navigation.back();
+    expect(useStore.getState().openThreadId).toBe("b");
+  } finally {
+    restore();
   }
 });
