@@ -9,6 +9,7 @@ import type { MdNode } from "../../../shared/mentions";
 import type { LinkPreview, Message } from "../../../shared/types";
 import { api } from "../api";
 import { isConnected, useStore } from "../store";
+import { touch } from "./MessageActions";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -65,13 +66,17 @@ function PreviewedLink({ messageId, link, children, ...props }: AnchorProps & { 
     },
     [messageId, link],
   );
+  const anchor = (
+    <a {...props} ref={askOnceSeen} target="_blank" rel="noreferrer" className={cn(preview !== null && "relative pl-[18px]")}>
+      {preview !== null && <SiteIcon icon={preview?.icon} className="absolute top-[0.18em] left-0 max-w-none select-none" />}
+      {children}
+    </a>
+  );
+  if (touch.matches) return anchor;
   return (
     <HoverCard open={open} onOpenChange={setOpen} openDelay={300} closeDelay={150}>
       <HoverCardTrigger asChild onFocus={(e) => !e.currentTarget.matches(":focus-visible") && e.preventDefault()}>
-        <a {...props} ref={askOnceSeen} target="_blank" rel="noreferrer" className={cn(preview !== null && "relative pl-[18px]")}>
-          {preview !== null && <SiteIcon icon={preview?.icon} className="absolute top-[0.18em] left-0 max-w-none select-none" />}
-          {children}
-        </a>
+        {anchor}
       </HoverCardTrigger>
       {preview && (
         <HoverCardContent
