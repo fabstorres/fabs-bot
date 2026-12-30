@@ -358,6 +358,14 @@ route("GET", "/api/bots/:id/file", (_r, p, url) => {
   });
 });
 
+function pin(id: string, pinned: boolean) {
+  const ids = db.setPinned(id, pinned);
+  publish({ type: "pins", ids });
+  return json(ids);
+}
+route("PUT", "/api/pins/:id", (_r, p) => (db.canPin(p.id!) ? pin(p.id!, true) : bad("not found", 404)));
+route("DELETE", "/api/pins/:id", (_r, p) => pin(p.id!, false));
+
 route("GET", "/api/threads", () => json(db.listThreads()));
 route("POST", "/api/threads", async (req) => {
   const b = await body<{ botIds: string[]; text?: string; title?: string; fileIds?: string[] }>(req);
@@ -423,6 +431,12 @@ route("POST", "/api/threads/:id/messages", async (req, p) => {
 route("POST", "/api/threads/:id/read", (_r, p) => {
   const t = db.updateThread(p.id!, { unread: 0 });
   if (t) publish({ type: "thread", thread: t });
+  return json({ ok: true });
+});
+route("POST", "/api/threads/:id/unread", (_r, p) => {
+  const t = db.getThread(p.id!);
+  if (!t) return bad("not found", 404);
+  if (!t.unread) publish({ type: "thread", thread: db.updateThread(t.id, { unread: 1 })! });
   return json({ ok: true });
 });
 route("POST", "/api/threads/:id/stop", (_r, p) => {
@@ -834,6 +848,7 @@ const websocket = {
       screens: listScreens(),
       chromium: !!findChromium(),
       computers: listComputers(),
+      pins: db.listPins(),
     };
     ws.send(JSON.stringify(hello));
     ws.send(JSON.stringify(heartbeat));

@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import { create } from "zustand";
+import { botPaint, NEUTRAL } from "./botColor";
 
 export type Theme = "light" | "dark" | "system";
 export type Accent = "neutral" | "bot";
@@ -53,6 +54,7 @@ function luminanceOf(rgb: number[]) {
 }
 
 export function nameColor(color: string, dark: boolean) {
+  if (color === NEUTRAL) return botPaint(color);
   if (!isHex(color)) return;
   const background = luminanceOf(dark ? [19, 19, 19] : [255, 255, 255]);
   const contrast = (rgb: number[]) => {

@@ -291,7 +291,7 @@ export interface Link {
 }
 
 export type ServerEvent =
-  | { type: "hello"; bots: Bot[]; statuses: BotStatus[]; threads: Thread[]; links: Link[]; screens: ScreenState[]; chromium: boolean; computers: ScreenState[] }
+  | { type: "hello"; bots: Bot[]; statuses: BotStatus[]; threads: Thread[]; links: Link[]; screens: ScreenState[]; chromium: boolean; computers: ScreenState[]; pins?: string[] }
   | { type: "bot"; bot: Bot }
   | { type: "bot.deleted"; botId: string }
   | { type: "status"; status: BotStatus }
@@ -302,6 +302,7 @@ export type ServerEvent =
   | { type: "message.deleted"; threadId: string; messageId: string }
   | { type: "link.start"; link: Link }
   | { type: "link.end"; linkId: string }
+  | { type: "pins"; ids: string[] }
   | { type: "devices" }
   | { type: "connectors" }
   | { type: "providers" }
