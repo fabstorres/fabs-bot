@@ -535,6 +535,15 @@ export async function forget(c: Connector) {
   save();
 }
 
+export function forgetOrphans(savedIds: string[]) {
+  const orphans = Object.entries(entries).filter(([id]) => !savedIds.includes(id));
+  for (const [id, e] of orphans) {
+    delete entries[id];
+    if (e.meta && e.tokens) void revoke(e.meta, e.tokens);
+  }
+  if (orphans.length) save();
+}
+
 function authState(c: Connector, e: Entry | undefined): ConnectorAuthState {
   if (c.kind !== "http") return "none";
   if (hasStaticAuth(c)) return "static";

@@ -18,7 +18,7 @@ import { linkPreview } from "./link-previews";
 import { handleMcp, decideApproval } from "./mcp";
 import { library } from "./library";
 import { ensureBotMemory, ensureSharedUserMemory } from "./memory";
-import { SignInError, access, configureClient, forget, signOut, startSignIn, usesConfiguredClient } from "./oauth";
+import { SignInError, access, configureClient, forget, forgetOrphans, signOut, startSignIn, usesConfiguredClient } from "./oauth";
 import { realPathWithin, within } from "./paths";
 import { answerCard, AUTO_CONTINUE, autoContinue, bringInBot, type CardAnswer, closeSet, directThread, editMessageParts, greet, isPendingSecret, isRetired, noteRename, postUserMessage, removeBot, removeFromGroup, replyToCard, resumeSavedTurns, settleStatusesIn, settleWait, stopStartingTurns, stopTurns, turnsEnded } from "./orchestrator";
 import { isProviderId, launchFor, providerInfo, providers, providerSettings, signOut as signOutProvider, startSignIn as startProviderSignIn, updateProvider } from "./providers";
@@ -38,6 +38,7 @@ startClisAfter(stopLeftovers().catch(console.error));
 clearAskHooks(DATA_DIR);
 db.closeDanglingMessages();
 db.pruneEvents();
+forgetOrphans(db.listConnectors().map((c) => c.id));
 resumeSavedTurns();
 reschedule();
 
