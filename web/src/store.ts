@@ -31,6 +31,7 @@ interface State {
   screens: Record<string, ScreenState>;
   chromium: boolean;
   computers: Record<string, ScreenState>;
+  linkPreviews: boolean;
   screen: { botId: string; take: boolean; openedAt: number; surface?: ScreenSurface } | null;
   messages: Record<string, Message[]>;
   openThreadId: string | null;
@@ -64,6 +65,7 @@ export const useStore = create<State>(() => ({
   screens: {},
   chromium: true,
   computers: {},
+  linkPreviews: false,
   screen: null,
   messages: {},
   openThreadId: null,
@@ -187,6 +189,9 @@ export function apply(e: ServerEvent) {
       break;
     case "providers":
       set({ providersVersion: get().providersVersion + 1 });
+      break;
+    case "link-previews":
+      set({ linkPreviews: e.enabled });
       break;
     case "screen":
       set({ screens: { ...get().screens, [e.screen.botId]: e.screen } });

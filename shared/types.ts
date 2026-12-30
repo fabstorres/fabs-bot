@@ -291,6 +291,15 @@ export interface Device {
   current: boolean;
 }
 
+export interface LinkPreview {
+  title: string;
+  text: string;
+  site: string;
+  path: string;
+  icon?: string;
+  picture: boolean;
+}
+
 export interface PairingLink {
   url: string;
   expiresAt: number;
@@ -321,6 +330,7 @@ export type ServerEvent =
   | { type: "devices" }
   | { type: "connectors" }
   | { type: "providers" }
+  | { type: "link-previews"; enabled: boolean }
   | { type: "screen"; screen: ScreenState }
   | { type: "computer"; computer: ScreenState }
   | { type: "heartbeat"; everyMs: number };
