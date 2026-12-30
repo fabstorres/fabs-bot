@@ -16,7 +16,7 @@
 - `palette-order` puts name matches first, so `limits` picks the action and not a chat that mentions limits.
 - `palette-numbers` opens the first nine chats and actions with `Ctrl+1` to `Ctrl+9`. The numbers follow the results while typing. In the desktop app they also work with the palette closed. In a browser they then switch tabs, as usual. The hints are hidden on touch screens.
 - `palette-layers` keeps one dialog at a time. While another dialog or a menu is open, the shortcuts do nothing. While you control a bot's screen, the keys go to the bot.
-- `palette-over-drawer` opens over a desk or a group's drawer, and Escape closes only the search, also while Escape stays down. On the phone layout, picking a chat closes the drawer that covers it.
+- `palette-over-drawer` opens over a desk or a group's drawer, and Escape closes only the search, also while Escape stays down. On the phone layout, picking a chat or `New bot` closes the drawer.
 - `palette-focus` returns focus to where it was after Escape or a click outside. If it was on a chat that has moved to or from the pins since, focus goes to its new place. The same goes for Settings and Limits opened from the search.
 - `shortcuts-sheet` lists the shortcuts in four parts. In the desktop app `Anywhere` also has the number keys and `Switch PC`, and on a Mac `Toggle full screen`.
 
@@ -49,7 +49,7 @@ Preconditions: a launched instance with `seed`, a team lead, one pin and one gro
 - **Desktop app.** In `$C desktop start`, `$C browser press --key Control+2` opens the second row with the palette closed.
 - **No result.** Fill `zzz`: `Nothing matches "zzz".` Enter does nothing.
 - **Layers.** With Settings, `Rename thread` or a chat menu open, `Control+k` and `Control+/` open nothing, and typed text stays.
-- **Over a drawer.** At 1440x900 and 430x932, open a group's drawer and its `Members` tab, press `Control+k`, then Escape: the drawer stays and focus is back on the tab. At 430x932 the next Escape closes the drawer, with focus on `Open desk`. Pick another chat, and then the open one, with the drawer open at 430x932: the chat shows, not its drawer. With a message's `More` menu open, `Control+k` and `Control+/` do nothing.
+- **Over a drawer.** At 1440x900 and 430x932, open a group's drawer and its `Members` tab, press `Control+k`, then Escape: the drawer stays and focus is back on the tab. At 430x932 the next Escape closes the drawer, with focus on `Open desk`. Pick another chat, and then the open one, with the drawer open at 430x932: the chat shows, not its drawer. Pick `New bot` there too and create one: its chat shows, not its desk. With a message's `More` menu open, `Control+k` and `Control+/` do nothing.
 - **Members and slow answers.** Hold `**/direct`, click `Chat with <Bot>` on the `Members` tab, and pick another group in the search. Release it: the group stays open.
 - **Sheet.** `$C browser press --key Control+/`, then snapshot `--role dialog --name "Keyboard shortcuts"`.
 - **Phone.** At 430x932, Search opens the palette inside the window, without the sidebar action.
