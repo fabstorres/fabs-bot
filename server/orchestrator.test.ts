@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { linkHandles, mentionOf } from "../shared/mentions";
 import { MARKER_END, MARKER_SEP, MARKER_START, VISUAL_LOAD_ERROR } from "../shared/visuals";
 import type { Bot, ServerEvent } from "../shared/types";
+import type { CardAnswer } from "./orchestrator";
 import type { ProviderEvent } from "./providers/types";
 
 const scratch = mkdtempSync(join(tmpdir(), "fabs-orchestrator-test-"));
@@ -292,6 +293,7 @@ test("a set sent twice reaches the bot once, and a different late copy is turned
   const { card, answers, idle } = askSet("Doubler");
   const sent = [{ partIndex: 0, option: 1 }, { partIndex: 1, options: [1, 0] }, { partIndex: 2, skip: true }];
   expect(await answerCard(card.id, [...sent, { partIndex: 0, option: 0 }])).toBe("can't answer that");
+  expect(await answerCard(card.id, [...sent.slice(1), null] as CardAnswer[])).toBe("can't answer that");
   expect(await Promise.all([answerCard(card.id, sent), answerCard(card.id, sent)])).toEqual([null, null]);
   expect(await answerCard(card.id, [{ partIndex: 0, option: 0 }, ...sent.slice(1)])).toBe("can't answer that");
   expect(answers()).toHaveLength(1);

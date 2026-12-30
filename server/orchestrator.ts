@@ -1279,6 +1279,7 @@ export async function replyToCard(card: Message, text: string, extra: MessagePar
 export type CardAnswer = AnswerInput & { partIndex: number };
 
 export async function answerCard(messageId: string, given: CardAnswer[]): Promise<string | null> {
+  if (!given.every((input) => Number.isInteger(input?.partIndex))) return "can't answer that";
   const m = db.getMessage(messageId);
   const first = given[0]!.partIndex;
   const set = askedTogether(m?.parts ?? [], first);
