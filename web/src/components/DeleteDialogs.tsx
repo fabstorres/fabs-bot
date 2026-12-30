@@ -57,7 +57,7 @@ function DeleteDialog({ name, path, children, onDeleted, onClose, onClosed }: Cl
   );
 }
 
-export function DeleteThread({ thread, ...closing }: Closing & { thread: Thread }) {
+function DeleteThread({ thread, ...closing }: Closing & { thread: Thread }) {
   const bots = useStore((s) => s.bots);
   const members = thread.memberIds.map((id) => bots.find((b) => b.id === id)).filter((b): b is Bot => !!b);
   const listId = useId();
@@ -95,8 +95,10 @@ function DeleteBot({ bot, ...closing }: Closing & { bot: Bot }) {
 export function DeleteChat({ id }: { id: string }) {
   const bot = useStore((s) => s.bots.find((b) => b.id === id));
   const thread = useStore((s) => s.threads.find((t) => t.id === id));
-  const [place] = useState(() => chatPlace(id));
-  const closing = { onClose: closeModal, onClosed: () => focusChat(id, place) };
+  const opener = useStore((s) => s.modalOpener);
+  const row = thread && thread.kind !== "group" ? thread.memberIds[0]! : id;
+  const [place] = useState(() => chatPlace(row));
+  const closing = { onClose: closeModal, onClosed: () => (opener?.isConnected ? opener.focus() : focusChat(row, place)) };
   if (bot) return <DeleteBot bot={bot} onDeleted={() => apply({ type: "bot.deleted", botId: id })} {...closing} />;
   return thread ? <DeleteThread thread={thread} onDeleted={() => apply({ type: "thread.deleted", threadId: id })} {...closing} /> : null;
 }
