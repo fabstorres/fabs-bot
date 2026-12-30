@@ -1,5 +1,5 @@
 import type { ReactNode, RefObject } from "react";
-import { closeModal, useStore } from "../store";
+import { closeModal, focusOpener } from "../store";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 
@@ -38,7 +38,7 @@ export function Modal({
           onCloseAutoFocus ??
           ((e) => {
             e.preventDefault();
-            if (!document.querySelector("[role=dialog]")) useStore.getState().modalOpener?.focus();
+            if (!document.querySelector("[role=dialog]")) focusOpener();
           })
         }
       >

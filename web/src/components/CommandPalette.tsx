@@ -4,7 +4,7 @@ import type { Bot } from "../../../shared/types";
 import { useWide, useWindowEvent } from "../hooks";
 import { pcBridge } from "../pcBridge";
 import { pressedShortcut, withMod } from "../shortcuts";
-import { closeModal, markUnread, openLimits, openModal, openSettings, openThread, startCreating, threadTitle, toggleSidebar, useStore } from "../store";
+import { closeModal, focusOpener, markUnread, openLimits, openModal, openSettings, openThread, startCreating, threadTitle, toggleSidebar, useStore } from "../store";
 import { AvatarStack, LiveAvatar } from "./BotAvatar";
 import { SECTIONS } from "./Settings";
 import { openBot, updateChat, useRows } from "./Sidebar";
@@ -137,7 +137,7 @@ function Palette({ groups }: { groups: Group[] }) {
         }}
         onCloseAutoFocus={(e) => {
           e.preventDefault();
-          useStore.getState().modalOpener?.focus();
+          focusOpener();
           picked.current?.run();
         }}
       >

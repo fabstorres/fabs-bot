@@ -428,6 +428,14 @@ function focusedOpener() {
 }
 
 export const openModal = (modal: Modal) => set({ modal, modalOpener: focusedOpener() });
+
+export function focusOpener() {
+  const { modalOpener } = get();
+  modalOpener?.focus();
+  const chat = chatOf(modalOpener);
+  if (chat) focusChat(chat);
+}
+
 export const closeModal = () => set({ modal: null });
 export const togglePanel = () => set({ panelOpen: !get().panelOpen });
 export const closePanel = () => set({ panelOpen: false });
