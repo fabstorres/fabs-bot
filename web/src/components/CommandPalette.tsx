@@ -73,7 +73,15 @@ function useGroups(): Group[] {
   const sharesName = ({ label }: Entry) => chats.filter((c) => c.label.toLowerCase() === label.toLowerCase()).length > 1;
 
   const actions: Entry[] = [
-    { id: "new-bot", label: "New bot", icon: <Plus className="size-5" />, run: startCreating },
+    {
+      id: "new-bot",
+      label: "New bot",
+      icon: <Plus className="size-5" />,
+      run: () => {
+        uncoverChat();
+        startCreating();
+      },
+    },
     ...(openChat
       ? [{ id: "mark-unread", label: "Mark as unread", note: threadTitle(openChat, bots), icon: <BellDot className="size-5" />, disabled: !online, run: () => updateChat(markUnread(openChat.id)) }]
       : []),
