@@ -495,5 +495,5 @@ export const isDirectWith = (t: Thread, botId: string) => t.kind === "direct" &&
 export function threadTitle(t: Thread, bots: Bot[]) {
   if (t.title) return t.title;
   const names = t.memberIds.map((id) => bots.find((b) => b.id === id)?.name ?? "Former bot");
-  return names.join(", ");
+  return names.join(", ") || "Empty group";
 }
