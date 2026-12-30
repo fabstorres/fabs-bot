@@ -140,6 +140,7 @@ export function apply(e: ServerEvent) {
     case "thread":
       dropReadMarks([e.thread]);
       set({ threads: upsert(get().threads, e.thread).sort((a, b) => b.updatedAt - a.updatedAt) });
+      noteRead(e.thread.id);
       if (e.thread.id === get().openThreadId) catchUp();
       break;
     case "thread.deleted":
@@ -324,6 +325,7 @@ export function offlineReason(s: State) {
 export async function loadMessages(threadId: string) {
   const msgs = await api.get<Message[]>(`/api/threads/${threadId}/messages`);
   set({ messages: { ...get().messages, [threadId]: msgs.filter((m) => !deletedIds.has(m.id)) } });
+  noteRead(threadId);
 }
 
 function show(view: View) {
@@ -397,6 +399,11 @@ function chatDeleted(id: string) {
 }
 
 const isWatching = (threadId: string) => threadId === get().openThreadId && document.hasFocus();
+
+function noteRead(threadId: string) {
+  if (get().threads.find((t) => t.id === threadId)?.unread) return;
+  for (const m of get().messages[threadId] ?? []) if (m.status !== "streaming") seen.add(m.id);
+}
 
 const firstUnread = (threadId: string) => get().threads.find((t) => t.id === threadId)?.firstUnreadId;
 
