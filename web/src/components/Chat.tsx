@@ -327,7 +327,7 @@ export function Composer({ thread, members, working, card, className }: { thread
   const online = useStore(isConnected);
   const [autoFocus] = useState(() => {
     const { page, pageOpener } = useStore.getState();
-    return window.matchMedia("(pointer: fine)").matches && !page && !pageOpener;
+    return window.matchMedia("(pointer: fine)").matches && !page && !pageOpener?.isConnected;
   });
   const text = useDrafts((all) => all[thread.id]?.text ?? "");
   const loaded = useStore((s) => !!s.messages[thread.id]);

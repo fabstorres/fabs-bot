@@ -352,6 +352,7 @@ const here = (): { view?: View; depth: number } => ({ depth: 0, ...(globalThis.h
 let moves = 0;
 let depth = here().depth;
 let closing = false;
+let lastPageOpener: HTMLElement | null = null;
 
 function write(view?: View, onTop = false) {
   if (onTop) history.pushState({ view, depth: ++depth }, "");
@@ -360,13 +361,16 @@ function write(view?: View, onTop = false) {
 
 function show(view: View) {
   moves++;
-  if (view.thread !== get().openThreadId) set({ selectedCard: null });
+  if (view.thread !== get().openThreadId) {
+    set({ selectedCard: null });
+    lastPageOpener = null;
+  }
   set({
     unreadFrom: lineIn(view.thread),
     openThreadId: view.thread ?? null,
     creating: !!view.creating,
     page: view.page ?? null,
-    pageOpener: null,
+    pageOpener: view.page ? lastPageOpener : null,
     settings: null,
     limitsOpen: false,
     screen: null,
@@ -527,8 +531,9 @@ export function openPage(page: Page) {
   moves++;
   const view: View = { thread: get().openThreadId ?? undefined, page };
   const opens = !get().page;
+  if (opens) lastPageOpener = focusedOpener();
   write(view, opens);
-  set(opens ? { page, pageOpener: focusedOpener() } : { page });
+  set({ page, pageOpener: lastPageOpener });
 }
 
 export function closePage() {
