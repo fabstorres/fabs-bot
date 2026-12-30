@@ -13,6 +13,7 @@ export const SHORTCUTS: { title: string; items: { label: string; keys: string[] 
       { label: "Search", keys: [withMod("K")] },
       { label: "Keyboard shortcuts", keys: [withMod("/")] },
       ...(pcBridge ? [numberKeys, { label: "Switch PC", keys: [IS_MAC ? "⇧⌘O" : "Ctrl+Shift+O"] }] : []),
+      ...(pcBridge && IS_MAC ? [{ label: "Toggle full screen", keys: ["⌃⌘F"] }] : []),
     ],
   },
   {
