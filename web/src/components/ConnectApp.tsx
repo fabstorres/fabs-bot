@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Ellipsis, LockKeyhole, ShieldCheck, SlidersHorizontal } from "lucide-react";
 import { toast } from "sonner";
 import { appKey } from "../../../shared/connectors";
@@ -64,7 +64,7 @@ export function ConnectorCard({ part, index, message }: CardProps) {
   const attached = !retired && checkLive && (live ? !!current : !!bot?.connectorIds.includes(part.connectorId!));
   const unconfirmed = pendingText(current?.id);
   const name = (current ?? own ?? part).name;
-  const addId = `add-account-${message.id}-${index}`;
+  const addId = useId();
   const connect = async (c: Connector, another = false) => {
     await api.post(`/api/messages/${message.id}/connector`, { partIndex: index, connectorId: c.id, another });
     toast.success(`Connected ${c.name} for ${botName}.`);

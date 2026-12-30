@@ -71,7 +71,9 @@ export function AccountLabel({
         onConnect(label);
       }}
       onKeyDown={(e) => {
-        if (e.key === "Escape") onClose();
+        if (e.key !== "Escape") return;
+        e.preventDefault();
+        onClose();
       }}
     >
       <div className="flex flex-wrap items-center justify-end gap-2">
@@ -197,7 +199,9 @@ function Rename({ connector, others, onSave, onClose }: { connector: Connector; 
         onSave(name.trim());
       }}
       onKeyDown={(e) => {
-        if (e.key === "Escape") onClose();
+        if (e.key !== "Escape") return;
+        e.preventDefault();
+        onClose();
       }}
     >
       <Input autoFocus aria-label="Account name" className="min-w-40 flex-1" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />
