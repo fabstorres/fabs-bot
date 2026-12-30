@@ -141,13 +141,16 @@ export function apply(e: ServerEvent) {
       readWatched();
       if (e.thread.id === get().openThreadId && !e.thread.memberIds.includes(get().screen?.botId ?? "")) closeScreen();
       break;
-    case "thread.deleted":
+    case "thread.deleted": {
+      const open = get().threads.find((t) => t.id === get().openThreadId);
       set({
         threads: get().threads.filter((t) => t.id !== e.threadId),
         openThreadId: get().openThreadId === e.threadId ? null : get().openThreadId,
       });
       chatDeleted(e.threadId);
+      if (open?.id === e.threadId && (open.kind === "backchannel" || !wide())) goBack();
       break;
+    }
     case "thread.open":
       if (get().openThreadId === e.fromThreadId) openNestedThread(e.threadId);
       break;
@@ -342,8 +345,8 @@ function show(view: View) {
 }
 
 function go(view: View, stack: boolean) {
-  if (history.state?.view && !stack) history.replaceState({ view }, "");
-  else history.pushState({ view }, "");
+  if (history.state?.view && !stack) history.replaceState({ ...history.state, view }, "");
+  else history.pushState({ view, stacked: true }, "");
   show(view);
 }
 
@@ -355,7 +358,7 @@ function land(threads: Thread[]) {
   if (get().creating || !wide()) return;
   const latest = threads.find((t) => t.kind !== "backchannel");
   if (!latest) return;
-  history.replaceState({ view: { thread: latest.id } }, "");
+  history.replaceState({ ...history.state, view: { thread: latest.id } }, "");
   show({ thread: latest.id });
 }
 
@@ -377,7 +380,7 @@ export function openSettingsSection(section?: SettingsSection) {
 export const restoreView = () => show(history.state?.view ?? {});
 
 export function goBack() {
-  if (history.state?.view) history.back();
+  if (history.state?.stacked) history.back();
   else show({});
 }
 
