@@ -90,7 +90,7 @@ function SmallChat({ thread }: { thread: Thread }) {
   const [open, setOpen] = useState(false);
   const streaming = messages.findLast((m) => m.status === "streaming");
   const last = streaming ?? messages.findLast((m) => m.author === "bot" && textOf(m, bots));
-  const bot = bots.find((b) => b.id === last?.botId) ?? members[0];
+  const bot = last ? bots.find((b) => b.id === last.botId) : members[0];
 
   return (
     <section
