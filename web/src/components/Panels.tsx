@@ -498,7 +498,7 @@ export function PluginsSettings() {
         <AppPage
           accounts={accounts}
           connectors={connectors}
-          accessOf={accessOf}
+          accessOf={lastAccessOf}
           stateOf={stateOf}
           menuOf={menuOf}
           onBack={leaveApp}
