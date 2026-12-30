@@ -97,7 +97,7 @@ export function ConnectorCard({ part, index, message }: CardProps) {
           <Button className="rounded-full" aria-label={`Connect ${name}`} disabled={!online || !bot} onClick={() => setOpen(true)}>
             Connect
           </Button>
-        ) : status.error ? (
+        ) : status.error && !adding ? (
           <Button size="sm" variant="outline" className="rounded-full" disabled={!online} onClick={status.reload}>
             Try again
           </Button>
