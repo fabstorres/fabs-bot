@@ -28,6 +28,7 @@ type Entry = {
   signedInAt?: number;
   expired?: boolean;
   refused?: boolean;
+  accepted?: boolean;
   problem?: string;
   renewProblem?: string;
   signInProblem?: string;
@@ -194,9 +195,11 @@ async function inspect(c: Connector, e: Entry): Promise<void> {
   try {
     res = await probe(c);
   } catch {
+    e.accepted = false;
     e.problem = `Couldn't reach ${where}. Check the URL and that the server is running.`;
     return save();
   }
+  e.accepted = res.ok;
   e.refused = res.status === 401 && !hasStaticAuth(c);
   if (hasStaticAuth(c)) {
     e.required = false;
@@ -250,6 +253,8 @@ async function inspect(c: Connector, e: Entry): Promise<void> {
   e.problem = "";
   save();
 }
+
+export const isAccepted = (c: Connector) => c.kind !== "http" || (entries[c.id]?.url === c.url && entries[c.id]?.accepted === true);
 
 export function needsDetect(c: Connector) {
   const e = entries[c.id];
@@ -386,8 +391,9 @@ export async function finishSignIn(query: URLSearchParams, find: (id: string) =>
   if (error) return fail(error === "access_denied" ? `Sign-in to ${c.name} was cancelled.` : `${host(e.meta.issuer)} stopped the sign-in (${oauthCode({ error }, 400)}).`);
   const code = query.get("code");
   if (!code) return fail(`${host(e.meta.issuer)} didn't send a sign-in code back. Try again.`);
+  let tokens: Tokens;
   try {
-    e.tokens = await tokenRequest(e.meta, flow.client, {
+    tokens = await tokenRequest(e.meta, flow.client, {
       grant_type: "authorization_code",
       code,
       redirect_uri: flow.redirectUri,
@@ -398,6 +404,11 @@ export async function finishSignIn(query: URLSearchParams, find: (id: string) =>
     const why = err instanceof TokenError && err.status === 0 ? "didn't answer" : `refused the sign-in (${(err as TokenError).code})`;
     return fail(`${host(e.meta.issuer)} ${why}. Try again.`);
   }
+  if (entries[c.id] !== e || !find(c.id)) {
+    await revoke(e.meta, tokens);
+    throw new SignInError(`Sign-in to ${c.name} was cancelled.`);
+  }
+  e.tokens = tokens;
   e.signedInAt = Date.now();
   delete e.renewProblem;
   e.expired = false;
@@ -464,6 +475,25 @@ export async function renew(c: Connector): Promise<boolean> {
   return !!e.tokens && e.tokens.accessToken !== before;
 }
 
+async function revoke(meta: Metadata, tokens: Tokens): Promise<boolean> {
+  if (!meta.revocationEndpoint) return false;
+  const sent: [string | undefined, string][] = [
+    [tokens.refreshToken, "refresh_token"],
+    [tokens.accessToken, "access_token"],
+  ];
+  let confirmed = true;
+  for (const [token, hint] of sent) {
+    if (!token) continue;
+    const body = new URLSearchParams({ token, token_type_hint: hint });
+    const headers = clientAuth(meta, tokens.client, body);
+    const ok = await fetch(meta.revocationEndpoint, { method: "POST", headers, body, signal: AbortSignal.timeout(TIMEOUT_MS) })
+      .then((r) => r.ok)
+      .catch(() => false);
+    confirmed &&= ok;
+  }
+  return confirmed;
+}
+
 export async function signOut(c: Connector): Promise<boolean> {
   await refreshing.get(entries[c.id]?.tokens);
   const e = entries[c.id];
@@ -476,22 +506,7 @@ export async function signOut(c: Connector): Promise<boolean> {
     }
     return true;
   }
-  let confirmed = !!e.meta?.revocationEndpoint;
-  if (e.meta?.revocationEndpoint) {
-    const sent: [string | undefined, string][] = [
-      [tokens.refreshToken, "refresh_token"],
-      [tokens.accessToken, "access_token"],
-    ];
-    for (const [token, hint] of sent) {
-      if (!token) continue;
-      const body = new URLSearchParams({ token, token_type_hint: hint });
-      const headers = clientAuth(e.meta, tokens.client, body);
-      const ok = await fetch(e.meta.revocationEndpoint, { method: "POST", headers, body, signal: AbortSignal.timeout(TIMEOUT_MS) })
-        .then((r) => r.ok)
-        .catch(() => false);
-      confirmed &&= ok;
-    }
-  }
+  const confirmed = !!e.meta && (await revoke(e.meta, tokens));
   delete e.tokens;
   delete e.signedInAt;
   delete e.renewProblem;
@@ -518,6 +533,15 @@ export async function forget(c: Connector) {
   await signOut(c).catch(() => false);
   delete entries[c.id];
   save();
+}
+
+export function forgetOrphans(savedIds: string[]) {
+  const orphans = Object.entries(entries).filter(([id]) => !savedIds.includes(id));
+  for (const [id, e] of orphans) {
+    delete entries[id];
+    if (e.meta && e.tokens) void revoke(e.meta, e.tokens);
+  }
+  if (orphans.length) save();
 }
 
 function authState(c: Connector, e: Entry | undefined): ConnectorAuthState {

@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Connector } from "../shared/types";
+import type { Bot, Connector } from "../shared/types";
 import type { CheckResult } from "./providers/types";
 
 const scratch = mkdtempSync(join(tmpdir(), "fabs-connectors-test-"));
@@ -10,9 +10,10 @@ process.env.FABS_DATA_DIR = join(scratch, "data");
 process.env.FABS_WORK_ROOT = join(scratch, "work");
 const { duplicateName, matchApp, sameDestination } = await import("../shared/connectors");
 const { CONNECTOR_PRESETS } = await import("../shared/templates");
-const { connectorSaved, connectorStatus, keepSaved, scrubSecrets, withoutValues } = await import("./connectors");
-const { access, bearer, configureClient, finishSignIn, forget, renew, startSignIn } = await import("./oauth");
+const { checkConnector, connectorSaved, connectorsForRun, connectorStatus, dropDraft, findConnector, finishConnectorSignIn, holdDraft, keepDraft, keepSaved, renameDraft, scrubSecrets, withoutValues } = await import("./connectors");
+const { access, bearer, configureClient, finishSignIn, forget, forgetOrphans, renew, startSignIn } = await import("./oauth");
 const { providers } = await import("./providers");
+const { DATA_DIR } = await import("./config");
 const db = await import("./db");
 
 const connector = (patch: Partial<Connector>): Connector => ({
@@ -66,6 +67,165 @@ test("an app request prefers a plugin's own name over a preset, refuses two plug
   expect(matchApp("Gmail", [work, home], CONNECTOR_PRESETS)).toEqual({ ambiguous: ["Work mail", "Home mail"] });
   expect(matchApp(" GOOGLE CALENDAR ", [], CONNECTOR_PRESETS)).toEqual({ preset: CONNECTOR_PRESETS.find((p) => p.preset === "gcal") });
   expect(matchApp("custom", [], CONNECTOR_PRESETS)).toBeNull();
+});
+
+test("accounts whose labels have no Latin letters still get their own tool prefix", async () => {
+  const names = ["Notion", "Notion (work)", "Notion (仕事)", "Notion (家)", "仕事"];
+  for (const [i, name] of names.entries()) db.saveConnector(connector({ id: `key${i}`, name, kind: "stdio" }));
+  try {
+    const keysFor = async (ids: string[]) => (await connectorsForRun({ connectorIds: ids } as Bot)).connectors.map((c) => c.key);
+    expect(await keysFor(names.map((_, i) => `key${i}`))).toEqual(["notion", "notion_work", "notion_2", "notion_3", "plugin"]);
+    expect(await keysFor(["key3"])).toEqual(["notion_3"]);
+  } finally {
+    names.forEach((_, i) => db.deleteConnector(`key${i}`));
+  }
+});
+
+test("a new account is saved only once its sign-in works, and a dropped one stays gone when an answer comes late", async () => {
+  const server = Bun.serve({
+    port: 0,
+    hostname: "127.0.0.1",
+    fetch: (req) => {
+      const { origin, pathname } = new URL(req.url);
+      if (pathname === "/mcp") return new Response(null, { status: 401 });
+      if (pathname === "/.well-known/oauth-protected-resource/mcp") return Response.json({ resource: `${origin}/mcp`, authorization_servers: [origin] });
+      if (pathname === "/.well-known/oauth-authorization-server") return Response.json({ authorization_endpoint: `${origin}/authorize`, token_endpoint: `${origin}/token` });
+      return Response.json({ access_token: "made-up" });
+    },
+  });
+  const saved = () => connectorStatus().connectors.flatMap((c) => (["cancelled", "approved"].includes(c.id) ? c.id : []));
+  const begin = async (id: string) => {
+    const draft = holdDraft(connector({ id, name: id, url: `${server.url}mcp` }));
+    configureClient(draft, "test-client");
+    return new URL(await startSignIn(draft, "http://127.0.0.1/oauth/callback")).searchParams.get("state")!;
+  };
+  try {
+    const cancelled = await begin("cancelled");
+    expect(saved()).toEqual([]);
+    await dropDraft("cancelled");
+    expect(findConnector("cancelled")).toBeNull();
+    await expect(finishConnectorSignIn(new URLSearchParams({ state: cancelled, code: "late" }))).rejects.toThrow("expired");
+
+    const unanswered = holdDraft(connector({ id: "cancelled", url: `${server.url}mcp` }));
+    const lateAnswer = checkConnector(unanswered);
+    await dropDraft("cancelled");
+    await lateAnswer;
+    keepDraft(unanswered);
+    expect(saved()).toEqual([]);
+    expect(connectorStatus().access.some((a) => a.connectorId === "cancelled")).toBe(false);
+
+    const refused = await begin("approved");
+    await expect(finishConnectorSignIn(new URLSearchParams({ state: refused, error: "access_denied" }))).rejects.toThrow("cancelled");
+    expect(saved()).toEqual([]);
+    await finishConnectorSignIn(new URLSearchParams({ state: await begin("approved"), code: "ok" }));
+    expect(saved()).toEqual(["approved"]);
+    await dropDraft("approved");
+    expect(saved()).toEqual(["approved"]);
+  } finally {
+    server.stop(true);
+    await forget(connector({ id: "approved" }));
+    db.deleteConnector("approved");
+  }
+});
+
+test("a held account is saved only after the app itself said yes, and a finished sign-in whose name is taken stays held for a new name", async () => {
+  const server = Bun.serve({
+    port: 0,
+    hostname: "127.0.0.1",
+    fetch: (req) => {
+      const { origin, pathname } = new URL(req.url);
+      if (pathname === "/yes") return Response.json({});
+      if (pathname === "/broken") return new Response(null, { status: 500 });
+      if (pathname === "/.well-known/oauth-protected-resource/mcp") return Response.json({ resource: `${origin}/mcp`, authorization_servers: [origin] });
+      if (pathname === "/.well-known/oauth-authorization-server") return Response.json({ authorization_endpoint: `${origin}/authorize`, token_endpoint: `${origin}/token` });
+      if (pathname === "/token") return Response.json({ access_token: "made-up" });
+      return new Response(null, { status: 401 });
+    },
+  });
+  const ids = ["broken", "refused", "yes", "mcp"];
+  const saved = () => db.listConnectors().flatMap((c) => (ids.includes(c.id) ? c.name : []));
+  const hold = (id: string, headers = {}) => holdDraft(connector({ id, name: id === "mcp" ? "YES " : id, url: `${server.url}${id}`, headers }));
+  try {
+    for (const id of ["broken", "refused"]) {
+      const draft = hold(id, { Authorization: "Bearer made-up" });
+      expect(keepDraft(draft)).not.toBe("");
+      await checkConnector(draft);
+      expect(keepDraft(draft)).not.toBe("");
+    }
+    expect(saved()).toEqual([]);
+    const accepted = hold("yes", { Authorization: "Bearer made-up" });
+    await checkConnector(accepted);
+    expect(keepDraft(accepted)).toBe("");
+
+    const clash = hold("mcp");
+    configureClient(clash, "test-client");
+    const state = new URL(await startSignIn(clash, "http://127.0.0.1/oauth/callback")).searchParams.get("state")!;
+    expect(keepDraft(clash)).toContain("Sign in");
+    await finishConnectorSignIn(new URLSearchParams({ state, code: "ok" }));
+    expect(saved()).toEqual(["yes"]);
+    expect(access(clash).auth).toBe("signed-in");
+    renameDraft("mcp", "yes (work)");
+    expect(keepDraft(findConnector("mcp")!)).toBe("");
+    expect(saved()).toEqual(["yes", "yes (work)"]);
+  } finally {
+    server.stop(true);
+    for (const id of ids) {
+      await dropDraft(id);
+      await forget(connector({ id }));
+      db.deleteConnector(id);
+    }
+  }
+});
+
+test("a token that arrives after the account was dropped is revoked and never stored, and a start clears entries without a saved account", async () => {
+  const asked = Promise.withResolvers<void>();
+  const answer = Promise.withResolvers<void>();
+  const revoked: (string | null)[] = [];
+  const server = Bun.serve({
+    port: 0,
+    hostname: "127.0.0.1",
+    fetch: async (req) => {
+      const { origin, pathname } = new URL(req.url);
+      if (pathname === "/.well-known/oauth-protected-resource/mcp") return Response.json({ resource: `${origin}/mcp`, authorization_servers: [origin] });
+      if (pathname === "/.well-known/oauth-authorization-server")
+        return Response.json({ authorization_endpoint: `${origin}/authorize`, token_endpoint: `${origin}/token`, revocation_endpoint: `${origin}/revoke` });
+      if (pathname === "/revoke") {
+        revoked.push(new URLSearchParams(await req.text()).get("token"));
+        return Response.json({});
+      }
+      if (pathname !== "/token") return new Response(null, { status: 401 });
+      asked.resolve();
+      await answer.promise;
+      return Response.json({ access_token: "late-access", refresh_token: "late-refresh" });
+    },
+  });
+  const file = () => readFileSync(join(DATA_DIR, "connector-auth.json"), "utf8");
+  const hold = (id: string) => {
+    const draft = holdDraft(connector({ id, name: id, url: `${server.url}mcp` }));
+    configureClient(draft, "test-client", `secret-of-${id}`);
+    return draft;
+  };
+  try {
+    const state = new URL(await startSignIn(hold("late"), "http://127.0.0.1/oauth/callback")).searchParams.get("state")!;
+    const page = finishConnectorSignIn(new URLSearchParams({ state, code: "ok" })).catch((e: Error) => e.message);
+    await asked.promise;
+    await dropDraft("late");
+    answer.resolve();
+    expect(await page).toBe("Sign-in to late was cancelled.");
+    expect(revoked).toEqual(["late-refresh", "late-access"]);
+    expect(file()).not.toContain("late");
+
+    hold("abandoned");
+    configureClient(db.saveConnector(connector({ id: "kept", name: "kept" })), "test-client", "secret-of-kept");
+    forgetOrphans(db.listConnectors().map((c) => c.id));
+    expect(file()).not.toContain("secret-of-abandoned");
+    expect(file()).toContain("secret-of-kept");
+  } finally {
+    server.stop(true);
+    await dropDraft("abandoned");
+    await forget(connector({ id: "kept" }));
+    db.deleteConnector("kept");
+  }
 });
 
 test("an edit during a bot check drops the old server's result, and each address is probed once", async () => {

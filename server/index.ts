@@ -11,14 +11,14 @@ import { BOT_TEMPLATES, CONNECTOR_PRESETS } from "../shared/templates";
 import { DATA_DIR, FILES_DIR, LOCAL_BASE, PORT, SERVE_TARGET_PORT, SHARED_DIR, TAILSCALE_SERVE_PORT, VERSION, WEB_DIST, WORK_ROOT } from "./config";
 import * as db from "./db";
 import { authorized, deviceId, isLoopback, listDevices, localOwner, ownerOnly, newPairingCode, pairCookie, pairDevice, redeemPairingCode, removeDevice, sameOrigin } from "./auth";
-import { botSaved, checkConnector, connectorSaved, connectorStatus, findConnector, finishConnectorSignIn, keepSaved, withoutValues } from "./connectors";
+import { botSaved, checkConnector, connectorSaved, connectorStatus, dropDraft, findConnector, finishConnectorSignIn, holdDraft, keepDraft, keepSaved, renameDraft, withoutValues } from "./connectors";
 import { getLinks, getStatuses, publish, subscribe } from "./bus";
 import { closeAllComputers, computerState, computerViewerMessage, forgetComputer, listComputers, releaseComputer, unwatchComputer, watchComputer } from "./computer";
 import { linkPreview } from "./link-previews";
 import { handleMcp, decideApproval } from "./mcp";
 import { library } from "./library";
 import { ensureBotMemory, ensureSharedUserMemory } from "./memory";
-import { SignInError, access, configureClient, forget, signOut, startSignIn, usesConfiguredClient } from "./oauth";
+import { SignInError, access, configureClient, forget, forgetOrphans, signOut, startSignIn, usesConfiguredClient } from "./oauth";
 import { realPathWithin, within } from "./paths";
 import { answerCard, AUTO_CONTINUE, autoContinue, bringInBot, type CardAnswer, closeSet, directThread, editMessageParts, greet, isPendingSecret, isRetired, noteRename, postUserMessage, removeBot, removeFromGroup, replyToCard, resumeSavedTurns, settleStatusesIn, settleWait, stopStartingTurns, stopTurns, turnsEnded } from "./orchestrator";
 import { isProviderId, launchFor, providerInfo, providers, providerSettings, signOut as signOutProvider, startSignIn as startProviderSignIn, updateProvider } from "./providers";
@@ -38,6 +38,7 @@ startClisAfter(stopLeftovers().catch(console.error));
 clearAskHooks(DATA_DIR);
 db.closeDanglingMessages();
 db.pruneEvents();
+forgetOrphans(db.listConnectors().map((c) => c.id));
 resumeSavedTurns();
 reschedule();
 
@@ -541,7 +542,7 @@ route("POST", "/api/messages/:id/screen", async (req, p) => {
   return json({ ok: true });
 });
 route("POST", "/api/messages/:id/connector", async (req, p) => {
-  const { partIndex, connectorId } = await body<{ partIndex: number; connectorId: string }>(req);
+  const { partIndex, connectorId, another } = await body<{ partIndex: number; connectorId: string; another?: boolean }>(req);
   const m = db.getMessage(p.id!);
   const part = m?.parts[partIndex];
   if (!m || part?.type !== "connector") return bad("not found", 404);
@@ -552,12 +553,15 @@ route("POST", "/api/messages/:id/connector", async (req, p) => {
   const current = access(c);
   if (["needed", "expired", "failed"].includes(current.auth)) return bad(`Sign in to ${c.name} first.`);
   const alreadyConnected =
-    !!part.connected && part.connectorId === c.id && bot.connectorIds.includes(c.id) && (part.signedInAt ?? null) === (current.signedInAt ?? null);
+    bot.connectorIds.includes(c.id) &&
+    (another || (!!part.connected && part.connectorId === c.id && (part.signedInAt ?? null) === (current.signedInAt ?? null)));
   if (alreadyConnected) return bad("that app is already connected", 409);
+  const refused = keepDraft(c);
+  if (refused) return bad(refused, 409);
   if (!bot.connectorIds.includes(c.id)) botSaved(bot, saveAndPublish({ ...bot, connectorIds: [...bot.connectorIds, c.id] }));
   editMessageParts(m.id, (parts) => {
     const live = parts[partIndex];
-    if (live?.type === "connector") Object.assign(live, { connected: true, connectorId: c.id, name: c.name, signedInAt: current.signedInAt });
+    if (live?.type === "connector" && !another) Object.assign(live, { connected: true, connectorId: c.id, name: c.name, signedInAt: current.signedInAt });
   });
   await replyToCard(m, `I connected ${c.name} for you. Its tools are yours now, so carry on.`);
   return json({ ok: true });
@@ -654,24 +658,43 @@ route("GET", "/api/connectors/presets", () => json(CONNECTOR_PRESETS));
 route("GET", "/api/connectors/status", () => json(connectorStatus()));
 route("POST", "/api/connectors", async (req) => {
   const b = await body(req);
-  const before = typeof b.id === "string" ? findConnector(b.id) : null;
+  const draft = b.draft === true;
+  const before = typeof b.id === "string" && !draft ? findConnector(b.id) : null;
   const destination = { kind: b.kind === "http" ? "http" : "stdio", command: String(b.command ?? ""), url: String(b.url ?? "") } as const;
   const duplicate = duplicateName(Object.keys(b.headers ?? {}), true);
   if (duplicate) return bad(`${duplicate} is listed twice`);
   if (before && before.url !== destination.url) await forget(before);
   const saved = before && sameDestination(before, destination) ? before : null;
-  const c = db.saveConnector({
-    id: b.id ?? db.newId(),
+  const next = {
+    id: draft ? db.newId() : (b.id ?? db.newId()),
     name: String(b.name ?? "Connector"),
     preset: String(b.preset ?? "custom"),
     ...destination,
     args: Array.isArray(b.args) ? b.args.map(String) : [],
     env: keepSaved(b.env ?? {}, saved?.env),
     headers: keepSaved(b.headers ?? {}, saved?.headers, true),
-  });
+  };
+  const c = draft ? holdDraft(next) : db.saveConnector(next);
   if (typeof b.oauthClientId === "string") configureClient(c, b.oauthClientId, typeof b.oauthClientSecret === "string" ? b.oauthClientSecret : undefined);
-  void connectorSaved(c);
+  if (!draft) void connectorSaved(c);
   return json(withoutValues(c));
+});
+route("POST", "/api/connectors/:id/draft", (_r, p) => {
+  const c = findConnector(p.id!);
+  if (!c) return bad("not found", 404);
+  const refused = keepDraft(c);
+  if (refused) return bad(refused, 409);
+  publish({ type: "connectors" });
+  return json({ ok: true });
+});
+route("PATCH", "/api/connectors/:id/draft", async (req, p) => {
+  const name = String((await body(req)).name ?? "").trim();
+  if (!name) return bad("Give the account a name.");
+  return renameDraft(p.id!, name) ? json({ ok: true }) : bad("not found", 404);
+});
+route("DELETE", "/api/connectors/:id/draft", async (_r, p) => {
+  await dropDraft(p.id!);
+  return json({ ok: true });
 });
 route("DELETE", "/api/connectors/:id", async (_r, p) => {
   const c = findConnector(p.id!);

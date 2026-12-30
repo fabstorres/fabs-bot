@@ -1,16 +1,17 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import Markdown from "react-markdown";
 import remarkBreaks from "remark-breaks";
 import remarkGfm from "remark-gfm";
 import QRCode from "qrcode";
-import { Check, Copy as CopyIcon, Ellipsis, ExternalLink, ListFilter, LoaderCircle, LogIn, Pencil, Plus, RefreshCw, Search, Trash2, Unplug } from "lucide-react";
+import { Check, Copy as CopyIcon, Ellipsis, ExternalLink, ListFilter, LoaderCircle, LogIn, Pencil, Plus, RefreshCw, Search, Trash2, Unplug, Users } from "lucide-react";
 import { toast } from "sonner";
 import type { Connector, ConnectorAccess, ConnectorCheck, ConnectorStatus, Device, HostInfo, PairingLink, ProviderInfo } from "../../../shared/types";
 import type { ConnectorPreset } from "../../../shared/templates";
-import { duplicateName, sameDestination } from "../../../shared/connectors";
+import { appKey, duplicateName, nameTaken, sameDestination } from "../../../shared/connectors";
 import { api, formatTime } from "../api";
-import { useLoad } from "../hooks";
-import { useStore } from "../store";
+import { useGone, useLoad } from "../hooks";
+import { dropDraft, openAppAccounts, openSettingsSection, useStore } from "../store";
+import { AccountLabel, accountOf, AppPage, closeAndFocus, Rename, type NewConnector } from "./AppAccounts";
 import { BotAvatar } from "./BotAvatar";
 import { Modal } from "./Modal";
 import { AppsSection } from "./Apps";
@@ -250,23 +251,154 @@ const AUTH_TEXT: Partial<Record<ConnectorAccess["auth"], string>> = {
   error: "Can't connect",
 };
 
-export type SignInFlow = { connector: Connector; before: number | null; url?: string; pasteBack?: boolean; error?: string };
+export const NEEDS_SIGN_IN = new Set<ConnectorAccess["auth"]>(["needed", "expired", "failed"]);
+
+type SignInFlow = { connector: Connector; before: number | null; url?: string; pasteBack?: boolean; error?: string };
+
+function useSignIn() {
+  const [flow, setFlow] = useState<SignInFlow | null>(null);
+  const begin = async (connector: Connector, access?: ConnectorAccess) => {
+    setFlow({ connector, before: access?.signedInAt ?? null });
+    const update = (patch: Partial<SignInFlow>) => setFlow((f) => (f?.connector.id === connector.id ? { ...f, ...patch } : f));
+    try {
+      update(await api.post<{ url: string; pasteBack: boolean }>(`/api/connectors/${connector.id}/sign-in`));
+    } catch (e) {
+      update({ error: (e as Error).message });
+    }
+  };
+  return { flow, begin, end: () => setFlow(null) };
+}
+
+type AccountFlow = {
+  status?: ConnectorStatus;
+  botId?: string;
+  onReady(c: Connector): Promise<unknown>;
+  onClose(): void;
+  onDialogClosed?(event: Event): void;
+};
+
+export function useAccountFlow({ status, botId, onReady, onClose, onDialogClosed }: AccountFlow) {
+  const [busy, setBusy] = useState(false);
+  const [form, setForm] = useState<NewConnector | null>(null);
+  const signIn = useSignIn();
+  const unfinished = useRef<string | null>(null);
+  const gone = useGone(() => unfinished.current && dropDraft(unfinished.current));
+  const accessOf = (id: string) => status?.access.find((a) => a.connectorId === id);
+
+  const finish = async (c: Connector) => {
+    await onReady(c);
+    unfinished.current = null;
+    if (!gone.current) onClose();
+  };
+
+  const finishSignIn = async (c: Connector, name = c.name) => {
+    setBusy(true);
+    try {
+      if (name !== c.name) await api.patch(`/api/connectors/${c.id}/draft`, { name });
+      await finish({ ...c, name });
+    } catch (e) {
+      if (!gone.current) toast.error((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const proceed = async (account: Connector | Promise<Connector>) => {
+    setBusy(true);
+    try {
+      const c = await account;
+      if (gone.current) return dropDraft(c.id);
+      unfinished.current = c.id;
+      const fresh = await api.post<ConnectorStatus>(`/api/connectors/${c.id}/check`, { botId });
+      if (gone.current) return;
+      const access = fresh.access.find((a) => a.connectorId === c.id);
+      if (access && NEEDS_SIGN_IN.has(access.auth)) return void signIn.begin(c, access);
+      if (access?.auth === "error") throw new Error(access.problem || `Can't reach ${c.name}.`);
+      await finish(c);
+    } catch (e) {
+      if (gone.current) return;
+      if (unfinished.current) dropDraft(unfinished.current);
+      unfinished.current = null;
+      toast.error((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const connector = signIn.flow?.connector;
+  const saved = status?.connectors ?? [];
+  const clash = !!connector && !saved.some((c) => c.id === connector.id) && nameTaken(connector.name, saved);
+  const dialog = form ? (
+    <ConnectorForm
+      initial={form}
+      callbackUrl={status?.callbackUrl ?? ""}
+      onDone={onClose}
+      onClosed={onDialogClosed}
+      onSaved={(c) => {
+        setForm(null);
+        void proceed(c);
+      }}
+    />
+  ) : signIn.flow && connector ? (
+    <SignInDialog
+      flow={signIn.flow}
+      access={accessOf(connector.id)}
+      busy={busy}
+      rename={clash && !busy && <Rename connector={connector} others={saved} onSave={(name) => finishSignIn(connector, name)} onClose={onClose} />}
+      onRetry={() => signIn.begin(connector, accessOf(connector.id))}
+      onClosed={onDialogClosed}
+      onClose={() => {
+        if (accessOf(connector.id)?.auth === "signed-in" && !clash && !busy) void finishSignIn(connector);
+        else onClose();
+      }}
+    />
+  ) : null;
+
+  return { busy, dialog, fill: setForm, proceed };
+}
+
+export function AddAccount({ app, status, children, ...flowProps }: AccountFlow & { app: Connector; status: ConnectorStatus; children?: ReactNode }) {
+  const labelRef = useRef<HTMLInputElement>(null);
+  const flow = useAccountFlow({
+    status,
+    ...flowProps,
+    onDialogClosed: (e) => {
+      e.preventDefault();
+      labelRef.current?.focus();
+    },
+  });
+  const add = (label: string) => {
+    const { account, typed } = accountOf(app, status.access.find((a) => a.connectorId === app.id), label);
+    const draft = { ...account, draft: true };
+    if (typed) flow.fill(draft);
+    else void flow.proceed(api.post<Connector>("/api/connectors", draft));
+  };
+  return (
+    <>
+      <AccountLabel inputRef={labelRef} app={app} connectors={status.connectors} busy={flow.busy || !!flow.dialog} onConnect={add} onClose={flowProps.onClose}>
+        {children}
+      </AccountLabel>
+      {flow.dialog}
+    </>
+  );
+}
 
 export function PluginsSettings() {
   const connectorsVersion = useStore((s) => s.connectorsVersion);
   const bots = useStore((s) => s.bots);
+  const app = useStore((s) => s.settings?.app);
   const plugins = useLoad(() => api.get<ConnectorStatus>("/api/connectors/status"), [connectorsVersion]);
   const connectors = plugins.data?.connectors ?? [];
   const status = plugins.error ? undefined : plugins.data;
   const providers = useLoad(() => api.get<ProviderInfo[]>("/api/providers"), []).data ?? [];
-  const [signIn, setSignIn] = useState<SignInFlow | null>(null);
+  const signIn = useSignIn();
   const presets = useLoad(() => api.get<ConnectorPreset[]>("/api/connectors/presets"), []).data ?? [];
   const firstScan = useLoad(() => api.get<Inherited>("/api/connectors/inherited"), []);
   const [rescanned, setRescanned] = useState<Inherited | null>(null);
   const [rescanning, setRescanning] = useState(false);
   const [query, setQuery] = useState("");
   const [source, setSource] = useState<PluginSource>("all");
-  const [form, setForm] = useState<(ConnectorPreset & { id?: string }) | null>(null);
+  const [form, setForm] = useState<NewConnector | null>(null);
   const inherited = rescanned ?? firstScan.data;
   const scanning = rescanning || (!inherited && !firstScan.error);
   const rescan = async () => {
@@ -314,13 +446,12 @@ export function PluginsSettings() {
     }));
     plugins.reload();
   };
-  const beginSignIn = async (c: Connector) => {
-    setSignIn({ connector: c, before: accessOf(c.id)?.signedInAt ?? null });
-    const update = (patch: Partial<SignInFlow>) => setSignIn((f) => (f?.connector.id === c.id ? { ...f, ...patch } : f));
+  const beginSignIn = (c: Connector) => signIn.begin(c, accessOf(c.id));
+  const rename = async (c: Connector, name: string) => {
     try {
-      update(await api.post<{ url: string; pasteBack: boolean }>(`/api/connectors/${c.id}/sign-in`));
+      applyChange(c.id, await api.post<Connector>("/api/connectors", { ...c, name }));
     } catch (e) {
-      update({ error: (e as Error).message });
+      toast.error((e as Error).message);
     }
   };
   const revoke = async (c: Connector) => {
@@ -333,6 +464,80 @@ export function PluginsSettings() {
     const connector = connectors.find((c) => c.id === check.connectorId);
     return bot && connector ? [{ check, bot, connector }] : [];
   });
+
+  const accounts = connectors.filter((c) => appKey(c) === app);
+  const leaveApp = () => closeAndFocus(() => openSettingsSection("plugins"), "settings-section-title");
+  const stateOf = (c: Connector) => {
+    const access = accessOf(c.id);
+    if (!access) return <span className="text-muted-foreground">Checking…</span>;
+    if (c.kind === "http") return <AccessStatus name={c.name} access={access} onSignIn={() => beginSignIn(c)} />;
+    return <Check className="size-4" aria-label="Added" />;
+  };
+  const menuOf = (c: Connector) => (
+    <PluginRowMenu
+      connector={c}
+      access={accessOf(c.id)}
+      disabled={!lastAccessOf(c.id)}
+      onEdit={(c) => setForm({ ...c, blurb: "", secretKeys: [] })}
+      onRemove={async (c) => {
+        await api.del(`/api/connectors/${c.id}`);
+        applyChange(c.id);
+        if (accounts.length === 1) leaveApp();
+      }}
+      onSignIn={beginSignIn}
+      onRevoke={revoke}
+      onAccounts={accounts.length > 0 ? undefined : () => openAppAccounts(appKey(c))}
+    />
+  );
+  const dialogs = (
+    <>
+      {form && (
+        <ConnectorForm
+          initial={form}
+          access={lastAccessOf(form.id)}
+          callbackUrl={plugins.data?.callbackUrl ?? ""}
+          onDone={() => setForm(null)}
+          onSaved={(c) => {
+            setForm(null);
+            applyChange(c.id, c);
+            if (accounts.length === 1 && appKey(c) !== app) leaveApp();
+          }}
+        />
+      )}
+      {signIn.flow && (
+        <SignInDialog
+          flow={signIn.flow}
+          access={accessOf(signIn.flow.connector.id)}
+          onRetry={() => beginSignIn(signIn.flow!.connector)}
+          onClose={signIn.end}
+        />
+      )}
+    </>
+  );
+
+  if (app && !plugins.data && !plugins.error) return <p className="text-sm text-muted-foreground">Checking…</p>;
+  if (accounts.length > 0)
+    return (
+      <>
+        <AppPage
+          accounts={accounts}
+          connectors={connectors}
+          accessOf={lastAccessOf}
+          stateOf={stateOf}
+          menuOf={menuOf}
+          onBack={leaveApp}
+          addRow={(app, close) => (
+            <AddAccount app={app} status={plugins.data!} onReady={(c) => api.post(`/api/connectors/${c.id}/draft`)} onClose={close}>
+              <Button type="button" variant="ghost" onClick={close}>
+                Cancel
+              </Button>
+            </AddAccount>
+          )}
+          onRename={rename}
+        />
+        {dialogs}
+      </>
+    );
 
   return (
     <div className="flex flex-col gap-6">
@@ -427,29 +632,15 @@ export function PluginsSettings() {
                   </div>
                 </TableCell>
                 <TableCell className="whitespace-normal">
-                  {r.connector && !accessOf(r.connector.id) ? (
-                    <span className="text-muted-foreground">Checking…</span>
-                  ) : r.connector?.kind === "http" ? (
-                    <AccessStatus name={r.name} access={accessOf(r.connector.id)!} onSignIn={() => beginSignIn(r.connector!)} />
+                  {r.connector ? (
+                    stateOf(r.connector)
                   ) : PLUGIN_READY[r.status] ? (
                     <Check className="size-4" aria-label={PLUGIN_READY[r.status]} />
                   ) : (
                     <span className="text-muted-foreground">{PLUGIN_STATUS[r.status] ?? r.status}</span>
                   )}
                 </TableCell>
-                <TableCell>
-                  {r.connector && (
-                    <PluginRowMenu
-                      connector={r.connector}
-                      access={accessOf(r.connector.id)}
-                      disabled={!lastAccessOf(r.connector.id)}
-                      onEdit={(c) => setForm({ ...c, blurb: "", secretKeys: [] })}
-                      onRemove={(c) => api.del(`/api/connectors/${c.id}`).then(() => applyChange(c.id))}
-                      onSignIn={beginSignIn}
-                      onRevoke={revoke}
-                    />
-                  )}
-                </TableCell>
+                <TableCell>{r.connector && menuOf(r.connector)}</TableCell>
               </TableRow>
             ))}
             {shown.length === 0 && (
@@ -535,16 +726,7 @@ export function PluginsSettings() {
           </Table>
         </section>
       )}
-      {form && (
-        <ConnectorForm
-          initial={form}
-          access={lastAccessOf(form.id)}
-          callbackUrl={plugins.data?.callbackUrl ?? ""}
-          onDone={() => setForm(null)}
-          onSaved={(c) => (setForm(null), applyChange(c.id, c))}
-        />
-      )}
-      {signIn && <SignInDialog flow={signIn} access={accessOf(signIn.connector.id)} onRetry={() => beginSignIn(signIn.connector)} onClose={() => setSignIn(null)} />}
+      {dialogs}
     </div>
   );
 }
@@ -612,7 +794,23 @@ function CheckStatus({ check, usesPlugins }: { check: ConnectorCheck; usesPlugin
   }
 }
 
-export function SignInDialog({ flow, access, onRetry, onClose }: { flow: SignInFlow; access?: ConnectorAccess; onRetry(): void; onClose(): void }) {
+function SignInDialog({
+  flow,
+  access,
+  busy,
+  rename,
+  onRetry,
+  onClose,
+  onClosed,
+}: {
+  flow: SignInFlow;
+  access?: ConnectorAccess;
+  busy?: boolean;
+  rename?: ReactNode;
+  onRetry(): void;
+  onClose(): void;
+  onClosed?(event: Event): void;
+}) {
   const [address, setAddress] = useState("");
   const [finishing, setFinishing] = useState(false);
   const [finishError, setFinishError] = useState("");
@@ -633,7 +831,7 @@ export function SignInDialog({ flow, access, onRetry, onClose }: { flow: SignInF
   };
 
   return (
-    <Modal title={`Sign in to ${name}`} onClose={onClose}>
+    <Modal title={`Sign in to ${name}`} onClose={onClose} onCloseAutoFocus={onClosed}>
       <div className="flex flex-col gap-4">
         <p className="text-sm text-muted-foreground">
           Fabs Bot holds this sign-in on this PC and shares it with every bot that has {name} turned on, on any provider.
@@ -643,11 +841,13 @@ export function SignInDialog({ flow, access, onRetry, onClose }: { flow: SignInF
             <p role="status" className="flex items-center gap-2 font-medium">
               <Check className="size-4 flex-none" aria-hidden /> Signed in to {name}.
             </p>
-            <div className="flex justify-end">
-              <Button className="rounded-full px-6" onClick={onClose}>
-                Done
-              </Button>
-            </div>
+            {rename || (
+              <div className="flex justify-end">
+                <Button className="rounded-full px-6" disabled={busy} onClick={onClose}>
+                  Done
+                </Button>
+              </div>
+            )}
           </>
         ) : (
           <>
@@ -703,6 +903,7 @@ function PluginRowMenu({
   onRemove,
   onSignIn,
   onRevoke,
+  onAccounts,
 }: {
   connector: Connector;
   access?: ConnectorAccess;
@@ -711,6 +912,7 @@ function PluginRowMenu({
   onRemove(c: Connector): void;
   onSignIn(c: Connector): void;
   onRevoke(c: Connector): void;
+  onAccounts?(): void;
 }) {
   const auth = access?.auth;
   return (
@@ -729,6 +931,11 @@ function PluginRowMenu({
         {auth === "signed-in" && (
           <DropdownMenuItem onSelect={() => onRevoke(connector)}>
             <Unplug /> Revoke access
+          </DropdownMenuItem>
+        )}
+        {onAccounts && (
+          <DropdownMenuItem onSelect={onAccounts}>
+            <Users /> Accounts
           </DropdownMenuItem>
         )}
         <DropdownMenuItem onSelect={() => onEdit(connector)}>
@@ -813,17 +1020,19 @@ function FormField({ label, hint, children }: { label: string; hint?: string; ch
   );
 }
 
-export function ConnectorForm({
+function ConnectorForm({
   initial,
   access,
   callbackUrl,
   onDone,
   onSaved,
+  onClosed,
 }: {
-  initial: ConnectorPreset & { id?: string };
+  initial: NewConnector;
   access?: ConnectorAccess;
   callbackUrl: string;
   onDone(): void;
+  onClosed?(event: Event): void;
   onSaved?(c: Connector): void;
 }) {
   const [c, setC] = useState(initial);
@@ -832,13 +1041,14 @@ export function ConnectorForm({
   const [env, setEnv] = useState(toRows(initial.env));
   const [headers, setHeaders] = useState(toRows(initial.headers));
   const [args, setArgs] = useState(initial.args.join(" "));
+  const [saving, setSaving] = useState(false);
   const moved = !!initial.id && !sameDestination(initial, c);
   const savedEnv = new Set(initial.id && !moved ? Object.keys(initial.env) : []);
   const savedHeaders = new Set(initial.id && !moved ? Object.keys(initial.headers).map((k) => k.toLowerCase()) : []);
   const leftBehind = moved && Object.keys(initial.kind === "http" ? initial.headers : initial.env).length > 0;
   const duplicate = c.kind === "http" ? duplicateName(rowNames(headers), true) : duplicateName(rowNames(env));
   return (
-    <Modal title={initial.id ? `Edit ${initial.name}` : `Add ${initial.name}`} onClose={onDone}>
+    <Modal title={initial.id ? `Edit ${initial.name}` : `Add ${initial.name}`} onClose={onDone} onCloseAutoFocus={onClosed}>
       <div className="flex flex-col gap-4">
         {initial.blurb && <p className="text-sm text-muted-foreground">{initial.blurb}</p>}
         <FormField label="Name">
@@ -900,17 +1110,24 @@ export function ConnectorForm({
           </Button>
           <Button
             className="rounded-full px-6"
-            disabled={!!duplicate}
+            disabled={!!duplicate || saving}
             onClick={async () => {
-              const saved = await api.post<Connector>("/api/connectors", {
-                ...c,
-                args: args.split(/\s+/).filter(Boolean),
-                env: fromRows(env),
-                headers: fromRows(headers),
-                ...(c.kind === "http" && { oauthClientId: clientId, ...(clientSecret && { oauthClientSecret: clientSecret }) }),
-              });
-              if (onSaved) onSaved(saved);
-              else onDone();
+              setSaving(true);
+              try {
+                const saved = await api.post<Connector>("/api/connectors", {
+                  ...c,
+                  args: args.split(/\s+/).filter(Boolean),
+                  env: fromRows(env),
+                  headers: fromRows(headers),
+                  ...(c.kind === "http" && { oauthClientId: clientId, ...(clientSecret && { oauthClientSecret: clientSecret }) }),
+                });
+                if (onSaved) onSaved(saved);
+                else onDone();
+              } catch (e) {
+                toast.error((e as Error).message);
+              } finally {
+                setSaving(false);
+              }
             }}
           >
             Save

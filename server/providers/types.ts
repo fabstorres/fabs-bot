@@ -1,8 +1,9 @@
 import type { Bot, Connector, ModelOption, ProviderSignIn, TurnUsage } from "../../shared/types";
 
-export type RunConnector = Connector & { tokenEnv?: string };
+export type RunConnector = Connector & { key?: string; tokenEnv?: string };
 
-export const serverKey = (c: Connector) => c.name.toLowerCase().replace(/[^a-z0-9]+/g, "_");
+export const nameKey = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") || "plugin";
+export const serverKey = (c: RunConnector) => c.key ?? nameKey(c.name);
 
 /** Normalized events every CLI adapter emits. `text` appends to the current text part; `text.break` starts a new bubble. */
 export type ProviderEvent =

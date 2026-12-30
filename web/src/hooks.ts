@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useState, useSyncExternalStore, type DependencyList } from "react";
+import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type DependencyList } from "react";
 import { wideQuery } from "./store";
 
 /** Load async data whenever `deps` change. `reload` runs the loader again. */
@@ -20,6 +20,19 @@ export function useLoad<T>(load: () => Promise<T>, deps: DependencyList) {
     reload: () => setVersion((v) => v + 1),
     update: (change: (data: T) => T) => setState((s) => ({ ...s, data: s.data && change(s.data) })),
   };
+}
+
+export function useGone(onLeave: () => void) {
+  const gone = useRef(false);
+  const leave = useEffectEvent(onLeave);
+  useEffect(() => {
+    gone.current = false;
+    return () => {
+      gone.current = true;
+      leave();
+    };
+  }, []);
+  return gone;
 }
 
 /** Listen to a window event while the component is mounted, always calling the latest handler. */

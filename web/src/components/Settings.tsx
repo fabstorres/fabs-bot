@@ -49,6 +49,9 @@ export function SettingsDialog({ section }: { section?: SettingsSection }) {
           e.preventDefault();
           document.getElementById(section ? "settings-section-title" : "settings-title")?.focus();
         }}
+        onEscapeKeyDown={(e) => {
+          if ((e.target as Element).closest("form")) e.preventDefault();
+        }}
         onCloseAutoFocus={(e) => {
           e.preventDefault();
           focusOpener("open-settings");

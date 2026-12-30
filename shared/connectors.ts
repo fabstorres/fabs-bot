@@ -11,6 +11,9 @@ export function duplicateName(names: string[], caseless = false) {
   return null;
 }
 
+export const nameTaken = (name: string, connectors: Pick<Connector, "name">[]) =>
+  connectors.some((c) => c.name.trim().toLowerCase() === name.trim().toLowerCase());
+
 const originOf = (url: string) => {
   try {
     return new URL(url).origin;
@@ -21,6 +24,9 @@ const originOf = (url: string) => {
 
 export const sameDestination = (before: Pick<Connector, "kind" | "command" | "url">, next: Pick<Connector, "kind" | "command" | "url">) =>
   before.kind === next.kind && (next.kind === "http" ? originOf(before.url) === originOf(next.url) : before.command === next.command);
+
+export const appKey = (c: Pick<Connector, "preset" | "kind" | "command" | "args" | "url">) =>
+  c.preset !== "custom" ? c.preset : c.kind === "http" ? c.url : [c.command, ...c.args].join(" ");
 
 export type AppMatch = { connector?: Connector; preset?: ConnectorPreset } | { ambiguous: string[] } | null;
 

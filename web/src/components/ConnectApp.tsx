@@ -1,14 +1,15 @@
-import { useState } from "react";
-import { Check, Ellipsis, LockKeyhole, ShieldCheck, SlidersHorizontal } from "lucide-react";
+import { useId, useState } from "react";
+import { Ellipsis, LockKeyhole, ShieldCheck, SlidersHorizontal } from "lucide-react";
 import { toast } from "sonner";
-import { matchApp } from "../../../shared/connectors";
+import { appKey } from "../../../shared/connectors";
 import type { ConnectorPreset } from "../../../shared/templates";
 import type { Bot, Connector, ConnectorAccess, ConnectorCheck, ConnectorStatus, Message, MessagePart } from "../../../shared/types";
 import { api } from "../api";
 import { useLoad } from "../hooks";
-import { isConnected, openSettings, useStore } from "../store";
+import { isConnected, openAppAccounts, openSettings, useStore } from "../store";
+import { accountOf, appName, closeAndFocus } from "./AppAccounts";
 import { BotAvatar } from "./BotAvatar";
-import { ConnectorForm, SignInDialog, type SignInFlow } from "./Panels";
+import { AddAccount, NEEDS_SIGN_IN, useAccountFlow } from "./Panels";
 import { PluginIcon, pluginLogo } from "./PluginIcon";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -16,8 +17,9 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 type ConnectorPart = Extract<MessagePart, { type: "connector" }>;
 type CardProps = { part: ConnectorPart; index: number; message: Message };
 
-const NEEDS_SIGN_IN = new Set(["needed", "expired", "failed"]);
 const logoOf = (part: ConnectorPart) => pluginLogo(part.preset) ?? pluginLogo(part.name);
+const isAccountOf = (part: ConnectorPart, c: Connector) =>
+  c.name.toLowerCase() === part.name.toLowerCase() || (c.preset === part.preset && (c.preset !== "custom" || appName(c) === appName(part)));
 
 function accessCaption(bot: Bot | undefined, botName: string) {
   if (!bot) return "Disconnect at any time.";
@@ -26,6 +28,8 @@ function accessCaption(bot: Bot | undefined, botName: string) {
   if (bot.autonomy === "ask" && bot.provider === "codex") return `${botName} runs sandboxed, without per-action approval prompts. Disconnect at any time.`;
   return `${botName} can use connected apps without asking first. Disconnect at any time.`;
 }
+
+const UNSETTLED = new Set<ConnectorCheck["state"] | undefined>(["checking", "unchecked", undefined]);
 
 function unconfirmedText(access?: ConnectorAccess, check?: ConnectorCheck["state"]) {
   if (check === "ready") return "";
@@ -42,142 +46,135 @@ export function ConnectorCard({ part, index, message }: CardProps) {
   const inChat = useStore((s) => !!s.threads.find((t) => t.id === message.threadId)?.memberIds.includes(part.botId));
   const retired = part.retired || !inChat;
   const [open, setOpen] = useState(false);
+  const [adding, setAdding] = useState(false);
   const checkLive = !!part.connected && !!part.connectorId;
   const status = useLoad<ConnectorStatus | null>(() => (checkLive ? api.get<ConnectorStatus>("/api/connectors/status") : Promise.resolve(null)), [checkLive, connectorsVersion]);
   const botName = bot?.name ?? "A former teammate";
-  const live = status.error ? undefined : status.data;
-  const access = live?.access.find((a) => a.connectorId === part.connectorId);
-  const auth = access?.auth;
-  const removed = !!live && !auth;
-  const needsAuth = !!auth && (NEEDS_SIGN_IN.has(auth) || auth === "error");
-  const attached = checkLive && !!bot?.connectorIds.includes(part.connectorId!) && !removed && !needsAuth;
-  const unconfirmed = unconfirmedText(access, live?.checks.find((c) => c.connectorId === part.connectorId && c.botId === part.botId)?.state);
+  const live = status.data;
+  const accessOf = (id?: string) => live?.access.find((a) => a.connectorId === id);
+  const needsAuth = (id: string) => {
+    const auth = accessOf(id)?.auth;
+    return !!auth && (NEEDS_SIGN_IN.has(auth) || auth === "error");
+  };
+  const checkOf = (id?: string) => live?.checks.find((c) => c.connectorId === id && c.botId === part.botId)?.state;
+  const pendingText = (id?: string) => unconfirmedText(accessOf(id), checkOf(id));
+  const own = live?.connectors.find((c) => c.id === part.connectorId);
+  const isAccount = (c: Connector) => (own ? appKey(c) === appKey(own) : isAccountOf(part, c));
+  const usable = (live?.connectors ?? []).filter((c) => isAccount(c) && !!bot?.connectorIds.includes(c.id) && !needsAuth(c.id));
+  const working = usable.filter((c) => !pendingText(c.id));
+  const confirmed = working.filter((c) => c.kind !== "http" || !UNSETTLED.has(checkOf(c.id))).length;
+  const ownOrFirst = (list: Connector[]) => list.find((c) => c.id === part.connectorId) ?? list[0];
+  const current = ownOrFirst(working) ?? ownOrFirst(usable);
+  const attached = !retired && checkLive && (live ? !!current : !!bot?.connectorIds.includes(part.connectorId!));
+  const unconfirmed = pendingText(current?.id);
+  const name = (current ?? own ?? part).name;
+  const addId = useId();
+  const connect = async (c: Connector, another = false) => {
+    await api.post(`/api/messages/${message.id}/connector`, { partIndex: index, connectorId: c.id, another });
+    toast.success(`Connected ${c.name} for ${botName}.`);
+  };
+  const stopAdding = () => closeAndFocus(() => setAdding(false), addId);
+  const canAdd = !!current && accountOf(current, accessOf(current.id)).possible;
+  if (retired && open) setOpen(false);
+  if (!attached && adding) setAdding(false);
   return (
     <div className="flex w-full max-w-md flex-col gap-2">
-      <div role="group" aria-label={`App: ${part.name}`} className="flex items-center gap-3 rounded-3xl border bg-background p-4">
+      <div role="group" aria-label={`App: ${name}`} className="flex flex-wrap items-center justify-end gap-3 rounded-3xl border bg-background p-4">
         <PluginIcon logo={logoOf(part)} className="size-10 rounded-xl [&>img]:size-6" />
-        <div className="min-w-0 flex-1">
-          <div className="truncate font-medium">{part.name}</div>
+        <div className="min-w-32 flex-1">
+          <div className="truncate font-medium">{name}</div>
           <div className="truncate text-sm text-muted-foreground">
-            Let {botName} use {part.name}
+            {!attached ? (
+              `Let ${botName} use ${name}`
+            ) : status.error ? (
+              "Couldn't check"
+            ) : (
+              unconfirmed || <span role="status">{confirmed > 1 ? `Connected · ${confirmed} accounts` : "Connected"}</span>
+            )}
           </div>
         </div>
-        {attached && status.error ? (
-          <span className="flex items-center gap-2 text-sm text-muted-foreground">
-            Couldn't check
-            <Button size="sm" variant="outline" className="rounded-full" disabled={!online} onClick={status.reload}>
-              Try again
-            </Button>
-          </span>
-        ) : attached && unconfirmed ? (
-          <span className="text-sm text-muted-foreground">{unconfirmed}</span>
-        ) : attached ? (
-          <span role="status" className="flex items-center gap-1.5 text-sm font-medium">
-            <Check className="size-4" aria-hidden /> Connected
-          </span>
-        ) : retired ? (
+        {retired ? (
           <span role="status" className="text-sm font-medium text-muted-foreground">
             Closed
           </span>
-        ) : (
-          <Button className="rounded-full" aria-label={`Connect ${part.name}`} disabled={!online || !bot} onClick={() => setOpen(true)}>
+        ) : !attached ? (
+          <Button className="rounded-full" aria-label={`Connect ${name}`} disabled={!online || !bot} onClick={() => setOpen(true)}>
             Connect
           </Button>
+        ) : status.error && !adding ? (
+          <Button size="sm" variant="outline" className="rounded-full" disabled={!online} onClick={status.reload}>
+            Try again
+          </Button>
+        ) : (
+          current && (
+            <div className="flex items-center gap-1">
+              {adding ? (
+                <Button size="sm" variant="ghost" className="rounded-full text-muted-foreground" onClick={stopAdding}>
+                  Cancel
+                </Button>
+              ) : (
+                canAdd && (
+                  <Button id={addId} size="sm" variant="ghost" className="rounded-full text-muted-foreground" aria-label={`Add account to ${name}`} disabled={!online} onClick={() => setAdding(true)}>
+                    Add account
+                  </Button>
+                )
+              )}
+              <Button size="sm" variant="secondary" className="rounded-full" aria-label={`Manage ${name}`} onClick={() => openAppAccounts(appKey(current))}>
+                Manage
+              </Button>
+            </div>
+          )
         )}
+        {adding && attached && live && current && <AddAccount app={current} status={live} botId={part.botId} onReady={(c) => connect(c, true)} onClose={stopAdding} />}
       </div>
       {!retired && <p className="px-4 text-xs text-muted-foreground">{accessCaption(bot, botName)}</p>}
-      {open && bot && !retired && <ConnectFlow part={part} index={index} message={message} bot={bot} onClose={() => setOpen(false)} />}
+      {open && bot && !retired && <ConnectFlow part={part} bot={bot} onReady={connect} onClose={() => setOpen(false)} />}
     </div>
   );
 }
 
-function ConnectFlow({ part, index, message, bot, onClose }: CardProps & { bot: Bot; onClose(): void }) {
+function ConnectFlow({ part, bot, onReady, onClose }: { part: ConnectorPart; bot: Bot; onReady(c: Connector): Promise<void>; onClose(): void }) {
   const connectorsVersion = useStore((s) => s.connectorsVersion);
   const presets = useLoad(() => api.get<ConnectorPreset[]>("/api/connectors/presets"), []);
   const status = useLoad(() => api.get<ConnectorStatus>("/api/connectors/status"), [connectorsVersion]);
-  const [step, setStep] = useState<"confirm" | "form" | "sign-in">("confirm");
-  const [signIn, setSignIn] = useState<SignInFlow | null>(null);
-  const [busy, setBusy] = useState(false);
-  const accessOf = (id: string) => status.data?.access.find((a) => a.connectorId === id);
+  const flow = useAccountFlow({ status: status.data, botId: bot.id, onReady, onClose });
+  const [choices, setChoices] = useState<Connector[]>([]);
+  const [looking, setLooking] = useState(false);
+  const busy = looking || flow.busy;
   const preset = presets.data?.find((p) => p.preset === part.preset) ?? presets.data?.find((p) => p.preset === "custom");
 
-  const attach = async (c: Connector) => {
-    setBusy(true);
-    try {
-      await api.post(`/api/messages/${message.id}/connector`, { partIndex: index, connectorId: c.id });
-      toast.success(`Connected ${c.name} for ${bot.name}.`);
-      onClose();
-    } catch (e) {
-      toast.error((e as Error).message);
-      setBusy(false);
-    }
-  };
-
-  const beginSignIn = async (c: Connector) => {
-    setStep("sign-in");
-    setSignIn({ connector: c, before: accessOf(c.id)?.signedInAt ?? null });
-    const update = (patch: Partial<SignInFlow>) => setSignIn((f) => f && { ...f, ...patch });
-    try {
-      update(await api.post<{ url: string; pasteBack: boolean }>(`/api/connectors/${c.id}/sign-in`));
-    } catch (e) {
-      update({ error: (e as Error).message });
-    }
-  };
-
-  const proceed = async (c: Connector) => {
-    setBusy(true);
-    try {
-      const fresh = await api.post<ConnectorStatus>(`/api/connectors/${c.id}/check`, { botId: bot.id });
-      const access = fresh.access.find((a) => a.connectorId === c.id);
-      setBusy(false);
-      if (access && NEEDS_SIGN_IN.has(access.auth)) return beginSignIn(c);
-      if (access?.auth === "error") return toast.error(access.problem || `Can't reach ${c.name}.`);
-      await attach(c);
-    } catch (e) {
-      toast.error((e as Error).message);
-      setBusy(false);
-    }
-  };
-
   const start = async () => {
-    setBusy(true);
+    setLooking(true);
     try {
       const { connectors } = await api.get<ConnectorStatus>("/api/connectors/status");
-      const found = matchApp(part.name, connectors, presets.data ?? []);
-      const existing = connectors.find((c) => c.id === part.connectorId) ?? (found && "connector" in found ? found.connector : undefined);
-      if (existing) return await proceed(existing);
-      setStep("form");
+      const own = connectors.find((c) => c.id === part.connectorId);
+      const accounts = own ? [own] : connectors.filter((c) => isAccountOf(part, c));
+      if (accounts.length === 1) void flow.proceed(accounts[0]!);
+      else if (accounts.length > 1) setChoices(accounts);
+      else if (preset) flow.fill({ ...preset, name: part.name, draft: true });
     } catch (e) {
       toast.error((e as Error).message);
     }
-    setBusy(false);
+    setLooking(false);
   };
 
-  if (step === "form" && preset)
-    return (
-      <ConnectorForm
-        initial={{ ...preset, name: part.name }}
-        callbackUrl={status.data?.callbackUrl ?? ""}
-        onDone={onClose}
-        onSaved={(c) => {
-          setStep("confirm");
-          void proceed(c);
-        }}
-      />
-    );
+  if (flow.dialog) return flow.dialog;
 
-  if (step === "sign-in" && signIn)
+  if (choices.length > 0)
     return (
-      <SignInDialog
-        flow={signIn}
-        access={accessOf(signIn.connector.id)}
-        onRetry={() => beginSignIn(signIn.connector)}
-        onClose={() => {
-          if (busy) return;
-          if (accessOf(signIn.connector.id)?.auth === "signed-in") void attach(signIn.connector);
-          else onClose();
-        }}
-      />
+      <Dialog open onOpenChange={(open) => !open && onClose()}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-3xl p-6 sm:max-w-md">
+          <DialogTitle className="text-xl font-semibold">Which {part.name} account?</DialogTitle>
+          <DialogDescription>Pick the one {bot.name} should use.</DialogDescription>
+          <div className="flex flex-col gap-2">
+            {choices.map((c) => (
+              <Button key={c.id} variant="outline" className="h-auto justify-start py-3 text-left whitespace-normal wrap-anywhere" disabled={busy} onClick={() => flow.proceed(c)}>
+                {c.name}
+              </Button>
+            ))}
+          </div>
+        </DialogContent>
+      </Dialog>
     );
 
   return (
