@@ -17,7 +17,7 @@ import { useToday } from "../hooks";
 import { messageRuns } from "../messageRuns";
 import { isConnected, openDirect, openModal, openNestedThread, openScreen, useStore } from "../store";
 import { nameColor, useTheme } from "../theme";
-import { BotAvatar } from "./BotAvatar";
+import { BotAvatar, LiveAvatar } from "./BotAvatar";
 import { CodeBlock } from "./CodeBlock";
 import { BubbleMenu, MessageActions } from "./MessageActions";
 import { ConnectorCard } from "./ConnectApp";
@@ -377,7 +377,7 @@ function Exchange({ tool, from }: { tool: ToolPart; from?: Bot }) {
       className="flex max-w-full items-center gap-1 self-center rounded-full px-2 py-0.5 text-xs text-muted-foreground transition-colors enabled:hover:bg-muted enabled:hover:text-foreground"
     >
       <span className={cn(live && "shimmer")}>{live ? "Messaging" : "Messaged"}</span>
-      <BotAvatar shape={to.shape} color={to.color} size={14} state={live ? "working" : "idle"} />
+      {live ? <LiveAvatar bot={to} size={14} /> : <BotAvatar shape={to.shape} color={to.color} size={14} />}
       <span className="truncate font-medium">
         {to.name}
         {live && "…"}
@@ -406,7 +406,7 @@ export function WorkingStatus({ message, bot, className }: { message: Message; b
   const text = ownStatus || (tool && workingLabel(tool.name));
   return (
     <div className={cn("flex items-center gap-2 py-1 pl-1 text-sm", className)} role="status">
-      {bot && <BotAvatar shape={bot.shape} color={bot.color} size={28} state={text ? "working" : "thinking"} />}
+      {bot && <LiveAvatar bot={bot} size={28} />}
       <span className={text || !bot ? "shimmer truncate" : "sr-only"}>{text || "Thinking…"}</span>
     </div>
   );

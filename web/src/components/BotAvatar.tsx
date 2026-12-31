@@ -109,14 +109,7 @@ export function BotAvatar({ shape, color, size = 48, state = "idle", hint, aslee
       data-shape={shape}
       title={hint || undefined}
     >
-      <svg
-        viewBox="0 0 100 100"
-        width={size}
-        height={size}
-        className="block overflow-visible"
-        aria-hidden
-        style={{ animationDelay: state === "idle" ? delay : undefined }}
-      >
+      <svg viewBox="0 0 100 100" width={size} height={size} className="block overflow-visible" aria-hidden>
         {ribbons && (
           <>
             <clipPath id={clip}>
