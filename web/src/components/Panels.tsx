@@ -224,7 +224,7 @@ export function ThisPcSettings() {
 
       <section>
         <h3 className="mb-1 font-semibold">Where bots work</h3>
-        <p className="text-sm text-muted-foreground">
+        <p className="text-sm wrap-break-word text-muted-foreground">
           Desks live in <code className="font-mono">{host?.workRoot}</code>. <code className="font-mono">{host?.workRoot}/shared</code> is visible to every bot
           and holds your uploads.
         </p>
@@ -699,7 +699,7 @@ export function PluginsSettings() {
                         <BotAvatar shape={bot.shape} color={bot.color} size={28} className="flex-none" />
                         <div className="flex min-w-0 flex-col">
                           <span className="font-medium wrap-anywhere">{bot.name}</span>
-                          {provider && <span className="text-xs text-muted-foreground">{providerName(provider)}</span>}
+                          {provider && <span className="max-w-24 text-xs wrap-break-word text-muted-foreground">{providerName(provider)}</span>}
                         </div>
                       </div>
                     </TableCell>

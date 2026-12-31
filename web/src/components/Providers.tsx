@@ -264,7 +264,7 @@ function ProviderDetail({ provider: p, onSave, onChange }: { provider: ProviderI
   );
 
   return (
-    <section aria-label={`${name} settings`} className="@container min-w-0">
+    <section aria-label={`${name} settings`} className="@container min-w-0 wrap-break-word">
       <header className="flex items-center gap-3 border-b px-4 py-3">
         <ProviderIcon id={p.id} />
         <h3 className="min-w-0 flex-1 truncate text-lg font-semibold">{name}</h3>
