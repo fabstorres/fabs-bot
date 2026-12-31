@@ -123,7 +123,7 @@ function PairDevice({ host, onChange }: { host?: HostInfo; onChange: () => void 
     onChange();
   };
   return (
-    <Card className="flex flex-col gap-4 sm:flex-row">
+    <Card className="flex flex-col gap-4 @xl:flex-row">
       {link && <div className="pair-qr size-40 flex-none self-center dark:rounded-xl dark:bg-white dark:p-2 [&_svg]:size-full" dangerouslySetInnerHTML={{ __html: link.qr }} />}
       <div role="group" aria-label="Pair your phone or laptop" className="flex min-w-0 flex-1 flex-col gap-2">
         <h3 className="font-semibold">Pair your phone or laptop</h3>
@@ -653,7 +653,7 @@ export function PluginsSettings() {
           </TableBody>
         </Table>
 
-        <div className="flex flex-col gap-1.5 text-sm text-muted-foreground">
+        <div className="flex max-w-3xl flex-col gap-1.5 text-sm text-muted-foreground">
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <Badge variant="outline">Claude</Badge>
             <Badge variant="outline">Codex</Badge> Already set up in each CLI, used automatically by bots on that CLI ·

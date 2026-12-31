@@ -59,7 +59,7 @@ export function AppsSection({ presets, rows, loading, checks, accessOf, onConnec
         </h3>
         <p className="text-sm text-muted-foreground">Connect an app once here, then turn it on in each bot's settings.</p>
       </div>
-      <ul aria-label="Apps" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <ul aria-label="Apps" className="grid grid-cols-1 gap-3 @xl:grid-cols-2 @3xl:grid-cols-3">
         {apps.map((p) => {
           const row = appRow(p.preset, rows);
           const id = row?.connector?.id;
