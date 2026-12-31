@@ -1,0 +1,81 @@
+- complementary "Bots":
+  - heading "Fabs Bot" [level=1]
+  - button "Search"
+  - button "New bot"
+  - group "Pinned":
+    - group "Team lead":
+      - button "Bot Maple": Maple
+  - navigation "Chats":
+    - 'button "Thread: Garden fair"': Garden fair 10:31 PM Yes. Juno takes the poster and Onyx checks the prices.
+    - button "Bot Juno": Juno Writing 9:51 PM The headline fits on one line now.
+    - button "Bot Onyx": Onyx 9:21 PM Two of them were old. I fixed both.
+    - button "Bot Clover": Clover Tue The roses need water twice this week.
+    - button "Bot Customer research and weekly reports": Customer research and weekly reports Research Tue Most people ask about parking.
+    - button "Bot Wren": Wren Mon No new mail since noon.
+    - button "Bot Fern":
+      - text: Fern Shop Dec 22 The new pots arrived this morning.
+      - img "Unread"
+  - button "Limits"
+  - button "Settings"
+- main:
+  - region "Thread with Garden fair":
+    - button "Collapse sidebar" [expanded]
+    - button "Open desk" [pressed]: Garden fair
+    - button "More"
+    - log "Conversation":
+      - time: Today 10:30 PM
+      - paragraph: Can you three get the garden fair ready for Friday?
+      - button "More"
+      - text: Maple
+      - paragraph: Yes. Juno takes the poster and Onyx checks the prices.
+      - 'group "Page: Fair plan"':
+        - iframe
+        - text: Fair plan Page
+        - button "Open Fair plan"
+      - button "More"
+    - button "Attach"
+    - textbox "Message":
+      - paragraph
+    - button "Dictate"
+    - button "Send" [disabled]
+  - complementary "Group details":
+    - button "Close desk"
+    - heading "Garden fair" [level=2]
+    - tablist "Group sections":
+      - tab "Details" [selected]
+      - tab "Library"
+      - tab "Members"
+    - tabpanel "Details":
+      - text: Name
+      - textbox "Name":
+        - /placeholder: Maple, Juno, Onyx
+        - text: Garden fair
+      - text: Topic
+      - textbox "Topic":
+        - /placeholder: What is this chat about?
+      - group "Webhook":
+        - text: Outgoing webhook Not set up
+        - button "Set up outgoing webhook": Set up
+      - region "Maple's desk":
+        - button "Show Maple" [pressed]
+        - button "Show Juno"
+        - button "Show Onyx"
+        - heading "Maple" [level=3]
+        - region "Maple's screen":
+          - button "Open Maple's screen" [disabled]: Nothing open
+          - paragraph: Maple's screen · Asleep
+        - button "maple"
+        - group "Desk files":
+          - button "Folder notes": notes
+          - button "File MEMORY.md": MEMORY.md 48 B
+        - paragraph: Maple's desk
+        - heading "Routines" [level=3]
+        - paragraph:
+          - text: None yet. Ask Maple to do something on a schedule, or add one in
+          - button "settings"
+          - text: .
+        - heading "Chats" [level=3]
+        - button "Maple I'll write to you on Thursday at nine. 10:53 PM"
+        - button "Maple, Juno Yes, it's almost done. 10:11 PM"
+        - button "Edit Maple"
+- region "Notifications alt+T"
