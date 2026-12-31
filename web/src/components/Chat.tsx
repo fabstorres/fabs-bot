@@ -307,6 +307,7 @@ function RenameThread({ thread, trigger, onClose }: { thread: Thread; trigger: R
 }
 
 const editors = new Map<string, MentionInputHandle | null>();
+const SEND_BUTTON = "rounded-full in-data-accent:bg-bubble-user in-data-accent:text-bubble-user-foreground in-data-accent:hover:bg-bubble-user/90";
 
 function whatChanged(draft: Draft, now: Card, answering: boolean) {
   if (draft.target === undefined) return "An unsent text was added.";
@@ -485,11 +486,11 @@ export function Composer({ thread, members, working, card, className }: { thread
             )
           )}
           {working && !ready ? (
-            <Button size="icon" className="rounded-full bg-bubble-user text-bubble-user-foreground hover:bg-bubble-user/90" onClick={() => api.post(`/api/threads/${thread.id}/stop`)} aria-label="Stop" disabled={!online}>
+            <Button size="icon" className={SEND_BUTTON} onClick={() => api.post(`/api/threads/${thread.id}/stop`)} aria-label="Stop" disabled={!online}>
               <Square className="size-3.5 fill-current" />
             </Button>
           ) : (
-            <Button size="icon" className="rounded-full bg-bubble-user text-bubble-user-foreground hover:bg-bubble-user/90" onClick={() => send()} disabled={!ready || uploading || !online} aria-label={online ? "Send" : "Environment disconnected"}>
+            <Button size="icon" className={SEND_BUTTON} onClick={() => send()} disabled={!ready || uploading || !online} aria-label={online ? "Send" : "Environment disconnected"}>
               <ArrowUp className="size-5" strokeWidth={2.4} />
             </Button>
           )}
