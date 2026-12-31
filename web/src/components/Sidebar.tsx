@@ -97,7 +97,7 @@ export function Sidebar() {
         <nav aria-label="Chats" className="flex-1 overflow-y-auto px-2 pb-2">
           {!anyChats && (
             <>
-              <div className="flex items-center gap-3 rounded-2xl bg-sidebar-accent px-3 py-3">
+              <div className="flex items-center gap-3 rounded-2xl bg-sidebar-foreground/14 px-3 py-3">
                 <BotAvatar shape="blob" color="#1478FF" size={44} />
                 <span className="font-medium">Create your first Bot</span>
               </div>
@@ -105,7 +105,7 @@ export function Sidebar() {
             </>
           )}
           {creating && anyChats && (
-            <div className="flex items-center gap-3 rounded-2xl bg-sidebar-accent px-3 py-3">
+            <div className="flex items-center gap-3 rounded-2xl bg-sidebar-foreground/14 px-3 py-3">
               <BotAvatar shape="blob" color="#CFCFCA" size={44} />
               <span className="font-medium">New Bot</span>
             </div>
@@ -224,11 +224,11 @@ function PinnedTile({
       aria-current={active ? "page" : undefined}
       data-thread-id={threadId}
       onClick={onClick}
-      className={cn("flex w-full min-w-0 flex-col items-center gap-1.5 rounded-2xl px-1 pt-3 pb-2 transition-colors hover:bg-sidebar-accent/60", active && "bg-sidebar-accent hover:bg-sidebar-accent")}
+      className="sidebar-item flex w-full min-w-0 flex-col items-center gap-1.5 rounded-2xl px-1 pt-3 pb-2"
     >
       <span className="relative flex">
         {avatar}
-        {flag && <FlagDot flag={flag} className={cn("absolute top-0 right-0 ring-2", active ? "ring-sidebar-accent" : "ring-sidebar")} />}
+        {flag && <FlagDot flag={flag} className="absolute top-0 right-0 ring-2 ring-(--item)" />}
       </span>
       <span className="max-w-full truncate text-[13px] font-medium">{title}</span>
       {note && <span className="max-w-full truncate text-sm text-muted-foreground">{note}</span>}
@@ -246,10 +246,10 @@ function BotTile({ bot, threads, pending, alone }: { bot: Bot; threads: Thread[]
         onClick={open}
         avatar={
           <>
-            <LiveAvatar bot={bot} size={60} />
+            <LiveAvatar bot={bot} size={60} flagged={flag === "needs"} />
             {bot.isTeamLead && (
               <span
-                className={cn("absolute -right-1 -bottom-1 grid size-6 place-items-center rounded-full bg-amber-500 ring-2", active ? "ring-sidebar-accent" : "ring-sidebar")}
+                className="absolute -right-1 -bottom-1 grid size-6 place-items-center rounded-full bg-amber-500 ring-2 ring-(--item)"
                 title="Team lead"
               >
                 <Star className="size-3.5 fill-white text-white" />
@@ -319,7 +319,7 @@ function RowShell({
       aria-current={active ? "page" : undefined}
       data-thread-id={threadId}
       onClick={onClick}
-      className={cn("flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition-colors hover:bg-sidebar-accent/60", active && "bg-sidebar-accent hover:bg-sidebar-accent")}
+      className="sidebar-item flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left"
     >
       {avatar}
       <span className="min-w-0 flex-1">
@@ -371,7 +371,7 @@ function BotRow({ bot, threads, pending }: { bot: Bot; threads: Thread[]; pendin
       label={`Bot ${bot.name}`}
       active={active}
       onClick={open}
-      avatar={<LiveAvatar bot={bot} size={44} />}
+      avatar={<LiveAvatar bot={bot} size={44} flagged={flag === "needs"} />}
       title={bot.name}
       tag={bot.label}
       time={latest ? formatTime(latest.updatedAt) : ""}
@@ -517,10 +517,10 @@ function RailItem({
           aria-current={active ? "page" : undefined}
           data-thread-id={threadId}
           onClick={onClick}
-          className={cn("relative grid size-14 flex-none place-items-center rounded-2xl transition-colors hover:bg-sidebar-accent/60", active && "bg-sidebar-accent hover:bg-sidebar-accent")}
+          className="sidebar-item relative grid size-14 flex-none place-items-center rounded-2xl"
         >
           {avatar}
-          {flag && <FlagDot flag={flag} className={cn("absolute top-1.5 right-1.5 ring-2", active ? "ring-sidebar-accent" : "ring-sidebar")} />}
+          {flag && <FlagDot flag={flag} className="absolute top-1.5 right-1.5 ring-2 ring-(--item)" />}
         </button>
       </TooltipTrigger>
       <TooltipContent
@@ -548,9 +548,9 @@ function BotRailItem({ bot, threads, pending }: { bot: Bot; threads: Thread[]; p
         onClick={open}
         avatar={
           <span className="relative">
-            <LiveAvatar bot={bot} size={40} />
+            <LiveAvatar bot={bot} size={40} flagged={flag === "needs"} />
             {bot.isTeamLead && (
-              <span className={cn("absolute -right-1 -bottom-1 grid size-4 place-items-center rounded-full bg-amber-500 ring-2", active ? "ring-sidebar-accent" : "ring-sidebar")}>
+              <span className="absolute -right-1 -bottom-1 grid size-4 place-items-center rounded-full bg-amber-500 ring-2 ring-(--item)">
                 <Star className="size-2.5 fill-white text-white" />
               </span>
             )}

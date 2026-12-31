@@ -139,7 +139,6 @@ export function BotAvatar({ shape, color, size = 48, state = "idle", hint, aslee
           </g>
         </g>
         {ribbons && <Ribbons id={clip} front done={state === "done"} />}
-        <path className="bot-alert" d="M41 19 A9 9 0 0 1 59 19 L56 60 A6 6 0 0 1 44 60 Z" fill={paint} />
         {!asleep && state === "thinking" && (
           <g className="bot-dots" fill={paint}>
             <circle cx="13" cy="50" r="11" />
@@ -159,16 +158,24 @@ export function BotAvatar({ shape, color, size = 48, state = "idle", hint, aslee
 }
 
 /** A bot's avatar that follows what the bot is doing right now. */
-export function LiveAvatar({ bot, size, className }: { bot: Bot; size?: number; className?: string }) {
+export function LiveAvatar({ bot, size, flagged, className }: { bot: Bot; size?: number; flagged?: boolean; className?: string }) {
   const status = useStore((s) => s.statuses[bot.id]);
-  return <BotAvatar shape={bot.shape} color={bot.color} size={size} state={status?.state} hint={status?.text} className={className} />;
+  return <BotAvatar shape={bot.shape} color={bot.color} size={size} state={status?.state} hint={status?.text} className={cn(flagged && "has-flag", className)} />;
+}
+
+type Face = { shape: Shape; color: string; id: string };
+
+function StackFace({ bot, size, marked }: { bot: Face; size: number; marked: boolean }) {
+  const status = useStore((s) => (marked ? s.statuses[bot.id] : undefined));
+  const shown = status?.state === "blocked" || status?.state === "error" ? status : undefined;
+  return <BotAvatar shape={bot.shape} color={bot.color} size={size} state={shown?.state} hint={shown?.text} />;
 }
 
 /** Two or three overlapping avatars for group threads. */
-export function AvatarStack({ bots, size = 48 }: { bots: { shape: Shape; color: string; id: string }[]; size?: number }) {
+export function AvatarStack({ bots, size = 48, marked = false }: { bots: Face[]; size?: number; marked?: boolean }) {
   if (bots.length <= 1) {
     const b = bots[0];
-    return b ? <BotAvatar shape={b.shape} color={b.color} size={size} /> : <span style={{ width: size, height: size }} />;
+    return b ? <StackFace bot={b} size={size} marked={marked} /> : <span style={{ width: size, height: size }} />;
   }
   const small = Math.round(size * 0.58);
   const spots = [
@@ -180,7 +187,7 @@ export function AvatarStack({ bots, size = 48 }: { bots: { shape: Shape; color: 
     <span className="avatar-stack relative inline-block flex-none" style={{ width: size, height: size }}>
       {bots.slice(0, 3).map((b, i) => (
         <span key={b.id} style={{ position: "absolute", ...spots[i] }}>
-          <BotAvatar shape={b.shape} color={b.color} size={small} />
+          <StackFace bot={b} size={small} marked={marked} />
         </span>
       ))}
     </span>

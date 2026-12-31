@@ -385,6 +385,25 @@
   }
 }
 
+@utility sidebar-item {
+  --strength: 0%;
+  --item: color-mix(in srgb, var(--sidebar-foreground) var(--strength), var(--sidebar));
+  background-color: var(--item);
+  transition: background-color 0.15s;
+
+  &[aria-current="page"] {
+    --strength: 14%;
+    --muted-foreground: color-mix(in srgb, var(--sidebar-foreground) 65%, var(--item));
+  }
+  @variant hover {
+    --strength: 8%;
+
+    &[aria-current="page"] {
+      --strength: 20%;
+    }
+  }
+}
+
 [data-title-bar] :is([role="dialog"], [role="menu"], [role="listbox"]) {
   -webkit-app-region: no-drag;
 }
@@ -470,17 +489,14 @@
   transform-origin: 50px 50px;
 }
 .bot-eye rect,
-.bot-alert,
 .bot-dots circle {
   transform-box: fill-box;
   transform-origin: center;
 }
 .bot-body,
 .bot-eye,
-.bot-eye rect,
-.bot-alert {
+.bot-eye rect {
   transition:
-    translate 0.42s var(--spring),
     scale 0.42s var(--spring),
     opacity 0.18s ease;
 }
@@ -570,25 +586,30 @@
   font-size: 18px;
 }
 
-.bot-alert {
-  transform-origin: 50% 100%;
-  scale: 1 0;
-}
-:is(.state-blocked, .state-error) > svg {
-  animation: wobble 2.1s ease-in-out;
-}
-:is(.state-blocked, .state-error) .bot-body {
-  translate: 0 32px;
-  scale: 0.2;
-}
-:is(.state-blocked, .state-error) .bot-eye {
-  opacity: 0;
-}
-:is(.state-blocked, .state-error) .bot-alert {
-  scale: 1;
-}
-.state-error :is(.bot-body path, .bot-alert) {
-  fill: var(--failing);
+.bot-avatar:is(.state-blocked:not(.has-flag), .state-error) {
+  --marker: max(3.5px, 10%);
+  --marker-at: max(4px, 14%);
+  --marker-gap: calc(var(--marker) + max(1.5px, 3%));
+  mask: radial-gradient(
+    100% 100% at var(--marker-at) var(--marker-at),
+    #000 var(--marker),
+    transparent calc(var(--marker) + 0.5px) var(--marker-gap),
+    #000 calc(var(--marker-gap) + 0.5px)
+  );
+
+  &::after {
+    content: "";
+    position: absolute;
+    top: calc(var(--marker-at) - var(--marker));
+    left: calc(var(--marker-at) - var(--marker));
+    width: calc(2 * var(--marker));
+    height: calc(2 * var(--marker));
+    border-radius: 50%;
+    background: var(--waiting);
+  }
+  &.state-error::after {
+    background: var(--failing);
+  }
 }
 
 @keyframes blink {
@@ -620,20 +641,6 @@
   40%, 60% {
     --bot-yaw: 29deg;
     --bot-pitch: 9deg;
-  }
-}
-@keyframes wobble {
-  0%, 45%, 100% {
-    --bot-pitch: 0deg;
-    rotate: 0deg;
-  }
-  12% {
-    --bot-pitch: 34deg;
-    rotate: 13deg;
-  }
-  26% {
-    --bot-pitch: -20deg;
-    rotate: -8deg;
   }
 }
 @keyframes bot-spin {

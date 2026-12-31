@@ -24,7 +24,7 @@ export function GroupPanel({ thread }: { thread: Thread }) {
   return (
     <Drawer label="Group details">
       <div className="flex flex-col items-center gap-3 pt-2 pb-5 text-center">
-        <AvatarStack bots={members} size={72} />
+        <AvatarStack bots={members} size={72} marked />
         <h2 className="text-lg font-semibold">{threadTitle(thread, bots)}</h2>
       </div>
       <Tabs defaultValue="details" className="gap-5">
