@@ -74,3 +74,4 @@ Preconditions:
 - A test server restarted under a running instance has forgotten Fabs Bot's registration: the first sign-in shows `Unknown app or redirect address`, the next one registers again.
 - `/test/expire` makes the test server refuse tokens before their stated expiry. Fabs Bot only notices on the next check or turn.
 - Snapshots of the callback tab carry `state=` in their header line; the code is redacted. Neither is reusable.
+- With `--app-stand-ins`, `Add another account` on a Notion or Google Drive saved with its old command still uses the real address, because the page builds that account itself. Stop at the real sign-in page.
