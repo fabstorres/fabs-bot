@@ -149,9 +149,9 @@ export function BotAvatar({ shape, color, size = 48, state = "idle", hint, aslee
         <path className="bot-alert" d="M41 19 A9 9 0 0 1 59 19 L56 60 A6 6 0 0 1 44 60 Z" fill={paint} />
         {!asleep && state === "thinking" && (
           <g className="bot-dots" fill={paint}>
-            <circle cx="13" cy="50" r="11" />
-            <circle cx="50" cy="50" r="21" />
-            <circle cx="87" cy="50" r="11" />
+            <circle cx="50" cy="50" r="11" />
+            <circle cx="50" cy="50" r="11" />
+            <circle cx="50" cy="50" r="11" />
           </g>
         )}
         {asleep && (

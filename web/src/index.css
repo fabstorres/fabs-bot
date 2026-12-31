@@ -451,6 +451,11 @@
   inherits: true;
   initial-value: 0deg;
 }
+@property --bot-phase {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
 
 .bot-avatar {
   --spring: cubic-bezier(0.34, 1.45, 0.64, 1);
@@ -518,15 +523,16 @@
   animation: swoosh 0.45s var(--spring);
 }
 .bot-dots circle {
-  opacity: 0.6;
-  animation: think 1.5s ease-in-out infinite;
+  --depth: cos(var(--bot-phase));
+  transform: translate(calc(32px * sin(var(--bot-phase))), calc(12px * var(--depth))) scale(calc(0.88 + 0.25 * var(--depth)));
+  opacity: calc(0.72 + 0.28 * var(--depth));
+  animation: think 1.8s linear infinite;
 }
 .bot-dots circle:nth-child(2) {
-  opacity: 1;
-  animation-delay: 0.2s;
+  animation-delay: -0.6s;
 }
 .bot-dots circle:nth-child(3) {
-  animation-delay: 0.4s;
+  animation-delay: -1.2s;
 }
 
 .state-working > svg {
@@ -639,8 +645,13 @@
   }
 }
 @keyframes think {
+  to {
+    --bot-phase: 360deg;
+  }
+}
+@keyframes think-still {
   50% {
-    scale: 0.8;
+    opacity: 1;
   }
 }
 @keyframes bob {
@@ -744,6 +755,21 @@
   .bot-avatar * {
     animation: none !important;
     transition: none !important;
+  }
+  .bot-dots circle {
+    transform: none;
+    opacity: 0.25;
+    animation: think-still 3s ease-in-out infinite !important;
+  }
+  .bot-dots circle:first-child {
+    transform: translateX(-30px);
+  }
+  .bot-dots circle:nth-child(2) {
+    animation-delay: -2s !important;
+  }
+  .bot-dots circle:last-child {
+    transform: translateX(30px);
+    animation-delay: -1s !important;
   }
   .state-done .bot-ribbons {
     display: none;
