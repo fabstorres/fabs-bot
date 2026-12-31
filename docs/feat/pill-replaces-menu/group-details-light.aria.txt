@@ -1,0 +1,42 @@
+# http://127.0.0.1:5220/  viewport=1440x900
+- complementary "Group details":
+  - button "Close desk"
+  - heading "Launch plan" [level=2]
+  - tablist "Group sections":
+    - tab "Details" [selected]
+    - tab "Library"
+    - tab "Members"
+  - tabpanel "Details":
+    - text: Name
+    - textbox "Name":
+      - /placeholder: Chief, Design, Careful
+      - text: Launch plan
+    - text: Topic
+    - textbox "Topic":
+      - /placeholder: What is this chat about?
+    - group "Webhook":
+      - text: Outgoing webhook Not set up
+      - button "Set up outgoing webhook": Set up
+    - region "Chief's desk":
+      - button "Show Chief" [pressed]
+      - button "Show Design"
+      - button "Show Careful"
+      - heading "Chief" [level=3]
+      - region "Chief's screen":
+        - button "Open Chief's screen" [disabled]: Nothing open
+        - paragraph: Chief's screen · Asleep
+      - button "chief"
+      - group "Desk files":
+        - button "Folder notes": notes
+        - button "File MEMORY.md": MEMORY.md 48 B
+      - paragraph: Chief's desk
+      - heading "Routines" [level=3]
+      - paragraph:
+        - text: None yet. Ask Chief to do something on a schedule, or add one in
+        - button "settings"
+        - text: .
+      - heading "Chats" [level=3]
+      - button "Chief Design picked C2410C, a burnt orange that reads warm and appetizing for a bakery. Design also said I caught an earlier contrast error (5.5:… 10:36 PM"
+      - 'button "Chief ↔ Design Chief replied to the color proposal. I''m sending the final answer to Chief now. Sent to Chief: C2410C (burnt orange, like a well-baked crus… 10:36 PM"'
+      - button "Edit Chief"
+    - button "Delete thread"

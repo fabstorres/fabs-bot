@@ -1,0 +1,31 @@
+# http://127.0.0.1:5220/  viewport=1440x900
+- complementary "Design's desk":
+  - button "Close desk"
+  - heading "Design" [level=2]
+  - tablist "Desk sections":
+    - tab "Desk" [selected]
+    - tab "Settings"
+  - tabpanel "Desk":
+    - region "Design's screen":
+      - button "Open Design's screen" [disabled]: Nothing open
+      - paragraph: Design's screen · Asleep
+    - button "design"
+    - group "Desk files":
+      - button "Folder notes": notes
+      - button "File MEMORY.md": MEMORY.md 48 B
+    - paragraph: Design's desk
+    - heading "Routines" [level=3]
+    - paragraph:
+      - text: None yet. Ask Design to do something on a schedule, or add one in
+      - button "settings"
+      - text: .
+    - heading "Chats" [level=3]
+    - 'button "Chief ↔ Design Chief replied to the color proposal. I''m sending the final answer to Chief now. Sent to Chief: C2410C (burnt orange, like a well-baked crus… 10:36 PM"'
+    - button "Launch plan 10:36 PM"
+    - region "This chat":
+      - heading "This chat" [level=3]
+      - text: Chat name
+      - textbox "Chat name":
+        - /placeholder: Design
+      - button "Bring in a bot"
+      - button "Delete thread"
