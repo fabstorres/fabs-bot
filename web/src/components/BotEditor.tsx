@@ -72,8 +72,8 @@ function Editor({ existing, nameRef }: { existing: Bot; nameRef: RefObject<HTMLI
   }
 
   return (
-    <div className="grid gap-8 md:grid-cols-[280px_1fr]">
-      <div className="flex flex-col items-center gap-4 md:sticky md:top-0 md:self-start">
+    <div className="grid gap-8 @2xl:grid-cols-[280px_1fr]">
+      <div className="flex flex-col items-center gap-4 @2xl:sticky @2xl:top-0 @2xl:self-start">
         <BotAvatar shape={draft.shape} color={draft.color} size={140} />
         <div className="text-center wrap-anywhere">
           <div className="text-lg font-semibold">{draft.name || "Unnamed bot"}</div>
@@ -116,7 +116,7 @@ function Editor({ existing, nameRef }: { existing: Bot; nameRef: RefObject<HTMLI
                 disabled={!!whyUnavailable(p)}
                 title={whyUnavailable(p) || p.version}
               >
-                <span className="text-sm font-medium">{providerName(p)}</span>
+                <span className="text-sm font-medium wrap-break-word">{providerName(p)}</span>
                 <small className="text-xs text-muted-foreground">{whyUnavailable(p).toLowerCase() || (p.supportsTools ? "full team tools" : "chat + workspace")}</small>
               </button>
             ))}
@@ -182,7 +182,7 @@ function Editor({ existing, nameRef }: { existing: Bot; nameRef: RefObject<HTMLI
               {connectors.map((c) => {
                 const on = draft.connectorIds.includes(c.id);
                 return (
-                  <label key={c.id} className="flex items-center gap-3 text-sm">
+                  <label key={c.id} className="flex items-center gap-3 text-sm wrap-anywhere">
                     <Switch
                       aria-label={c.name}
                       checked={on}

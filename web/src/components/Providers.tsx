@@ -60,7 +60,7 @@ export function ProvidersSettings() {
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <div className="flex items-start justify-between gap-3">
-        <p className="text-sm text-muted-foreground">
+        <p className="max-w-3xl text-sm text-muted-foreground">
           The agents bots run on this PC. CLIs use your existing logins. Settings here are passed on each run. Fabs Bot never edits the CLIs' own configs.
         </p>
         <Button variant="ghost" size="sm" className="flex-none rounded-full text-muted-foreground" onClick={refresh} disabled={checking}>
@@ -82,8 +82,8 @@ export function ProvidersSettings() {
       )}
       {!known && !checked.error && <p className="text-sm text-muted-foreground">Checking the agent CLIs on this PC…</p>}
       {known && (
-        <div className="overflow-hidden rounded-2xl border md:grid md:grid-cols-[17rem_minmax(0,1fr)]">
-          <div role="group" aria-label="Agent CLIs" className="divide-y border-b bg-muted/30 md:border-r md:border-b-0">
+        <div className="overflow-hidden rounded-2xl border @xl:grid @xl:grid-cols-[17rem_minmax(0,1fr)]">
+          <div role="group" aria-label="Agent CLIs" className="divide-y border-b bg-muted/30 @xl:border-r @xl:border-b-0">
             {list.map((p) => (
               <ProviderRow key={p.id} provider={p} selected={p.id === selectedId} onSelect={() => setSelectedId(p.id)} onToggle={(on) => toggle(p.id, on)} />
             ))}
@@ -108,7 +108,7 @@ function AutoContinue() {
     <div className="flex items-center justify-between gap-4 rounded-2xl border p-4">
       <div className="flex flex-col gap-1">
         <Label htmlFor="auto-continue">Continue after usage limits</Label>
-        <span id="auto-continue-note" className="text-sm text-muted-foreground">
+        <span id="auto-continue-note" className="max-w-3xl text-sm text-muted-foreground">
           When a bot reaches its usage limit, it goes on by itself once the limit resets, in every chat. Off by default, because that uses up part of the new limit right away. This works for Claude Code and Codex bots. Bots on other CLIs stop with an error as before.
         </span>
       </div>
@@ -156,12 +156,12 @@ function ProviderRow({
 
 function Row({ title, htmlFor, description, children }: { title: string; htmlFor?: string; description?: ReactNode; children?: ReactNode }) {
   return (
-    <div className="flex flex-col gap-2 px-4 py-3 lg:flex-row lg:items-center lg:justify-between lg:gap-6">
+    <div className="flex flex-col gap-2 px-4 py-3 @xl:flex-row @xl:items-center @xl:justify-between @xl:gap-6">
       <div className="min-w-0 flex-1">
         <Label htmlFor={htmlFor}>{title}</Label>
         {description && <div className="mt-1.5 text-xs text-muted-foreground">{description}</div>}
       </div>
-      {children && <div className="flex lg:w-64 lg:flex-none lg:justify-end">{children}</div>}
+      {children && <div className="flex @xl:w-64 @xl:flex-none @xl:justify-end @3xl:w-96">{children}</div>}
     </div>
   );
 }
@@ -264,7 +264,7 @@ function ProviderDetail({ provider: p, onSave, onChange }: { provider: ProviderI
   );
 
   return (
-    <section aria-label={`${name} settings`} className="min-w-0">
+    <section aria-label={`${name} settings`} className="@container min-w-0 wrap-break-word">
       <header className="flex items-center gap-3 border-b px-4 py-3">
         <ProviderIcon id={p.id} />
         <h3 className="min-w-0 flex-1 truncate text-lg font-semibold">{name}</h3>

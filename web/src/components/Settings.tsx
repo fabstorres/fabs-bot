@@ -44,7 +44,7 @@ export function SettingsDialog({ section }: { section?: SettingsSection }) {
     <Dialog open onOpenChange={(open) => !open && closeSettings()}>
       <DialogContent
         showCloseButton={false}
-        className="flex h-[min(48rem,calc(100dvh-2rem))] max-w-[calc(100%-2rem)] gap-0 overflow-hidden rounded-2xl p-0 sm:max-w-6xl"
+        className="flex h-[min(48rem,calc(100dvh-2rem))] max-w-[calc(100%-2rem)] gap-0 overflow-hidden rounded-2xl p-0 transition-none sm:h-[calc(100dvh-4rem)] sm:max-w-[min(96rem,calc(100%-4rem))] sm:in-data-title-bar:max-w-[min(96rem,calc(100%-7rem))]"
         onOpenAutoFocus={(e) => {
           e.preventDefault();
           document.getElementById(section ? "settings-section-title" : "settings-title")?.focus();
@@ -120,7 +120,7 @@ export function SettingsDialog({ section }: { section?: SettingsSection }) {
           </header>
           <div className="min-h-0 flex-1 overflow-y-auto">
             {shown && (
-              <section aria-label={shown.label} className="mx-auto w-full max-w-4xl px-4 py-6 md:px-8 md:py-8">
+              <section aria-label={shown.label} className="@container mx-auto w-full max-w-6xl px-4 py-6 md:px-8 md:py-8">
                 <h2 id="settings-section-title" tabIndex={-1} className="sr-only">
                   {shown.label}
                 </h2>
