@@ -13,7 +13,6 @@ import { BotAvatar, LiveAvatar } from "./BotAvatar";
 import { ScreenTile } from "./Screen";
 import { AddBot, DeleteThreadButton, SavedField } from "./ThreadActions";
 import { Button } from "@/components/ui/button";
-import { WindowControls } from "./WindowControls";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -44,8 +43,7 @@ export function Drawer({ label, children }: { label: string; children: ReactNode
       aria-label={label}
       className="fixed inset-0 z-40 flex flex-col bg-background animate-in slide-in-from-right-4 md:absolute md:inset-y-0 md:right-0 md:left-auto md:z-30 md:w-[360px] md:max-w-full md:flex-none md:border-l md:shadow-lg md:@[30rem]:static md:@[30rem]:z-auto md:@[30rem]:shadow-none"
     >
-      <header className="window-drag max-md:traffic-lights-space flex h-14 flex-none items-center gap-1 px-3">
-        <WindowControls className="md:hidden" />
+      <header className="window-drag max-md:traffic-lights-space window-controls-space flex h-14 flex-none items-center gap-1 px-3">
         <Button ref={focusOnPhone} variant="ghost" size="icon" className="ml-auto rounded-full" onClick={closeDesk} aria-label="Close desk">
           <X className="size-5" />
         </Button>

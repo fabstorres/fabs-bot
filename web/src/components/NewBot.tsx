@@ -8,7 +8,6 @@ import { BotAvatar } from "./BotAvatar";
 import { LookPicker } from "./LookPicker";
 import { Button } from "@/components/ui/button";
 import { openBot, SidebarToggle } from "./Sidebar";
-import { WindowControls } from "./WindowControls";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
@@ -46,8 +45,7 @@ export function NewBot() {
 
   return (
     <section className="flex h-full min-w-0 flex-1 flex-col bg-background" role="region" aria-label="New bot">
-      <header className="window-drag max-md:traffic-lights-space flex h-14 flex-none items-center gap-2 px-3 md:px-5">
-        <WindowControls className="md:hidden" />
+      <header className="window-drag max-md:traffic-lights-space window-controls-space flex h-14 flex-none items-center gap-2 px-3 md:px-5">
         <SidebarToggle />
         {canGoBack && (
           <Button variant="ghost" size="icon" className="rounded-full md:hidden" onClick={goBack} aria-label="Back">

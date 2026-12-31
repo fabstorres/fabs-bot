@@ -1,7 +1,6 @@
 import { useSyncExternalStore, type ReactNode } from "react";
 import { pcBridge } from "../pcBridge";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 
 const controls = pcBridge?.windowControls;
 let maximized = false;
@@ -11,7 +10,7 @@ const subscribe = (onChange: () => void) => controls?.onMaximizedChange((value) 
   onChange();
 }) ?? (() => {});
 
-function ControlIcon({ compact, children }: { compact: boolean; children: ReactNode }) {
+function ControlIcon({ children }: { children: ReactNode }) {
   return (
     <svg
       viewBox="0 0 16 16"
@@ -20,7 +19,7 @@ function ControlIcon({ compact, children }: { compact: boolean; children: ReactN
       strokeWidth={1.5}
       strokeLinecap="round"
       strokeLinejoin="round"
-      className={compact ? "size-3" : "size-4"}
+      className="size-4"
       aria-hidden="true"
     >
       {children}
@@ -28,21 +27,19 @@ function ControlIcon({ compact, children }: { compact: boolean; children: ReactN
   );
 }
 
-export function WindowControls({ className, compact = false }: { className?: string; compact?: boolean }) {
+export function WindowControls() {
   const isMaximized = useSyncExternalStore(subscribe, getMaximized);
   if (!controls) return null;
-  const size = compact ? "icon-xs" : "icon-sm";
-  const buttonClass = compact ? "size-5 rounded-full" : undefined;
 
   return (
-    <div role="group" aria-label="Window controls" className={cn("flex shrink-0 items-center", compact ? "gap-0.5" : "gap-1", className)}>
-      <Button variant="ghost" size={size} className={buttonClass} onClick={() => void controls.minimize()} aria-label="Minimize" title="Minimize">
-        <ControlIcon compact={compact}>
+    <div role="group" aria-label="Window controls" className="window-drag fixed top-3 right-3 z-50 flex gap-1">
+      <Button variant="ghost" size="icon-sm" onClick={() => void controls.minimize()} aria-label="Minimize" title="Minimize">
+        <ControlIcon>
           <path d="M2.5 8.5h11" />
         </ControlIcon>
       </Button>
-      <Button variant="ghost" size={size} className={buttonClass} onClick={() => void controls.toggleMaximize()} aria-label={isMaximized ? "Restore" : "Maximize"} title={isMaximized ? "Restore" : "Maximize"}>
-        <ControlIcon compact={compact}>
+      <Button variant="ghost" size="icon-sm" onClick={() => void controls.toggleMaximize()} aria-label={isMaximized ? "Restore" : "Maximize"} title={isMaximized ? "Restore" : "Maximize"}>
+        <ControlIcon>
           {isMaximized ? (
             <>
               <rect x="2.5" y="5.5" width="8" height="8" rx="1.5" />
@@ -53,8 +50,8 @@ export function WindowControls({ className, compact = false }: { className?: str
           )}
         </ControlIcon>
       </Button>
-      <Button variant="ghost" size={size} className={buttonClass} onClick={() => void controls.close()} aria-label="Close" title="Close">
-        <ControlIcon compact={compact}>
+      <Button variant="ghost" size="icon-sm" onClick={() => void controls.close()} aria-label="Close" title="Close">
+        <ControlIcon>
           <path d="M2.5 2.5l11 11M13.5 2.5l-11 11" />
         </ControlIcon>
       </Button>

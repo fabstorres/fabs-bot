@@ -30,7 +30,6 @@ import { Button } from "@/components/ui/button";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { Kbd } from "@/components/ui/kbd";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { WindowControls } from "./WindowControls";
 import { cn } from "@/lib/utils";
 
 type Row = { kind: "bot"; bot: Bot; threads: Thread[]; pending?: Thread; at: number } | { kind: "group"; thread: Thread; at: number };
@@ -71,9 +70,8 @@ export function Sidebar() {
 
   return (
     <aside aria-label="Bots" className="flex h-full w-full flex-col bg-sidebar md:w-80 md:border-r md:border-sidebar-border">
-      <header className="window-drag traffic-lights-space flex items-center gap-1 px-4 pt-4 pb-2">
-        <WindowControls />
-        <h1 className="flex-1 text-lg font-semibold tracking-tight md:sr-only [[data-title-bar]_&]:sr-only">Fabs Bot</h1>
+      <header className="window-drag traffic-lights-space max-md:window-controls-space flex items-center gap-1 px-4 pt-4 pb-2">
+        <h1 className="flex-1 text-lg font-semibold tracking-tight md:sr-only [[data-title-bar=darwin]_&]:sr-only">Fabs Bot</h1>
         <SearchButton side="bottom" className="ml-auto" />
         <Button id="new-bot" variant="ghost" size="icon" className="rounded-full" onClick={startCreating} aria-label="New bot" title="New bot">
           <Plus className="size-5" />
@@ -419,9 +417,7 @@ function Rail({ pinned, rest }: { pinned: Row[]; rest: Row[] }) {
   return (
     <TooltipProvider delayDuration={150}>
       <aside aria-label="Bots" className="flex h-full w-[72px] flex-col items-center border-r border-sidebar-border bg-sidebar">
-        <header className="window-drag flex w-full justify-center pt-3 pb-2 [[data-title-bar=darwin]_&]:pt-12">
-          <WindowControls compact />
-        </header>
+        <header className="window-drag w-full pt-3 pb-2 [[data-title-bar=darwin]_&]:pt-12" />
         <div className="flex min-h-0 w-full flex-1 flex-col items-center">
           {pinned.length > 0 && (
             <>
