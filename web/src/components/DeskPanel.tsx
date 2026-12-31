@@ -1,6 +1,6 @@
 import { type ReactNode, useState } from "react";
 import { flushSync } from "react-dom";
-import { ChevronRight, Clock, File, Folder, Play, X } from "lucide-react";
+import { ChevronRight, Clock, File, Folder, Play, UserPlus, X } from "lucide-react";
 import { toast } from "sonner";
 import { formatSize } from "../../../shared/files";
 import { scheduleLabel } from "../../../shared/routines";
@@ -11,6 +11,7 @@ import { runRoutine } from "../routines";
 import { closePanel, openModal, openNestedThread, openScreen, openThread, threadTitle, useStore } from "../store";
 import { BotAvatar, LiveAvatar } from "./BotAvatar";
 import { ScreenTile } from "./Screen";
+import { AddBot, DeleteThreadButton, SavedField } from "./ThreadActions";
 import { Button } from "@/components/ui/button";
 import { WindowControls } from "./WindowControls";
 import { Input } from "@/components/ui/input";
@@ -113,9 +114,33 @@ export function DeskPanel({ thread }: { thread: Thread }) {
         </TabsContent>
         <TabsContent value="settings">
           <BotSettings key={bot.id} bot={bot} />
+          <ThisChat thread={thread} />
         </TabsContent>
       </Tabs>
     </Drawer>
+  );
+}
+
+function ThisChat({ thread }: { thread: Thread }) {
+  const bots = useStore((s) => s.bots);
+  return (
+    <section aria-label="This chat" className="mt-6 flex flex-col gap-5 border-t pt-5">
+      <h3 className="text-sm text-muted-foreground">This chat</h3>
+      <SavedField
+        label="Chat name"
+        value={thread.title}
+        placeholder={threadTitle({ ...thread, title: "" }, bots)}
+        save={(title) => api.patch(`/api/threads/${thread.id}`, { title })}
+      />
+      {thread.kind === "direct" && bots.length > 1 && (
+        <AddBot thread={thread}>
+          <Button variant="outline" className="rounded-full">
+            <UserPlus /> Bring in a bot
+          </Button>
+        </AddBot>
+      )}
+      <DeleteThreadButton thread={thread} />
+    </section>
   );
 }
 
