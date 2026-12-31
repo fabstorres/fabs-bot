@@ -494,20 +494,11 @@
 .bot-eye:last-child {
   --longitude: calc(var(--bot-yaw) + var(--eye-angle));
 }
-.bot-eye rect {
-  animation: blink 5.6s infinite;
-}
 .bot-eye path {
   translate: -3px;
 }
 .bot-eye:last-child path {
   translate: 3px;
-}
-.state-idle > svg {
-  animation: glance 8s cubic-bezier(0.4, 0, 0.25, 1.12) infinite;
-}
-.state-idle .bot-body {
-  animation: breathe 3.6s ease-in-out infinite;
 }
 
 .state-thinking .bot-body {
@@ -536,6 +527,9 @@
   scale: 0.86;
   animation: bob 1s ease-in-out infinite;
 }
+.state-working .bot-eye rect {
+  animation: blink 5.6s infinite;
+}
 .state-done .bot-body {
   animation: bot-spin 1.25s cubic-bezier(0.46, 0, 0.22, 1);
 }
@@ -557,15 +551,8 @@
   animation-duration: 1.1s;
 }
 
-.state-waiting > svg {
-  animation: sway 4s ease-in-out infinite;
-}
-.state-waiting .bot-body {
-  animation: breathe 4s ease-in-out infinite;
-}
 .state-waiting .bot-eye rect {
   scale: 1.55 0.18;
-  animation: none;
 }
 
 .bot-asleep > svg {
@@ -574,16 +561,13 @@
 }
 .bot-asleep .bot-body {
   opacity: 0.45;
-  animation: breathe 4.8s ease-in-out infinite;
 }
 .bot-snore text {
   font-size: 24px;
   font-weight: 600;
-  animation: snore 3.6s ease-in-out infinite;
 }
 .bot-snore text:last-child {
   font-size: 18px;
-  animation-delay: 0.6s;
 }
 
 .bot-alert {
@@ -591,7 +575,7 @@
   scale: 1 0;
 }
 :is(.state-blocked, .state-error) > svg {
-  animation: wobble 2.1s ease-in-out infinite;
+  animation: wobble 2.1s ease-in-out;
 }
 :is(.state-blocked, .state-error) .bot-body {
   translate: 0 32px;
@@ -615,29 +599,6 @@
     transform: scaleY(0.13);
   }
 }
-@keyframes breathe {
-  50% {
-    transform: translateY(1.5px) scale(1.025, 0.96);
-  }
-}
-@keyframes glance {
-  0%, 12%, 92%, 100% {
-    --bot-yaw: 0deg;
-    --bot-pitch: 0deg;
-  }
-  17%, 40% {
-    --bot-yaw: 32deg;
-    --bot-pitch: 17deg;
-  }
-  46%, 65% {
-    --bot-yaw: -29deg;
-    --bot-pitch: 10deg;
-  }
-  71%, 86% {
-    --bot-yaw: 12deg;
-    --bot-pitch: -23deg;
-  }
-}
 @keyframes think {
   50% {
     scale: 0.8;
@@ -659,18 +620,6 @@
   40%, 60% {
     --bot-yaw: 29deg;
     --bot-pitch: 9deg;
-  }
-}
-@keyframes sway {
-  0%, 100% {
-    --bot-yaw: -14deg;
-    --bot-pitch: -18deg;
-    rotate: -7deg;
-  }
-  50% {
-    --bot-yaw: 9deg;
-    --bot-pitch: -7deg;
-    rotate: 3deg;
   }
 }
 @keyframes wobble {
@@ -703,19 +652,6 @@
   100% {
     --bot-yaw: 360deg;
     transform: rotate(360deg);
-  }
-}
-@keyframes snore {
-  0% {
-    opacity: 0;
-    transform: translate(-6px, 10px);
-  }
-  35%, 65% {
-    opacity: 0.8;
-  }
-  100% {
-    opacity: 0;
-    transform: translate(4px, -10px);
   }
 }
 @keyframes swoosh {
