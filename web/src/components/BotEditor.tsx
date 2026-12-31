@@ -116,7 +116,7 @@ function Editor({ existing, nameRef }: { existing: Bot; nameRef: RefObject<HTMLI
                 disabled={!!whyUnavailable(p)}
                 title={whyUnavailable(p) || p.version}
               >
-                <span className="text-sm font-medium">{providerName(p)}</span>
+                <span className="text-sm font-medium wrap-break-word">{providerName(p)}</span>
                 <small className="text-xs text-muted-foreground">{whyUnavailable(p).toLowerCase() || (p.supportsTools ? "full team tools" : "chat + workspace")}</small>
               </button>
             ))}
@@ -182,7 +182,7 @@ function Editor({ existing, nameRef }: { existing: Bot; nameRef: RefObject<HTMLI
               {connectors.map((c) => {
                 const on = draft.connectorIds.includes(c.id);
                 return (
-                  <label key={c.id} className="flex items-center gap-3 text-sm">
+                  <label key={c.id} className="flex items-center gap-3 text-sm wrap-anywhere">
                     <Switch
                       aria-label={c.name}
                       checked={on}

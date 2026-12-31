@@ -42,7 +42,7 @@ export function Modal({
           })
         }
       >
-        <DialogTitle className={cn("mb-4 pr-8 text-xl font-semibold", !title && "sr-only")}>{title ?? label}</DialogTitle>
+        <DialogTitle className={cn("mb-4 pr-8 text-xl font-semibold wrap-anywhere", !title && "sr-only")}>{title ?? label}</DialogTitle>
         <DialogDescription className="sr-only">{label ?? (typeof title === "string" ? title : "Dialog")}</DialogDescription>
         {children}
       </DialogContent>
