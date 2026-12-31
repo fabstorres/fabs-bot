@@ -385,25 +385,6 @@
   }
 }
 
-@utility sidebar-item {
-  --strength: 0%;
-  --item: color-mix(in srgb, var(--sidebar-foreground) var(--strength), var(--sidebar));
-  background-color: var(--item);
-  transition: background-color 0.15s;
-
-  &[aria-current="page"] {
-    --strength: 14%;
-    --muted-foreground: color-mix(in srgb, var(--sidebar-foreground) 65%, var(--item));
-  }
-  @variant hover {
-    --strength: 8%;
-
-    &[aria-current="page"] {
-      --strength: 20%;
-    }
-  }
-}
-
 [data-title-bar] :is([role="dialog"], [role="menu"], [role="listbox"]) {
   -webkit-app-region: no-drag;
 }
@@ -442,6 +423,25 @@
   30% {
     transform: translateY(-4px);
     opacity: 0.8;
+  }
+}
+
+@utility sidebar-item {
+  --strength: 0%;
+  --item: color-mix(in srgb, var(--sidebar-foreground) var(--strength), var(--sidebar));
+  background-color: var(--item);
+  transition: background-color 0.15s;
+
+  &[aria-current="page"] {
+    --strength: 14%;
+    --muted-foreground: color-mix(in srgb, var(--sidebar-foreground) 65%, var(--item));
+  }
+  @variant hover {
+    --strength: 8%;
+
+    &[aria-current="page"] {
+      --strength: 20%;
+    }
   }
 }
 
