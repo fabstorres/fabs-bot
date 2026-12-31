@@ -15,7 +15,7 @@ const ACCENT_AVATAR_RING =
 
 export function MentionChip({ bot, onClick }: { bot: Bot; onClick?: () => void }) {
   const dark = isDark(bot.color);
-  const style = dark ? undefined : ({ "--mention": `color-mix(in oklab, ${bot.color} 70%, currentColor)` } as CSSProperties);
+  const style = dark ? undefined : ({ "--mention": `color-mix(in oklab, ${bot.color} var(--mention-tint, 70%), currentColor)` } as CSSProperties);
   const className = cn(
     "inline rounded-sm px-px py-0 text-[1em] font-semibold",
     dark ? "text-inherit" : "text-(--mention) [[data-accent=bot]_.bubble-user_&]:text-inherit",
