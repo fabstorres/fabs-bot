@@ -5,12 +5,12 @@ import type { Bot, SharedItem, Thread } from "../../../shared/types";
 import { api, formatTime } from "../api";
 import { useLoad } from "../hooks";
 import { closePanel, isConnected, openDirect, openModal, openPage, threadTitle, useStore } from "../store";
-import { AvatarStack, BotAvatar, LiveAvatar } from "./BotAvatar";
+import { AvatarStack, LiveAvatar } from "./BotAvatar";
 import { BotDesk, BotPicker, Drawer, onPhone } from "./DeskPanel";
 import { Modal } from "./Modal";
+import { AddBot, DeleteThreadButton } from "./ThreadActions";
 import { WebhookDialog } from "./Webhook";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -71,6 +71,9 @@ function Details({ thread, members }: { thread: Thread; members: Bot[] }) {
           </Button>
         </section>
       )}
+      <div className="flex flex-col border-t pt-5">
+        <DeleteThreadButton thread={thread} />
+      </div>
     </div>
   );
 }
@@ -161,7 +164,6 @@ function Library({ thread }: { thread: Thread }) {
 }
 
 function Members({ thread, members, list }: { thread: Thread; members: Bot[]; list: RefObject<HTMLDivElement | null> }) {
-  const others = useStore((s) => s.bots).filter((b) => !thread.memberIds.includes(b.id));
   const [confirming, setConfirming] = useState<Bot>();
   const pressed = useRef<HTMLButtonElement>(null);
 
@@ -213,26 +215,11 @@ function Members({ thread, members, list }: { thread: Thread; members: Bot[]; li
           </li>
         ))}
       </ul>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="ghost" className="h-11 w-full justify-start gap-3 rounded-xl px-2 font-normal text-muted-foreground has-[>svg]:px-2">
-            <Plus className="mx-1.5" /> Add member
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="w-56" aria-label="Add member">
-          {others.map((b) => (
-            <DropdownMenuItem
-              key={b.id}
-              onSelect={() =>
-                void api.post(`/api/threads/${thread.id}/members`, { botId: b.id }).catch((e: Error) => toast.error(`Couldn't add ${b.name}`, { description: e.message }))
-              }
-            >
-              <BotAvatar shape={b.shape} color={b.color} size={18} /> <span className="truncate">{b.name}</span>
-            </DropdownMenuItem>
-          ))}
-          {others.length === 0 && <DropdownMenuItem disabled>Every bot is already in this chat</DropdownMenuItem>}
-        </DropdownMenuContent>
-      </DropdownMenu>
+      <AddBot thread={thread}>
+        <Button variant="ghost" className="h-11 w-full justify-start gap-3 rounded-xl px-2 font-normal text-muted-foreground has-[>svg]:px-2">
+          <Plus className="mx-1.5" /> Add member
+        </Button>
+      </AddBot>
       {confirming && (
         <Modal
           title={`Remove ${confirming.name}?`}

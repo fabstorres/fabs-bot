@@ -1,5 +1,5 @@
-import { type ReactNode, type RefObject, type UIEvent, useRef, useState } from "react";
-import { ArrowUp, ChevronLeft, Ellipsis, LoaderCircle, Mic, Paperclip, Pencil, Square, Trash2, UserPlus, Webhook, X } from "lucide-react";
+import { type ReactNode, type UIEvent, useRef, useState } from "react";
+import { ArrowUp, ChevronLeft, ChevronRight, LoaderCircle, Mic, Paperclip, Square, X } from "lucide-react";
 import { mentionedBots } from "../../../shared/mentions";
 import { askedTogether, isOpen } from "../../../shared/questions";
 import { shownSurface, usingScreen } from "../../../shared/screens";
@@ -7,35 +7,22 @@ import type { Bot, Thread } from "../../../shared/types";
 import { api, isImage } from "../api";
 import { botPaint } from "../botColor";
 import { toast } from "sonner";
-import { attachFiles, enterThread, goBack, isConnected, markRead, openModal, threadTitle, togglePanel, updateAttachments, useStore } from "../store";
+import { attachFiles, goBack, isConnected, markRead, openModal, threadTitle, togglePanel, updateAttachments, useStore } from "../store";
 import { useNow } from "../hooks";
 import { type Card, checkDraft, type Draft, draftOf, joinDrafts, saveDraft, type Target, targetOf, useDrafts } from "../draft";
 import { answerStep, cardInBox, showStep, useSteps } from "../questionSteps";
 import { canDictate, useDictation } from "./useDictation";
 import { accentStyle, useTheme } from "../theme";
-import { AvatarStack, BotAvatar, LiveAvatar } from "./BotAvatar";
+import { AvatarStack, LiveAvatar } from "./BotAvatar";
 import { MentionInput, type MentionInputHandle } from "./MentionInput";
 import { MessageList } from "./Messages";
-import { Modal } from "./Modal";
 import { ModelBanner } from "./ModelBanner";
 import { OfflineBanner } from "./OfflineBanner";
-import { WebhookDialog } from "./Webhook";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { pcBridge } from "../pcBridge";
 import { SidebarToggle } from "./Sidebar";
 import { WindowControls } from "./WindowControls";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
 export function useChat(thread: Thread) {
@@ -63,7 +50,6 @@ export function useChat(thread: Thread) {
 export function Chat({ thread, side = false }: { thread: Thread; side?: boolean }) {
   const { bots, messages, members, working, multi, title, tint, card, writeAnswer } = useChat(thread);
   const underPage = useStore((s) => !!s.page);
-  const hasDesk = (members.length > 0 || thread.kind === "group") && thread.kind !== "backchannel" && !side;
   const hasWindowControls = !!pcBridge?.windowControls;
 
   return (
@@ -77,11 +63,10 @@ export function Chat({ thread, side = false }: { thread: Thread; side?: boolean 
     >
       <header
         className={cn(
-          "window-drag flex h-14 flex-none items-center gap-1.5 grid-cols-[minmax(var(--wing),1fr)_minmax(0,auto)_minmax(var(--wing),1fr)] @[18rem]:gap-2 @[18rem]:px-3",
-          hasDesk ? "justify-between px-2 md:@max-[16rem]:gap-0 md:@max-[16rem]:px-1" : "justify-end px-1 @[8.5rem]:justify-between @[8.5rem]:px-2",
+          "window-drag flex h-14 flex-none items-center justify-between gap-1.5 px-2 grid-cols-[minmax(var(--wing),1fr)_minmax(0,auto)_minmax(var(--wing),1fr)] @[18rem]:gap-2 @[18rem]:px-3 md:@max-[16rem]:gap-0 md:@max-[16rem]:px-1",
           "[--wing:2.25rem]",
           "max-md:[[data-title-bar=darwin]_&]:[--wing:6.5rem]",
-          hasWindowControls && "max-md:[--wing:9rem]",
+          hasWindowControls && "max-md:@[26rem]:[--wing:9rem]",
           thread.kind === "backchannel" && !side && "md:[--wing:4.75rem]",
           !side && "md:@[24rem]:px-5",
           "md:@[16rem]:grid",
@@ -95,10 +80,8 @@ export function Chat({ thread, side = false }: { thread: Thread; side?: boolean 
             <ChevronLeft className="size-5" />
           </Button>
         </div>
-        <ThreadPill thread={thread} members={members} title={title} side={side} hasDesk={hasDesk} />
-        <div className="flex shrink-0 items-center justify-end gap-1">
-          <ThreadMenu thread={thread} members={members} />
-        </div>
+        <ThreadPill thread={thread} members={members} title={title} side={side} />
+        <div className="w-(--wing)" />
       </header>
 
       <div className="flex flex-1 flex-col-reverse overflow-y-auto px-4 pt-4 pb-7" role="log" aria-label="Conversation" onScroll={snapToBottom}>
@@ -131,10 +114,9 @@ function snapToBottom(e: UIEvent<HTMLElement>) {
   if (e.currentTarget.scrollTop > 0) e.currentTarget.scrollTop = 0;
 }
 
-function ThreadPill({ thread, members, title, side, hasDesk }: { thread: Thread; members: Bot[]; title: string; side: boolean; hasDesk: boolean }) {
+function ThreadPill({ thread, members, title, side }: { thread: Thread; members: Bot[]; title: string; side: boolean }) {
   const className = cn(
-    "h-9 max-w-full min-w-0 items-center gap-2 justify-self-center overflow-hidden rounded-full border bg-muted/70 shadow-xs",
-    hasDesk ? "flex" : "hidden @[8.5rem]:flex",
+    "flex h-9 max-w-full min-w-9.5 shrink-999 items-center gap-2 justify-self-center overflow-hidden rounded-full border bg-muted/70 shadow-xs",
     members.length > 0 ? "px-1.5 @[14rem]:pr-3.5" : "px-3.5",
     thread.topic && "@[18rem]:pr-2",
   );
@@ -152,9 +134,9 @@ function ThreadPill({ thread, members, title, side, hasDesk }: { thread: Thread;
       )}
     </>
   );
-  if (!hasDesk) return <div className={className}>{content}</div>;
+  if (side) return <div className={className}>{content}</div>;
   return (
-    <DeskPill members={members} hint={thread.kind === "group" ? "Open the group's details, library and members" : "Open the bot's desk and routines"} className={className}>
+    <DeskPill members={members} hint={thread.kind === "group" ? "Open the group's details, library and members" : "Open the desk, routines and settings"} className={className}>
       {content}
     </DeskPill>
   );
@@ -173,7 +155,7 @@ function DeskPill({ members, hint, className, children }: { members: Bot[]; hint
       type="button"
       className={cn(
         className,
-        "cursor-pointer transition-colors outline-none hover:bg-accent focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 active:bg-accent/80",
+        "group cursor-pointer transition-colors outline-none hover:bg-accent focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 active:bg-accent/80",
         panelOpen && "bg-accent",
       )}
       title={busy ? `${busy.name} is using its ${busyOn}` : hint}
@@ -184,6 +166,7 @@ function DeskPill({ members, hint, className, children }: { members: Bot[]; hint
     >
       {children}
       {busy && <span className="size-2 flex-none rounded-full" style={{ background: botPaint(busy.color) }} role="img" aria-label={`${busy.name} is using its ${busyOn}`} />}
+      <ChevronRight className="-ml-2 hidden h-4 w-0 flex-none text-muted-foreground opacity-0 transition-all duration-200 group-hover:-mx-1 group-hover:w-4 group-hover:opacity-100 group-focus-visible:-mx-1 group-focus-visible:w-4 group-focus-visible:opacity-100 motion-reduce:transition-none [@media(hover:hover)]:@[14rem]:block" />
     </button>
   );
 }
@@ -196,113 +179,6 @@ function Hello({ members, title }: { members: Bot[]; title: string }) {
       <h3 className="mt-2 text-xl font-semibold">{solo?.name ?? title}</h3>
       {solo && <p className="max-w-sm text-muted-foreground">{solo.role || "Ready when you are."}</p>}
     </div>
-  );
-}
-
-function ThreadMenu({ thread, members }: { thread: Thread; members: Bot[] }) {
-  const bots = useStore((s) => s.bots);
-  const others = bots.filter((b) => !thread.memberIds.includes(b.id));
-  const [renaming, setRenaming] = useState(false);
-  const [webhook, setWebhook] = useState(false);
-  const more = useRef<HTMLButtonElement>(null);
-  const title = threadTitle(thread, bots);
-
-  async function bringIn(botId: string) {
-    const t = await api.post<Thread>(`/api/threads/${thread.id}/members`, { botId });
-    if (t.id !== thread.id) enterThread(t);
-  }
-
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button ref={more} variant="ghost" size="icon" className="rounded-full" aria-label="More">
-          <Ellipsis className="size-5" />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56" aria-label="Thread menu">
-        <DropdownMenuItem onSelect={() => setRenaming(true)}>
-          <Pencil /> Rename
-        </DropdownMenuItem>
-        {others.length > 0 && thread.kind !== "backchannel" && (
-          <DropdownMenuSub>
-            <DropdownMenuSubTrigger>
-              <UserPlus /> Bring in a bot
-            </DropdownMenuSubTrigger>
-            <DropdownMenuSubContent>
-              {others.map((b) => (
-                <DropdownMenuItem key={b.id} onSelect={() => void bringIn(b.id)}>
-                  <BotAvatar shape={b.shape} color={b.color} size={18} /> {b.name}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuSubContent>
-          </DropdownMenuSub>
-        )}
-        {thread.kind === "group" && (
-          <DropdownMenuItem onSelect={() => setWebhook(true)}>
-            <Webhook /> Outgoing webhook
-          </DropdownMenuItem>
-        )}
-        {members.map((m) => (
-          <DropdownMenuItem key={m.id} onSelect={() => openModal({ kind: "bot", botId: m.id })}>
-            <BotAvatar shape={m.shape} color={m.color} size={16} /> Edit {m.name}
-          </DropdownMenuItem>
-        ))}
-        <DropdownMenuSeparator />
-        <DropdownMenuItem variant="destructive" onSelect={() => openModal({ kind: "delete", id: thread.id, name: thread.kind === "direct" && !thread.title ? `Chat with ${title}` : title })}>
-          <Trash2 /> Delete thread
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-      {renaming && <RenameThread thread={thread} trigger={more} onClose={() => setRenaming(false)} />}
-      {webhook && <WebhookDialog threadId={thread.id} trigger={more} onClose={() => setWebhook(false)} />}
-    </DropdownMenu>
-  );
-}
-
-function RenameThread({ thread, trigger, onClose }: { thread: Thread; trigger: RefObject<HTMLButtonElement | null>; onClose(): void }) {
-  const bots = useStore((s) => s.bots);
-  const [title, setTitle] = useState(() => threadTitle(thread, bots));
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  return (
-    <Modal
-      title="Rename thread"
-      onClose={() => !busy && onClose()}
-      onCloseAutoFocus={(e) => {
-        e.preventDefault();
-        trigger.current?.focus();
-      }}
-    >
-      <form
-        className="flex flex-col gap-4"
-        onSubmit={async (e) => {
-          e.preventDefault();
-          setBusy(true);
-          setError("");
-          try {
-            await api.patch(`/api/threads/${thread.id}`, { title });
-            onClose();
-          } catch (e) {
-            setError((e as Error).message);
-            setBusy(false);
-          }
-        }}
-      >
-        <Input aria-label="Thread name" value={title} readOnly={busy} onFocus={(e) => e.target.select()} onChange={(e) => setTitle(e.target.value)} />
-        {error && (
-          <p role="alert" className="text-sm text-failing">
-            {error}
-          </p>
-        )}
-        <div className="flex justify-end gap-2">
-          <Button type="button" variant="ghost" disabled={busy} onClick={onClose}>
-            Cancel
-          </Button>
-          <Button type="submit" className="rounded-full px-6" disabled={busy}>
-            Save
-          </Button>
-        </div>
-      </form>
-    </Modal>
   );
 }
 

@@ -15,7 +15,7 @@ A user hands one bot a piece of work. Clicking a bot in the sidebar opens its ch
 - `chat-dictate` streams spoken words into the composer after any typed draft. While listening, `Dictate` turns into `--role group --name "Dictation"` with `Stop dictation`, a `--role timer --name "Dictation time"` (`0:00`, `0:01`, …) and moving dots. Stop leaves the text to edit; Send (or Enter) ends dictation and sends everything heard so far.
 - `chat-desk` lists the same file in the desk panel, and it exists on disk.
 - `chat-routines` lists the bot's routines in the desk panel, with their schedule or `Paused`, and a switch on each that pauses or resumes it. The change survives a reload.
-- `chat-desk-pill` opens and closes the desk from the centered header pill. The pill stays centered with the desk open or closed.
+- `chat-desk-pill` opens and closes the desk from the centered header pill. The pill stays centered with the desk open or closed. Hovering it, or reaching it with Tab, widens it and shows an arrow after the name; with `prefers-reduced-motion` the arrow is there at once. Touch screens and pills that show only the avatar have no arrow.
 - `chat-persist` keeps the thread and its file after a reload.
 - `chat-phone` shows the bot list first on a phone, opens the chat full screen, and Back returns to the list. The desk covers the chat: opening it puts the focus on `Close desk`, `Tab` doesn't reach the chat behind it, and Escape closes it and returns to `Open desk` (an open menu or dialog takes Escape first).
 
@@ -24,7 +24,7 @@ A user hands one bot a piece of work. Clicking a bot in the sidebar opens its ch
 - Click the bot's row in the sidebar, then type in the composer.
 - Paste or drop an image into the composer, or pick a file with `Attach` (`+`).
 - On a phone, tap the bot's big face at the top or its row in the list.
-- Open the desk by clicking the centered pill (avatar and name) in the chat header (`Open desk`). Click it again, or `Close desk`, to close it. Switch between the `Desk` and `Settings` tabs at the top of the desk.
+- Open the desk by clicking the centered pill (avatar and name) in the chat header (`Open desk`). Click it again, or `Close desk`, to close it. Switch between the `Desk` and `Settings` tabs at the top of the desk. `This chat`, at the end of `Desk`, renames the chat, brings in a bot and deletes the thread.
 
 ## Driving it with control-fabs
 

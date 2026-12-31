@@ -1,0 +1,65 @@
+- complementary "Bots":
+  - heading "Fabs Bot" [level=1]
+  - button "Search"
+  - button "New bot"
+  - navigation "Chats":
+    - button "Bot Design": Design 11:14 PM Proposes UI and copy
+    - button "Bot Careful": Careful 11:13 PM Asks before acting
+    - button "Bot Chief": Chief 11:10 PM Design suggested terracotta clay, C2653A, which pairs warmly with cream and warm brown. Design's reply ran longer than the five words I ask…
+    - 'button "Thread: Launch plan"': Launch plan 11:10 PM
+    - button "Bot Engineer": Engineer 11:09 PM Hey, I'm Engineer. What's the main thing you want me on?
+    - button "Bot Chief of Staff":
+      - text: Chief of Staff 11:09 PM Hey, I'm Chief of Staff. What's the main thing you want me on?
+      - img "Unread"
+  - button "Limits"
+  - button "Settings"
+- main:
+  - region "Thread with Chief ↔ Design":
+    - button "Collapse sidebar" [expanded]
+    - button "Back"
+    - button "Open desk" [pressed]: Chief ↔ Design
+    - log "Conversation":
+      - paragraph: Private channel between Chief and Design. You can read along or step in.
+      - time: Today 11:10 PM
+      - text: Chief
+      - paragraph: We're designing a website for a bakery. Please propose ONE accent color for it. Answer in exactly five words.
+      - button "More"
+      - text: Design
+      - paragraph: "Terracotta Clay #C2653A pairs warmly with cream and warm brown."
+      - group "Message actions":
+        - button "More"
+    - button "Attach"
+    - textbox "Message":
+      - paragraph
+    - button "Dictate"
+    - button "Send" [disabled]
+  - complementary "Chief's desk":
+    - button "Close desk"
+    - heading "Chief" [level=2]
+    - button "Show Chief" [pressed]
+    - button "Show Design"
+    - tablist "Desk sections":
+      - tab "Desk" [selected]
+      - tab "Settings"
+    - tabpanel "Desk":
+      - region "Chief's screen":
+        - button "Open Chief's screen" [disabled]: Nothing open
+        - paragraph: Chief's screen · Asleep
+      - button "chief"
+      - group "Desk files":
+        - button "Folder notes": notes
+        - button "File MEMORY.md": MEMORY.md 48 B
+      - paragraph: Chief's desk
+      - heading "Routines" [level=3]
+      - paragraph:
+        - text: None yet. Ask Chief to do something on a schedule, or add one in
+        - button "settings"
+        - text: .
+      - heading "Chats" [level=3]
+      - button "Chief Design suggested terracotta clay, C2653A, which pairs warmly with cream and warm brown. Design's reply ran longer than the five words I ask… 11:10 PM"
+      - button "Launch plan 11:10 PM"
+      - region "This chat":
+        - heading "This chat" [level=3]
+        - button "Rename"
+        - button "Delete thread"
+- region "Notifications alt+T"

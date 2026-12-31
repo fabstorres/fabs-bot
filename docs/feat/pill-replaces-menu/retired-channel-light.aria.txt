@@ -1,0 +1,40 @@
+- complementary "Bots":
+  - heading "Fabs Bot" [level=1]
+  - button "Search"
+  - button "New bot"
+  - navigation "Chats":
+    - button "Bot Careful": Careful 11:13 PM Asks before acting
+    - 'button "Thread: Launch plan"': Launch plan 11:10 PM
+    - button "Bot Engineer": Engineer 11:09 PM Hey, I'm Engineer. What's the main thing you want me on?
+    - button "Bot Chief of Staff":
+      - text: Chief of Staff 11:09 PM Hey, I'm Chief of Staff. What's the main thing you want me on?
+      - img "Unread"
+  - button "Limits"
+  - button "Settings"
+- main:
+  - region "Thread with Chief ↔ Design":
+    - button "Collapse sidebar" [expanded]
+    - button "Back"
+    - button "Open desk" [pressed]: Chief ↔ Design
+    - log "Conversation":
+      - paragraph: Private channel between . You can read along or step in.
+      - time: Today 11:10 PM
+      - text: A former bot
+      - paragraph: We're designing a website for a bakery. Please propose ONE accent color for it. Answer in exactly five words.
+      - button "More"
+      - text: A former bot
+      - paragraph: "Terracotta Clay #C2653A pairs warmly with cream and warm brown."
+      - group "Message actions":
+        - button "More"
+    - button "Attach"
+    - textbox "Message":
+      - paragraph
+    - button "Dictate"
+    - button "Send" [disabled]
+  - complementary "Chat details":
+    - button "Close desk"
+    - region "This chat":
+      - heading "This chat" [level=3]
+      - button "Rename"
+      - button "Delete thread"
+- region "Notifications alt+T"
