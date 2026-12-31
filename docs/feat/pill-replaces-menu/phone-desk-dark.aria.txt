@@ -1,0 +1,30 @@
+- main:
+  - complementary "Design's desk":
+    - button "Close desk"
+    - heading "Design" [level=2]
+    - tablist "Desk sections":
+      - tab "Desk" [selected]
+      - tab "Settings"
+    - tabpanel "Desk":
+      - region "Design's screen":
+        - button "Open Design's screen" [disabled]: Nothing open
+        - paragraph: Design's screen · Asleep
+      - button "design"
+      - group "Desk files":
+        - button "Folder notes": notes
+        - button "File MEMORY.md": MEMORY.md 48 B
+      - paragraph: Design's desk
+      - heading "Routines" [level=3]
+      - paragraph:
+        - text: None yet. Ask Design to do something on a schedule, or add one in
+        - button "settings"
+        - text: .
+      - heading "Chats" [level=3]
+      - button "Chief ↔ Design Terracotta Clay C2653A pairs warmly with cream and warm brown. 11:10 PM"
+      - button "Launch plan 11:10 PM"
+      - region "This chat":
+        - heading "This chat" [level=3]
+        - button "Rename"
+        - button "Bring in a bot"
+        - button "Delete thread"
+- region "Notifications alt+T"
