@@ -30,6 +30,7 @@ type State = {
   startedAt: string;
   shimDir?: string;
   linkSites?: boolean;
+  appStandIns?: boolean;
   oauthMcp?: { pid: number; port: number };
   browser?: { pid: number; cdpPort: number; viewport: string; desktop?: { compositorPid: number; inspectPort: number } };
 };
@@ -134,8 +135,9 @@ async function startServer(s: State) {
       ? [`PATH='${join(s.shimDir, "bin")}:${process.env.PATH}'`, `FABS_SHIM_DIR='${s.shimDir}'`, `FABS_SHIM_REAL='${readFileSync(join(s.shimDir, "real"), "utf8")}'`]
       : []),
     ...(s.linkSites ? [`FABS_LINK_SITES_LOG='${join(s.runDir, "link-sites.jsonl")}'`] : []),
+    ...(s.appStandIns ? [`FABS_APP_STAND_IN=http://127.0.0.1:${s.port + 5}/mcp`] : []),
   ];
-  const preload = s.linkSites ? `--preload '${join(import.meta.dir, "link-sites.ts")}' ` : "";
+  const preload = [...(s.linkSites ? ["link-sites.ts"] : []), ...(s.appStandIns ? ["app-stand-ins.ts"] : [])].map((f) => `--preload '${join(import.meta.dir, f)}' `).join("");
   const log = join(s.runDir, "server.log");
   // setsid gives the server its own process group, so cleanup can stop it and every bot CLI it spawned.
   const start = await sh(["sh", "-c", `env ${env.join(" ")} setsid bun ${preload}server/index.ts >> '${log}' 2>&1 < /dev/null & echo $!`]);
@@ -253,6 +255,7 @@ const commands: Record<string, () => Promise<void>> = {
       startedAt: new Date().toISOString(),
       shimDir,
       linkSites: flags["link-sites"] === true,
+      appStandIns: flags["app-stand-ins"] === true,
     };
     mkdirSync(s.artifacts, { recursive: true });
     writeFileSync(join(HOME, "current"), runId);
@@ -806,7 +809,7 @@ const commands: Record<string, () => Promise<void>> = {
       if (running) die(`the test OAuth server already runs at http://127.0.0.1:${running.port}; stop it first`);
       const port = Number(flag("port") ?? (await freePort(s.port + 5)));
       if ((await freePort(port)) !== port) die(`port ${port} is in use`);
-      const opts = ["--port", String(port), "--ttl", flag("ttl") ?? "60", ...(flags["no-register"] === true ? ["--no-register"] : [])];
+      const opts = ["--port", String(port), "--ttl", flag("ttl") ?? "60", ...["no-register", "loopback-only"].filter((f) => flags[f] === true).map((f) => `--${f}`)];
       const log = join(s.runDir, "oauth-mcp.log");
       const start = await sh(["sh", "-c", `setsid bun '${join(import.meta.dir, "oauth-mcp.ts")}' ${opts.join(" ")} >> '${log}' 2>&1 < /dev/null & echo $!`]);
       s.oauthMcp = { pid: Number(start.out), port };
@@ -835,7 +838,7 @@ const commands: Record<string, () => Promise<void>> = {
       console.log(text);
     } else if (action === "log") {
       console.log(readFileSync(join(s.runDir, "oauth-mcp.log"), "utf8").trim());
-    } else die("usage: control-fabs oauth-mcp start [--port N] [--ttl S] [--no-register] | state [--path rel.txt] | expire [--refresh] | log | stop");
+    } else die("usage: control-fabs oauth-mcp start [--port N] [--ttl S] [--no-register] [--loopback-only] | state [--path rel.txt] | expire [--refresh] | log | stop");
   },
 
   async "claude-creds"() {
@@ -903,7 +906,7 @@ const commands: Record<string, () => Promise<void>> = {
   async help() {
     console.log(`control-fabs: drive an isolated Fabs Bot instance
 
-  launch [--port N] [--tailnet] [--tailscale-shim] [--link-sites] [--no-build] [--run-id ID]   build + start; prints url, pid, artifacts dir
+  launch [--port N] [--tailnet] [--tailscale-shim] [--link-sites] [--app-stand-ins] [--no-build] [--run-id ID]   build + start; prints url, pid, artifacts dir
   doctor                                                       read-only health check (exit 1 on FAIL)
   seed                                                         create fixture bots (Claude Haiku 5.5; Codex if installed)
   api <METHOD> <path> [json]                                   call the instance's HTTP API
@@ -925,7 +928,7 @@ const commands: Record<string, () => Promise<void>> = {
   desktop start [--fresh] | desktop menu "<label>" | desktop stop   the Electron app on a headless compositor; browser actions then drive it
   serve-shim state|log|occupy <port>|fail <stderr> [--path rel.txt]   inspect or rig the simulated tailscale serve (needs --tailscale-shim)
   serve-check [--path tailscale-https/serve-check.txt]         auth matrix for the Tailscale HTTPS listener (Tailscale HTTPS must be on)
-  oauth-mcp start [--port N] [--ttl S] [--no-register] | state [--path rel.txt] | expire [--refresh] | log | stop
+  oauth-mcp start [--port N] [--ttl S] [--no-register] [--loopback-only] | state [--path rel.txt] | expire [--refresh] | log | stop
                                                                a loopback MCP server behind OAuth for connector sign-in (stopped by cleanup)
   claude-creds [--path rel.txt]                                read-only: count + fingerprint of the mcpOAuth key names in ~/.claude/.credentials.json
   privacy-check [dir]                                          scan evidence for tailnet hostnames/IPs/tokens

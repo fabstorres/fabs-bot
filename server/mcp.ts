@@ -642,7 +642,7 @@ const tools: ToolDef[] = [
   {
     name: "request_connector",
     description:
-      "Ask the user to connect an app for you, like gmail, gcal (Google Calendar), notion or github, or any plugin added in Fabs Bot by name. Posts a Connect card in chat where they sign in, so never ask for passwords or tokens in chat. End your turn after calling this; you get a message once it's connected and its tools are yours.",
+      "Ask the user to connect an app for you, like gmail, gcal (Google Calendar), notion, linear, vercel, sentry or github, or any plugin added in Fabs Bot by name. Posts a Connect card in chat where they sign in, so never ask for passwords or tokens in chat. End your turn after calling this; you get a message once it's connected and its tools are yours.",
     inputSchema: { type: "object", properties: { app: str("App or plugin name, e.g. gmail, gcal, Google Calendar or Notion") }, required: ["app"] },
     run(args, ctx) {
       const { connector, preset } = findApp(requiredText(args, "app"));

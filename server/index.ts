@@ -18,7 +18,7 @@ import { linkPreview } from "./link-previews";
 import { handleMcp, decideApproval } from "./mcp";
 import { library } from "./library";
 import { ensureBotMemory, ensureSharedUserMemory } from "./memory";
-import { SignInError, access, configureClient, forget, forgetOrphans, signOut, startSignIn, usesConfiguredClient } from "./oauth";
+import { RedirectRefused, SignInError, access, configureClient, forget, forgetOrphans, signOut, startSignIn, usesConfiguredClient } from "./oauth";
 import { realPathWithin, within } from "./paths";
 import { answerCard, AUTO_CONTINUE, autoContinue, bringInBot, type CardAnswer, closeSet, directThread, editMessageParts, greet, isPendingSecret, isRetired, noteRename, postUserMessage, removeBot, removeFromGroup, replyToCard, resumeSavedTurns, settleStatusesIn, settleWait, stopStartingTurns, stopTurns, turnsEnded } from "./orchestrator";
 import { isProviderId, launchFor, providerInfo, providers, providerSettings, signOut as signOutProvider, startSignIn as startProviderSignIn, updateProvider } from "./providers";
@@ -707,8 +707,18 @@ route("POST", "/api/connectors/:id/sign-in", async (req, p, _u, from) => {
   const c = findConnector(p.id!);
   if (!c) return bad("not found", 404);
   const serveUrl = from.viaServe && !usesConfiguredClient(c) ? (await refreshTailscale()).serveUrl : null;
-  const url = await startSignIn(c, `${serveUrl ?? LOCAL_BASE}/oauth/callback`).finally(() => publish({ type: "connectors" }));
-  return json({ url, pasteBack: !serveUrl && !localOwner(req, from.ip, from.viaServe) });
+  let base = serveUrl ?? LOCAL_BASE;
+  const start = () => startSignIn(c, `${base}/oauth/callback`);
+  try {
+    const url = await start().catch((e) => {
+      if (!serveUrl || !(e instanceof RedirectRefused)) throw e;
+      base = LOCAL_BASE;
+      return start();
+    });
+    return json({ url, pasteBack: base === LOCAL_BASE && !localOwner(req, from.ip, from.viaServe) });
+  } finally {
+    publish({ type: "connectors" });
+  }
 });
 route("POST", "/api/connectors/:id/sign-in/finish", async (req) => {
   const { address } = await body<{ address?: string }>(req);

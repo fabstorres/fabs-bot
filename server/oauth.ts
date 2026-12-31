@@ -36,6 +36,7 @@ type Entry = {
 type Pending = { connectorId: string; verifier: string; redirectUri: string; client: Client; expiresAt: number };
 
 export class SignInError extends Error {}
+export class RedirectRefused extends SignInError {}
 class TokenError extends Error {
   constructor(
     readonly code: string,
@@ -50,6 +51,7 @@ const PENDING_MS = 10 * 60_000;
 const REFRESH_EARLY_MS = 60_000;
 const TIMEOUT_MS = 10_000;
 const MAX_TIMER_MS = 2 ** 31 - 1;
+const OFFLINE = "offline_access";
 
 function load(): Record<string, Entry> {
   try {
@@ -87,6 +89,7 @@ const host = (url: string) => {
     return url;
   }
 };
+const strings = (value: unknown) => (Array.isArray(value) ? value.filter((v) => typeof v === "string") : []);
 const secret = (bytes: number) => randomBytes(bytes).toString("base64url");
 const oauthCode = (body: any, status: number) =>
   typeof body?.error === "string" && /^[\w.-]{1,64}$/.test(body.error) ? body.error : `HTTP ${status}`;
@@ -238,7 +241,8 @@ async function inspect(c: Connector, e: Entry): Promise<void> {
     e.problem = `${host(issuer)} doesn't support the secure sign-in Fabs Bot needs (PKCE with S256).`;
     return save();
   }
-  const scope = /scope="([^"]+)"/i.exec(challenge)?.[1] ?? (Array.isArray(resourceInfo.scopes_supported) ? resourceInfo.scopes_supported.join(" ") : "");
+  const asked = /scope="([^"]+)"/i.exec(challenge)?.[1] ?? strings(resourceInfo.scopes_supported).join(" ");
+  const canStaySignedIn = strings(server.scopes_supported).includes(OFFLINE) && !asked.split(" ").includes(OFFLINE);
   e.meta = {
     resource,
     issuer,
@@ -246,8 +250,8 @@ async function inspect(c: Connector, e: Entry): Promise<void> {
     tokenEndpoint: server.token_endpoint,
     registrationEndpoint: webUrl(server.registration_endpoint) ? server.registration_endpoint : "",
     revocationEndpoint: webUrl(server.revocation_endpoint) ? server.revocation_endpoint : "",
-    scope,
-    authMethods: Array.isArray(server.token_endpoint_auth_methods_supported) ? server.token_endpoint_auth_methods_supported : [],
+    scope: asked && canStaySignedIn ? `${asked} ${OFFLINE}` : asked,
+    authMethods: strings(server.token_endpoint_auth_methods_supported),
   };
   e.required = true;
   e.problem = "";
@@ -321,8 +325,10 @@ async function register(e: Entry, meta: Metadata, redirectUri: string): Promise<
     throw new SignInError(`Couldn't reach ${where} to set up sign-in. Try again later.`);
   }
   const data = await res.json().catch(() => null);
-  if (!res.ok || typeof data?.client_id !== "string")
-    throw new SignInError(`${where} wouldn't register Fabs Bot (${oauthCode(data, res.status)}). Add a client ID in Edit instead.`);
+  if (!res.ok || typeof data?.client_id !== "string") {
+    const Refused = data?.error === "invalid_redirect_uri" ? RedirectRefused : SignInError;
+    throw new Refused(`${where} wouldn't register Fabs Bot (${oauthCode(data, res.status)}). Add a client ID in Edit instead.`);
+  }
   const client: Client = { clientId: data.client_id, ...(typeof data.client_secret === "string" && { clientSecret: data.client_secret }) };
   e.clients[redirectUri] = client;
   save();

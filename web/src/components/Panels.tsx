@@ -13,6 +13,7 @@ import { useGone, useLoad } from "../hooks";
 import { dropDraft, openAppAccounts, openSettingsSection, useStore } from "../store";
 import { AccountLabel, accountOf, AppPage, closeAndFocus, Rename, type NewConnector } from "./AppAccounts";
 import { BotAvatar } from "./BotAvatar";
+import { ConnectIntro } from "./ConnectIntro";
 import { Modal } from "./Modal";
 import { AppsSection } from "./Apps";
 import { PluginIcon, pluginLogo } from "./PluginIcon";
@@ -257,16 +258,27 @@ type SignInFlow = { connector: Connector; before: number | null; url?: string; p
 
 function useSignIn() {
   const [flow, setFlow] = useState<SignInFlow | null>(null);
+  const latest = useRef(0);
+  const stop = () => ++latest.current;
+  useGone(stop);
   const begin = async (connector: Connector, access?: ConnectorAccess) => {
-    setFlow({ connector, before: access?.signedInAt ?? null });
-    const update = (patch: Partial<SignInFlow>) => setFlow((f) => (f?.connector.id === connector.id ? { ...f, ...patch } : f));
+    const mine = stop();
+    const started: SignInFlow = { connector, before: access?.signedInAt ?? null };
+    setFlow(started);
     try {
-      update(await api.post<{ url: string; pasteBack: boolean }>(`/api/connectors/${connector.id}/sign-in`));
+      const { url, pasteBack } = await api.post<{ url: string; pasteBack: boolean }>(`/api/connectors/${connector.id}/sign-in`);
+      if (mine !== latest.current) return;
+      setFlow({ ...started, url, pasteBack });
+      if (!pasteBack) window.open(url, "_blank", "noreferrer");
     } catch (e) {
-      update({ error: (e as Error).message });
+      if (mine === latest.current) setFlow({ ...started, error: (e as Error).message });
     }
   };
-  return { flow, begin, end: () => setFlow(null) };
+  const end = () => {
+    stop();
+    setFlow(null);
+  };
+  return { flow, begin, end };
 }
 
 type AccountFlow = {
@@ -325,6 +337,12 @@ export function useAccountFlow({ status, botId, onReady, onClose, onDialogClosed
     }
   };
 
+  const add = (account: NewConnector, typed = !account.oneClick) => {
+    const draft = { ...account, draft: true };
+    if (typed) setForm(draft);
+    else void proceed(api.post<Connector>("/api/connectors", draft));
+  };
+
   const connector = signIn.flow?.connector;
   const saved = status?.connectors ?? [];
   const clash = !!connector && !saved.some((c) => c.id === connector.id) && nameTaken(connector.name, saved);
@@ -354,7 +372,12 @@ export function useAccountFlow({ status, botId, onReady, onClose, onDialogClosed
     />
   ) : null;
 
-  return { busy, dialog, fill: setForm, proceed };
+  return { busy, dialog, add, proceed };
+}
+
+function ConnectPlugin({ preset, status, onClose }: { preset: ConnectorPreset; status?: ConnectorStatus; onClose(): void }) {
+  const flow = useAccountFlow({ status, onReady: (c) => api.post(`/api/connectors/${c.id}/draft`), onClose });
+  return flow.dialog ?? <ConnectIntro name={preset.name} logo={pluginLogo(preset.preset)} who="Fabs Bot" busy={flow.busy} onContinue={() => flow.add(preset)} onClose={onClose} />;
 }
 
 export function AddAccount({ app, status, children, ...flowProps }: AccountFlow & { app: Connector; status: ConnectorStatus; children?: ReactNode }) {
@@ -369,9 +392,7 @@ export function AddAccount({ app, status, children, ...flowProps }: AccountFlow 
   });
   const add = (label: string) => {
     const { account, typed } = accountOf(app, status.access.find((a) => a.connectorId === app.id), label);
-    const draft = { ...account, draft: true };
-    if (typed) flow.fill(draft);
-    else void flow.proceed(api.post<Connector>("/api/connectors", draft));
+    flow.add(account, typed);
   };
   return (
     <>
@@ -399,6 +420,7 @@ export function PluginsSettings() {
   const [query, setQuery] = useState("");
   const [source, setSource] = useState<PluginSource>("all");
   const [form, setForm] = useState<NewConnector | null>(null);
+  const [connecting, setConnecting] = useState<ConnectorPreset | null>(null);
   const inherited = rescanned ?? firstScan.data;
   const scanning = rescanning || (!inherited && !firstScan.error);
   const rescan = async () => {
@@ -504,6 +526,7 @@ export function PluginsSettings() {
           }}
         />
       )}
+      {connecting && <ConnectPlugin preset={connecting} status={status} onClose={() => setConnecting(null)} />}
       {signIn.flow && (
         <SignInDialog
           flow={signIn.flow}
@@ -557,7 +580,7 @@ export function PluginsSettings() {
         loading={!status}
         checks={access.map((a) => a.check)}
         accessOf={accessOf}
-        onConnect={setForm}
+        onConnect={(p) => (p.oneClick ? setConnecting(p) : setForm(p))}
         onSignIn={beginSignIn}
       />
 
@@ -880,7 +903,11 @@ function SignInDialog({
                     Finish sign-in
                   </Button>
                 </div>
-                <p className="text-xs text-muted-foreground">Turn on Tailscale HTTPS in This PC and sign-in finishes on its own.</p>
+                <p className="text-xs text-muted-foreground">
+                  {location.protocol === "https:"
+                    ? `${name} can only send you back to the PC that runs Fabs Bot, so this last step is by hand.`
+                    : "Turn on Tailscale HTTPS in This PC and sign-in finishes on its own."}
+                </p>
               </div>
             )}
             {flow.url && !flow.pasteBack && !problem && (

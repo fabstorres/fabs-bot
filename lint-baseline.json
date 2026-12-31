@@ -27,7 +27,7 @@
   },
   "server/oauth.ts": {
     "typescript(no-explicit-any)": 2,
-    "typescript(no-unsafe-assignment)": 20
+    "typescript(no-unsafe-assignment)": 17
   },
   "server/providers/agy.ts": {
     "typescript(no-explicit-any)": 13,

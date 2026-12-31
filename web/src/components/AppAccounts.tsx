@@ -23,6 +23,7 @@ const accountName = (app: Connector, label: string) => `${appName(app)} (${label
 
 export function accountOf(app: Connector, access: ConnectorAccess | undefined, label = "") {
   const preset = presetOf(app);
+  if (preset?.oneClick && app.kind !== preset.kind) return { account: { ...preset, name: accountName(app, label) }, typed: false, possible: true };
   const signsIn = !!access && SIGNS_IN.has(access.auth);
   const presetHeaders = (!signsIn && preset?.headers) || {};
   const account: NewConnector = {
