@@ -48,8 +48,7 @@ export function useChat(thread: Thread) {
 export function Chat({ thread, side = false }: { thread: Thread; side?: boolean }) {
   const { bots, messages, members, working, multi, title, tint, card, writeAnswer } = useChat(thread);
   const underPage = useStore((s) => !!s.page);
-  const hasDesk = (members.length > 0 || thread.kind === "group") && !side;
-  const deskOpen = useStore((s) => s.panelOpen) && hasDesk;
+  const deskOpen = useStore((s) => s.panelOpen) && !side;
 
   return (
     <section
@@ -62,10 +61,11 @@ export function Chat({ thread, side = false }: { thread: Thread; side?: boolean 
     >
       <header
         className={cn(
-          "window-drag flex h-14 flex-none items-center justify-between gap-1.5 px-2 grid-cols-[minmax(var(--wing),1fr)_minmax(0,auto)_1fr] @[18rem]:gap-2 @[18rem]:px-3 md:@max-[16rem]:gap-0 md:@max-[16rem]:px-1",
+          "window-drag flex h-14 flex-none items-center justify-between gap-1.5 px-2 grid-cols-[minmax(var(--wing),1fr)_minmax(0,auto)_minmax(var(--wing),1fr)] @[18rem]:gap-2 @[18rem]:px-3 md:@max-[16rem]:gap-0 md:@max-[16rem]:px-1",
           "[--wing:2.25rem]",
           "max-md:[[data-title-bar=darwin]_&]:[--wing:6.5rem]",
           thread.kind === "backchannel" && !side && "md:[--wing:4.75rem]",
+          !deskOpen && "[[data-title-bar]:not([data-title-bar=darwin])_&]:[--wing:6.75rem]",
           !side && "md:@[24rem]:px-5",
           "md:@[16rem]:grid",
           "@[22rem]:grid",
@@ -77,8 +77,8 @@ export function Chat({ thread, side = false }: { thread: Thread; side?: boolean 
             <ChevronLeft className="size-5" />
           </Button>
         </div>
-        <ThreadPill thread={thread} members={members} title={title} side={side} hasDesk={hasDesk} />
-        <div className={cn("w-(--wing) shrink-999", !deskOpen && "window-controls-space")} />
+        <ThreadPill thread={thread} members={members} title={title} side={side} />
+        <div className="w-(--wing)" />
       </header>
 
       <div className="flex flex-1 flex-col-reverse overflow-y-auto px-4 pt-4 pb-7" role="log" aria-label="Conversation" onScroll={snapToBottom}>
@@ -111,9 +111,9 @@ function snapToBottom(e: UIEvent<HTMLElement>) {
   if (e.currentTarget.scrollTop > 0) e.currentTarget.scrollTop = 0;
 }
 
-function ThreadPill({ thread, members, title, side, hasDesk }: { thread: Thread; members: Bot[]; title: string; side: boolean; hasDesk: boolean }) {
+function ThreadPill({ thread, members, title, side }: { thread: Thread; members: Bot[]; title: string; side: boolean }) {
   const className = cn(
-    "flex h-9 max-w-full min-w-0 items-center gap-2 justify-self-center overflow-hidden rounded-full border bg-muted/70 shadow-xs",
+    "flex h-9 max-w-full min-w-9.5 shrink-999 items-center gap-2 justify-self-center overflow-hidden rounded-full border bg-muted/70 shadow-xs",
     members.length > 0 ? "px-1.5 @[14rem]:pr-3.5" : "px-3.5",
     thread.topic && "@[18rem]:pr-2",
   );
@@ -131,7 +131,7 @@ function ThreadPill({ thread, members, title, side, hasDesk }: { thread: Thread;
       )}
     </>
   );
-  if (!hasDesk) return <div className={className}>{content}</div>;
+  if (side) return <div className={className}>{content}</div>;
   return (
     <DeskPill members={members} hint={thread.kind === "group" ? "Open the group's details, library and members" : "Open the desk, routines and settings"} className={className}>
       {content}

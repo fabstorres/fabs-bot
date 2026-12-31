@@ -1,0 +1,8 @@
+- region "Notifications alt+T"
+- dialog "Rename thread":
+  - heading "Rename thread" [level=2]
+  - paragraph: Rename thread
+  - textbox "Thread name": Design
+  - button "Cancel"
+  - button "Save"
+  - button "Close"

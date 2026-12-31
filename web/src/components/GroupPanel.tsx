@@ -1,4 +1,4 @@
-import { useRef, useState, type RefObject } from "react";
+import { useId, useRef, useState, type RefObject } from "react";
 import { AppWindow, File, Plus, Webhook } from "lucide-react";
 import { toast } from "sonner";
 import type { Bot, SharedItem, Thread } from "../../../shared/types";
@@ -8,9 +8,11 @@ import { closePanel, isConnected, openDirect, openModal, openPage, threadTitle, 
 import { AvatarStack, LiveAvatar } from "./BotAvatar";
 import { BotDesk, BotPicker, Drawer, onPhone } from "./DeskPanel";
 import { Modal } from "./Modal";
-import { AddBot, DeleteThreadButton, SavedField } from "./ThreadActions";
+import { AddBot, DeleteThreadButton } from "./ThreadActions";
 import { WebhookDialog } from "./Webhook";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 const TABS = { details: "Details", library: "Library", members: "Members" };
@@ -72,6 +74,32 @@ function Details({ thread, members }: { thread: Thread; members: Bot[] }) {
       <div className="flex flex-col border-t pt-5">
         <DeleteThreadButton thread={thread} />
       </div>
+    </div>
+  );
+}
+
+function SavedField({ label, value, placeholder, save }: { label: string; value: string; placeholder: string; save(value: string): Promise<unknown> }) {
+  const id = useId();
+  const [draft, setDraft] = useState<string>();
+  const [error, setError] = useState("");
+
+  function leave() {
+    const next = draft?.trim();
+    const clear = () => setDraft((d) => (d?.trim() === next ? undefined : d));
+    setError("");
+    if (next === undefined || next === value) return clear();
+    save(next).then(clear, (e: Error) => setError(e.message));
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <Label htmlFor={id}>{label}</Label>
+      <Input id={id} value={draft ?? value} placeholder={placeholder} onChange={(e) => setDraft(e.target.value)} onBlur={leave} />
+      {error && (
+        <p role="alert" className="text-sm text-failing">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

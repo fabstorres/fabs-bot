@@ -48,7 +48,7 @@ Preconditions: a launched instance with `seed`, a team lead, one pin and one gro
 - **Number keys.** With the palette open, `$C browser press --key Control+2` opens the second row. With it closed in a browser, nothing in the app changes.
 - **Desktop app.** In `$C desktop start`, `$C browser press --key Control+2` opens the second row with the palette closed.
 - **No result.** Fill `zzz`: `Nothing matches "zzz".` Enter does nothing.
-- **Layers.** With Settings, a `Delete` dialog or a chat menu open, `Control+k` and `Control+/` open nothing, and typed text stays.
+- **Layers.** With Settings, `Rename thread` or a chat menu open, `Control+k` and `Control+/` open nothing, and typed text stays.
 - **Over a drawer.** At 1440x900 and 430x932, open a group's drawer and its `Members` tab, press `Control+k`, then Escape: the drawer stays and focus is back on the tab. At 430x932 the next Escape closes the drawer, with focus on `Open desk`. Pick another chat, and then the open one, with the drawer open at 430x932: the chat shows, not its drawer. Pick `New bot` there too and create one: its chat shows, not its desk. With a message's `More` menu open, `Control+k` and `Control+/` do nothing.
 - **Members and slow answers.** Hold `**/direct`, click `Chat with <Bot>` on the `Members` tab, and pick another group in the search. Release it: the group stays open.
 - **Sheet.** `$C browser press --key Control+/`, then snapshot `--role dialog --name "Keyboard shortcuts"`.
