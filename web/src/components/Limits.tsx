@@ -62,7 +62,7 @@ export function LimitsDialog() {
     <Dialog open onOpenChange={(open) => !open && closeLimits()}>
       <DialogContent
         showCloseButton={false}
-        className="flex h-dvh max-w-full flex-col gap-0 overflow-hidden rounded-none border-0 p-0 sm:max-w-full md:h-[min(48rem,calc(100dvh-2rem))] md:max-w-6xl md:rounded-2xl md:border"
+        className="flex h-dvh max-w-full flex-col gap-0 overflow-hidden rounded-none border-0 p-0 sm:max-w-full md:h-[min(48rem,calc(100dvh-4rem))] md:max-w-[min(72rem,calc(100%-4rem))] md:rounded-2xl md:border md:in-data-title-bar:max-w-[min(72rem,calc(100%-7rem))]"
         onOpenAutoFocus={(e) => {
           e.preventDefault();
           title.current?.focus();

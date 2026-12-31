@@ -72,8 +72,8 @@ function Editor({ existing, nameRef }: { existing: Bot; nameRef: RefObject<HTMLI
   }
 
   return (
-    <div className="grid gap-8 md:grid-cols-[280px_1fr]">
-      <div className="flex flex-col items-center gap-4 md:sticky md:top-0 md:self-start">
+    <div className="grid gap-8 @2xl:grid-cols-[280px_1fr]">
+      <div className="flex flex-col items-center gap-4 @2xl:sticky @2xl:top-0 @2xl:self-start">
         <BotAvatar shape={draft.shape} color={draft.color} size={140} />
         <div className="text-center wrap-anywhere">
           <div className="text-lg font-semibold">{draft.name || "Unnamed bot"}</div>

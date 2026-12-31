@@ -33,7 +33,7 @@ export function Modal({
           e.preventDefault();
           initialFocus.current.focus();
         }}
-        className={cn("max-h-[90dvh] gap-0 overflow-y-auto rounded-3xl p-6 sm:max-w-lg", wide && "sm:max-w-3xl", className)}
+        className={cn("max-h-[90dvh] gap-0 overflow-y-auto rounded-3xl p-6 sm:max-w-lg", wide && "@container sm:max-w-[min(48rem,calc(100%-4rem))] sm:in-data-title-bar:max-w-[min(48rem,calc(100%-7rem))]", className)}
         onCloseAutoFocus={
           onCloseAutoFocus ??
           ((e) => {
