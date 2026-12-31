@@ -64,7 +64,7 @@ export function PcMenu({ compact = false }: { compact?: boolean }) {
           aria-label={`PC ${name}`}
           title={name}
         >
-          <PcGlyph icon={current?.icon} className={compact ? "size-5" : "size-4"} />
+          <PcGlyph icon={current?.icon} className={compact ? "size-4.5" : "size-4"} />
           {!compact && (
             <>
               <span className="pc-name truncate font-semibold">{name}</span>

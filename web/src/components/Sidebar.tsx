@@ -416,7 +416,7 @@ function Rail({ pinned, rest }: { pinned: Row[]; rest: Row[] }) {
   );
   return (
     <TooltipProvider delayDuration={150}>
-      <aside aria-label="Bots" className="flex h-full w-[72px] flex-col items-center border-r border-sidebar-border bg-sidebar">
+      <aside aria-label="Bots" className="flex h-full w-22 flex-col items-center border-r border-sidebar-border bg-sidebar">
         <header className="window-drag w-full pt-3 pb-2 [[data-title-bar=darwin]_&]:pt-12" />
         <div className="flex min-h-0 w-full flex-1 flex-col items-center">
           {pinned.length > 0 && (
@@ -431,20 +431,20 @@ function Rail({ pinned, rest }: { pinned: Row[]; rest: Row[] }) {
             {rest.map(icon)}
           </nav>
         </div>
-        <footer className="flex flex-col items-center gap-1 pt-2 pb-[max(12px,env(safe-area-inset-bottom))]">
+        <footer className="flex flex-col items-center gap-1 pt-4 pb-[max(16px,env(safe-area-inset-bottom))]">
           <RailButton id="new-bot" label="New bot" onClick={startCreating}>
-            <Plus className="size-5" />
+            <Plus className="size-4.5" />
           </RailButton>
           <SearchButton side="right" />
           <RailButton label="Plugins" onClick={() => openSettings("plugins")}>
-            <Plug className="size-5" />
+            <Plug className="size-4.5" />
           </RailButton>
           <RailButton id="open-limits" label="Limits" onClick={openLimits}>
-            <Gauge className="size-5" />
+            <Gauge className="size-4.5" />
           </RailButton>
           <PcMenu compact />
           <RailButton id="open-settings" label="Settings" onClick={() => openSettings()}>
-            <Settings className="size-5" />
+            <Settings className="size-4.5" />
           </RailButton>
         </footer>
       </aside>
@@ -458,7 +458,7 @@ function SearchButton({ side, className }: { side: "bottom" | "right"; className
       <Tooltip>
         <TooltipTrigger asChild>
           <Button variant="ghost" size="icon" className={cn("rounded-full", className)} onClick={() => openModal({ kind: "palette" })} aria-label="Search">
-            <Search className="size-5" />
+            <Search className={side === "right" ? "size-4.5" : "size-5"} />
           </Button>
         </TooltipTrigger>
         <TooltipContent side={side} sideOffset={8}>
