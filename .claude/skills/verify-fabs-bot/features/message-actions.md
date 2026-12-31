@@ -22,8 +22,8 @@ Hovering a message shows a small row of icon buttons at its bottom: to the right
 
 Preconditions: a launched instance with `seed`, and a chat with a few user and bot messages.
 
-- **Show the row.** `$C browser hover --selector "[data-author]" --nth 1`, then `$C browser hover --role button --name "More" --nth 2` (`--nth 0` is the thread header's, `--nth 1` belongs to the first message). `$C browser text --role tooltip` reads `Today <time>`.
-- **Copy.** `$C browser click --role button --name "More" --nth 2`, then `$C browser click --role menuitem --name "Copy" --exact`. `$C browser wait --text "Message copied"` passes. To see what was copied, focus the composer and press `Control+V`, then read its `.textContent`.
+- **Show the row.** `$C browser hover --selector "[data-author]" --nth 1`, then `$C browser hover --role button --name "More" --nth 1` (`--nth 0` belongs to the first message). `$C browser text --role tooltip` reads `Today <time>`.
+- **Copy.** `$C browser click --role button --name "More" --nth 1`, then `$C browser click --role menuitem --name "Copy" --exact`. `$C browser wait --text "Message copied"` passes. To see what was copied, focus the composer and press `Control+V`, then read its `.textContent`.
 - **Copy the ID.** Choose `Copy message ID` and compare with `$C api GET /api/threads/<thread>/messages`.
 - **Keyboard.** Focus the composer and press `Shift+Tab` until the last message's `More` has focus. The row and the tooltip show. Enter opens the menu, Escape closes it and focus is back on `More`.
 - **Read aloud.** Headless Chromium has no voices, so the item is missing. That is the right result there. To test it, add an init script with Playwright on the run's CDP port (`state.json`, `browser.cdpPort`) that replaces `window.speechSynthesis` and `SpeechSynthesisUtterance` with stand-ins, one voice with `localService: true` and one with `false`.

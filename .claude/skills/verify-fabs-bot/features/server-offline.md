@@ -1,6 +1,6 @@
 # Server offline
 
-When a window loses its connection to the PC's Fabs Bot server, a banner above the composer says so, and the composer and the question and approval cards wait until it is back. Other controls, such as desk settings, `Run <name> now`, the thread menu and New bot, don't wait and still send their requests. Typing still works and nothing typed is lost. Short blips don't show the banner, the app retries on its own, and it retries at once when the device comes back online or the tab becomes visible again.
+When a window loses its connection to the PC's Fabs Bot server, a banner above the composer says so, and the composer and the question and approval cards wait until it is back. Other controls, such as desk settings, `Run <name> now`, the chat's own settings and New bot, don't wait and still send their requests. Typing still works and nothing typed is lost. Short blips don't show the banner, the app retries on its own, and it retries at once when the device comes back online or the tab becomes visible again.
 
 ## Sub-features
 

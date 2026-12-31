@@ -111,10 +111,10 @@ export function DeskPanel({ thread }: { thread: Thread }) {
         </TabsList>
         <TabsContent value="desk">
           <BotDesk bot={bot} openId={thread.id} />
+          <ThisChat thread={thread} />
         </TabsContent>
         <TabsContent value="settings">
           <BotSettings key={bot.id} bot={bot} />
-          <ThisChat thread={thread} />
         </TabsContent>
       </Tabs>
     </Drawer>
