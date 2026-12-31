@@ -14,6 +14,7 @@ import { dropDraft, openAppAccounts, openSettingsSection, useStore } from "../st
 import { AccountLabel, accountOf, AppPage, closeAndFocus, Rename, type NewConnector } from "./AppAccounts";
 import { BotAvatar } from "./BotAvatar";
 import { ConnectIntro } from "./ConnectIntro";
+import { GoogleGuide } from "./GoogleGuide";
 import { Modal } from "./Modal";
 import { AppsSection } from "./Apps";
 import { PluginIcon, pluginLogo } from "./PluginIcon";
@@ -294,6 +295,7 @@ export function useAccountFlow({ status, botId, onReady, onClose, onDialogClosed
   const [form, setForm] = useState<NewConnector | null>(null);
   const signIn = useSignIn();
   const unfinished = useRef<string | null>(null);
+  const googleSteps = useRef<NewConnector | null>(null);
   const gone = useGone(() => unfinished.current && dropDraft(unfinished.current));
   const accessOf = (id: string) => status?.access.find((a) => a.connectorId === id);
 
@@ -346,24 +348,29 @@ export function useAccountFlow({ status, botId, onReady, onClose, onDialogClosed
   const connector = signIn.flow?.connector;
   const saved = status?.connectors ?? [];
   const clash = !!connector && !saved.some((c) => c.id === connector.id) && nameTaken(connector.name, saved);
-  const dialog = form ? (
-    <ConnectorForm
-      initial={form}
-      callbackUrl={status?.callbackUrl ?? ""}
-      onDone={onClose}
-      onClosed={onDialogClosed}
-      onSaved={(c) => {
-        setForm(null);
-        void proceed(c);
-      }}
-    />
+  const saveForm = (c: Connector, filled: NewConnector | null = null) => {
+    googleSteps.current = filled;
+    setForm(null);
+    void proceed(c);
+  };
+  const retry = (c: Connector) => {
+    if (!googleSteps.current) return signIn.begin(c, accessOf(c.id));
+    signIn.end();
+    unfinished.current = null;
+    dropDraft(c.id);
+    setForm(googleSteps.current);
+  };
+  const dialog = form?.googleScopes ? (
+    <GoogleGuide account={form} status={status} onDone={onClose} onClosed={onDialogClosed} onSaved={saveForm} />
+  ) : form ? (
+    <ConnectorForm initial={form} callbackUrl={status?.callbackUrl ?? ""} onDone={onClose} onClosed={onDialogClosed} onSaved={saveForm} />
   ) : signIn.flow && connector ? (
     <SignInDialog
       flow={signIn.flow}
       access={accessOf(connector.id)}
       busy={busy}
       rename={clash && !busy && <Rename connector={connector} others={saved} onSave={(name) => finishSignIn(connector, name)} onClose={onClose} />}
-      onRetry={() => signIn.begin(connector, accessOf(connector.id))}
+      onRetry={() => retry(connector)}
       onClosed={onDialogClosed}
       onClose={() => {
         if (accessOf(connector.id)?.auth === "signed-in" && !clash && !busy) void finishSignIn(connector);
@@ -511,21 +518,19 @@ export function PluginsSettings() {
       onAccounts={accounts.length > 0 ? undefined : () => openAppAccounts(appKey(c))}
     />
   );
+  const formSaved = (c: Connector) => {
+    setForm(null);
+    applyChange(c.id, c);
+    if (accounts.length === 1 && appKey(c) !== app) leaveApp();
+  };
   const dialogs = (
     <>
-      {form && (
-        <ConnectorForm
-          initial={form}
-          access={lastAccessOf(form.id)}
-          callbackUrl={plugins.data?.callbackUrl ?? ""}
-          onDone={() => setForm(null)}
-          onSaved={(c) => {
-            setForm(null);
-            applyChange(c.id, c);
-            if (accounts.length === 1 && appKey(c) !== app) leaveApp();
-          }}
-        />
-      )}
+      {form &&
+        (lastAccessOf(form.id)?.google ? (
+          <GoogleGuide account={form} status={plugins.data} onDone={() => setForm(null)} onSaved={formSaved} />
+        ) : (
+          <ConnectorForm initial={form} access={lastAccessOf(form.id)} callbackUrl={plugins.data?.callbackUrl ?? ""} onDone={() => setForm(null)} onSaved={formSaved} />
+        ))}
       {connecting && <ConnectPlugin preset={connecting} status={status} onClose={() => setConnecting(null)} />}
       {signIn.flow && (
         <SignInDialog
@@ -580,7 +585,7 @@ export function PluginsSettings() {
         loading={!status}
         checks={access.map((a) => a.check)}
         accessOf={accessOf}
-        onConnect={(p) => (p.oneClick ? setConnecting(p) : setForm(p))}
+        onConnect={(p) => (p.oneClick || p.googleScopes ? setConnecting(p) : setForm(p))}
         onSignIn={beginSignIn}
       />
 
@@ -909,7 +914,7 @@ function SignInDialog({
                   </Button>
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  {location.protocol === "https:"
+                  {location.protocol === "https:" || access?.clientId
                     ? `${name} can only send you back to the PC that runs Fabs Bot, so this last step is by hand.`
                     : "Turn on Tailscale HTTPS in This PC, and most services finish the sign-in on their own."}
                 </p>
@@ -1127,7 +1132,8 @@ function ConnectorForm({
               </FormField>
             </div>
             <p className="text-xs text-muted-foreground">
-              Only for services that can't register Fabs Bot on their own. Give the app you create there the redirect address {callbackUrl || "shown here"}.
+              Only for services that can't register Fabs Bot on their own. Give the app you create there the redirect address{" "}
+              {(clientId === access?.clientId && access.redirectUri) || callbackUrl || "shown here"}.
             </p>
           </>
         )}

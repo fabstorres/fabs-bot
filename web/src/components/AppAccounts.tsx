@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
-export type NewConnector = ConnectorPreset & { id?: string; draft?: boolean };
+export type NewConnector = ConnectorPreset & { id?: string; draft?: boolean; oauthClientId?: string; oauthClientSecret?: string };
 
 const SIGNS_IN = new Set<ConnectorAccess["auth"]>(["signed-in", "needed", "expired", "failed"]);
 const blank = (values: Record<string, string>) => Object.fromEntries(Object.keys(values).map((name) => [name, ""]));
@@ -23,7 +23,7 @@ const accountName = (app: Connector, label: string) => `${appName(app)} (${label
 
 export function accountOf(app: Connector, access: ConnectorAccess | undefined, label = "") {
   const preset = presetOf(app);
-  if (preset?.oneClick && app.kind !== preset.kind) return { account: { ...preset, name: accountName(app, label) }, typed: false, possible: true };
+  if ((preset?.oneClick || preset?.googleScopes) && app.kind !== preset.kind) return { account: { ...preset, name: accountName(app, label) }, typed: !preset.oneClick, possible: true };
   const signsIn = !!access && SIGNS_IN.has(access.auth);
   const presetHeaders = (!signsIn && preset?.headers) || {};
   const account: NewConnector = {
@@ -37,8 +37,9 @@ export function accountOf(app: Connector, access: ConnectorAccess | undefined, l
     headers: { ...without(blank(app.headers), Object.keys(presetHeaders)), ...presetHeaders },
     blurb: preset?.blurb ?? "",
     secretKeys: [],
+    googleScopes: access?.google ? preset?.googleScopes : undefined,
   };
-  const typed = !!access?.clientId || Object.keys(app.kind === "http" ? account.headers : account.env).length > 0;
+  const typed = !!account.googleScopes || !!access?.clientId || Object.keys(app.kind === "http" ? account.headers : account.env).length > 0;
   return { account, typed, possible: signsIn || typed };
 }
 

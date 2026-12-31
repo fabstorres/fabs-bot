@@ -2,7 +2,7 @@ import { mkdirSync } from "node:fs";
 import { nameTaken } from "../shared/connectors";
 import type { Bot, Connector, ConnectorAccess, ConnectorCheck, ConnectorStatus } from "../shared/types";
 import { publish } from "./bus";
-import { LOCAL_BASE } from "./config";
+import { LOCAL_CALLBACK } from "./config";
 import * as db from "./db";
 import { access, bearer, detect, finishSignIn, forget, hasStaticAuth, isAccepted, needsDetect, needsToken, onAuthChange, renew } from "./oauth";
 import { launchFor, providers } from "./providers";
@@ -123,7 +123,7 @@ function checkFor(bot: Bot, a: ConnectorAccess, saved: ConnectorCheck | undefine
   return saved ?? base;
 }
 
-export function connectorStatus(): ConnectorStatus {
+export function connectorStatus(callbackUrl = LOCAL_CALLBACK): ConnectorStatus {
   const connectors = db.listConnectors();
   for (const c of connectors) if (needsDetect(c)) detectLater(c);
   const accesses = connectors.map(access);
@@ -133,7 +133,7 @@ export function connectorStatus(): ConnectorStatus {
       .filter((c) => c.kind === "http" && bot.connectorIds.includes(c.id))
       .map((c) => checkFor(bot, accesses.find((a) => a.connectorId === c.id)!, saved.get(pair(bot.id, c.id)))),
   );
-  return { connectors: connectors.map(withoutValues), access: [...accesses, ...[...drafts.values()].map(access)], checks, callbackUrl: `${LOCAL_BASE}/oauth/callback` };
+  return { connectors: connectors.map(withoutValues), access: [...accesses, ...[...drafts.values()].map(access)], checks, callbackUrl };
 }
 
 const withoutAuthorization = (headers: Record<string, string>) =>

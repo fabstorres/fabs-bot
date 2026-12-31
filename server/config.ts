@@ -25,3 +25,5 @@ for (const dir of [DATA_DIR, FILES_DIR, WORK_ROOT, SHARED_DIR]) mkdirSync(dir, {
 
 /** Base URL the CLIs use to reach our MCP endpoint. Always loopback: agents run on this machine. */
 export const LOCAL_BASE = `http://127.0.0.1:${PORT}`;
+export const callbackAt = (base: string) => `${base}/oauth/callback`;
+export const LOCAL_CALLBACK = callbackAt(LOCAL_BASE);

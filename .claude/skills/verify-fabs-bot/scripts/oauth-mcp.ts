@@ -11,6 +11,7 @@ const ttl = Number(opt("ttl", "60"));
 const register = !args.includes("--no-register");
 const loopbackOnly = args.includes("--loopback-only");
 const base = `http://127.0.0.1:${port}`;
+const googlePath = (path: string) => /^\/google\/\w+\/mcp$/.test(path);
 const PRESET = { id: "fabs-test-client", secret: "fabs-test-secret" };
 
 const rand = () => randomBytes(16).toString("hex");
@@ -18,6 +19,7 @@ const clients = new Map<string, { redirectUris: string[] }>();
 const codes = new Map<string, { clientId: string; challenge: string; redirectUri: string; resource: string; offline: boolean }>();
 const access = new Map<string, number>();
 const refresh = new Set<string>();
+const revokedTogether = new Map<string, string>();
 const counts = { registered: 0, authorized: 0, denied: 0, issued: 0, refreshed: 0, revoked: 0, rejected: 0, toolCalls: 0 };
 const log = (...a: unknown[]) => console.log(new Date().toISOString(), ...a);
 const json = (d: unknown, status = 200, headers: Record<string, string> = {}) => Response.json(d, { status, headers });
@@ -57,9 +59,13 @@ function rpc(msg: any) {
   return { jsonrpc: "2.0", id, error: { code: -32601, message: "method not found" } };
 }
 
-async function mcp(req: Request) {
+async function mcp(req: Request, refuses = (_body: any) => false) {
   if (req.method !== "POST") return new Response(null, { status: 405 });
   const body = await req.json();
+  if (refuses(body)) {
+    counts.rejected++;
+    return json({ error: "invalid_token" }, 401);
+  }
   const out = Array.isArray(body) ? body.map(rpc).filter(Boolean) : rpc(body);
   if (!out || (Array.isArray(out) && !out.length)) return new Response(null, { status: 202 });
   return json(out);
@@ -75,6 +81,18 @@ Bun.serve({
     const p = url.searchParams;
     log(req.method, url.pathname, req.headers.get("authorization") ? "with credentials" : "");
     if (url.pathname === "/.well-known/oauth-protected-resource/mcp") return json({ resource: `${base}/mcp`, authorization_servers: [base], scopes_supported: ["tools"] });
+    const guarded = url.pathname.replace("/.well-known/oauth-protected-resource", "");
+    if (guarded !== url.pathname && googlePath(guarded)) return json({ resource: `${base}${guarded}`, authorization_servers: [`${base}/google`], scopes_supported: ["everything"] });
+    if (url.pathname === "/.well-known/oauth-authorization-server/google")
+      return json({
+        issuer: `${base}/google`,
+        authorization_endpoint: `${base}/google/authorize`,
+        token_endpoint: `${base}/token`,
+        revocation_endpoint: `${base}/google/revoke`,
+        scopes_supported: ["openid"],
+        code_challenge_methods_supported: ["S256"],
+        token_endpoint_auth_methods_supported: ["client_secret_post", "client_secret_basic"],
+      });
     if (url.pathname === "/.well-known/oauth-authorization-server")
       return json({
         issuer: base,
@@ -97,7 +115,10 @@ Bun.serve({
       counts.registered++;
       return json({ client_id: id, redirect_uris: uris, token_endpoint_auth_method: "none" }, 201);
     }
-    if (url.pathname === "/authorize") {
+    if (url.pathname === "/authorize" || url.pathname === "/google/authorize") {
+      const google = url.pathname === "/google/authorize";
+      const scopes = p.get("scope")?.split(" ") ?? [];
+      if (google && !scopes.every((s) => s.startsWith("https://www.googleapis.com/auth/"))) return page("<h1>Too many permissions asked</h1>");
       const id = p.get("client_id") ?? "";
       const redirect = p.get("redirect_uri") ?? "";
       const known = id === PRESET.id ? allowedRedirect(redirect) : clients.get(id)?.redirectUris.includes(redirect);
@@ -105,7 +126,7 @@ Bun.serve({
       if (p.get("code_challenge_method") !== "S256" || !p.get("code_challenge")) return page("<h1>PKCE is required</h1>");
       if (req.method === "GET")
         return page(
-          `<h1>Test sign-in</h1><p>Fabs Bot wants to use the test MCP server.</p><form method="post"><button name="decision" value="approve">Approve</button> <button name="decision" value="deny">Deny</button></form>`,
+          `<h1>Test sign-in</h1><p>Fabs Bot wants to use the test MCP server.</p>${google ? `<ul>${scopes.map((s) => `<li>${s.replace(/[^\w./:-]/g, "")}</li>`).join("")}</ul>` : ""}<form method="post"><button name="decision" value="approve">Approve</button> <button name="decision" value="deny">Deny</button></form>`,
         );
       const decision = new URLSearchParams(await req.text()).get("decision");
       const to = new URL(redirect);
@@ -115,7 +136,7 @@ Bun.serve({
         to.searchParams.set("error", "access_denied");
       } else {
         const code = rand();
-        codes.set(code, { clientId: id, challenge: p.get("code_challenge")!, redirectUri: redirect, resource: p.get("resource") ?? "", offline: !!p.get("scope")?.split(" ").includes("offline_access") });
+        codes.set(code, { clientId: id, challenge: p.get("code_challenge")!, redirectUri: redirect, resource: p.get("resource") ?? "", offline: google ? p.get("access_type") === "offline" && p.get("prompt") === "consent" : scopes.includes("offline_access") });
         counts.authorized++;
         to.searchParams.set("code", code);
       }
@@ -131,7 +152,7 @@ Bun.serve({
         codes.delete(f.get("code") ?? "");
         const challenge = createHash("sha256").update(f.get("code_verifier") ?? "").digest("base64url");
         if (!c || c.clientId !== client || c.challenge !== challenge || c.redirectUri !== f.get("redirect_uri")) return json({ error: "invalid_grant" }, 400);
-        if (c.resource !== `${base}/mcp`) return json({ error: "invalid_target" }, 400);
+        if (c.resource !== `${base}/mcp` && !googlePath(c.resource.replace(base, ""))) return json({ error: "invalid_target" }, 400);
         offline = c.offline;
       } else if (f.get("grant_type") === "refresh_token") {
         if (!refresh.delete(f.get("refresh_token") ?? "")) return json({ error: "invalid_grant" }, 400);
@@ -140,7 +161,10 @@ Bun.serve({
       const at = `at-${rand()}`;
       const rt = `rt-${rand()}`;
       access.set(at, Date.now() + ttl * 1000);
-      if (offline) refresh.add(rt);
+      if (offline) {
+        refresh.add(rt);
+        revokedTogether.set(rt, at);
+      }
       counts.issued++;
       return json({ access_token: at, token_type: "Bearer", expires_in: ttl, scope: "tools", ...(offline && { refresh_token: rt }) });
     }
@@ -150,8 +174,16 @@ Bun.serve({
       if (access.delete(token) || refresh.delete(token)) counts.revoked++;
       return new Response(null, { status: 200 });
     }
+    if (url.pathname === "/google/revoke" && req.method === "POST") {
+      const token = new URLSearchParams(await req.text()).get("token") ?? "";
+      if (!refresh.delete(token) && !access.delete(token)) return json({ error: "invalid_token" }, 400);
+      access.delete(revokedTogether.get(token) ?? "");
+      counts.revoked++;
+      return json({});
+    }
+    const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? "";
+    if (googlePath(url.pathname)) return mcp(req, (body) => body.method === "tools/call" && (access.get(token) ?? 0) < Date.now());
     if (url.pathname === "/mcp") {
-      const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? "";
       const until = access.get(token);
       if (!until || until < Date.now()) {
         counts.rejected++;
