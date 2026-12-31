@@ -8,7 +8,7 @@ import type { Bot, Routine, Thread } from "../../../shared/types";
 import { api, formatTime } from "../api";
 import { useLoad, useWindowEvent } from "../hooks";
 import { runRoutine } from "../routines";
-import { closePanel, openModal, openNestedThread, openScreen, openThread, threadTitle, useStore } from "../store";
+import { closePanel, openModal, openNestedThread, openScreen, openThread, panelFloats, threadTitle, useStore } from "../store";
 import { BotAvatar, LiveAvatar } from "./BotAvatar";
 import { ScreenTile } from "./Screen";
 import { Button } from "@/components/ui/button";
@@ -27,25 +27,25 @@ function closeDesk() {
 }
 
 export function uncoverChat() {
-  if (onPhone() && useStore.getState().panelOpen) closeDesk();
+  if (panelFloats() && useStore.getState().panelOpen) closeDesk();
 }
 
-function focusOnPhone(button: HTMLButtonElement | null) {
-  if (onPhone()) button?.focus();
+function focusIfFloating(button: HTMLButtonElement | null) {
+  if (panelFloats()) button?.focus();
 }
 
 export function Drawer({ label, children }: { label: string; children: ReactNode }) {
   useWindowEvent("keydown", (e) => {
-    if (e.key === "Escape" && !e.repeat && !e.defaultPrevented && onPhone() && !useStore.getState().page) closeDesk();
+    if (e.key === "Escape" && !e.repeat && !e.defaultPrevented && panelFloats() && !useStore.getState().page) closeDesk();
   });
   return (
     <aside
       aria-label={label}
-      className="fixed inset-0 z-40 flex flex-col bg-background animate-in slide-in-from-right-4 md:absolute md:inset-y-0 md:right-0 md:left-auto md:z-30 md:w-[360px] md:max-w-full md:flex-none md:border-l md:shadow-lg md:@[30rem]:static md:@[30rem]:z-auto md:@[30rem]:shadow-none"
+      className="fixed inset-0 z-40 flex flex-col bg-background animate-in slide-in-from-right-4 md:absolute md:inset-y-0 md:right-0 md:left-auto md:z-30 md:w-80 md:max-w-full md:flex-none md:border-l md:shadow-lg md:@[680px]:static md:@[680px]:z-auto md:@[680px]:shadow-none"
     >
       <header className="window-drag max-md:traffic-lights-space flex h-14 flex-none items-center gap-1 px-3">
         <WindowControls className="md:hidden" />
-        <Button ref={focusOnPhone} variant="ghost" size="icon" className="ml-auto rounded-full" onClick={closeDesk} aria-label="Close desk">
+        <Button ref={focusIfFloating} variant="ghost" size="icon" className="ml-auto rounded-full" onClick={closeDesk} aria-label="Close desk">
           <X className="size-5" />
         </Button>
       </header>
@@ -159,9 +159,6 @@ function BotSettings({ bot }: { bot: Bot }) {
   );
 }
 
-/** On a phone the desk covers the whole screen, so it has to step aside for the chat you picked. */
-export const onPhone = () => !window.matchMedia("(min-width: 768px)").matches;
-
 type Entry = { name: string; dir: boolean; size: number; mtime: number; path: string };
 
 function Desk({ bot }: { bot: Bot }) {
@@ -272,7 +269,6 @@ function OtherChats({ bot, openId }: { bot: Bot; openId: string }) {
           onClick={() => {
             if (t.kind === "backchannel") openNestedThread(t.id);
             else openThread(t.id);
-            if (onPhone()) closePanel();
           }}
         >
           <span className="min-w-0 flex-1">

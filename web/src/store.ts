@@ -376,7 +376,7 @@ function show(view: View) {
   if (view.thread !== get().openThreadId) {
     set({ selectedCard: null });
     lastPageOpener = null;
-    if (!wide()) closePanel();
+    if (get().panelOpen && panelFloats()) closePanel();
   }
   set({
     unreadFrom: lineIn(view.thread),
@@ -563,6 +563,7 @@ export function closePage() {
   restoreView();
 }
 
+export const panelFloats = () => !wide() || (document.querySelector("main")?.getBoundingClientRect().width ?? 0) < 680;
 export const togglePanel = () => set({ panelOpen: !get().panelOpen });
 export const closePanel = () => set({ panelOpen: false });
 
