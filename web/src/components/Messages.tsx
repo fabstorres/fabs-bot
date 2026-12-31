@@ -377,7 +377,7 @@ function Exchange({ tool, from }: { tool: ToolPart; from?: Bot }) {
       className="flex max-w-full items-center gap-1 self-center rounded-full px-2 py-0.5 text-xs text-muted-foreground transition-colors enabled:hover:bg-muted enabled:hover:text-foreground"
     >
       <span className={cn(live && "shimmer")}>{live ? "Messaging" : "Messaged"}</span>
-      <BotAvatar shape={to.shape} color={to.color} size={14} state={live ? "working" : "idle"} />
+      {live ? <LiveAvatar bot={to} size={14} /> : <BotAvatar shape={to.shape} color={to.color} size={14} />}
       <span className="truncate font-medium">
         {to.name}
         {live && "…"}
