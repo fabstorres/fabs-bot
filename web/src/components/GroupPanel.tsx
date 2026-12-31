@@ -4,9 +4,9 @@ import { toast } from "sonner";
 import type { Bot, SharedItem, Thread } from "../../../shared/types";
 import { api, formatTime } from "../api";
 import { useLoad } from "../hooks";
-import { closePanel, isConnected, openDirect, openModal, openPage, threadTitle, useStore } from "../store";
+import { closePanel, isConnected, openDirect, openModal, openPage, panelFloats, threadTitle, useStore } from "../store";
 import { AvatarStack, BotAvatar, LiveAvatar } from "./BotAvatar";
-import { BotDesk, BotPicker, Drawer, onPhone } from "./DeskPanel";
+import { BotDesk, BotPicker, Drawer } from "./DeskPanel";
 import { Modal } from "./Modal";
 import { WebhookDialog } from "./Webhook";
 import { Button } from "@/components/ui/button";
@@ -189,7 +189,7 @@ function Members({ thread, members, list }: { thread: Thread; members: Bot[]; li
               aria-label={`Chat with ${bot.name}`}
               onClick={() => {
                 void openDirect(bot.id);
-                if (onPhone()) closePanel();
+                if (panelFloats()) closePanel();
               }}
             >
               <LiveAvatar bot={bot} size={28} />

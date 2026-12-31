@@ -70,7 +70,7 @@ export function Sidebar() {
   if (collapsed && wide) return <Rail pinned={pinned} rest={rest} />;
 
   return (
-    <aside aria-label="Bots" className="flex h-full w-full flex-col bg-sidebar md:w-80 md:border-r md:border-sidebar-border">
+    <aside aria-label="Bots" className="flex h-full w-full flex-col bg-sidebar md:w-65 md:border-r md:border-sidebar-border">
       <header className="window-drag traffic-lights-space flex items-center gap-1 px-4 pt-4 pb-2">
         <WindowControls />
         <h1 className="flex-1 text-lg font-semibold tracking-tight md:sr-only [[data-title-bar]_&]:sr-only">Fabs Bot</h1>
@@ -84,11 +84,11 @@ export function Sidebar() {
           <div
             role="group"
             aria-label="Pinned"
-            className={cn("grid max-h-1/2 flex-none gap-1 overflow-y-auto px-2 pb-2", pinned.length === 1 ? "grid-cols-1" : pinned.length === 2 ? "grid-cols-[6rem_6rem] justify-center" : "grid-cols-3")}
+            className={cn("grid max-h-1/2 flex-none gap-1 overflow-y-auto px-2 pb-2", pinned.length === 1 ? "grid-cols-[6rem] justify-center" : pinned.length === 2 ? "grid-cols-[6rem_6rem] justify-center" : "grid-cols-3")}
           >
             {pinned.map((r) => (
               <RowMenu key={rowId(r)} row={r}>
-                {r.kind === "bot" ? <BotTile bot={r.bot} threads={r.threads} pending={r.pending} alone={pinned.length === 1} /> : <GroupTile thread={r.thread} />}
+                {r.kind === "bot" ? <BotTile bot={r.bot} threads={r.threads} pending={r.pending} /> : <GroupTile thread={r.thread} />}
               </RowMenu>
             ))}
           </div>
@@ -205,7 +205,6 @@ function PinnedTile({
   onClick,
   avatar,
   title,
-  note,
   flag,
   threadId,
 }: {
@@ -214,7 +213,6 @@ function PinnedTile({
   onClick(): void;
   avatar: ReactNode;
   title: string;
-  note?: ReactNode;
   flag: Flag;
   threadId?: string;
 }) {
@@ -231,13 +229,12 @@ function PinnedTile({
         {flag && <FlagDot flag={flag} className={cn("absolute top-0 right-0 ring-2", active ? "ring-sidebar-accent" : "ring-sidebar")} />}
       </span>
       <span className="max-w-full truncate text-[13px] font-medium">{title}</span>
-      {note && <span className="max-w-full truncate text-sm text-muted-foreground">{note}</span>}
     </button>
   );
 }
 
-function BotTile({ bot, threads, pending, alone }: { bot: Bot; threads: Thread[]; pending?: Thread; alone: boolean }) {
-  const { active, flag, note, open } = useBotRow(bot, threads, pending);
+function BotTile({ bot, threads, pending }: { bot: Bot; threads: Thread[]; pending?: Thread }) {
+  const { active, flag, open } = useBotRow(bot, threads, pending);
   return (
     <div {...leadGroup(bot)}>
       <PinnedTile
@@ -258,7 +255,6 @@ function BotTile({ bot, threads, pending, alone }: { bot: Bot; threads: Thread[]
           </>
         }
         title={bot.name}
-        note={alone && note}
         flag={flag}
       />
     </div>

@@ -5,7 +5,7 @@ Any bot or group chat can be pinned from a right-click on its row. Pinned chats 
 ## Sub-features
 
 - `pins-area` shows pinned chats as tiles that leave the list below. The open chat's tile is highlighted, and `Needs you` / `Unread` dots stay on the tile.
-- `pins-lead` keeps the team lead first with its star. Its menu has no `Unpin`. Its status line shows only while it is the only tile.
+- `pins-lead` keeps the team lead first with its star. Its menu has no `Unpin`.
 - `pins-sync` keeps the order across reloads and shows a change at once in other open browsers. Deleting a pinned chat closes the gap. The keyboard focus follows a chat that moves.
 - `pins-rail` puts the pinned icons on top of the rail, above a thin line. In a short window the pins and the list each scroll, and the buttons at the bottom stay in view, as in the full sidebar.
 - `menu-open` opens the menu with a right-click, a long-press or Shift+F10 on a row, a tile or a rail icon.

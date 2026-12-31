@@ -16,7 +16,7 @@
 - `palette-order` puts name matches first, so `limits` picks the action and not a chat that mentions limits.
 - `palette-numbers` opens the first nine chats and actions with `Ctrl+1` to `Ctrl+9`. The numbers follow the results while typing. In the desktop app they also work with the palette closed. In a browser they then switch tabs, as usual. The hints are hidden on touch screens.
 - `palette-layers` keeps one dialog at a time. While another dialog or a menu is open, the shortcuts do nothing. While you control a bot's screen, the keys go to the bot.
-- `palette-over-drawer` opens over a desk or a group's drawer, and Escape closes only the search, also while Escape stays down. On the phone layout, picking a chat or `New bot` closes the drawer.
+- `palette-over-drawer` opens over a desk or a group's drawer, and Escape closes only the search, also while Escape stays down. On the phone layout, and wherever the drawer floats over the chat, picking a chat or `New bot` closes the drawer.
 - `palette-focus` returns focus to where it was after Escape or a click outside. If it was on a chat that has moved to or from the pins since, focus goes to its new place. The same goes for Settings and Limits opened from the search.
 - `shortcuts-sheet` lists the shortcuts in four parts. In the desktop app `Anywhere` also has the number keys and `Switch PC`, and on a Mac `Toggle full screen`.
 
