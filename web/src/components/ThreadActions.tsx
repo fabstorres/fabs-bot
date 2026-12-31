@@ -1,38 +1,60 @@
-import { useId, useState, type ReactNode } from "react";
+import { useState, type ReactNode, type RefObject } from "react";
 import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import type { Bot, Thread } from "../../../shared/types";
 import { api } from "../api";
 import { enterThread, openModal, threadTitle, useStore } from "../store";
 import { BotAvatar } from "./BotAvatar";
+import { Modal } from "./Modal";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 
-export function SavedField({ label, value, placeholder, save }: { label: string; value: string; placeholder: string; save(value: string): Promise<unknown> }) {
-  const id = useId();
-  const [draft, setDraft] = useState<string>();
+export function RenameThread({ thread, trigger, onClose }: { thread: Thread; trigger: RefObject<HTMLButtonElement | null>; onClose(): void }) {
+  const bots = useStore((s) => s.bots);
+  const [title, setTitle] = useState(() => threadTitle(thread, bots));
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-
-  function leave() {
-    const next = draft?.trim();
-    const clear = () => setDraft((d) => (d?.trim() === next ? undefined : d));
-    setError("");
-    if (next === undefined || next === value) return clear();
-    save(next).then(clear, (e: Error) => setError(e.message));
-  }
-
   return (
-    <div className="flex flex-col gap-2">
-      <Label htmlFor={id}>{label}</Label>
-      <Input id={id} value={draft ?? value} placeholder={placeholder} onChange={(e) => setDraft(e.target.value)} onBlur={leave} />
-      {error && (
-        <p role="alert" className="text-sm text-failing">
-          {error}
-        </p>
-      )}
-    </div>
+    <Modal
+      title="Rename thread"
+      onClose={() => !busy && onClose()}
+      onCloseAutoFocus={(e) => {
+        e.preventDefault();
+        trigger.current?.focus();
+      }}
+    >
+      <form
+        className="flex flex-col gap-4"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          setBusy(true);
+          setError("");
+          try {
+            await api.patch(`/api/threads/${thread.id}`, { title });
+            onClose();
+          } catch (e) {
+            setError((e as Error).message);
+            setBusy(false);
+          }
+        }}
+      >
+        <Input aria-label="Thread name" value={title} readOnly={busy} onFocus={(e) => e.target.select()} onChange={(e) => setTitle(e.target.value)} />
+        {error && (
+          <p role="alert" className="text-sm text-failing">
+            {error}
+          </p>
+        )}
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="ghost" disabled={busy} onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" className="rounded-full px-6" disabled={busy}>
+            Save
+          </Button>
+        </div>
+      </form>
+    </Modal>
   );
 }
 

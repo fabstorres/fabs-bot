@@ -1,6 +1,6 @@
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { ChevronRight, Clock, File, Folder, Play, UserPlus, X } from "lucide-react";
+import { ChevronRight, Clock, File, Folder, Pencil, Play, UserPlus, X } from "lucide-react";
 import { toast } from "sonner";
 import { formatSize } from "../../../shared/files";
 import { scheduleLabel } from "../../../shared/routines";
@@ -11,7 +11,7 @@ import { runRoutine } from "../routines";
 import { closePanel, openModal, openNestedThread, openScreen, openThread, threadTitle, useStore } from "../store";
 import { BotAvatar, LiveAvatar } from "./BotAvatar";
 import { ScreenTile } from "./Screen";
-import { AddBot, DeleteThreadButton, SavedField } from "./ThreadActions";
+import { AddBot, DeleteThreadButton, RenameThread } from "./ThreadActions";
 import { Button } from "@/components/ui/button";
 import { WindowControls } from "./WindowControls";
 import { Input } from "@/components/ui/input";
@@ -91,7 +91,12 @@ export function DeskPanel({ thread }: { thread: Thread }) {
   const [pickedId, setPickedId] = useState(members[0]?.id);
   const [page, setPage] = useState("desk");
   const bot = members.find((b) => b.id === pickedId) ?? members[0];
-  if (!bot) return null;
+  if (!bot)
+    return (
+      <Drawer label="Chat details">
+        <ThisChat thread={thread} />
+      </Drawer>
+    );
 
   return (
     <Drawer label={`${bot.name}'s desk`}>
@@ -111,7 +116,9 @@ export function DeskPanel({ thread }: { thread: Thread }) {
         </TabsList>
         <TabsContent value="desk">
           <BotDesk bot={bot} openId={thread.id} />
-          <ThisChat thread={thread} />
+          <div className="mt-6 border-t pt-5">
+            <ThisChat thread={thread} />
+          </div>
         </TabsContent>
         <TabsContent value="settings">
           <BotSettings key={bot.id} bot={bot} />
@@ -122,17 +129,16 @@ export function DeskPanel({ thread }: { thread: Thread }) {
 }
 
 function ThisChat({ thread }: { thread: Thread }) {
-  const bots = useStore((s) => s.bots);
+  const canAddBot = useStore((s) => s.bots.length > 1) && thread.kind === "direct";
+  const [renaming, setRenaming] = useState(false);
+  const renameButton = useRef<HTMLButtonElement>(null);
   return (
-    <section aria-label="This chat" className="mt-6 flex flex-col gap-5 border-t pt-5">
-      <h3 className="text-sm text-muted-foreground">This chat</h3>
-      <SavedField
-        label="Chat name"
-        value={thread.title}
-        placeholder={threadTitle({ ...thread, title: "" }, bots)}
-        save={(title) => api.patch(`/api/threads/${thread.id}`, { title })}
-      />
-      {thread.kind === "direct" && bots.length > 1 && (
+    <section aria-label="This chat" className="flex flex-col gap-3">
+      <h3 className="px-1 text-sm text-muted-foreground">This chat</h3>
+      <Button ref={renameButton} variant="outline" className="rounded-full" onClick={() => setRenaming(true)}>
+        <Pencil /> Rename
+      </Button>
+      {canAddBot && (
         <AddBot thread={thread}>
           <Button variant="outline" className="rounded-full">
             <UserPlus /> Bring in a bot
@@ -140,6 +146,7 @@ function ThisChat({ thread }: { thread: Thread }) {
         </AddBot>
       )}
       <DeleteThreadButton thread={thread} />
+      {renaming && <RenameThread thread={thread} trigger={renameButton} onClose={() => setRenaming(false)} />}
     </section>
   );
 }
