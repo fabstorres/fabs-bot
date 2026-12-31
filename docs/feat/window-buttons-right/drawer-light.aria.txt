@@ -7,10 +7,10 @@
     - group "Team lead":
       - button "Bot Maple": Maple
   - navigation "Chats":
-    - 'button "Thread: Coffee launch"': Coffee launch 10:16 PM Yes. Juno takes the copy and Onyx checks the budget.
-    - button "Bot Juno": Juno 9:36 PM The headline fits on one line now.
+    - 'button "Thread: Coffee launch"': Coffee launch 10:29 PM Yes. Juno takes the copy and Onyx checks the budget.
+    - button "Bot Juno": Juno 9:49 PM The headline fits on one line now.
     - button "Bot Onyx":
-      - text: Onyx 9:06 PM The cart is ready.
+      - text: Onyx 9:19 PM The cart is ready.
       - img "Needs you"
   - button "Limits"
   - button "Settings"
@@ -19,7 +19,7 @@
     - button "Collapse sidebar" [expanded]
     - button "Open desk" [pressed]: Maple
     - log "Conversation":
-      - time: Today 10:35 PM
+      - time: Today 10:48 PM
       - paragraph: Can you put the coffee launch on one page?
       - button "More"
       - paragraph: Here it is. Beans come first, then the posters, and the doors open on Friday.
@@ -58,13 +58,11 @@
         - button "settings"
         - text: .
       - heading "Chats" [level=3]
-      - button "Coffee launch Yes. Juno takes the copy and Onyx checks the budget. 10:16 PM"
-      - button "Maple, Juno Yes, it's almost done. 9:56 PM"
+      - button "Coffee launch Yes. Juno takes the copy and Onyx checks the budget. 10:29 PM"
+      - button "Maple, Juno Yes, it's almost done. 10:09 PM"
       - region "This chat":
         - heading "This chat" [level=3]
-        - text: Chat name
-        - textbox "Chat name":
-          - /placeholder: Maple
+        - button "Rename"
         - button "Bring in a bot"
         - button "Delete thread"
 - group "Window controls":
