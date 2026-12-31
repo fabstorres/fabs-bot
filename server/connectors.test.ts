@@ -11,7 +11,7 @@ process.env.FABS_WORK_ROOT = join(scratch, "work");
 const { duplicateName, matchApp, sameDestination } = await import("../shared/connectors");
 const { CONNECTOR_PRESETS } = await import("../shared/templates");
 const { checkConnector, connectorSaved, connectorsForRun, connectorStatus, dropDraft, findConnector, finishConnectorSignIn, holdDraft, keepDraft, keepSaved, renameDraft, scrubSecrets, withoutValues } = await import("./connectors");
-const { access, bearer, configureClient, finishSignIn, forget, forgetOrphans, renew, startSignIn } = await import("./oauth");
+const { access, bearer, configureClient, configuredRedirect, detect, finishSignIn, forget, forgetOrphans, needsDetect, renew, shareGoogleClient, signOut, startSignIn } = await import("./oauth");
 const { providers } = await import("./providers");
 const { DATA_DIR } = await import("./config");
 const db = await import("./db");
@@ -359,6 +359,100 @@ test("sign-in asks to stay signed in once, and only next to permissions the serv
     expect(await askedFor(["openid"])).toBe("openid offline_access");
     expect(await askedFor(["offline_access", "openid"])).toBe("offline_access openid");
     expect(await askedFor([])).toBeNull();
+  } finally {
+    await forget(c);
+    await server.stop(true);
+  }
+});
+
+test("Google apps answer without a token, so they still need a sign-in that asks only for their own permissions", async () => {
+  const revoked: string[] = [];
+  const server = Bun.serve({
+    port: 0,
+    hostname: "127.0.0.1",
+    fetch: async (req) => {
+      const { origin, pathname } = new URL(req.url);
+      if (pathname === "/mcp") return Response.json({ jsonrpc: "2.0", id: 1, result: {} });
+      if (pathname.startsWith("/.well-known/oauth-protected-resource")) return Response.json({ resource: `${origin}/mcp`, authorization_servers: [origin], scopes_supported: ["everything"] });
+      if (pathname === "/token") return Response.json({ access_token: "at", refresh_token: "rt" });
+      if (pathname === "/revoke") {
+        revoked.push(new URLSearchParams(await req.text()).get("token")!);
+        return revoked.length === 1 ? new Response() : Response.json({ error: "invalid_token" }, { status: 400 });
+      }
+      return Response.json({ authorization_endpoint: `${origin}/authorize`, token_endpoint: `${origin}/token`, revocation_endpoint: `${origin}/revoke` });
+    },
+  });
+  const preset = CONNECTOR_PRESETS.find((p) => p.preset === "gmail")!;
+  const realUrl = preset.url;
+  const url = `${server.url}mcp`;
+  const gmail = connector({ id: "gmail", preset: "gmail", url });
+  const other = connector({ id: "other", url });
+  try {
+    await detect(gmail);
+    expect(access(gmail).auth).toBe("none");
+    expect(needsDetect(gmail)).toBe(false);
+    preset.url = url;
+    expect(needsDetect(gmail)).toBe(true);
+    await detect(gmail);
+    expect(access(gmail)).toMatchObject({ auth: "needed", google: true });
+
+    configureClient(gmail, "test-client", "secret", "https://pc.example.com/oauth/callback");
+    configureClient(other, "test-client", "secret", "https://pc.example.com/oauth/callback");
+    for (const c of [gmail, other]) configureClient(c, "test-client", "new-secret", "https://moved.example.com/oauth/callback");
+    expect(configuredRedirect(gmail)).toBe("https://moved.example.com/oauth/callback");
+    expect(configuredRedirect(other)).toBe("https://pc.example.com/oauth/callback");
+    shareGoogleClient(gmail, other);
+    expect(configuredRedirect(other)).toBe("https://pc.example.com/oauth/callback");
+    expect(access({ ...gmail, headers: { Authorization: "Bearer saved" } }).google).toBe(false);
+
+    const asked = new URL(await startSignIn(gmail, configuredRedirect(gmail))).searchParams;
+    expect(asked.get("scope")).toBe(preset.googleScopes!.join(" "));
+    expect(asked.get("access_type")).toBe("offline");
+    await finishSignIn(new URLSearchParams({ state: asked.get("state")!, code: "code" }), () => gmail);
+    expect(await signOut(gmail)).toBe(true);
+    expect(revoked).toEqual(["rt", "at"]);
+  } finally {
+    preset.url = realUrl;
+    await forget(gmail);
+    await server.stop(true);
+  }
+});
+
+test("a sign-in only sends its client to the service it started with", async () => {
+  const asked: string[] = [];
+  let tokenPath = "/token";
+  const server = Bun.serve({
+    port: 0,
+    hostname: "127.0.0.1",
+    fetch: (req) => {
+      const { origin, pathname } = new URL(req.url);
+      if (pathname.startsWith("/mcp")) return new Response(null, { status: 401 });
+      if (pathname.startsWith("/.well-known/oauth-protected-resource")) return Response.json({ resource: `${origin}/mcp`, authorization_servers: [origin] });
+      if (pathname.startsWith("/.well-known/")) return Response.json({ authorization_endpoint: `${origin}/authorize`, token_endpoint: `${origin}${tokenPath}` });
+      asked.push(pathname);
+      return Response.json({ access_token: "at" });
+    },
+  });
+  let c = connector({ id: "moved", url: `${server.url}mcp` });
+  const start = async () => new URL(await startSignIn(c, "http://127.0.0.1/oauth/callback")).searchParams.get("state")!;
+  const finish = (state: string) => finishSignIn(new URLSearchParams({ state, code: "code" }), () => c).then(() => "signed in", (e: Error) => e.message);
+  try {
+    configureClient(c, "test-client", "secret");
+    const beforeNewEndpoint = await start();
+    tokenPath = "/elsewhere";
+    await detect(c);
+    expect(await finish(beforeNewEndpoint)).toContain("needs to start again");
+
+    const beforeNewAddress = await start();
+    c = { ...c, url: `${server.url}mcp/other` };
+    await detect(c);
+    expect(await finish(beforeNewAddress)).toContain("needs to start again");
+
+    configureClient(c, "test-client", "secret");
+    const beforeForget = await start();
+    await forget(c);
+    expect(await finish(beforeForget)).toContain("expired");
+    expect(asked).toEqual([]);
   } finally {
     await forget(c);
     await server.stop(true);

@@ -46,7 +46,7 @@ export async function copyToClipboard(text: string): Promise<boolean> {
   area.setAttribute("readonly", "");
   area.style.position = "fixed";
   area.style.opacity = "0";
-  (document.activeElement?.closest("[role=menu]") ?? document.body).append(area);
+  (document.activeElement?.closest("[role=menu], [role=dialog]") ?? document.body).append(area);
   try {
     area.select();
     return document.execCommand("copy");

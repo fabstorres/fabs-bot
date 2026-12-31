@@ -1,9 +1,11 @@
 import { createHash, randomBytes } from "node:crypto";
 import { chmodSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { sameDestination } from "../shared/connectors";
+import { CONNECTOR_PRESETS } from "../shared/templates";
 import type { Connector, ConnectorAccess, ConnectorAuthState } from "../shared/types";
 import { publish } from "./bus";
-import { DATA_DIR, VERSION } from "./config";
+import { DATA_DIR, LOCAL_CALLBACK, VERSION } from "./config";
 
 type Metadata = {
   resource: string;
@@ -21,7 +23,7 @@ type Entry = {
   url: string;
   required: boolean | null;
   meta?: Metadata;
-  configured?: Client;
+  configured?: Client & { redirectUri?: string };
   clients: Record<string, Client>;
   unconfirmed?: string;
   tokens?: Tokens;
@@ -33,7 +35,7 @@ type Entry = {
   renewProblem?: string;
   signInProblem?: string;
 };
-type Pending = { connectorId: string; verifier: string; redirectUri: string; client: Client; expiresAt: number };
+type Pending = { connectorId: string; entry: Entry; tokenEndpoint: string; verifier: string; redirectUri: string; client: Client; expiresAt: number };
 
 export class SignInError extends Error {}
 export class RedirectRefused extends SignInError {}
@@ -107,6 +109,8 @@ function entryFor(c: Connector): Entry {
   if (old?.url === c.url) return old;
   return (entries[c.id] = { url: c.url, required: null, clients: {} });
 }
+
+const googleScopes = (c: Connector) => CONNECTOR_PRESETS.find((p) => p.preset === c.preset && sameDestination(p, c))?.googleScopes;
 
 async function getJson(url: string): Promise<any | null> {
   try {
@@ -209,7 +213,8 @@ async function inspect(c: Connector, e: Entry): Promise<void> {
     e.problem = res.status === 401 || res.status === 403 ? `${where} refused the Authorization header. Check the token in Edit.` : "";
     return save();
   }
-  if (res.status !== 401) {
+  const google = googleScopes(c);
+  if (res.status !== 401 && !(res.ok && google)) {
     e.required = false;
     e.problem = res.ok ? "" : `${where} answered HTTP ${res.status}. Check the URL.`;
     return save();
@@ -241,7 +246,7 @@ async function inspect(c: Connector, e: Entry): Promise<void> {
     e.problem = `${host(issuer)} doesn't support the secure sign-in Fabs Bot needs (PKCE with S256).`;
     return save();
   }
-  const asked = /scope="([^"]+)"/i.exec(challenge)?.[1] ?? strings(resourceInfo.scopes_supported).join(" ");
+  const asked = google?.join(" ") ?? /scope="([^"]+)"/i.exec(challenge)?.[1] ?? strings(resourceInfo.scopes_supported).join(" ");
   const canStaySignedIn = strings(server.scopes_supported).includes(OFFLINE) && !asked.split(" ").includes(OFFLINE);
   e.meta = {
     resource,
@@ -262,7 +267,8 @@ export const isAccepted = (c: Connector) => c.kind !== "http" || (entries[c.id]?
 
 export function needsDetect(c: Connector) {
   const e = entries[c.id];
-  return c.kind === "http" && (e?.url !== c.url || (e.required === null && !e.problem));
+  const looksOpen = e?.required === false && !!googleScopes(c) && !hasStaticAuth(c);
+  return c.kind === "http" && (e?.url !== c.url || ((e.required === null || looksOpen) && !e.problem));
 }
 
 export function needsToken(c: Connector) {
@@ -335,7 +341,10 @@ async function register(e: Entry, meta: Metadata, redirectUri: string): Promise<
   return client;
 }
 
-export const usesConfiguredClient = (c: Connector) => !!entries[c.id]?.configured;
+export function configuredRedirect(c: Connector) {
+  const client = entries[c.id]?.configured;
+  return client ? (client.redirectUri ?? LOCAL_CALLBACK) : "";
+}
 
 export async function startSignIn(c: Connector, redirectUri: string): Promise<string> {
   if (c.kind !== "http") throw new SignInError(`${c.name} runs on this PC, so it has no sign-in.`);
@@ -344,6 +353,7 @@ export async function startSignIn(c: Connector, redirectUri: string): Promise<st
   const e = entryFor(c);
   if (!e.meta || !e.required) throw new SignInError(e.problem || `${host(c.url)} doesn't ask for sign-in, so ${c.name} is ready to use.`);
   try {
+    if (!e.configured && googleScopes(c)) throw new SignInError(`${c.name} isn't set up yet. Choose Edit in its menu in Settings, Plugins, and follow the steps.`);
     if (e.unconfirmed === redirectUri) delete e.clients[redirectUri];
     const client = e.configured ?? e.clients[redirectUri] ?? (await register(e, e.meta, redirectUri));
     if (!e.configured) e.unconfirmed = redirectUri;
@@ -351,7 +361,7 @@ export async function startSignIn(c: Connector, redirectUri: string): Promise<st
     const verifier = secret(32);
     const now = Date.now();
     for (const [key, p] of pending) if (p.expiresAt < now) pending.delete(key);
-    pending.set(state, { connectorId: c.id, verifier, redirectUri, client, expiresAt: now + PENDING_MS });
+    pending.set(state, { connectorId: c.id, entry: e, tokenEndpoint: e.meta.tokenEndpoint, verifier, redirectUri, client, expiresAt: now + PENDING_MS });
     const url = new URL(e.meta.authorizationEndpoint);
     url.searchParams.set("response_type", "code");
     url.searchParams.set("client_id", client.clientId);
@@ -361,6 +371,10 @@ export async function startSignIn(c: Connector, redirectUri: string): Promise<st
     url.searchParams.set("state", state);
     url.searchParams.set("resource", e.meta.resource);
     if (e.meta.scope) url.searchParams.set("scope", e.meta.scope);
+    if (googleScopes(c)) {
+      url.searchParams.set("access_type", "offline");
+      url.searchParams.set("prompt", "consent");
+    }
     e.problem = "";
     delete e.signInProblem;
     save();
@@ -391,7 +405,7 @@ export async function finishSignIn(query: URLSearchParams, find: (id: string) =>
     changed(c.id);
     throw new SignInError(message);
   };
-  if (!e.meta) return fail(`Sign-in to ${c.name} needs to start again.`);
+  if (!e.meta || e !== flow.entry || e.meta.tokenEndpoint !== flow.tokenEndpoint) throw new SignInError(`Sign-in to ${c.name} needs to start again.`);
   if (e.unconfirmed === flow.redirectUri) delete e.unconfirmed;
   const error = query.get("error");
   if (error) return fail(error === "access_denied" ? `Sign-in to ${c.name} was cancelled.` : `${host(e.meta.issuer)} stopped the sign-in (${oauthCode({ error }, 400)}).`);
@@ -406,7 +420,9 @@ export async function finishSignIn(query: URLSearchParams, find: (id: string) =>
       code_verifier: flow.verifier,
     });
   } catch (err) {
-    if ((err as TokenError).code === "invalid_client" && e.clients[flow.redirectUri] === flow.client) delete e.clients[flow.redirectUri];
+    const unknownClient = (err as TokenError).code === "invalid_client";
+    if (unknownClient && e.clients[flow.redirectUri] === flow.client) delete e.clients[flow.redirectUri];
+    if (unknownClient && e.configured === flow.client) return fail(`${host(e.meta.issuer)} didn't accept the client ID or secret. Check that you copied both in full.`);
     const why = err instanceof TokenError && err.status === 0 ? "didn't answer" : `refused the sign-in (${(err as TokenError).code})`;
     return fail(`${host(e.meta.issuer)} ${why}. Try again.`);
   }
@@ -493,7 +509,7 @@ async function revoke(meta: Metadata, tokens: Tokens): Promise<boolean> {
     const body = new URLSearchParams({ token, token_type_hint: hint });
     const headers = clientAuth(meta, tokens.client, body);
     const ok = await fetch(meta.revocationEndpoint, { method: "POST", headers, body, signal: AbortSignal.timeout(TIMEOUT_MS) })
-      .then((r) => r.ok)
+      .then(async (r) => r.ok || oauthCode(await r.json(), r.status) === "invalid_token")
       .catch(() => false);
     confirmed &&= ok;
   }
@@ -523,19 +539,28 @@ export async function signOut(c: Connector): Promise<boolean> {
   return confirmed;
 }
 
-export function configureClient(c: Connector, clientId: string, clientSecret?: string) {
+export function configureClient(c: Connector, clientId: string, clientSecret?: string, redirectUri = LOCAL_CALLBACK) {
   const e = entryFor(c);
   const id = clientId.trim();
   if (!id) delete e.configured;
   else {
-    const kept = e.configured?.clientId === id ? e.configured.clientSecret : undefined;
-    const next = clientSecret?.trim() || kept;
-    e.configured = { clientId: id, ...(next && { clientSecret: next }) };
+    const newKey = e.configured?.clientId !== id || (!!googleScopes(c) && !!clientSecret?.trim());
+    const kept: NonNullable<Entry["configured"]> = e.configured && !newKey ? e.configured : { clientId: id, redirectUri };
+    const next = clientSecret?.trim() || kept.clientSecret;
+    e.configured = { ...kept, ...(next && { clientSecret: next }) };
   }
   save();
 }
 
+export function shareGoogleClient(from: Connector, to: Connector) {
+  const client = entries[from.id]?.configured;
+  if (!client || !googleScopes(from) || !googleScopes(to)) return;
+  entryFor(to).configured = client;
+  save();
+}
+
 export async function forget(c: Connector) {
+  for (const [state, p] of pending) if (p.connectorId === c.id) pending.delete(state);
   await signOut(c).catch(() => false);
   delete entries[c.id];
   save();
@@ -569,6 +594,8 @@ export function access(c: Connector): ConnectorAccess {
     issuer: e?.meta ? host(e.meta.issuer) : "",
     clientId: configured?.clientId ?? "",
     hasClientSecret: !!configured?.clientSecret,
+    redirectUri: configuredRedirect(c),
+    google: !!googleScopes(c) && !hasStaticAuth(c),
     signedInAt: e?.tokens ? (e.signedInAt ?? null) : null,
     expiresAt: e?.tokens?.expiresAt ?? null,
     problem: e?.problem || (e?.tokens && e.renewProblem) || "",

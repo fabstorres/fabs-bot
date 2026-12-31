@@ -8,7 +8,7 @@ import type { Server, ServerWebSocket } from "bun";
 import { ENV_NAME, type Bot, type HostInfo, type MessagePart, type PairingLink, type ProviderSettings, type ScreenSurface, type ServerEvent, type WebhookSettings } from "../shared/types";
 import { duplicateName, sameDestination } from "../shared/connectors";
 import { BOT_TEMPLATES, CONNECTOR_PRESETS } from "../shared/templates";
-import { DATA_DIR, FILES_DIR, LOCAL_BASE, PORT, SERVE_TARGET_PORT, SHARED_DIR, TAILSCALE_SERVE_PORT, VERSION, WEB_DIST, WORK_ROOT } from "./config";
+import { DATA_DIR, FILES_DIR, LOCAL_CALLBACK, PORT, SERVE_TARGET_PORT, SHARED_DIR, TAILSCALE_SERVE_PORT, VERSION, WEB_DIST, WORK_ROOT, callbackAt } from "./config";
 import * as db from "./db";
 import { authorized, deviceId, isLoopback, listDevices, localOwner, ownerOnly, newPairingCode, pairCookie, pairDevice, redeemPairingCode, removeDevice, sameOrigin } from "./auth";
 import { botSaved, checkConnector, connectorSaved, connectorStatus, dropDraft, findConnector, finishConnectorSignIn, holdDraft, keepDraft, keepSaved, renameDraft, withoutValues } from "./connectors";
@@ -18,7 +18,7 @@ import { linkPreview } from "./link-previews";
 import { handleMcp, decideApproval } from "./mcp";
 import { library } from "./library";
 import { ensureBotMemory, ensureSharedUserMemory } from "./memory";
-import { RedirectRefused, SignInError, access, configureClient, forget, forgetOrphans, signOut, startSignIn, usesConfiguredClient } from "./oauth";
+import { RedirectRefused, SignInError, access, configureClient, configuredRedirect, forget, forgetOrphans, shareGoogleClient, signOut, startSignIn } from "./oauth";
 import { realPathWithin, within } from "./paths";
 import { answerCard, AUTO_CONTINUE, autoContinue, bringInBot, type CardAnswer, closeSet, directThread, editMessageParts, greet, isPendingSecret, isRetired, noteRename, postUserMessage, removeBot, removeFromGroup, replyToCard, resumeSavedTurns, settleStatusesIn, settleWait, stopStartingTurns, stopTurns, turnsEnded } from "./orchestrator";
 import { isProviderId, launchFor, providerInfo, providers, providerSettings, signOut as signOutProvider, startSignIn as startProviderSignIn, updateProvider } from "./providers";
@@ -653,10 +653,16 @@ route("POST", "/api/routines/:id/run", (_r, p) => {
   return json({ ok: true });
 });
 
+const servedCallback = async () => {
+  const { serveUrl } = await refreshTailscale();
+  return serveUrl && callbackAt(serveUrl);
+};
+const callbackFor = async (from: From) => (from.viaServe && (await servedCallback())) || LOCAL_CALLBACK;
+
 route("GET", "/api/connectors", () => json(db.listConnectors().map(withoutValues)));
 route("GET", "/api/connectors/presets", () => json(CONNECTOR_PRESETS));
-route("GET", "/api/connectors/status", () => json(connectorStatus()));
-route("POST", "/api/connectors", async (req) => {
+route("GET", "/api/connectors/status", async (_r, _p, _u, from) => json(connectorStatus(await callbackFor(from))));
+route("POST", "/api/connectors", async (req, _p, _u, from) => {
   const b = await body(req);
   const draft = b.draft === true;
   const before = typeof b.id === "string" && !draft ? findConnector(b.id) : null;
@@ -675,7 +681,9 @@ route("POST", "/api/connectors", async (req) => {
     headers: keepSaved(b.headers ?? {}, saved?.headers, true),
   };
   const c = draft ? holdDraft(next) : db.saveConnector(next);
-  if (typeof b.oauthClientId === "string") configureClient(c, b.oauthClientId, typeof b.oauthClientSecret === "string" ? b.oauthClientSecret : undefined);
+  if (typeof b.oauthClientId === "string") configureClient(c, b.oauthClientId, typeof b.oauthClientSecret === "string" ? b.oauthClientSecret : undefined, await callbackFor(from));
+  const setUp = typeof b.oauthClientFrom === "string" ? findConnector(b.oauthClientFrom) : null;
+  if (setUp) shareGoogleClient(setUp, c);
   if (!draft) void connectorSaved(c);
   return json(withoutValues(c));
 });
@@ -706,16 +714,16 @@ route("DELETE", "/api/connectors/:id", async (_r, p) => {
 route("POST", "/api/connectors/:id/sign-in", async (req, p, _u, from) => {
   const c = findConnector(p.id!);
   if (!c) return bad("not found", 404);
-  const serveUrl = from.viaServe && !usesConfiguredClient(c) ? (await refreshTailscale()).serveUrl : null;
-  let base = serveUrl ?? LOCAL_BASE;
-  const start = () => startSignIn(c, `${base}/oauth/callback`);
+  let callback = configuredRedirect(c) || (await callbackFor(from));
+  const start = () => startSignIn(c, callback);
   try {
     const url = await start().catch((e) => {
-      if (!serveUrl || !(e instanceof RedirectRefused)) throw e;
-      base = LOCAL_BASE;
+      if (callback === LOCAL_CALLBACK || !(e instanceof RedirectRefused)) throw e;
+      callback = LOCAL_CALLBACK;
       return start();
     });
-    return json({ url, pasteBack: base === LOCAL_BASE && !localOwner(req, from.ip, from.viaServe) });
+    const comesBack = callback === LOCAL_CALLBACK ? localOwner(req, from.ip, from.viaServe) : callback === (await servedCallback());
+    return json({ url, pasteBack: !comesBack });
   } finally {
     publish({ type: "connectors" });
   }

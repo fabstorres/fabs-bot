@@ -196,6 +196,8 @@ export interface ConnectorAccess {
   issuer: string;
   clientId: string;
   hasClientSecret: boolean;
+  redirectUri: string;
+  google: boolean;
   signedInAt: number | null;
   expiresAt: number | null;
   problem: string;

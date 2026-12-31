@@ -103,9 +103,9 @@ export const COLORS = [
   "#111111",
 ];
 
-export type ConnectorPreset = Omit<Connector, "id" | "createdAt"> & { blurb: string; secretKeys: string[]; oneClick?: boolean };
+export type ConnectorPreset = Omit<Connector, "id" | "createdAt"> & { blurb: string; secretKeys: string[]; oneClick?: boolean; googleScopes?: string[] };
 
-const oneClickApp = (name: string, preset: string, url: string): ConnectorPreset => ({
+const webApp = (name: string, preset: string, url: string): ConnectorPreset => ({
   name,
   preset,
   blurb: "",
@@ -116,7 +116,11 @@ const oneClickApp = (name: string, preset: string, url: string): ConnectorPreset
   url,
   headers: {},
   secretKeys: [],
-  oneClick: true,
+});
+const oneClickApp = (name: string, preset: string, url: string) => ({ ...webApp(name, preset, url), oneClick: true });
+const googleApp = (name: string, preset: string, service: string, scopes: string[]) => ({
+  ...webApp(name, preset, `https://${service}mcp.googleapis.com/mcp/v1self`),
+  googleScopes: scopes.map((scope) => `https://www.googleapis.com/auth/${scope}`),
 });
 
 export const CONNECTOR_PRESETS: ConnectorPreset[] = [
@@ -124,44 +128,14 @@ export const CONNECTOR_PRESETS: ConnectorPreset[] = [
   oneClickApp("Linear", "linear", "https://mcp.linear.app/mcp"),
   oneClickApp("Vercel", "vercel", "https://mcp.vercel.com"),
   oneClickApp("Sentry", "sentry", "https://mcp.sentry.dev/mcp"),
-  {
-    name: "Google Drive",
-    preset: "gdrive",
-    blurb: "Google Drive MCP server. Needs an OAuth client JSON from Google Cloud Console.",
-    kind: "stdio",
-    command: "npx",
-    args: ["-y", "@modelcontextprotocol/server-gdrive"],
-    env: { GDRIVE_OAUTH_PATH: "", GDRIVE_CREDENTIALS_PATH: "" },
-    url: "",
-    headers: {},
-    secretKeys: [],
-  },
-  {
-    name: "Gmail",
-    preset: "gmail",
-    blurb:
-      "Google's Gmail MCP server. Google needs your own OAuth client: in Google Cloud, enable the Gmail API and gmailmcp.googleapis.com, create an OAuth client for an AI agent, and paste its client ID and secret below.",
-    kind: "http",
-    command: "",
-    args: [],
-    env: {},
-    url: "https://gmailmcp.googleapis.com/mcp/v1",
-    headers: {},
-    secretKeys: [],
-  },
-  {
-    name: "Google Calendar",
-    preset: "gcal",
-    blurb:
-      "Google's Calendar MCP server. Google needs your own OAuth client: in Google Cloud, enable the Calendar API and calendarmcp.googleapis.com, create an OAuth client for an AI agent, and paste its client ID and secret below.",
-    kind: "http",
-    command: "",
-    args: [],
-    env: {},
-    url: "https://calendarmcp.googleapis.com/mcp/v1",
-    headers: {},
-    secretKeys: [],
-  },
+  googleApp("Google Drive", "gdrive", "drive", ["drive.readonly", "drive.file"]),
+  googleApp("Gmail", "gmail", "gmail", ["gmail.readonly", "gmail.compose", "gmail.modify"]),
+  googleApp("Google Calendar", "gcal", "calendar", [
+    "calendar.calendarlist.readonly",
+    "calendar.events.freebusy",
+    "calendar.events.readonly",
+    "calendar.events",
+  ]),
   {
     name: "GitHub",
     preset: "github",
