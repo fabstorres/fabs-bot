@@ -140,7 +140,7 @@ function ThreadPill({ thread, members, title, side, hasDesk }: { thread: Thread;
   );
   const content = (
     <>
-      {members.length === 1 ? <LiveAvatar bot={members[0]!} size={24} /> : members.length > 1 ? <AvatarStack bots={members} size={24} /> : null}
+      {members.length === 1 ? <LiveAvatar bot={members[0]!} size={24} /> : members.length > 1 ? <AvatarStack bots={members} size={24} marked /> : null}
       <span className={cn("min-w-0 truncate text-sm font-semibold", members.length > 0 && "hidden @[14rem]:block")}>{title}</span>
       {thread.topic && (
         <Badge
