@@ -385,6 +385,14 @@
   }
 }
 
+@utility window-controls-space {
+  [data-title-bar]:not([data-title-bar="darwin"]) & {
+    height: 3.5rem;
+    padding-block: 0;
+    padding-right: 7.5rem;
+  }
+}
+
 [data-title-bar] :is([role="dialog"], [role="menu"], [role="listbox"]) {
   -webkit-app-region: no-drag;
 }

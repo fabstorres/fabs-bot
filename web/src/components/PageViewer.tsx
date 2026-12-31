@@ -10,7 +10,6 @@ import { BotAvatar } from "./BotAvatar";
 import { Composer, useChat } from "./Chat";
 import { MessageList, WorkingStatus } from "./Messages";
 import { type ProbeStatus, VisualCanvas } from "./Visual";
-import { WindowControls } from "./WindowControls";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -40,22 +39,21 @@ export function PageViewer({ thread, page }: { thread: Thread; page: Page }) {
 
   return (
     <section ref={focusOnOpen} tabIndex={-1} role="region" aria-label={title} className="absolute inset-0 z-50 flex flex-col bg-background outline-none animate-in fade-in-0">
-      <header className="window-drag max-md:traffic-lights-space flex h-14 flex-none items-center gap-1 border-b px-3 md:px-4">
-        <WindowControls className="md:hidden" />
+      <header className="window-drag max-md:traffic-lights-space window-controls-space flex h-14 flex-none items-center gap-1 border-b px-3 md:px-4">
         <FileText className="mx-1 size-5 flex-none text-muted-foreground" />
         <h2 className="min-w-0 flex-1 truncate font-semibold">{title}</h2>
-        <div role="status">
+        <div role="status" className="min-w-0">
           {newer && (
             <Button
               variant="outline"
               size="sm"
-              className="rounded-full"
+              className="max-w-full rounded-full"
               onClick={(e) => {
                 e.currentTarget.closest("section")?.focus();
                 openPage({ fileId: newer.fileId, title: newer.title });
               }}
             >
-              Show new version
+              <span className="truncate">Show new version</span>
             </Button>
           )}
         </div>

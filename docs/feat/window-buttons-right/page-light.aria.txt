@@ -1,0 +1,55 @@
+# http://127.0.0.1:5230/  viewport=window
+- complementary "Bots":
+  - group "Pinned":
+    - group "Team lead":
+      - button "Bot Maple"
+  - navigation "Chats":
+    - 'button "Thread: Coffee launch"'
+    - button "Bot Juno"
+    - button "Bot Onyx":
+      - img "Needs you"
+  - button "New bot"
+  - button "Search"
+  - button "Plugins"
+  - button "Limits"
+  - button "Settings"
+- main:
+  - region "Thread with Maple":
+    - button "Expand sidebar"
+    - button "Open desk": Maple
+    - log "Conversation":
+      - time: Today 10:35 PM
+      - paragraph: Can you put the coffee launch on one page?
+      - button "More"
+      - paragraph: Here it is. Beans come first, then the posters, and the doors open on Friday.
+      - 'group "Page: Launch plan"':
+        - iframe
+        - text: Launch plan Page
+        - button "Open Launch plan"
+      - group "Message actions":
+        - button "More"
+      - paragraph: Nice. Who does the posters?
+      - button "More"
+      - paragraph: Juno writes them and Onyx checks the budget. I'll tell you when both are done.
+      - button "More"
+  - region "Launch plan":
+    - heading "Launch plan" [level=2]
+    - status
+    - button "Chat" [pressed]
+    - link "Download":
+      - /url: /files/a9eb14d0-821c-48a3-a499-74db12b0d3fe?visual=1&theme=light
+    - button "Close page"
+    - iframe
+    - region "Chat with Maple":
+      - paragraph: Juno writes them and Onyx checks the budget. I'll tell you when both are done.
+      - button "Recent messages"
+      - button "Attach"
+      - textbox "Message":
+        - paragraph
+      - button "Dictate"
+      - button "Send" [disabled]
+- group "Window controls":
+  - button "Minimize"
+  - button "Maximize"
+  - button "Close"
+- region "Notifications alt+T"

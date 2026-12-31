@@ -1,0 +1,21 @@
+# http://127.0.0.1:5230/  viewport=window
+- complementary "Bots":
+  - heading "Fabs Bot" [level=1]
+  - button "Search"
+  - button "New bot"
+  - group "Pinned":
+    - group "Team lead":
+      - button "Bot Maple": Maple
+  - navigation "Chats":
+    - 'button "Thread: Coffee launch"': Coffee launch 10:16 PM Yes. Juno takes the copy and Onyx checks the budget.
+    - button "Bot Juno": Juno 9:36 PM The headline fits on one line now.
+    - button "Bot Onyx":
+      - text: Onyx 9:06 PM The cart is ready.
+      - img "Needs you"
+  - button "Limits"
+  - button "Settings"
+- group "Window controls":
+  - button "Minimize"
+  - button "Maximize"
+  - button "Close"
+- region "Notifications alt+T"

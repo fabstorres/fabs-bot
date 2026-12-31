@@ -1,0 +1,44 @@
+# http://127.0.0.1:5230/  viewport=window
+- complementary "Bots":
+  - heading "Fabs Bot" [level=1]
+  - button "Search"
+  - button "New bot"
+  - group "Pinned":
+    - group "Team lead":
+      - button "Bot Maple": Maple
+  - navigation "Chats":
+    - 'button "Thread: Coffee launch"': Coffee launch 10:16 PM Yes. Juno takes the copy and Onyx checks the budget.
+    - button "Bot Juno": Juno 9:36 PM The headline fits on one line now.
+    - button "Bot Onyx":
+      - text: Onyx 9:06 PM The cart is ready.
+      - img "Needs you"
+  - button "Limits"
+  - button "Settings"
+- main:
+  - region "Thread with Maple":
+    - button "Collapse sidebar" [expanded]
+    - button "Open desk": Maple
+    - log "Conversation":
+      - time: Today 10:35 PM
+      - paragraph: Can you put the coffee launch on one page?
+      - button "More"
+      - paragraph: Here it is. Beans come first, then the posters, and the doors open on Friday.
+      - 'group "Page: Launch plan"':
+        - iframe
+        - text: Launch plan Page
+        - button "Open Launch plan"
+      - button "More"
+      - paragraph: Nice. Who does the posters?
+      - button "More"
+      - paragraph: Juno writes them and Onyx checks the budget. I'll tell you when both are done.
+      - button "More"
+    - button "Attach"
+    - textbox "Message":
+      - paragraph
+    - button "Dictate"
+    - button "Send" [disabled]
+- group "Window controls":
+  - button "Minimize"
+  - button "Maximize"
+  - button "Close"
+- region "Notifications alt+T"

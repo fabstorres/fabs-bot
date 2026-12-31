@@ -1,0 +1,30 @@
+# http://127.0.0.1:5230/  viewport=window
+- main:
+  - region "Thread with Maple":
+    - button "Back"
+    - button "Open desk": Maple
+    - log "Conversation":
+      - time: Today 10:35 PM
+      - paragraph: Can you put the coffee launch on one page?
+      - button "More"
+      - paragraph: Here it is. Beans come first, then the posters, and the doors open on Friday.
+      - 'group "Page: Launch plan"':
+        - iframe
+        - text: Launch plan Page
+        - button "Open Launch plan"
+      - group "Message actions":
+        - button "More"
+      - paragraph: Nice. Who does the posters?
+      - button "More"
+      - paragraph: Juno writes them and Onyx checks the budget. I'll tell you when both are done.
+      - button "More"
+    - button "Attach"
+    - textbox "Message":
+      - paragraph
+    - button "Dictate"
+    - button "Send" [disabled]
+- group "Window controls":
+  - button "Minimize"
+  - button "Maximize"
+  - button "Close"
+- region "Notifications alt+T"

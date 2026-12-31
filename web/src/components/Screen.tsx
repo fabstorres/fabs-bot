@@ -23,7 +23,6 @@ import { Modal } from "./Modal";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
 import { SidebarToggle } from "./Sidebar";
-import { WindowControls } from "./WindowControls";
 import { cn } from "@/lib/utils";
 
 const ACK = JSON.stringify({ type: "ack" });
@@ -447,8 +446,7 @@ export function ScreenView({ bot, surface, thread, onBack }: { bot: Bot; surface
       role="region"
       aria-label={`${bot.name}'s ${surfaceName(surface)}`}
     >
-      <header className="window-drag max-md:traffic-lights-space flex h-14 flex-none items-center gap-2 overflow-hidden px-3 md:px-4">
-        <WindowControls className="md:hidden" />
+      <header className="window-drag max-md:traffic-lights-space max-md:window-controls-space @max-[40rem]/main:window-controls-space flex h-14 flex-none items-center gap-2 overflow-hidden px-3 md:px-4">
         <SidebarToggle />
         <Button variant="ghost" size="icon" className="shrink-0 rounded-full" onClick={onBack} aria-label="Back to desk">
           <ChevronLeft className="size-5" />
@@ -468,7 +466,7 @@ export function ScreenView({ bot, surface, thread, onBack }: { bot: Bot; surface
             )}
           </span>
         )}
-        <StatusChip bot={bot} state={state} stream={stream} now={now} className="hidden max-w-40 md:@[36rem]:flex" />
+        <StatusChip bot={bot} state={state} stream={stream} now={now} className="hidden max-w-40 min-w-0 flex-initial md:@[36rem]:flex" />
         {controlling ? (
           <Button className="hidden max-w-56 min-w-0 shrink rounded-full md:@[36rem]:inline-flex" onClick={handBack}>
             <span className="truncate">Hand back to {bot.name}</span>

@@ -17,7 +17,6 @@ import { ScreenView } from "./components/Screen";
 import { SettingsDialog } from "./components/Settings";
 import { ShortcutsDialog } from "./components/ShortcutsDialog";
 import { Sidebar, SidebarToggle } from "./components/Sidebar";
-import { WindowControls } from "./components/WindowControls";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -70,7 +69,7 @@ export function App() {
       <div className={cn("h-full w-full md:block md:w-auto", showMain && "hidden")}>
         <Sidebar />
       </div>
-      <main className={cn("@container relative h-full min-w-0 flex-1 md:flex", showMain ? "flex" : "hidden")}>
+      <main className={cn("@container/main relative h-full min-w-0 flex-1 md:flex", showMain ? "flex" : "hidden")}>
         <div className="contents" inert={!!(thread && page)}>
           {creating ? (
             <NewBot />
@@ -122,8 +121,7 @@ function Empty() {
 
 function StartupScreen({ children }: { children: ReactNode }) {
   return (
-    <div className="window-drag relative grid h-dvh place-items-center px-6">
-      <WindowControls className="absolute top-4.5 left-4" />
+    <div className="window-drag grid h-dvh place-items-center px-6">
       {children}
     </div>
   );
