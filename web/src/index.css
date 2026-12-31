@@ -393,6 +393,13 @@
   }
 }
 
+@utility sidebar-icon {
+  color: var(--muted-foreground);
+  &:is(:focus-visible, [data-state="open"]) {
+    color: var(--foreground);
+  }
+}
+
 [data-title-bar] :is([role="dialog"], [role="menu"], [role="listbox"]) {
   -webkit-app-region: no-drag;
 }

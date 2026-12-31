@@ -60,14 +60,14 @@ export function PcMenu({ compact = false }: { compact?: boolean }) {
         <Button
           variant="ghost"
           size={compact ? "icon" : "default"}
-          className={compact ? "rounded-full" : "h-9 min-w-0 max-w-44 shrink justify-start gap-2 rounded-full px-2.5 md:max-w-48"}
+          className={cn("sidebar-icon rounded-full", !compact && "h-9 min-w-0 max-w-44 shrink justify-start gap-2 px-2.5 md:max-w-48")}
           aria-label={`PC ${name}`}
           title={name}
         >
           <PcGlyph icon={current?.icon} className={compact ? "size-4.5" : "size-4"} />
           {!compact && (
             <>
-              <span className="pc-name truncate font-semibold">{name}</span>
+              <span className="pc-name truncate font-semibold text-foreground">{name}</span>
               <ChevronDown className="size-4 text-muted-foreground" />
             </>
           )}

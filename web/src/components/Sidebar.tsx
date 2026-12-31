@@ -73,7 +73,7 @@ export function Sidebar() {
       <header className="window-drag traffic-lights-space max-md:window-controls-space flex items-center gap-1 px-4 pt-4 pb-2">
         <h1 className="flex-1 text-lg font-semibold tracking-tight md:sr-only [[data-title-bar=darwin]_&]:sr-only">Fabs Bot</h1>
         <SearchButton side="bottom" className="ml-auto" />
-        <Button id="new-bot" variant="ghost" size="icon" className="rounded-full" onClick={startCreating} aria-label="New bot" title="New bot">
+        <Button id="new-bot" variant="ghost" size="icon" className="sidebar-icon rounded-full" onClick={startCreating} aria-label="New bot" title="New bot">
           <Plus className="size-5" />
         </Button>
       </header>
@@ -117,10 +117,10 @@ export function Sidebar() {
       </div>
       <footer className="flex items-center gap-1 px-3 pt-2 pb-[max(12px,env(safe-area-inset-bottom))]">
         <PcMenu />
-        <Button id="open-limits" variant="ghost" size="icon" className="ml-auto rounded-full" onClick={openLimits} aria-label="Limits" title="Limits">
+        <Button id="open-limits" variant="ghost" size="icon" className="sidebar-icon ml-auto rounded-full" onClick={openLimits} aria-label="Limits" title="Limits">
           <Gauge className="size-5" />
         </Button>
-        <Button id="open-settings" variant="ghost" size="icon" className="rounded-full" onClick={() => openSettings()} aria-label="Settings" title="Settings">
+        <Button id="open-settings" variant="ghost" size="icon" className="sidebar-icon rounded-full" onClick={() => openSettings()} aria-label="Settings" title="Settings">
           <Settings className="size-5" />
         </Button>
       </footer>
@@ -457,7 +457,7 @@ function SearchButton({ side, className }: { side: "bottom" | "right"; className
     <TooltipProvider delayDuration={150}>
       <Tooltip>
         <TooltipTrigger asChild>
-          <Button variant="ghost" size="icon" className={cn("rounded-full", className)} onClick={() => openModal({ kind: "palette" })} aria-label="Search">
+          <Button variant="ghost" size="icon" className={cn("sidebar-icon rounded-full", className)} onClick={() => openModal({ kind: "palette" })} aria-label="Search">
             <Search className={side === "right" ? "size-4.5" : "size-5"} />
           </Button>
         </TooltipTrigger>
@@ -473,7 +473,7 @@ function RailButton({ label, children, ...props }: { label: string } & Component
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <Button variant="ghost" size="icon" className="rounded-full" aria-label={label} {...props}>
+        <Button variant="ghost" size="icon" className="sidebar-icon rounded-full" aria-label={label} {...props}>
           {children}
         </Button>
       </TooltipTrigger>
