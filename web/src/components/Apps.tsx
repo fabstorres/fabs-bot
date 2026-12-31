@@ -67,7 +67,7 @@ export function AppsSection({ presets, rows, loading, checks, accessOf, onConnec
       </div>
       <ul aria-label="Apps" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {apps.map((p) => {
-          const row = appRow(p.preset, rows);
+          const row = rows.find((r) => r.connector?.preset === p.preset && accessOf(r.connector.id)?.auth === "signed-in") ?? appRow(p.preset, rows);
           const id = row?.connector?.id;
           return (
             <li key={p.preset}>
