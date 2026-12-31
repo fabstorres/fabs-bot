@@ -841,6 +841,11 @@ function SignInDialog({
   const done = access?.auth === "signed-in" && access.signedInAt !== flow.before;
   const failed = flow.error || (flow.url ? (access?.signInProblem ?? "") : "");
   const problem = failed || finishError;
+  const retry = () => {
+    setAddress("");
+    setFinishError("");
+    onRetry();
+  };
   const finish = async () => {
     setFinishing(true);
     setFinishError("");
@@ -886,7 +891,7 @@ function SignInDialog({
                 </a>
               </Button>
             ) : failed ? (
-              <Button className="rounded-full" onClick={onRetry}>
+              <Button className="rounded-full" onClick={retry}>
                 <RefreshCw /> Try again
               </Button>
             ) : (
@@ -906,7 +911,7 @@ function SignInDialog({
                 <p className="text-xs text-muted-foreground">
                   {location.protocol === "https:"
                     ? `${name} can only send you back to the PC that runs Fabs Bot, so this last step is by hand.`
-                    : "Turn on Tailscale HTTPS in This PC and sign-in finishes on its own."}
+                    : "Turn on Tailscale HTTPS in This PC, and most services finish the sign-in on their own."}
                 </p>
               </div>
             )}
