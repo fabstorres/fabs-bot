@@ -11,17 +11,23 @@ const TAGLINES: Record<string, string> = {
   gdrive: "Find and read your files",
   gcal: "Check and schedule events",
   notion: "Pages, databases and notes",
+  linear: "Issues, projects and cycles",
+  vercel: "Projects and deployments",
+  sentry: "Errors and alerts",
   github: "Repos, issues and pull requests",
   playwright: "Browse the web on this PC",
 };
 
-const ORDER = ["gmail", "gdrive", "gcal", "notion", "github", "playwright"];
+const ORDER = ["gmail", "gdrive", "gcal", "notion", "linear", "vercel", "sentry", "github", "playwright"];
 
 const ALIASES: Record<string, string[]> = {
   gmail: ["gmail"],
   gdrive: ["gdrive", "googledrive"],
   gcal: ["gcal", "googlecalendar"],
   notion: ["notion"],
+  linear: ["linear", "linearserver"],
+  vercel: ["vercel"],
+  sentry: ["sentry"],
   github: ["github"],
   playwright: ["playwright"],
 };
@@ -61,7 +67,7 @@ export function AppsSection({ presets, rows, loading, checks, accessOf, onConnec
       </div>
       <ul aria-label="Apps" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {apps.map((p) => {
-          const row = appRow(p.preset, rows);
+          const row = rows.find((r) => r.connector?.preset === p.preset && accessOf(r.connector.id)?.auth === "signed-in") ?? appRow(p.preset, rows);
           const id = row?.connector?.id;
           return (
             <li key={p.preset}>

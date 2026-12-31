@@ -1,14 +1,13 @@
 import { useId, useState } from "react";
-import { Ellipsis, LockKeyhole, ShieldCheck, SlidersHorizontal } from "lucide-react";
 import { toast } from "sonner";
 import { appKey } from "../../../shared/connectors";
 import type { ConnectorPreset } from "../../../shared/templates";
 import type { Bot, Connector, ConnectorAccess, ConnectorCheck, ConnectorStatus, Message, MessagePart } from "../../../shared/types";
 import { api } from "../api";
 import { useLoad } from "../hooks";
-import { isConnected, openAppAccounts, openSettings, useStore } from "../store";
+import { isConnected, openAppAccounts, useStore } from "../store";
 import { accountOf, appName, closeAndFocus } from "./AppAccounts";
-import { BotAvatar } from "./BotAvatar";
+import { ConnectIntro } from "./ConnectIntro";
 import { AddAccount, NEEDS_SIGN_IN, useAccountFlow } from "./Panels";
 import { PluginIcon, pluginLogo } from "./PluginIcon";
 import { Button } from "@/components/ui/button";
@@ -151,7 +150,7 @@ function ConnectFlow({ part, bot, onReady, onClose }: { part: ConnectorPart; bot
       const accounts = own ? [own] : connectors.filter((c) => isAccountOf(part, c));
       if (accounts.length === 1) void flow.proceed(accounts[0]!);
       else if (accounts.length > 1) setChoices(accounts);
-      else if (preset) flow.fill({ ...preset, name: part.name, draft: true });
+      else if (preset) flow.add({ ...preset, name: part.name });
     } catch (e) {
       toast.error((e as Error).message);
     }
@@ -177,49 +176,5 @@ function ConnectFlow({ part, bot, onReady, onClose }: { part: ConnectorPart; bot
       </Dialog>
     );
 
-  return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-h-[90dvh] gap-0 overflow-y-auto rounded-3xl p-6 sm:max-w-md">
-        <div className="flex items-center justify-center gap-3">
-          <BotAvatar shape={bot.shape} color={bot.color} size={56} />
-          <Ellipsis className="size-5 text-muted-foreground" aria-hidden />
-          <PluginIcon logo={logoOf(part)} className="size-14 rounded-2xl [&>img]:size-8" />
-        </div>
-        <DialogTitle className="mt-4 text-center text-xl font-semibold">Connect to {part.name}</DialogTitle>
-        <DialogDescription className="mt-1 text-center">Let {bot.name} access and use this app on your behalf</DialogDescription>
-        <ul className="mt-5 divide-y rounded-2xl border px-4">
-          <Reassurance icon={LockKeyhole} title={`Sign in securely to your ${part.name} account`} text={`${bot.name} never sees your password`} />
-          <Reassurance icon={SlidersHorizontal} title={`You decide what ${bot.name} can do`} text={`${bot.name} only gets the access you approve`} />
-          <Reassurance icon={ShieldCheck} title="You're in control of your connected apps" text={`Remove the connection to ${part.name} at any time`} />
-        </ul>
-        <p className="mt-4 text-center text-xs text-muted-foreground">
-          Manage app connections anytime from the server's menu in{" "}
-          <button
-            className="underline underline-offset-2 hover:text-foreground"
-            onClick={() => {
-              onClose();
-              openSettings("plugins");
-            }}
-          >
-            Settings → Plugins
-          </button>
-        </p>
-        <Button className="mt-4 w-full rounded-full" disabled={busy || !presets.data} onClick={start}>
-          Continue
-        </Button>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function Reassurance({ icon: Icon, title, text }: { icon: typeof LockKeyhole; title: string; text: string }) {
-  return (
-    <li className="flex gap-3 py-3">
-      <Icon className="mt-0.5 size-4 flex-none text-muted-foreground" aria-hidden />
-      <span className="flex flex-col">
-        <span className="text-sm font-medium">{title}</span>
-        <span className="text-xs text-muted-foreground">{text}</span>
-      </span>
-    </li>
-  );
+  return <ConnectIntro name={part.name} logo={logoOf(part)} who={bot.name} busy={busy || !presets.data} onContinue={start} onClose={onClose} />;
 }

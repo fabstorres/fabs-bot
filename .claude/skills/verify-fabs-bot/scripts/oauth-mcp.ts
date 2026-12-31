@@ -9,22 +9,23 @@ const opt = (name: string, fallback: string) => {
 const port = Number(opt("port", "6105"));
 const ttl = Number(opt("ttl", "60"));
 const register = !args.includes("--no-register");
+const loopbackOnly = args.includes("--loopback-only");
 const base = `http://127.0.0.1:${port}`;
 const PRESET = { id: "fabs-test-client", secret: "fabs-test-secret" };
 
 const rand = () => randomBytes(16).toString("hex");
 const clients = new Map<string, { redirectUris: string[] }>();
-const codes = new Map<string, { clientId: string; challenge: string; redirectUri: string; resource: string }>();
+const codes = new Map<string, { clientId: string; challenge: string; redirectUri: string; resource: string; offline: boolean }>();
 const access = new Map<string, number>();
 const refresh = new Set<string>();
 const counts = { registered: 0, authorized: 0, denied: 0, issued: 0, refreshed: 0, revoked: 0, rejected: 0, toolCalls: 0 };
 const log = (...a: unknown[]) => console.log(new Date().toISOString(), ...a);
 const json = (d: unknown, status = 200, headers: Record<string, string> = {}) => Response.json(d, { status, headers });
 
-const loopbackOrHttps = (uri: string) => {
+const allowedRedirect = (uri: string) => {
   try {
     const u = new URL(uri);
-    return u.protocol === "https:" || (u.protocol === "http:" && ["127.0.0.1", "localhost", "[::1]"].includes(u.hostname));
+    return (u.protocol === "https:" && !loopbackOnly) || (u.protocol === "http:" && ["127.0.0.1", "localhost", "[::1]"].includes(u.hostname));
   } catch {
     return false;
   }
@@ -81,6 +82,7 @@ Bun.serve({
         token_endpoint: `${base}/token`,
         ...(register && { registration_endpoint: `${base}/register` }),
         revocation_endpoint: `${base}/revoke`,
+        scopes_supported: ["tools", "offline_access"],
         response_types_supported: ["code"],
         grant_types_supported: ["authorization_code", "refresh_token"],
         code_challenge_methods_supported: ["S256"],
@@ -89,7 +91,7 @@ Bun.serve({
     if (url.pathname === "/register" && req.method === "POST" && register) {
       const b = await req.json().catch(() => ({}));
       const uris: string[] = Array.isArray(b.redirect_uris) ? b.redirect_uris : [];
-      if (!uris.length || !uris.every(loopbackOrHttps)) return json({ error: "invalid_redirect_uri" }, 400);
+      if (!uris.length || !uris.every(allowedRedirect)) return json({ error: "invalid_redirect_uri" }, 400);
       const id = `client-${rand()}`;
       clients.set(id, { redirectUris: uris });
       counts.registered++;
@@ -98,7 +100,7 @@ Bun.serve({
     if (url.pathname === "/authorize") {
       const id = p.get("client_id") ?? "";
       const redirect = p.get("redirect_uri") ?? "";
-      const known = id === PRESET.id ? loopbackOrHttps(redirect) : clients.get(id)?.redirectUris.includes(redirect);
+      const known = id === PRESET.id ? allowedRedirect(redirect) : clients.get(id)?.redirectUris.includes(redirect);
       if (!known) return page("<h1>Unknown app or redirect address</h1>");
       if (p.get("code_challenge_method") !== "S256" || !p.get("code_challenge")) return page("<h1>PKCE is required</h1>");
       if (req.method === "GET")
@@ -113,7 +115,7 @@ Bun.serve({
         to.searchParams.set("error", "access_denied");
       } else {
         const code = rand();
-        codes.set(code, { clientId: id, challenge: p.get("code_challenge")!, redirectUri: redirect, resource: p.get("resource") ?? "" });
+        codes.set(code, { clientId: id, challenge: p.get("code_challenge")!, redirectUri: redirect, resource: p.get("resource") ?? "", offline: !!p.get("scope")?.split(" ").includes("offline_access") });
         counts.authorized++;
         to.searchParams.set("code", code);
       }
@@ -123,12 +125,14 @@ Bun.serve({
       const f = new URLSearchParams(await req.text());
       const client = clientFrom(req, f);
       if (!client) return json({ error: "invalid_client" }, 401);
+      let offline = true;
       if (f.get("grant_type") === "authorization_code") {
         const c = codes.get(f.get("code") ?? "");
         codes.delete(f.get("code") ?? "");
         const challenge = createHash("sha256").update(f.get("code_verifier") ?? "").digest("base64url");
         if (!c || c.clientId !== client || c.challenge !== challenge || c.redirectUri !== f.get("redirect_uri")) return json({ error: "invalid_grant" }, 400);
         if (c.resource !== `${base}/mcp`) return json({ error: "invalid_target" }, 400);
+        offline = c.offline;
       } else if (f.get("grant_type") === "refresh_token") {
         if (!refresh.delete(f.get("refresh_token") ?? "")) return json({ error: "invalid_grant" }, 400);
         counts.refreshed++;
@@ -136,9 +140,9 @@ Bun.serve({
       const at = `at-${rand()}`;
       const rt = `rt-${rand()}`;
       access.set(at, Date.now() + ttl * 1000);
-      refresh.add(rt);
+      if (offline) refresh.add(rt);
       counts.issued++;
-      return json({ access_token: at, token_type: "Bearer", expires_in: ttl, refresh_token: rt, scope: "tools" });
+      return json({ access_token: at, token_type: "Bearer", expires_in: ttl, scope: "tools", ...(offline && { refresh_token: rt }) });
     }
     if (url.pathname === "/revoke" && req.method === "POST") {
       const f = new URLSearchParams(await req.text());

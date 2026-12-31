@@ -336,3 +336,31 @@ test("a reconnect during a renewal keeps the new sign-in whether the old renewal
     await forget(c);
   }
 });
+
+test("sign-in asks to stay signed in once, and only next to permissions the service named", async () => {
+  let named: string[] = [];
+  const server = Bun.serve({
+    port: 0,
+    hostname: "127.0.0.1",
+    fetch: (req) => {
+      const { origin, pathname } = new URL(req.url);
+      if (pathname === "/mcp") return new Response(null, { status: 401 });
+      if (pathname.startsWith("/.well-known/oauth-protected-resource")) return Response.json({ resource: `${origin}/mcp`, authorization_servers: [origin], scopes_supported: named });
+      return Response.json({ authorization_endpoint: `${origin}/authorize`, token_endpoint: `${origin}/token`, scopes_supported: ["openid", "offline_access"] });
+    },
+  });
+  const c = connector({ id: "scopes", url: `${server.url}mcp` });
+  configureClient(c, "test-client");
+  const askedFor = async (scopes: string[]) => {
+    named = scopes;
+    return new URL(await startSignIn(c, "http://127.0.0.1/oauth/callback")).searchParams.get("scope");
+  };
+  try {
+    expect(await askedFor(["openid"])).toBe("openid offline_access");
+    expect(await askedFor(["offline_access", "openid"])).toBe("offline_access openid");
+    expect(await askedFor([])).toBeNull();
+  } finally {
+    await forget(c);
+    await server.stop(true);
+  }
+});

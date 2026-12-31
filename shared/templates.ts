@@ -103,21 +103,27 @@ export const COLORS = [
   "#111111",
 ];
 
-export type ConnectorPreset = Omit<Connector, "id" | "createdAt"> & { blurb: string; secretKeys: string[] };
+export type ConnectorPreset = Omit<Connector, "id" | "createdAt"> & { blurb: string; secretKeys: string[]; oneClick?: boolean };
+
+const oneClickApp = (name: string, preset: string, url: string): ConnectorPreset => ({
+  name,
+  preset,
+  blurb: "",
+  kind: "http",
+  command: "",
+  args: [],
+  env: {},
+  url,
+  headers: {},
+  secretKeys: [],
+  oneClick: true,
+});
 
 export const CONNECTOR_PRESETS: ConnectorPreset[] = [
-  {
-    name: "Notion",
-    preset: "notion",
-    blurb: "Official Notion MCP server. Create an internal integration at notion.so/my-integrations and paste its token.",
-    kind: "stdio",
-    command: "npx",
-    args: ["-y", "@notionhq/notion-mcp-server"],
-    env: { NOTION_TOKEN: "" },
-    url: "",
-    headers: {},
-    secretKeys: ["NOTION_TOKEN"],
-  },
+  oneClickApp("Notion", "notion", "https://mcp.notion.com/mcp"),
+  oneClickApp("Linear", "linear", "https://mcp.linear.app/mcp"),
+  oneClickApp("Vercel", "vercel", "https://mcp.vercel.com"),
+  oneClickApp("Sentry", "sentry", "https://mcp.sentry.dev/mcp"),
   {
     name: "Google Drive",
     preset: "gdrive",

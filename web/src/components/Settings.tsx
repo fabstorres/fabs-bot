@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 
 export const SECTIONS: { id: SettingsSection; label: string; Icon: LucideIcon; keywords: string }[] = [
   { id: "providers", label: "Providers", Icon: SquareTerminal, keywords: "agent cli claude codex cursor opencode agy antigravity gemini binary path launch arguments environment variables models usage limit continue reset" },
-  { id: "plugins", label: "Plugins", Icon: Plug, keywords: "apps connect apps mcp servers connectors gmail google calendar notion google drive github browser sign in oauth access revoke" },
+  { id: "plugins", label: "Plugins", Icon: Plug, keywords: "apps connect apps mcp servers connectors gmail google calendar notion google drive linear vercel sentry github browser sign in oauth access revoke" },
   { id: "pc", label: "This PC", Icon: Monitor, keywords: "pair device phone laptop qr code paired devices tailscale https version desks folder" },
   { id: "appearance", label: "Appearance", Icon: Palette, keywords: "theme dark mode light mode system colors accent color bubbles link previews website icons" },
 ];
