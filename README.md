@@ -93,7 +93,7 @@ Lint supplements TypeScript; it does not replace CI typechecking. To inspect all
 
 Fabs Bot is in alpha. Versions follow semver with an `alpha` pre-release, starting at `0.1.0-alpha.1`, and every release is a `v<version>` git tag. `package.json` holds the version. The server prints it on start, and *This PC* shows the version that PC is running.
 
-The iPhone app's version goes with it, but Apple only takes plain numbers. So `mobile/app.json` has the same first part as `version` and the alpha number as `ios.buildNumber`: `0.1.0-alpha.16` is 0.1.0 (16) on the iPhone. An app update without a new PC release gets 16.1, then 16.2.
+The iPhone app's version goes with it, but Apple only takes plain numbers. So `mobile/app.json` has the same first part as `version` and the alpha number as `ios.buildNumber`: `0.1.0-alpha.17` is 0.1.0 (17) on the iPhone. An app update without a new PC release gets 17.1, then 17.2.
 
 To release, start from an up-to-date `main` with a clean tree. Set `ios.buildNumber` to the new alpha number and commit that first, because the version command stops when there are uncommitted changes:
 
