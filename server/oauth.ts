@@ -35,7 +35,7 @@ type Entry = {
   renewProblem?: string;
   signInProblem?: string;
 };
-type Pending = { connectorId: string; verifier: string; redirectUri: string; client: Client; expiresAt: number };
+type Pending = { connectorId: string; entry: Entry; tokenEndpoint: string; verifier: string; redirectUri: string; client: Client; expiresAt: number };
 
 export class SignInError extends Error {}
 export class RedirectRefused extends SignInError {}
@@ -361,7 +361,7 @@ export async function startSignIn(c: Connector, redirectUri: string): Promise<st
     const verifier = secret(32);
     const now = Date.now();
     for (const [key, p] of pending) if (p.expiresAt < now) pending.delete(key);
-    pending.set(state, { connectorId: c.id, verifier, redirectUri, client, expiresAt: now + PENDING_MS });
+    pending.set(state, { connectorId: c.id, entry: e, tokenEndpoint: e.meta.tokenEndpoint, verifier, redirectUri, client, expiresAt: now + PENDING_MS });
     const url = new URL(e.meta.authorizationEndpoint);
     url.searchParams.set("response_type", "code");
     url.searchParams.set("client_id", client.clientId);
@@ -405,7 +405,7 @@ export async function finishSignIn(query: URLSearchParams, find: (id: string) =>
     changed(c.id);
     throw new SignInError(message);
   };
-  if (!e.meta) return fail(`Sign-in to ${c.name} needs to start again.`);
+  if (!e.meta || e !== flow.entry || e.meta.tokenEndpoint !== flow.tokenEndpoint) throw new SignInError(`Sign-in to ${c.name} needs to start again.`);
   if (e.unconfirmed === flow.redirectUri) delete e.unconfirmed;
   const error = query.get("error");
   if (error) return fail(error === "access_denied" ? `Sign-in to ${c.name} was cancelled.` : `${host(e.meta.issuer)} stopped the sign-in (${oauthCode({ error }, 400)}).`);
@@ -544,7 +544,8 @@ export function configureClient(c: Connector, clientId: string, clientSecret?: s
   const id = clientId.trim();
   if (!id) delete e.configured;
   else {
-    const kept: NonNullable<Entry["configured"]> = e.configured?.clientId === id ? e.configured : { clientId: id, redirectUri };
+    const newKey = e.configured?.clientId !== id || (!!googleScopes(c) && !!clientSecret?.trim());
+    const kept: NonNullable<Entry["configured"]> = e.configured && !newKey ? e.configured : { clientId: id, redirectUri };
     const next = clientSecret?.trim() || kept.clientSecret;
     e.configured = { ...kept, ...(next && { clientSecret: next }) };
   }
@@ -559,6 +560,7 @@ export function shareGoogleClient(from: Connector, to: Connector) {
 }
 
 export async function forget(c: Connector) {
+  for (const [state, p] of pending) if (p.connectorId === c.id) pending.delete(state);
   await signOut(c).catch(() => false);
   delete entries[c.id];
   save();
@@ -593,7 +595,7 @@ export function access(c: Connector): ConnectorAccess {
     clientId: configured?.clientId ?? "",
     hasClientSecret: !!configured?.clientSecret,
     redirectUri: configuredRedirect(c),
-    google: !!googleScopes(c),
+    google: !!googleScopes(c) && !hasStaticAuth(c),
     signedInAt: e?.tokens ? (e.signedInAt ?? null) : null,
     expiresAt: e?.tokens?.expiresAt ?? null,
     problem: e?.problem || (e?.tokens && e.renewProblem) || "",

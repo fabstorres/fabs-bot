@@ -255,16 +255,16 @@ const AUTH_TEXT: Partial<Record<ConnectorAccess["auth"], string>> = {
 
 export const NEEDS_SIGN_IN = new Set<ConnectorAccess["auth"]>(["needed", "expired", "failed"]);
 
-type SignInFlow = { connector: Connector; before: number | null; url?: string; pasteBack?: boolean; error?: string };
+type SignInFlow = { connector: Connector; steps?: NewConnector; before: number | null; url?: string; pasteBack?: boolean; error?: string };
 
 function useSignIn() {
   const [flow, setFlow] = useState<SignInFlow | null>(null);
   const latest = useRef(0);
   const stop = () => ++latest.current;
   useGone(stop);
-  const begin = async (connector: Connector, access?: ConnectorAccess) => {
+  const begin = async (connector: Connector, access?: ConnectorAccess, steps?: NewConnector) => {
     const mine = stop();
-    const started: SignInFlow = { connector, before: access?.signedInAt ?? null };
+    const started: SignInFlow = { connector, steps, before: access?.signedInAt ?? null };
     setFlow(started);
     try {
       const { url, pasteBack } = await api.post<{ url: string; pasteBack: boolean }>(`/api/connectors/${connector.id}/sign-in`);
@@ -295,7 +295,6 @@ export function useAccountFlow({ status, botId, onReady, onClose, onDialogClosed
   const [form, setForm] = useState<NewConnector | null>(null);
   const signIn = useSignIn();
   const unfinished = useRef<string | null>(null);
-  const googleSteps = useRef<NewConnector | null>(null);
   const gone = useGone(() => unfinished.current && dropDraft(unfinished.current));
   const accessOf = (id: string) => status?.access.find((a) => a.connectorId === id);
 
@@ -317,7 +316,7 @@ export function useAccountFlow({ status, botId, onReady, onClose, onDialogClosed
     }
   };
 
-  const proceed = async (account: Connector | Promise<Connector>) => {
+  const proceed = async (account: Connector | Promise<Connector>, steps?: NewConnector) => {
     setBusy(true);
     try {
       const c = await account;
@@ -326,13 +325,14 @@ export function useAccountFlow({ status, botId, onReady, onClose, onDialogClosed
       const fresh = await api.post<ConnectorStatus>(`/api/connectors/${c.id}/check`, { botId });
       if (gone.current) return;
       const access = fresh.access.find((a) => a.connectorId === c.id);
-      if (access && NEEDS_SIGN_IN.has(access.auth)) return void signIn.begin(c, access);
+      if (access && NEEDS_SIGN_IN.has(access.auth)) return void signIn.begin(c, access, steps);
       if (access?.auth === "error") throw new Error(access.problem || `Can't reach ${c.name}.`);
       await finish(c);
     } catch (e) {
       if (gone.current) return;
       if (unfinished.current) dropDraft(unfinished.current);
       unfinished.current = null;
+      if (steps) setForm(steps);
       toast.error((e as Error).message);
     } finally {
       setBusy(false);
@@ -348,17 +348,16 @@ export function useAccountFlow({ status, botId, onReady, onClose, onDialogClosed
   const connector = signIn.flow?.connector;
   const saved = status?.connectors ?? [];
   const clash = !!connector && !saved.some((c) => c.id === connector.id) && nameTaken(connector.name, saved);
-  const saveForm = (c: Connector, filled: NewConnector | null = null) => {
-    googleSteps.current = filled;
+  const saveForm = (c: Connector, steps?: NewConnector) => {
     setForm(null);
-    void proceed(c);
+    void proceed(c, steps);
   };
-  const retry = (c: Connector) => {
-    if (!googleSteps.current) return signIn.begin(c, accessOf(c.id));
+  const retry = ({ connector, steps }: SignInFlow) => {
+    if (!steps) return signIn.begin(connector, accessOf(connector.id));
     signIn.end();
     unfinished.current = null;
-    dropDraft(c.id);
-    setForm(googleSteps.current);
+    dropDraft(connector.id);
+    setForm(steps);
   };
   const dialog = form?.googleScopes ? (
     <GoogleGuide account={form} status={status} onDone={onClose} onClosed={onDialogClosed} onSaved={saveForm} />
@@ -370,7 +369,7 @@ export function useAccountFlow({ status, botId, onReady, onClose, onDialogClosed
       access={accessOf(connector.id)}
       busy={busy}
       rename={clash && !busy && <Rename connector={connector} others={saved} onSave={(name) => finishSignIn(connector, name)} onClose={onClose} />}
-      onRetry={() => retry(connector)}
+      onRetry={() => signIn.flow && retry(signIn.flow)}
       onClosed={onDialogClosed}
       onClose={() => {
         if (accessOf(connector.id)?.auth === "signed-in" && !clash && !busy) void finishSignIn(connector);
@@ -527,7 +526,15 @@ export function PluginsSettings() {
     <>
       {form &&
         (lastAccessOf(form.id)?.google ? (
-          <GoogleGuide account={form} status={plugins.data} onDone={() => setForm(null)} onSaved={formSaved} />
+          <GoogleGuide
+            account={form}
+            status={plugins.data}
+            onDone={() => setForm(null)}
+            onSaved={(c, steps) => {
+              formSaved(c);
+              void signIn.begin(c, accessOf(c.id), steps);
+            }}
+          />
         ) : (
           <ConnectorForm initial={form} access={lastAccessOf(form.id)} callbackUrl={plugins.data?.callbackUrl ?? ""} onDone={() => setForm(null)} onSaved={formSaved} />
         ))}
@@ -536,7 +543,12 @@ export function PluginsSettings() {
         <SignInDialog
           flow={signIn.flow}
           access={accessOf(signIn.flow.connector.id)}
-          onRetry={() => beginSignIn(signIn.flow!.connector)}
+          onRetry={() => {
+            const { connector, steps } = signIn.flow!;
+            if (!steps) return void beginSignIn(connector);
+            signIn.end();
+            setForm(steps);
+          }}
           onClose={signIn.end}
         />
       )}

@@ -53,25 +53,23 @@ export function GoogleGuide({
   account: NewConnector;
   status?: ConnectorStatus;
   onDone(): void;
-  onSaved(c: Connector, filled: NewConnector): void;
+  onSaved(c: Connector, steps: NewConnector): void;
   onClosed?(event: Event): void;
 }) {
   const accessOf = (id?: string): ConnectorAccess | undefined => status?.access.find((a) => a.connectorId === id);
-  const access = accessOf(account.id);
   const setupLink = useRef<HTMLAnchorElement>(null);
-  const [clientId, setClientId] = useState(account.oauthClientId ?? access?.clientId ?? "");
+  const [clientId, setClientId] = useState(account.oauthClientId ?? "");
   const [clientSecret, setClientSecret] = useState(account.oauthClientSecret ?? "");
   const [saving, setSaving] = useState(false);
-  const address = access?.redirectUri || status?.callbackUrl || "";
+  const address = status?.callbackUrl ?? "";
   const byHand = address.startsWith("http://127.0.0.1") && !THIS_PC.has(location.hostname);
-  const ready = !!clientId.trim() && (!!clientSecret.trim() || !!access?.hasClientSecret);
-  const withKey = (status?.connectors ?? []).filter((c) => accessOf(c.id)?.google && accessOf(c.id)?.clientId);
-  const madeKeys = account.id ? [] : [...new Map(withKey.map((c) => [accessOf(c.id)?.clientId, c])).values()];
+  const withKey = (status?.connectors ?? []).filter((c) => c.id !== account.id && accessOf(c.id)?.google && accessOf(c.id)?.hasClientSecret);
+  const madeKeys = [...new Map(withKey.map((c) => [accessOf(c.id)?.clientId, c])).values()];
 
-  const save = async (filled: NewConnector, oauthClientFrom?: string) => {
+  const save = async (steps: NewConnector, oauthClientFrom?: string) => {
     setSaving(true);
     try {
-      onSaved(await api.post<Connector>("/api/connectors", { ...filled, oauthClientFrom }), filled);
+      onSaved(await api.post<Connector>("/api/connectors", { ...steps, oauthClientFrom }), steps);
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
@@ -88,7 +86,11 @@ export function GoogleGuide({
           void save({ ...account, oauthClientId: clientId, oauthClientSecret: clientSecret });
         }}
       >
-        <p className="text-muted-foreground">Google wants you to make your own key for Fabs Bot. You do this once, and the same key works for Gmail, Google Calendar and Google Drive.</p>
+        <p className="text-muted-foreground">
+          {accessOf(account.id)?.clientId
+            ? `${account.name} already has a key. These steps replace it, and then you sign in again.`
+            : "Google wants you to make your own key for Fabs Bot. You do this once, and the same key works for Gmail, Google Calendar and Google Drive."}
+        </p>
         {madeKeys.length > 0 && (
           <div role="group" aria-label="Use a key you already made" className="flex flex-col items-start gap-2 rounded-2xl border p-4">
             <p className="font-medium">You already made a key</p>
@@ -139,14 +141,7 @@ export function GoogleGuide({
               </div>
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="google-client-secret">Client secret</Label>
-                <Input
-                  id="google-client-secret"
-                  type="password"
-                  autoComplete="off"
-                  placeholder={access?.hasClientSecret ? "Saved" : ""}
-                  value={clientSecret}
-                  onChange={(e) => setClientSecret(e.target.value)}
-                />
+                <Input id="google-client-secret" type="password" autoComplete="off" value={clientSecret} onChange={(e) => setClientSecret(e.target.value)} />
               </div>
             </div>
           </Step>
@@ -160,8 +155,8 @@ export function GoogleGuide({
           <Button type="button" variant="ghost" onClick={onDone}>
             Cancel
           </Button>
-          <Button type="submit" className="rounded-full px-6" disabled={!ready || saving}>
-            {account.id ? "Save" : "Continue"}
+          <Button type="submit" className="rounded-full px-6" disabled={!clientId.trim() || !clientSecret.trim() || saving}>
+            Continue
           </Button>
         </div>
       </form>
