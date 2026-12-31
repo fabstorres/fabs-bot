@@ -71,9 +71,10 @@ export function Sidebar() {
   return (
     <aside aria-label="Bots" className="flex h-full w-full flex-col bg-sidebar md:w-80 md:border-r md:border-sidebar-border">
       <header className="window-drag traffic-lights-space max-md:window-controls-space flex items-center gap-1 px-4 pt-4 pb-2">
+        <SidebarToggle />
         <h1 className="flex-1 text-lg font-semibold tracking-tight md:sr-only [[data-title-bar=darwin]_&]:sr-only">Fabs Bot</h1>
         <SearchButton side="bottom" className="ml-auto" />
-        <Button id="new-bot" variant="ghost" size="icon" className="rounded-full" onClick={startCreating} aria-label="New bot" title="New bot">
+        <Button id="new-bot" variant="ghost" size="icon" className="sidebar-icon rounded-full" onClick={startCreating} aria-label="New bot" title="New bot">
           <Plus className="size-5" />
         </Button>
       </header>
@@ -117,10 +118,10 @@ export function Sidebar() {
       </div>
       <footer className="flex items-center gap-1 px-3 pt-2 pb-[max(12px,env(safe-area-inset-bottom))]">
         <PcMenu />
-        <Button id="open-limits" variant="ghost" size="icon" className="ml-auto rounded-full" onClick={openLimits} aria-label="Limits" title="Limits">
+        <Button id="open-limits" variant="ghost" size="icon" className="sidebar-icon ml-auto rounded-full" onClick={openLimits} aria-label="Limits" title="Limits">
           <Gauge className="size-5" />
         </Button>
-        <Button id="open-settings" variant="ghost" size="icon" className="rounded-full" onClick={() => openSettings()} aria-label="Settings" title="Settings">
+        <Button id="open-settings" variant="ghost" size="icon" className="sidebar-icon rounded-full" onClick={() => openSettings()} aria-label="Settings" title="Settings">
           <Settings className="size-5" />
         </Button>
       </footer>
@@ -128,7 +129,7 @@ export function Sidebar() {
   );
 }
 
-export function SidebarToggle() {
+function SidebarToggle() {
   const collapsed = useStore((s) => s.sidebarCollapsed);
   const label = collapsed ? "Expand sidebar" : "Collapse sidebar";
   return (
@@ -136,13 +137,13 @@ export function SidebarToggle() {
       id="sidebar-toggle"
       variant="ghost"
       size="icon"
-      className="hidden shrink-0 rounded-full md:inline-flex"
+      className="sidebar-icon hidden shrink-0 rounded-full md:inline-flex"
       onClick={toggleSidebar}
       aria-label={label}
       aria-expanded={!collapsed}
       title={label}
     >
-      <PanelLeft className="size-5" />
+      <PanelLeft className={collapsed ? "size-4.5" : "size-5"} />
     </Button>
   );
 }
@@ -416,8 +417,10 @@ function Rail({ pinned, rest }: { pinned: Row[]; rest: Row[] }) {
   );
   return (
     <TooltipProvider delayDuration={150}>
-      <aside aria-label="Bots" className="flex h-full w-[72px] flex-col items-center border-r border-sidebar-border bg-sidebar">
-        <header className="window-drag w-full pt-3 pb-2 [[data-title-bar=darwin]_&]:pt-12" />
+      <aside aria-label="Bots" className="flex h-full w-22 flex-col items-center border-r border-sidebar-border bg-sidebar">
+        <header className="window-drag flex w-full justify-center pt-4 pb-2 [[data-title-bar=darwin]_&]:pt-12">
+          <SidebarToggle />
+        </header>
         <div className="flex min-h-0 w-full flex-1 flex-col items-center">
           {pinned.length > 0 && (
             <>
@@ -431,20 +434,20 @@ function Rail({ pinned, rest }: { pinned: Row[]; rest: Row[] }) {
             {rest.map(icon)}
           </nav>
         </div>
-        <footer className="flex flex-col items-center gap-1 pt-2 pb-[max(12px,env(safe-area-inset-bottom))]">
+        <footer className="flex flex-col items-center gap-1 pt-4 pb-[max(16px,env(safe-area-inset-bottom))]">
           <RailButton id="new-bot" label="New bot" onClick={startCreating}>
-            <Plus className="size-5" />
+            <Plus className="size-4.5" />
           </RailButton>
           <SearchButton side="right" />
           <RailButton label="Plugins" onClick={() => openSettings("plugins")}>
-            <Plug className="size-5" />
+            <Plug className="size-4.5" />
           </RailButton>
           <RailButton id="open-limits" label="Limits" onClick={openLimits}>
-            <Gauge className="size-5" />
+            <Gauge className="size-4.5" />
           </RailButton>
           <PcMenu compact />
           <RailButton id="open-settings" label="Settings" onClick={() => openSettings()}>
-            <Settings className="size-5" />
+            <Settings className="size-4.5" />
           </RailButton>
         </footer>
       </aside>
@@ -457,8 +460,8 @@ function SearchButton({ side, className }: { side: "bottom" | "right"; className
     <TooltipProvider delayDuration={150}>
       <Tooltip>
         <TooltipTrigger asChild>
-          <Button variant="ghost" size="icon" className={cn("rounded-full", className)} onClick={() => openModal({ kind: "palette" })} aria-label="Search">
-            <Search className="size-5" />
+          <Button variant="ghost" size="icon" className={cn("sidebar-icon rounded-full", className)} onClick={() => openModal({ kind: "palette" })} aria-label="Search">
+            <Search className={side === "right" ? "size-4.5" : "size-5"} />
           </Button>
         </TooltipTrigger>
         <TooltipContent side={side} sideOffset={8}>
@@ -473,7 +476,7 @@ function RailButton({ label, children, ...props }: { label: string } & Component
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <Button variant="ghost" size="icon" className="rounded-full" aria-label={label} {...props}>
+        <Button variant="ghost" size="icon" className="sidebar-icon rounded-full" aria-label={label} {...props}>
           {children}
         </Button>
       </TooltipTrigger>

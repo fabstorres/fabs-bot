@@ -16,7 +16,7 @@ import { FileViewer } from "./components/Panels";
 import { ScreenView } from "./components/Screen";
 import { SettingsDialog } from "./components/Settings";
 import { ShortcutsDialog } from "./components/ShortcutsDialog";
-import { Sidebar, SidebarToggle } from "./components/Sidebar";
+import { Sidebar } from "./components/Sidebar";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -104,9 +104,7 @@ function Empty() {
   const bots = useStore((s) => s.bots);
   return (
     <section className="flex h-full min-w-0 flex-1 flex-col bg-background">
-      <header className="window-drag flex h-14 flex-none items-center px-5">
-        <SidebarToggle />
-      </header>
+      <header className="window-drag h-14 flex-none" />
       <div className="m-auto flex flex-col items-center gap-4 pb-14 text-center">
         <div className="flex -space-x-3">
           {bots.slice(0, 4).map((b) => (

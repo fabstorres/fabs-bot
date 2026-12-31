@@ -20,7 +20,6 @@ import { ModelBanner } from "./ModelBanner";
 import { OfflineBanner } from "./OfflineBanner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { SidebarToggle } from "./Sidebar";
 import { cn } from "@/lib/utils";
 
 export function useChat(thread: Thread) {
@@ -62,17 +61,16 @@ export function Chat({ thread, side = false }: { thread: Thread; side?: boolean 
       <header
         className={cn(
           "window-drag flex h-14 flex-none items-center justify-between gap-1.5 px-2 grid-cols-[minmax(var(--wing),1fr)_minmax(0,auto)_minmax(var(--wing),1fr)] @[18rem]:gap-2 @[18rem]:px-3 md:@max-[16rem]:gap-0 md:@max-[16rem]:px-1",
+          "relative z-20 after:pointer-events-none after:absolute after:top-full after:right-1.5 after:left-0 after:h-7 after:bg-linear-to-b after:from-background after:to-transparent after:[-webkit-app-region:no-drag]",
           "[--wing:2.25rem]",
           "max-md:[[data-title-bar=darwin]_&]:[--wing:6.5rem]",
-          thread.kind === "backchannel" && !side && "md:[--wing:4.75rem]",
           !deskOpen && "[[data-title-bar]:not([data-title-bar=darwin])_&]:[--wing:6.75rem]",
           !side && "md:@[24rem]:px-5",
           "md:@[16rem]:grid",
           "@[22rem]:grid",
         )}
       >
-        <div className={cn("max-md:traffic-lights-space flex shrink-0 items-center gap-1", thread.kind !== "backchannel" && side && "md:@max-[16rem]:hidden")}>
-          {!side && <SidebarToggle />}
+        <div className={cn("max-md:traffic-lights-space flex shrink-0 items-center gap-1 md:min-w-(--wing)", thread.kind !== "backchannel" && side && "md:@max-[16rem]:hidden")}>
           <Button variant="ghost" size="icon" className={cn("rounded-full", thread.kind !== "backchannel" && "md:hidden")} onClick={goBack} aria-label="Back">
             <ChevronLeft className="size-5" />
           </Button>
@@ -81,7 +79,7 @@ export function Chat({ thread, side = false }: { thread: Thread; side?: boolean 
         <div className="w-(--wing)" />
       </header>
 
-      <div className="flex flex-1 flex-col-reverse overflow-y-auto px-4 pt-4 pb-7" role="log" aria-label="Conversation" onScroll={snapToBottom}>
+      <div className="flex flex-1 flex-col-reverse overflow-y-auto px-4 py-7" role="log" aria-label="Conversation" onScroll={snapToBottom}>
         <div className="mx-auto flex w-full max-w-5xl flex-[1_0_auto] flex-col gap-2">
           {thread.kind === "backchannel" && (
             <p className="mx-auto w-full max-w-3xl py-2 text-center text-[13px] text-muted-foreground">
